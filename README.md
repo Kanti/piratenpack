@@ -1,0 +1,148 @@
+# Piratenpack: Die Möwe legt ab
+
+Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Laptop zeigt das Spiel auf dem Fernseher und ist zugleich der Server. Die Handys kommen per QR-Code dazu und sind die Steuer. Statt einer Quizshow gibt es eine durchgehende Piratengeschichte im Look eines Papiertheaters.
+
+## Stand
+
+| Teil | Wo | Stand |
+|---|---|---|
+| Server, TV-Ansicht, Handy-Ansicht | `src/` | läuft, mit echtem Handy getestet |
+| Riff-Slalom | `src/spiele/riffslalom/` | spielbar, wird noch überarbeitet |
+| Übergang vom Film ins Riff und in den Sturm | `szenen/riff-uebergang/` | spielbare Probeszene im 3D-Papierlook, noch ohne Handys |
+| Die Wende | `szenen/die-wende/` | Probeszene, 50 Sekunden Film |
+
+Als Nächstes kommt das Riff-Slalom im 3D-Papierlook mit den Handys zusammen.
+
+## Starten
+
+Du brauchst Node.js 20 oder neuer und Internet am Laptop.
+
+**Unter Windows:** Doppelklick auf `start.cmd`. Beim ersten Mal lädt das Skript die Pakete, danach startet es sofort.
+
+**Unter macOS und Linux:**
+
+```bash
+npm install
+npm start
+```
+
+1. Der Browser öffnet die TV-Ansicht. Schieb das Fenster auf den Fernseher und drück `F` für Vollbild.
+2. Auf dem Fernseher stehen zwei QR-Codes. Einen davon mit dem Handy scannen und auf „Anheuern“ tippen:
+
+   | | Links: im WLAN | Rechts: übers Internet |
+   |---|---|---|
+   | Bereit | sofort | sobald Cloudflare die Adresse freigibt, zurzeit oft nach einigen Minuten |
+   | Netz | Handy im selben WLAN wie der Laptop | jedes Netz, auch mobil |
+   | Lenken | mit dem Finger | durch Neigen |
+
+3. Wer zuerst angeheuert hat, startet mit „Los geht’s“. Am Laptop geht es auch mit der Eingabetaste.
+
+„Übungsboot dazu“ setzt Computergegner ins Wasser. `M` blendet die Messung ein und aus.
+
+## Szenen ansehen
+
+```bash
+npm install
+npm run szenen
+```
+
+Danach liegt jede Szene als einzelne HTML-Datei in `szenen/aus/`. Einfach im Browser öffnen, Internet ist für three.js und die Schriften nötig.
+
+## Aufbau
+
+| Ordner | Inhalt |
+|---|---|
+| `src/server/` | Räume, Schlüssel, Tunnel, WLAN-Eingang |
+| `src/tv/`, `src/handy/` | die beiden Ansichten |
+| `src/spiele/riffslalom/regeln.ts` | die Spielregeln, ohne Grafik und ohne Netz |
+| `src/gemeinsam/` | Protokoll, Messung und das, was jedes Spiel erfüllen muss |
+| `src/papier/` | der flache Papier-Malkasten der jetzigen TV-Ansicht |
+| `szenen/gemeinsam/` | der 3D-Malkasten: Pappe, Figuren, das Schiff |
+| `szenen/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
+| `werkzeug/` | `stimmen.py` spricht Krakeels Sätze, `punkte.py` würfelt die Punkteverteilung durch |
+
+`npm test` prüft Regeln, Neigung, Schlüssel, Grenzen, Tunnel und WLAN. `npm run typen` prüft die Typen.
+
+## Regeln für alles, was dazukommt
+
+- **Keine Gameshow:** Film und Spiel gehen ohne Schnitt ineinander über. Es gibt keine Titelkarten, Rundenzähler oder Ergebnistafeln. Die jetzige TV-Ansicht hat davon noch einige, sie fallen mit der Überarbeitung weg.
+- **Papiertheater:** Alles ist aus Pappe ausgeschnitten, mit Schnittkante, Dicke und Schatten. Im Film fährt die Kamera, im Spiel ruht sie.
+- **Text verdeckt nie eine Figur.** Der Papagei Krakeel erklärt, was zu tun ist.
+- **Regeln rechnet der Server.** Ein Spiel ist ein Modul ohne Grafik und ohne Netz, damit Bots und Tests es benutzen können.
+- **Ein Handy genügt zum Testen.** Jedes Spiel braucht Übungsgegner.
+
+## Mit nur einem Handy testen
+
+- **Testhandy dazu:** Der Laptop spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, also durch den Tunnel, lenkt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
+- **Übungsboot dazu:** Ein Gegner ohne Netz. Er macht das Rennen voll, misst aber nichts.
+- **Ganz ohne Handy:** `selbsttest.cmd` fährt zwei Rennen von allein, unter macOS und Linux `npm start -- --selbsttest`.
+
+Nach jedem Rennen schreibt das Programm die Zeiten in `messwerte.txt`. Adressen, Schlüssel und Namen stehen nicht darin.
+
+Beim ersten Start lädt das npm-Paket `cloudflared` das offizielle Tunnel-Programm von GitHub. Wer das nicht möchte, installiert es vorher selbst, z. B. mit `winget install Cloudflare.cloudflared` oder `brew install cloudflared`.
+
+## Was die Messung bedeutet
+
+Unten links steht für jedes Handy die Zeit vom Senden der Neigung bis zum gezeichneten Bild. Die erste Zahl ist der Median, unter der zweiten liegen 95 Prozent der Eingaben.
+
+Nicht enthalten sind der Sensor im Handy und die Verzögerung des Fernsehers. Stell den Fernseher auf den **Spielmodus**, sonst kommen dort leicht spürbar Millisekunden dazu.
+
+| Median | Einschätzung |
+|---|---|
+| unter 80 ms | fühlt sich direkt an |
+| 80 bis 150 ms | spielbar, die Lenkung sollte etwas weicher werden |
+| über 150 ms | zu träge für Riff-Slalom, dann brauchen wir den direkten Weg im WLAN |
+
+Diese Grenzen sind eine Schätzung für den Anfang. Entscheidend ist, wie es sich für euch anfühlt.
+
+## Ohne Handys ausprobieren
+
+`ohne-handys.cmd` oder `npm run lokal` startet ohne Tunnel und ohne WLAN-Eingang. Öffne den Link aus dem QR-Code im selben Browser und lenke mit den Pfeiltasten.
+
+## Schutz
+
+- Der Server lauscht auf dem Laptop auf `127.0.0.1` für den Tunnel und auf der WLAN-Adresse für den linken QR-Code. Am Router ist nichts offen. Ohne WLAN-Eingang geht es mit `PARTYBOX_WLAN=aus`.
+- Der Weg über das WLAN ist nicht verschlüsselt. Wer im selben WLAN mitliest, kann den Party-Schlüssel sehen und mitspielen. Mehr bekommt er damit nicht. Der Weg über Cloudflare ist verschlüsselt.
+- Der QR-Code enthält einen zufälligen Party-Schlüssel mit 128 Bit. Ohne ihn lehnt der Server jede Verbindung ab. Er steht hinter dem `#` in der Adresse und landet darum in keinem Zugriffsprotokoll.
+- Die TV-Ansicht braucht einen eigenen Gastgeber-Schlüssel, weil auch sie über die Tunnel-Adresse erreichbar ist.
+- „Party beenden“ oder `Strg+C` schließt den Tunnel. Beim nächsten Start gibt es neue Schlüssel und eine neue Adresse.
+- Grenzen: 10 Spieler, 90 Nachrichten pro Sekunde und Handy, 2 KB pro Nachricht, eine Minute Sperre nach 8 falschen Passwörtern.
+
+## Später als Docker-Container
+
+Dasselbe Programm, andere Einstellungen. Passwort und HTTPS-Adresse sind auf dem Server Pflicht, sonst startet es nicht.
+
+```bash
+docker build -t piratenpack .
+docker run -d -p 127.0.0.1:8080:8080 \
+  -e PARTYBOX_ADRESSE=https://party.example.de \
+  -e PARTYBOX_PASSWORT='mindestens-12-Zeichen' \
+  piratenpack
+```
+
+Davor gehört ein Reverse Proxy mit HTTPS, der WebSockets durchreicht, den `Host`-Kopf unverändert lässt und `X-Forwarded-For` setzt. Die TV-Ansicht liegt unter `/tv`.
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `PARTYBOX_MODUS` | `laptop` | `server` schaltet den Tunnel ab und verlangt Passwort und Adresse |
+| `PARTYBOX_ADRESSE` | leer | öffentliche HTTPS-Adresse |
+| `PARTYBOX_PASSWORT` | zufällig | Gastgeber-Passwort für `/tv` |
+| `PARTYBOX_MAX_RAEUME` | 1, im Container 5 | gleichzeitige Partys |
+| `PARTYBOX_MAX_SPIELER` | 10 | Spieler pro Party |
+| `PARTYBOX_MAX_NACHRICHTEN` | 90 | pro Sekunde und Handy |
+| `PARTYBOX_MAX_FALSCHE` | 8 | falsche Passwörter pro Minute |
+| `PARTYBOX_LEERLAUF_MINUTEN` | 30 | danach verschwindet ein verlassener Raum |
+| `TUNNEL_TOKEN` | leer | fester Cloudflare-Tunnel auf dem Laptop, dann auch `PARTYBOX_ADRESSE` setzen |
+| `PARTYBOX_WLAN` | `suchen` | Eingang im WLAN: `aus` schaltet ihn ab, eine IP-Adresse legt ihn fest |
+| `PORT` | 8080 | Port |
+
+## Wenn etwas klemmt
+
+- **Kein QR-Code:** Der Tunnel steht nicht. Die Meldung im Terminal sagt, warum. Eine vorhandene `config.yml` im Ordner `~/.cloudflared` verhindert Quick Tunnels, benenn sie dann um.
+- **„Cloudflare gibt die Adresse noch nicht frei“:** Warten und nicht neu starten, denn jeder Start bekommt eine neue Adresse. Seit Mitte Dezember 2026 trägt Cloudflare neue Gratis-Adressen oft erst nach Minuten ein ([Issue 1835](https://github.com/cloudflare/cloudflared/issues/1835)). Nach vier Minuten öffnet das Programm einen zweiten Tunnel, nach acht einen dritten, und der erste erreichbare gewinnt.
+- **Ohne Wartezeit:** Ein fester Tunnel mit eigener Domain hat das Problem nicht. Dafür `TUNNEL_TOKEN` und `PARTYBOX_ADRESSE` setzen.
+- **Der linke QR-Code lädt nicht:** Windows fragt beim ersten Start, ob Node.js ins Netz darf. Das muss erlaubt sein, auch für öffentliche Netzwerke, wenn Windows dein WLAN so führt. Hast du abgelehnt, ändere es unter „App durch die Windows-Firewall zulassen“. In Gast-WLANs sehen sich die Geräte oft nicht.
+- **Neigen geht über den linken Code nicht:** Browser geben den Sensor nur auf verschlüsselten Seiten frei. Der rechte Code ist verschlüsselt.
+- **Der rechte QR-Code lädt nicht:** Am Handy das WLAN ausschalten und noch einmal scannen. Manche Netze sperren `trycloudflare.com`.
+- **iPhone lenkt nicht:** Die Bewegung wurde abgelehnt. Seite neu laden und beim Nachfragen erlauben.
+- **Handy ohne Sensor:** Finger links oder rechts auf den Bildschirm halten.
