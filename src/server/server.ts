@@ -18,7 +18,7 @@ const same = (a: string, b: string) => { const h = (s: string) => createHash('sh
 interface FileEntry { type: string; content: Buffer }
 
 /** What is in src/site/: icons, the picture for link previews, and what search engines ask for. */
-const SITE_TYPES: Record<string, string> = { '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+const SITE_TYPES: Record<string, string> = { '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 /** Link previews and search engines need full addresses. Without a public address, thus on the laptop, these lines go away. */
 const withAddress = (html: string, address: string | null) => address ? html.replaceAll('{address}', () => address.replace(/[&"'<>]/g, c => `&#${c.charCodeAt(0)};`)) : html.replace(/^.*\{address\}.*\n/gm, '');
 
@@ -65,7 +65,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
     res.setHeader('Permissions-Policy', 'accelerometer=(self), gyroscope=(self), screen-wake-lock=(self), camera=(), microphone=(), geolocation=()');
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Hier ist nur Wasser.'); return; }
-    res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': /\.(woff2|mp3|svg|ico|png|jpg|webmanifest|txt)$/.test(path) ? 'public, max-age=86400' : 'no-store', 'Content-Length': f.content.length });
+    res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': /\.(woff2|mp3|svg|ico|png|jpg|webp|webmanifest|txt)$/.test(path) ? 'public, max-age=86400' : 'no-store', 'Content-Length': f.content.length });
     res.end(req.method === 'HEAD' ? undefined : f.content);
   });
 

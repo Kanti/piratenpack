@@ -91,8 +91,8 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/reef-slalom/` | `rules.ts` die Spielregeln ohne Grafik und ohne Netz, `timing.ts` der Ablauf, `stage.ts` das Bild, `voices/` Krakeels Stimme |
 | `src/shared/` | Protokoll, Messung und das, was jedes Spiel erfüllen muss |
 | `src/paper/` | der flache Papier-Malkasten, für Browser ohne 3D-Grafik |
-| `src/stage/` | der 3D-Malkasten: Pappe, Figuren, Schiff, Riff, Bildausgabe und Ton. Spiel und Probeszenen benutzen denselben |
-| `src/site/` | Icons, das Vorschaubild für verschickte Links und `robots.txt` |
+| `src/stage/` | der Malkasten: Pappe, Figuren, Schiff, Riff, Bildausgabe und Ton. TV, Handy und Probeszenen benutzen denselben |
+| `src/site/` | Icons, das Schiff der Startseite, das Vorschaubild für verschickte Links und `robots.txt` |
 | `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
 | `tools/` | `voices.py` spricht Krakeels Sätze, `points.py` würfelt die Punkteverteilung durch, `images.ts` macht Icons und Vorschaubild neu |
 

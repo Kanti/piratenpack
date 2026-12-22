@@ -27,68 +27,73 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#16264e;color:var(--cream);font:22px/1.25 "Londrina Solid",sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
 [hidden]{display:none!important}
-main{position:fixed;inset:0;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:grid;align-content:center;justify-items:center;gap:18px;text-align:center}
-h1{font-weight:400;font-size:clamp(40px,13vw,64px);line-height:.95;margin:0}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+main{position:fixed;inset:0;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:grid;align-content:center;justify-items:center;gap:22px;text-align:center}
+/* Cut-out paper: a cream sheet, and on it a coloured one that is cut by hand */
+.paper{position:relative;isolation:isolate;border:0;background:none;color:var(--ink);--sheet:var(--cream);filter:drop-shadow(-2px 5px 4px rgba(8,8,34,.42))}
+.paper::before,.paper::after{content:"";position:absolute;z-index:-1;inset:-5px;background:#fffdf2;clip-path:polygon(0 3%,14% 0,47% 2%,86% 0,100% 4%,99.2% 50%,100% 97%,71% 100%,33% 98%,3% 100%,.6% 58%)}
+.paper::after{inset:0;background:var(--sheet);clip-path:polygon(.8% 0,30% 2%,64% 0,99.4% 3%,100% 44%,99% 100%,68% 98%,24% 100%,0 97%,.8% 40%)}
+h1{font-weight:400;font-size:clamp(44px,14vw,70px);line-height:.95;margin:0}
 p{margin:0;max-width:19em;text-wrap:balance}
-input{font:inherit;font-size:28px;text-align:center;width:min(100%,320px);padding:12px;border:0;background:var(--cream);color:var(--ink);box-shadow:-2px 5px 14px rgba(8,8,34,.5);user-select:text;-webkit-user-select:text;touch-action:auto}
-button{font:inherit;font-size:30px;min-height:64px;padding:8px 34px 12px;border:0;background:var(--gold);color:var(--ink);box-shadow:-2px 6px 14px rgba(8,8,34,.5),inset -1px 1px 0 #fff3c8;touch-action:manipulation}
-button:active{transform:translateY(2px)}input:focus-visible,button:focus-visible{outline:4px solid #7cbcc4;outline-offset:3px}
-#ride{background:linear-gradient(#1c2f5c 0 52%,#28508a 52%);align-content:space-evenly}
-#boat{height:44vh;max-width:78vw;overflow:visible;will-change:transform;filter:drop-shadow(-3px 8px 7px rgba(8,8,34,.45))}
-#boat .f,#move .sail{fill:var(--color)}#boat .d,#coat{fill:color-mix(in srgb,var(--color) 55%,#1b1836)}.hat{display:none}.hat.on{display:block}
-#ride.out #boat{opacity:.45}
-#big{font-size:clamp(34px,10vw,54px);line-height:1;background:var(--color);color:var(--ink);padding:.12em .55em .2em;box-shadow:-2px 6px 14px rgba(8,8,34,.5),inset -1px 1px 0 rgba(255,253,244,.6);transform:rotate(-1deg)}
-#big.empty,#small.empty{visibility:hidden}
+.note{display:grid;gap:12px;justify-items:center;padding:16px 24px 20px}
+input{font:inherit;font-size:28px;text-align:center;width:min(100%,300px);padding:10px 12px 12px;border:0;border-bottom:4px solid var(--ink);border-radius:0;background:#fffdf2;color:var(--ink);user-select:text;-webkit-user-select:text;touch-action:auto}
+button{font:inherit;font-size:32px;min-height:64px;padding:8px 36px 12px;cursor:pointer;touch-action:manipulation}button.paper{--sheet:var(--gold)}
+button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,button:focus-visible{outline:4px solid #7cbcc4;outline-offset:6px}
+#home{grid-template-rows:auto 1fr auto auto;align-content:stretch;padding-top:max(6vh,env(safe-area-inset-top))}#home button{grid-row:3}#home .hint{grid-row:4;font-size:19px}
+#start{align-content:start;padding-top:max(8vh,env(safe-area-inset-top))}
+#ride{grid-template-rows:auto auto 1fr auto;align-content:stretch;padding-top:max(44px,env(safe-area-inset-top))}
+#big{--sheet:var(--color);font-size:clamp(34px,10vw,54px);line-height:1;padding:.14em .6em .24em;transform:rotate(-1deg)}
+#big.empty,#small.empty{display:none}#go{grid-row:4}
 /* The one movement, until the player has done it */
-#move{position:fixed;left:50%;top:max(9vh,60px);height:19vh;transform:translateX(-50%);overflow:visible}
+#move{position:fixed;left:50%;top:max(7vh,44px);height:20vh;transform:translateX(-50%);overflow:visible;filter:drop-shadow(-2px 5px 3px rgba(8,8,34,.42))}
 #move .turn{animation:turn 2.2s ease-in-out infinite;transform-origin:0 0}#move .tip,#move .straight,#move.finger .round{display:none}#move.finger .straight{display:block}#move.finger .turn{animation:none}#move.finger .tip{display:block;animation:slide 2.2s ease-in-out infinite}
+#move .sail{fill:var(--color)}
 @keyframes turn{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(24deg)}}@keyframes slide{0%,100%{transform:translateX(-27px)}50%{transform:translateX(27px)}}
 @media (prefers-reduced-motion:reduce){#move *{animation:none!important}}
-#small{font-size:22px;min-height:2.5em;display:grid;align-content:center}
-#ms{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));font-size:17px;opacity:.75;font-variant-numeric:tabular-nums}
+#small{font-size:21px;padding:.35em .9em .5em;transform:rotate(.5deg)}
+#hint:empty{display:none}
+#ms{position:fixed;text-shadow:0 1px 4px rgba(8,8,34,.9);right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));font-size:17px;opacity:.75;font-variant-numeric:tabular-nums}
 #line{position:fixed;left:0;right:0;top:0;padding:max(8px,env(safe-area-inset-top)) 12px 8px;text-align:center;background:#bd3b3a;color:var(--cream);font-size:19px}
+@media (min-aspect-ratio:115/100){
+  #home{grid-template-rows:none;align-content:center;justify-items:start;padding-left:6vw}#home .note{text-align:left;justify-items:start}#home button,#home .hint{grid-row:auto}
+}
+@media (min-aspect-ratio:115/100) and (min-height:521px){
+  #home{gap:28px}#home h1{font-size:clamp(64px,7vw,130px)}#home p{font-size:clamp(20px,1.7vw,32px)}#home button{font-size:clamp(34px,3vw,56px)}
+}
 @media (orientation:landscape) and (max-height:520px){
-  main{gap:10px}#ride{grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto;align-items:center}
-  #boat{grid-column:1;grid-row:1/4;height:62vh;max-width:44vw}#big,#small,#go{grid-column:2}#move{left:75%;height:34vh}#big{font-size:36px}#small{min-height:0}
+  main{gap:12px}#start{align-content:center;padding-top:12px;padding-left:46vw}h1{font-size:48px}
+  #ride{grid-template-rows:1fr auto auto 1fr;padding-left:50vw;padding-top:18px}#big{grid-row:2;font-size:38px}#small{grid-row:3}#go{grid-row:4;align-self:start}#move{left:75%;top:30vh;height:36vh}
 }
 </style>
 </head>
 <body>
 <noscript><main><h1>Piratenpack</h1><p>Das Spiel braucht JavaScript. Schalte es im Browser ein und lade die Seite neu.</p></main></noscript>
+<canvas id="view" aria-hidden="true"></canvas>
 <main id="home" hidden>
-  <h1>Piratenpack</h1>
-  <p>Ein Partyspiel für den Fernseher und eure Handys.</p>
-  <button id="open">Lobby starten</button>
-  <p>Tippe hier am Laptop, der am Fernseher hängt. Alle anderen scannen dann den QR-Code mit dem Handy.</p>
+  <div class="paper note"><h1>Piratenpack</h1>
+  <p>Ein Partyspiel für den Fernseher und eure Handys.</p></div>
+  <button id="open" class="paper">Lobby starten</button>
+  <p class="paper note hint">Tippe hier am Laptop, der am Fernseher hängt. Alle anderen scannen dann den QR-Code mit dem Handy.</p>
 </main>
 <main id="start" hidden>
-  <h1>Piratenpack</h1>
+  <div class="paper note"><h1>Piratenpack</h1>
   <p>Wie heißt du, Landratte?</p>
   <input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="go" aria-label="Dein Name" placeholder="Dein Name">
-  <button id="enlist">Anheuern</button>
-  <p id="hint"></p>
+  <p id="hint"></p></div>
+  <button id="enlist" class="paper">Anheuern</button>
 </main>
 <main id="ride" hidden>
-  <div id="big"></div>
-  <svg id="boat" viewBox="-110 -184 220 234" aria-hidden="true">
-    <path id="coat" d="M-34 -30L-40 -70Q-22 -96 0 -96Q22 -96 40 -70L34 -30Z"/><circle id="head" cy="-112" r="27"/>
-    <g class="hat"><path class="f" d="M-31 -114Q-28 -142 0 -152Q28 -142 31 -114Q0 -122 -31 -114Z"/><path class="f" d="M8 -120L34 -112L44 -88L24 -96L14 -86Z"/></g>
-    <g class="hat"><path d="M-62 -118Q-30 -128 -22 -156Q0 -164 22 -156Q30 -128 62 -118Q0 -106 -62 -118Z" fill="#1b1836"/><path d="M-54 -119Q0 -108 54 -119" fill="none" stroke="#ffd670" stroke-width="5"/></g>
-    <g class="hat"><ellipse cy="-124" rx="56" ry="13" fill="#f6d58a"/><path d="M-28 -126L-22 -156H22L28 -126Z" fill="#ffe9a8"/><path d="M-26 -138H26V-129H-26Z" class="d"/></g>
-    <g class="hat"><path class="f" d="M-30 -114L-30 -142Q-16 -166 0 -166Q16 -166 30 -142L30 -114Z"/><path d="M-32 -126H32V-112H-32Z" fill="#fbf0d6"/><circle cy="-168" r="11" fill="#fbf0d6"/></g>
-    <g class="hat"><path d="M-46 -118H46L44 -128H-44ZM-26 -126L-30 -172H30L26 -126Z" fill="#4a2648"/><path class="f" d="M-27 -142H27V-132H-27Z"/></g>
-    <path class="f" d="M-90 -44Q0 -30 90 -44Q84 12 48 34Q0 50 -48 34Q-84 12 -90 -44Z"/><path d="M-78 -16Q0 -4 78 -16M-68 8Q0 20 68 8" fill="none" stroke="rgba(27,24,54,.30)" stroke-width="4"/><path d="M-98 -56Q0 -40 98 -56L96 -38Q0 -22 -96 -38Z" fill="#7e4732"/>
-  </svg>
+  <div id="big" class="paper empty"></div>
   <svg id="move" viewBox="-90 -62 180 124" aria-label="Neige dein Handy" hidden>
     <g fill="none" stroke="#ffd670" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path class="round" d="M-62 -34A72 72 0 0 0 -62 34M-74 22L-62 36L-50 24M62 -34A72 72 0 0 1 62 34M74 22L62 36L50 24"/><path class="straight" d="M-46 26H-82M-70 13L-83 26L-70 39M46 26H82M70 13L83 26L70 39"/></g>
     <g class="turn"><rect x="-27" y="-50" width="54" height="100" rx="9" fill="#fbf0d6"/><rect x="-21" y="-42" width="42" height="80" rx="3" fill="#1b1836"/><path class="sail" d="M-13 8Q0 12 13 8Q10 20 0 20Q-10 20 -13 8ZM-2 4V-18L12 4Z"/></g>
     <g class="tip"><circle r="13" cy="26" fill="#eda878" stroke="#1b1836" stroke-width="4"/></g>
   </svg>
-  <div id="small"></div>
-  <button id="go" hidden>Leinen los</button>
+  <div id="small" class="paper empty"></div>
+  <button id="go" class="paper" hidden>Leinen los</button>
   <div id="ms"></div>
 </main>
-<main id="over" hidden><h1>Ahoi!</h1><p id="reason"></p><button id="again">Neu versuchen</button></main>
+<main id="over" hidden><div class="paper note"><h1>Ahoi!</h1><p id="reason"></p></div><button id="again" class="paper">Neu versuchen</button></main>
 <div id="line" hidden>Verbindung weg. Ich versuche es weiter …</div>
 <script src="/phone.js"></script>
 </body>

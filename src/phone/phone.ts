@@ -1,6 +1,7 @@
 import { COLORS, type ToPhone, type FromPhone } from '../shared/protocol.ts';
 import { LatencyMeter } from '../shared/latency.ts';
 import { steerValue, tilt } from './tilt.ts';
+import { PhoneView } from './view.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const store = (k: string, v?: string): string => { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k) ?? ''; } catch { return v ?? ''; } };
@@ -12,6 +13,8 @@ let device = store('device'); if (!/^[\w-]{16,64}$/.test(device)) device = store
 
 let ws: WebSocket | null = null, version = '', name = '', over = false, attempt = 0, x = 0, n = 0, sensor = false, finger: number | null = null, state: Extract<ToPhone, { t: 'state' }> | null = null, awake: { release(): Promise<void> } | null = null;
 const send = (m: FromPhone) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'start' : 'home'); let color = 0;
+view.onResize = () => { if (state) view.player(color, name); };
 const show = (id: 'home' | 'start' | 'ride' | 'over') => { for (const k of ['home', 'start', 'ride', 'over']) $(k).hidden = k !== id; };
 const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; show('over'); };
 
@@ -38,7 +41,7 @@ addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e =>
 
 // ---------------------------------------------------------------- Send and measure
 let last = 0, lastX = 9; const latency = new LatencyMeter();
-function setSteer(v: number): void { x = v; $('boat').style.transform = `rotate(${(v * 26).toFixed(1)}deg)`; sendSteer(); }
+function setSteer(v: number): void { x = v; view.steer(v); sendSteer(); }
 function sendSteer(): void {
   const t = performance.now(); if (!state || ws?.readyState !== 1 || t - last < 18 || (Math.abs(x - lastX) < .008 && t - last < 120)) return;
   last = t; lastX = x; n++; latency.sent(n, t);
@@ -52,7 +55,8 @@ setInterval(() => { const w = latency.values(); if (!w) return; $('ms').textCont
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
   const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, atSea = s.phase !== 'lobby' && s.racing;
-  $('ride').classList.toggle('out', s.phase === 'race' && lost); $('go').hidden = !(s.leader && s.phase === 'lobby');
+  // The boat comes only when the player steers it. Before that, the own pirate stands on the ship.
+  view.show(!atSea || s.phase === 'film' ? 'deck' : lost && !wins ? 'wreck' : 'boat', s.phase === 'ending' && wins); $('go').hidden = !(s.leader && s.phase === 'lobby');
   $('move').toggleAttribute('hidden', !(s.phase === 'practice' && s.racing && !s.steered)); $('move').classList.toggle('finger', !sensor);
   const [big, small] = s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : !atSea ? ['Gleich bist du dran', 'Diese Fahrt läuft schon. Bei der nächsten bist du dabei.']
@@ -65,7 +69,7 @@ function showTexts(): void {
 function receive(m: ToPhone): void {
   if (m.t === 'seen') return latency.seen(m.n, performance.now());
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
-  if (m.t === 'welcome') { name = m.name; document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); document.querySelectorAll('.hat').forEach((h, i) => h.classList.toggle('on', i === m.color % 5)); $('head').setAttribute('fill', ['#c47c50', '#fbd3ae', '#7e4732', '#eda878'][m.color % 4]!); $('line').hidden = true; attempt = 0; show('ride'); return; }
+  if (m.t === 'welcome') { name = m.name; color = m.color; view.player(color, name); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; show('ride'); return; }
   if (m.t === 'state') { const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) navigator.vibrate?.([90, 40, 160]); showTexts(); return; }
   if (m.t === 'version') { if (version && version !== m.f) { try { sessionStorage.setItem('again', '1'); } catch { /* no problem */ } location.reload(); } version = m.f; return; }
   if (m.t === 'refused') finish(m.reason);
@@ -85,18 +89,18 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 try { if (sessionStorage.getItem('again')) { sessionStorage.removeItem('again'); $('hint').textContent = 'Das Spiel hat sich gerade erneuert. Tippe noch einmal auf „Anheuern“.'; } } catch { /* no problem */ }
 async function enlist(): Promise<void> {
   const f = $<HTMLInputElement>('name'); name = f.value.trim(); if (!name) { $('hint').textContent = 'Ohne Namen kommst du nicht an Bord.'; f.focus(); return; }
-  f.blur(); store('name', name); ($('enlist') as HTMLButtonElement).disabled = true; const on = enableSensor(); void stayAwake(); await on; connect();
+  f.blur(); store('name', name); ($('enlist') as HTMLButtonElement).disabled = true; const on = enableSensor(); fullScreen(); void stayAwake(); await on; connect();   // The sensor and the full screen need the same tap. The sensor must come first.
 }
 $('open').onclick = () => location.assign('/tv#new');
-// Full screen on the first tap. If the player leaves it, the next button brings it back. If the browser cannot do it, the page stays as it is.
-// This listener is on the document, so it runs after the buttons: The sensor permission needs the same tap and must come first.
-let tapped = false;
-document.addEventListener('click', e => {
-  if (!key || document.fullscreenElement || (tapped && !(e.target as Element).closest('button'))) return; tapped = true;
+// Full screen needs a tap, no page can start it alone. A question of the browser or the keyboard can end it, so each later tap brings it back.
+// iPhones cannot do it for a web page. There the page stays as it is.
+function fullScreen(): void {
+  if (!key || document.fullscreenElement) return;
   (document.documentElement as { requestFullscreen?: (o: FullscreenOptions) => Promise<void> }).requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { /* It also works without full screen. */ });
-});
+}
+document.addEventListener('click', () => { if (name) fullScreen(); });
 $('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.key === 'Enter') void enlist(); };
 $('go').onclick = () => send({ t: 'go' }); $('again').onclick = () => location.reload();
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('hashchange', () => location.reload());   // Somebody opened a party link in the tab of the start page
-if (!room && !key) show('home'); else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else show('start');
+if (!room && !key) show('home'); else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else { show('start'); view.speak(2.2); }

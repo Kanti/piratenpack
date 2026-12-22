@@ -1,9 +1,10 @@
-// Makes the icons and the picture for link previews in src/site/. The icons come from favicon.svg, the preview comes from the game itself.
-// Run it after a change of the ship or the parrot: npx tsx tools/images.ts. With --icons it leaves out the preview.
+// Makes the icons and the picture for link previews in src/site/. The icons come from favicon.svg, the preview and the ship come from the game itself.
+// Run it after a change of the ship or the parrot: npx tsx tools/images.ts. With --icons it makes only the icons.
 // It needs Playwright with Chromium. That is not in package.json, because nothing else uses it: npm install --no-save playwright
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { settings } from '../src/server/settings.ts';
 import { startServer } from '../src/server/server.ts';
 
@@ -44,8 +45,22 @@ async function preview(): Promise<Buffer> {
   return picture(`<img src="data:image/png;base64,${big.toString('base64')}" width="1200" height="630" style="display:block">`, 1200, 630, { type: 'jpeg', quality: 84 });
 }
 
+/** The ship with the crew and without the sea, for the start page. It is the 3D ship of the game, cut out at the waterline. */
+async function ship(): Promise<Buffer> {
+  const code = `import * as THREE from 'three'; import { ReefStage } from './src/games/reef-slalom/stage.ts';
+    const W = 1500, H = 1200, cam = new THREE.PerspectiveCamera(38, W / H, .3, 170), stage = new ReefStage(cam, new Proxy({}, { get: () => () => 0 })), crew = [];
+    const view = dt => ({ clock: 0, phase: 'lobby', at: 0, world: { time: 0, distance: 0, speed: 0, boats: [], obstacles: [] }, boats: [], waiting: [], crew, winner: null });
+    for (let i = 0; i < 8; i++) { crew.push({ id: 'p' + i, name: 'x', color: i, here: true, bot: false, test: false, ms: null, ms95: null }); for (let j = 0; j < 40; j++) stage.update(view(), .05); }
+    stage.scene.fog = null; stage.sea.visible = stage.sky.visible = false; const gl = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); gl.setSize(W, H); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    cam.position.set(1.5, 4.6, 24); cam.fov = 42; cam.lookAt(1.5, 5.6, 0); cam.updateProjectionMatrix(); gl.localClippingEnabled = true; gl.clippingPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), .5)]; gl.render(stage.scene, cam);
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W; c.height = H; g.drawImage(gl.domElement, 0, 0); const d = g.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = 0, y1 = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, -x0, -y0); window.picture = o.toDataURL('image/webp', .82);`;
+  const js = (await build({ stdin: { contents: code, resolveDir: fileURLToPath(new URL('..', import.meta.url)), loader: 'js' }, bundle: true, format: 'iife', write: false })).outputFiles[0]!.text, p = await browser.newPage();
+  p.on('pageerror', (e: Error) => { throw e; }); await p.setContent('<body>'); await p.addScriptTag({ content: js }); const url = await p.evaluate('window.picture') as string; await p.close(); return Buffer.from(url.split(',')[1]!, 'base64');
+}
+
 const sizes = [16, 32, 48];
 const files: [string, Buffer][] = [['favicon.ico', ico(sizes, await Promise.all(sizes.map(bird)))], ['apple-touch-icon.png', await tile(180, .74)], ['icon-192.png', await tile(192, .74)], ['icon-512.png', await tile(512, .74)], ['icon-maskable.png', await tile(512, .56)]];
-if (!process.argv.includes('--icons')) files.push(['preview.jpg', await preview()]);
+if (!process.argv.includes('--icons')) files.push(['ship.webp', await ship()], ['preview.jpg', await preview()]);
 for (const [name, content] of files) { await writeFile(SITE + name, content); console.log(name, content.length); }
 await browser.close(); process.exit(0);
