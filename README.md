@@ -16,11 +16,11 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server): Handys kommen aus jedem Netz herein und lenken durch Neigen: links, rechts, vor und zurück.
 
 1. Am Laptop, der am Fernseher hängt, die Adresse öffnen und auf „Lobby starten“ klicken. `F` schaltet auf Vollbild.
-2. Alle scannen den QR-Code auf dem Fernseher und tippen auf „Anheuern“.
+2. Alle scannen den QR-Code auf dem Fernseher und tippen auf „Anheuern“. Ohne Kamera geht es auch: auf der Startseite die vier Buchstaben eintippen, die unter dem QR-Code stehen.
 3. Wer zuerst angeheuert hat, startet mit „Leinen los“. Am Laptop geht es auch mit der Eingabetaste.
-4. Alles Weitere sagt Krakeel. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach dem Sturm liegt die Crew wieder in der Lobby.
+4. Alles Weitere sagt Krakeel. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach dem Sturm liegt die Crew wieder in der Lobby. „Party beenden“ bringt den Fernseher und alle Handys zurück auf die Startseite.
 
-Bei weniger als drei Booten fahren Übungsboote mit, „Übungsboot dazu“ holt weitere. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links. Oben rechts steht, wie lange es vom Neigen bis zum Bild dauert und wie viel davon Netz, Server und Fernseher brauchen, dazu für jedes Handy FPS und JavaScript-Zeit pro Bild. Die Prozentzahl sagt, wie viel der Zeit das Handy rechnet, sie ist ein Maß für den Akku.
+Bei weniger als drei Booten fahren Übungsboote mit, „Übungsboot dazu“ holt weitere. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links. Zu jedem Handy stehen dort auch FPS und JavaScript-Zeit pro Bild. Die Prozentzahl sagt, wie viel der Zeit das Handy rechnet, sie ist ein Maß für den Akku.
 
 Hat der Browser keine 3D-Grafik, zeigt der Fernseher das Rennen flach von oben. Ist der Laptop zu langsam, zeichnet er von selbst mit weniger Auflösung.
 
@@ -118,7 +118,7 @@ Nach jedem Rennen auf dem Laptop schreibt das Programm die Zeiten und die Bilder
 
 ## Was die Messung bedeutet
 
-In der Lobby steht neben jedem Namen die Zeit vom Senden der Neigung bis zum gezeichneten Bild, als Median. Darunter steht der Wert, unter dem beim langsamsten Handy 95 Prozent der Eingaben liegen.
+In der Lobby steht neben jedem Namen die Zeit vom Senden der Neigung bis zum gezeichneten Bild, als Median. Darunter steht für das langsamste Handy, wie viel davon Netz, Server und Fernseher brauchen.
 
 Nicht enthalten sind der Sensor im Handy und die Verzögerung des Fernsehers. Stell den Fernseher auf den **Spielmodus**, sonst kommen dort leicht spürbar Millisekunden dazu.
 

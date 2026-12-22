@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws';
 import { COLORS, type ToPhone, type ToTv, type Load, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
 import { ReefSlalom } from '../games/reef-slalom/rules.ts';
 import { ENDING, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM } from '../games/reef-slalom/timing.ts';
-import { randomKey, type RoomKey } from './settings.ts';
+import { randomKey, shortCode, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
 interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; parts: PlayerInfo['parts']; load: PlayerInfo['load']; n: number; /** time when the last input came, or 0 when the TV has it */ at: number; /** so long the last input waited here, in ms */ hold: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number] }
@@ -31,6 +31,8 @@ export function clean(name: unknown): string {
 export class Room {
   readonly code: string;
   readonly key: string;
+  /** The few letters that a player types on the start page */
+  readonly short: string;
   /** Only the TV of this party knows it. With it the party continues after a reload. */
   readonly host: string;
   /** Speed of the TV picture, for the measurements */
@@ -54,7 +56,7 @@ export class Room {
   private crewStale = false;
 
   constructor(private maxPlayers: number, readonly owner = '', fixed?: RoomKey) {
-    this.code = fixed?.code ?? randomKey(4); this.key = fixed?.key ?? randomKey(); this.host = fixed?.host ?? randomKey();
+    this.code = fixed?.code ?? randomKey(4); this.key = fixed?.key ?? randomKey(); this.host = fixed?.host ?? randomKey(); this.short = fixed?.short ?? shortCode();
     this.timer = setInterval(() => this.tick(), TICK_MS);
   }
 
@@ -220,12 +222,11 @@ export class Room {
 
   get empty(): boolean { return !this.tv && !this.players.some(s => s.ws); }
 
-  shutDown(reason: string): void {
+  /** Closes all connections. last: what everybody hears before. Without it the pages look for the party again, it can be on another server. */
+  shutDown(last?: { t: 'end' } | { t: 'refused'; reason: string }): void {
     clearInterval(this.timer); clearTimeout(this.soon ?? undefined);
     for (const close of this.stopTests) close();
-    send(this.tv, { t: 'end' });
-    this.tv?.close(4000);
-    for (const s of this.players) { send(s.ws, { t: 'refused', reason }); s.ws?.close(4000); }
+    for (const ws of [this.tv, ...this.players.map(s => s.ws)]) { if (last) send(ws, last); ws?.close(4000); }
     this.players = []; this.tv = null;
   }
 }

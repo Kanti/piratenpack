@@ -32,7 +32,7 @@ function worldNow(): ReefWorld {
 
 // ---------------------------------------------------------------- Sound: only from the TV, the phones stay silent
 const sound = new Sound(), soundOn = () => { sound.start(); setTimeout(updateButtons, 300); };
-addEventListener('pointerdown', soundOn); addEventListener('keydown', soundOn);
+for (const t of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(t, soundOn);   // The first one that the browser accepts. A finger counts only when it goes up.
 document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
 void sound.load(Object.fromEntries(Object.keys(LINES).map(k => [k, async () => { const r = await fetch(`/voices/${k}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }])));
 
@@ -68,7 +68,7 @@ function showCaption(p: Picture): void {
 $('go').onclick = () => send({ t: 'go' });
 $('bot').onclick = () => send({ t: 'bot' });
 $('test').onclick = () => send({ t: 'testPhone' });
-$('end').onclick = () => { if (confirm('Party beenden? Danach kommt niemand mehr über den QR-Code herein.')) send({ t: 'end' }); };
+$('end').onclick = () => { if (confirm('Party beenden? Alle Handys gehen zurück zur Startseite.')) send({ t: 'end' }); };
 $('again').onclick = () => { location.hash = 'new'; location.reload(); };
 $('buttons').addEventListener('click', e => { if (e.detail) (document.activeElement as HTMLElement | null)?.blur(); });   // After a mouse click, Enter must give the command and not press this button again.
 addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) send({ t: 'go' }); if (e.key === 'm') { measuring = !measuring; showCrew(); showSpeed(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
@@ -77,7 +77,7 @@ addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceo
 const HOW = {
   internet: 'Das Handy braucht nur Internet. Du lenkst durch Neigen.',
   wifi: 'Das Handy muss im selben WLAN sein. Du lenkst mit dem Finger.',
-  here: 'Handys kommen hier nicht herein. Klick auf den Code, dann öffnet sich eines als Fenster. Du lenkst mit den Pfeiltasten.',
+  here: 'Handys kommen hier nicht herein. Klick auf den Code: Dann öffnet sich eines als Fenster für die Pfeiltasten.',
 };
 /** A click on the QR code opens a phone in its own window. In a second tab the browser would stop the TV view. */
 $('qr').onclick = e => { e.preventDefault(); open($<HTMLAnchorElement>('qr').href, '_blank', 'popup,noopener,width=420,height=800'); };
@@ -92,10 +92,10 @@ function connect(): void {
     else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
     else if (m.t === 'phase') { phase = m; setClock(m.clock); showCrew(); }
-    else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; }
+    else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; $('address').textContent = m.home; $('short').textContent = m.short; }
     else if (m.t === 'version') { if (version && version !== m.f) location.reload(); version = m.f; }
     else if (m.t === 'refused') showNotice(m.reason);
-    else if (m.t === 'end') { keep(''); showNotice('Die Party ist vorbei. Der QR-Code gilt nicht mehr.'); }
+    else if (m.t === 'end') { over = true; keep(''); try { sessionStorage.setItem('ended', '1'); } catch { /* no problem */ } location.replace('/'); }   // The start page says thank you
   };
   s.onclose = () => { if (ws !== s || over) return; setTimeout(connect, Math.min(4000, 400 * ++attempt)); };
 }

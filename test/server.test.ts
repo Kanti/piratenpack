@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import { WebSocket } from 'ws';
-import { settings } from '../src/server/settings.ts';
+import { readRooms, settings, writeRooms } from '../src/server/settings.ts';
 import { Room, clean } from '../src/server/room.ts';
 import { startServer, type Partybox } from '../src/server/server.ts';
 
@@ -88,12 +88,12 @@ test('One chapter: film, practice, race, ending, and back to the lobby', () => {
   room.addBot(); room.go(null); assert.equal(room.state, 'film'); assert.equal(last.w?.boats?.length ?? 0, 0); forward(1); assert.equal(last.w.boats.length, 3, 'practice boats fill the places');
   forward(60, 'race'); assert.ok(last.clock >= 15 && last.clock < 15.4, `race from ${last.clock}`); assert.ok(last.w.distance > 13);
   forward(200, 'ending'); assert.equal(result.length, 3); assert.equal(result[0]!.place, 1); room.go(null); assert.equal(room.state, 'ending');
-  forward(8); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['lobby', 'lobby', 'film', 'practice', 'race', 'ending', 'lobby'].slice(1)); room.shutDown('');
+  forward(8); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['lobby', 'lobby', 'film', 'practice', 'race', 'ending', 'lobby'].slice(1)); room.shutDown();
 });
 
 test('The race does not wait forever', () => {
   const room = new Room(10), phone = { readyState: 1, send() { }, close() { } } as unknown as WebSocket; const id = room.phoneJoins(phone, G1, 'Anna')!; room.go(id);
-  for (let i = 0; i < 30 * 60; i++) room.advance(1 / 60); assert.equal(room.state, 'practice'); for (let i = 0; i < 20 * 60; i++) room.advance(1 / 60); assert.equal(room.state, 'race'); room.shutDown('');
+  for (let i = 0; i < 30 * 60; i++) room.advance(1 / 60); assert.equal(room.state, 'practice'); for (let i = 0; i < 20 * 60; i++) room.advance(1 / 60); assert.equal(room.state, 'race'); room.shutDown();
 });
 
 test('The boat has a limit', async () => {
@@ -104,8 +104,23 @@ test('The boat has a limit', async () => {
 test('Messages that are too large close the connection', async () => { const h = new Wire(); h.send({ t: 'hello', name: 'x'.repeat(5000) }); await new Promise(ok => setTimeout(ok, 200)); assert.equal(h.code, 1009); });
 
 test('After the end of the party the QR code is dead', async () => {
-  tv.send({ t: 'end' }); await tv.until(m => m.t === 'end');
+  const p = new Wire(); p.send({ t: 'hello', room: r, key: k, device: G1, name: 'Anna' }); await p.until(m => m.t === 'welcome');
+  tv.send({ t: 'end' }); await tv.until(m => m.t === 'end'); await p.until(m => m.t === 'end');
   const h = new Wire(); h.send({ t: 'hello', room: r, key: k, device: G1, name: 'Anna' }); await h.until(m => m.t === 'refused'); assert.ok(!box.rooms.has(r));
+});
+
+test('The short code from the TV opens the party, nobody can try all codes', async () => {
+  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de' }, []), port: 0 });
+  const ask = async (from: string, first: M): Promise<M> => { const w = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}`, headers: { 'x-forwarded-for': from } }); w.on('open', () => w.send(JSON.stringify(first))); return new Promise(ok => w.on('message', b => { const m = JSON.parse(String(b)); if (['room', 'party', 'refused'].includes(m.t)) ok(m); })); };
+  try {
+    const room = await ask('1.1.1.1', { t: 'tv' }), l = link(room), find = (from: string, short: unknown) => ask(from, { t: 'find', short });
+    assert.match(room.short, /^[BCDFGHJKLMNPRSTWXZ]{4}$/); assert.equal(room.home, 'party.example.de');
+    assert.deepEqual(await find('2.2.2.2', ` ${room.short.toLowerCase().slice(0, 2)} ${room.short.slice(2)}`), { t: 'party', room: l.get('r'), key: l.get('k') });
+    for (const wrong of [undefined, '', 'AAAA', { a: 1 }]) assert.match((await find('3.3.3.3', wrong)).reason, /gibt es gerade nicht/);
+    for (let i = 0; i < 16; i++) await find('3.3.3.3', 'AAAA');
+    assert.match((await find('3.3.3.3', room.short)).reason, /zu oft falsch/); assert.equal((await find('4.4.4.4', room.short)).t, 'party', 'The others can still come in');
+    const text = writeRooms(own.rooms.values()); assert.equal(readRooms(text)[0]!.short, room.short, 'The code stays the same after an update'); assert.equal(readRooms(text.slice(0, -5)).length, 1, 'Parties of an older version have no short code');
+  } finally { await own.close(); }
 });
 
 test('Anybody can start a lobby, nobody can take over the lobby of somebody else', async () => {
@@ -115,7 +130,7 @@ test('Anybody can start a lobby, nobody can take over the lobby of somebody else
   try {
     const a = await open('1.1.1.1'), b = await open('2.2.2.2'); assert.notEqual(a.m.code, b.m.code);
     a.close(); await pause(50);
-    for (const wrong of [undefined, 'x', link(a.m).get('k')]) { const t = await open(`3.3.3.${String(wrong).length}`, { room: a.m.code, host: wrong }); assert.notEqual(t.m.code, a.m.code, 'Also the key from the QR code does not open the TV view'); own.rooms.get(t.m.code)!.shutDown(''); own.rooms.delete(t.m.code); }
+    for (const wrong of [undefined, 'x', link(a.m).get('k')]) { const t = await open(`3.3.3.${String(wrong).length}`, { room: a.m.code, host: wrong }); assert.notEqual(t.m.code, a.m.code, 'Also the key from the QR code does not open the TV view'); own.rooms.get(t.m.code)!.shutDown(); own.rooms.delete(t.m.code); }
     const again = await open('1.1.1.1', { room: a.m.code, host: a.m.host }); assert.equal(again.m.address, a.m.address, 'A reload continues the party');
     const second = await open('1.1.1.1'); assert.match((await open('1.1.1.1')).m.reason, /genug Partys/, 'One address cannot use all the space');
     const third = await open('4.4.4.4'); assert.match((await open('5.5.5.5')).m.reason, /genug Partys/);

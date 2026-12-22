@@ -30,6 +30,7 @@ export type Reach = 'internet' | 'wifi' | 'here';
 export interface Placing { id: string; place: number; time: number }
 
 export type FromPhone =
+  | { t: 'find'; short: string }   // the start page looks for the party with this short code
   | { t: 'hello'; room: string; key: string; device: string; name: string }
   | { t: 'steer'; n: number; x: number; y: number }   // x from -1 (left) to 1 (right), y from -1 (back) to 1 (forward)
   | { t: 'go' }
@@ -41,6 +42,8 @@ export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string }
   | { t: 'state'; phase: Phase; steered: boolean; leader: boolean; leaderName: string; racing: boolean; out: boolean; place: number | null; outOf: number; players: number }
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
+  | { t: 'party'; room: string; key: string }   // the answer to find
+  | { t: 'end' }                  // the party is over, back to the start page
   | { t: 'pong'; z: number }
   | { t: 'version'; f: string }   // id of the page, on a new one it reloads itself
   | { t: 'refused'; reason: string };
@@ -56,7 +59,8 @@ export type FromTv =
   | { t: 'end' };
 
 export type ToTv =
-  | { t: 'room'; code: string; host: string; address: string; qr: string; reach: Reach }
+  /** short: the code that a player can type at the address home */
+  | { t: 'room'; code: string; short: string; home: string; host: string; address: string; qr: string; reach: Reach }
   | { t: 'crew'; players: PlayerInfo[] }
   /** clock: seconds of the chapter. at: the clock when this phase started. boats: the players in it. waiting: they have not steered yet. */
   | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[] }

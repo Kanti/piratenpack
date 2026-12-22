@@ -7,6 +7,9 @@ import { PhoneView } from './view.ts';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const store = (k: string, v?: string): string => { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k) ?? ''; } catch { return v ?? ''; } };
 
+/** Notes for the next page in this tab */
+const put = (k: string) => { try { sessionStorage.setItem(k, '1'); } catch { /* no problem */ } }, take = (k: string) => { try { const v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return !!v; } catch { return false; } };
+
 // Room and key are behind the #. This part of the address never goes to a server or into a log.
 const q = new URLSearchParams(location.hash.slice(1)), room = q.get('r') ?? '', key = q.get('k') ?? '';
 if (key) document.querySelector('link[rel=canonical]')?.remove();   // Else some browsers share this address without the party.
@@ -61,16 +64,18 @@ setInterval(() => {
 }, 1000);
 
 // ---------------------------------------------------------------- View
+const SWIM_MS = 5000; let swimUntil = 0;
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
   const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, atSea = s.phase !== 'lobby' && s.racing;
   // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
-  const ending = s.phase === 'ending'; view.show(!atSea || s.phase === 'film' || (ending && lost) ? 'deck' : lost ? 'wreck' : 'boat', ending && wins && !lost); $('go').hidden = !(s.leader && s.phase === 'lobby');
+  // After a crash the pirate swims for a moment, and then the ship picks this one up.
+  const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins && !lost); $('go').hidden = !(s.leader && s.phase === 'lobby');
   $('move').toggleAttribute('hidden', !(s.phase === 'practice' && s.racing && !s.steered)); $('move').classList.toggle('finger', !sensor);
   const [big, small] = s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : !atSea ? ['Gleich bist du dran', 'Diese Fahrt läuft schon. Bei der nächsten bist du dabei.']
     : s.phase === 'film' ? ['Schau nach vorn!', '']
-    : s.phase === 'race' && lost ? ['Gekracht!', wins ? 'So kurz vor dem Ziel!' : s.place ? `Platz ${s.place} von ${s.outOf}` : '']
+    : s.phase === 'race' && lost ? swims ? ['Gekracht!', wins ? 'So kurz vor dem Ziel!' : s.place ? `Platz ${s.place} von ${s.outOf}` : ''] : ['Wieder an Bord!', wins ? 'Die Möwe hat dich herausgefischt.' : 'Die Möwe hat dich herausgefischt. Feuere die anderen an!']
     : s.phase === 'ending' ? [wins ? 'Riffkönig!' : s.place === s.outOf ? 'Landratte!' : `Platz ${s.place}`, wins ? (lost ? 'Als Letzter gekracht. Dublonen gibt es keine.' : 'Du hast den Weg gefunden. Dafür gibt es Dublonen.') : s.place === s.outOf ? 'Als Erster gekracht.' : `von ${s.outOf} Booten`]
     : ['', ''];
   for (const [id, text] of [['big', big], ['small', small]] as const) { $(id).textContent = text!; $(id).classList.toggle('empty', !text); }
@@ -79,8 +84,9 @@ function receive(m: ToPhone): void {
   if (m.t === 'seen') return latency.seen(m.n, performance.now(), m);
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
   if (m.t === 'welcome') { name = m.name; color = m.color; view.player(color, name); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; show('ride'); return; }
-  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) navigator.vibrate?.([90, 40, 160]); showTexts(); return; }
-  if (m.t === 'version') { if (version && version !== m.f) { try { sessionStorage.setItem('again', '1'); } catch { /* no problem */ } location.reload(); } version = m.f; return; }
+  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
+  if (m.t === 'version') { if (version && version !== m.f) { put('again'); location.reload(); } version = m.f; return; }
+  if (m.t === 'end') { over = true; put('ended'); history.replaceState(null, '', '/'); location.reload(); return; }
   if (m.t === 'refused') finish(m.reason);
 }
 
@@ -95,12 +101,23 @@ async function stayAwake(): Promise<void> { try { awake = await (navigator as un
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || !name || over) return; void stayAwake(); if (ws && ws.readyState > 1) { attempt = 0; connect(); } });
 
 ($('name') as HTMLInputElement).value = store('name');
-try { if (sessionStorage.getItem('again')) { sessionStorage.removeItem('again'); $('hint').textContent = 'Das Spiel hat sich gerade erneuert. Tippe noch einmal auf „Anheuern“.'; } } catch { /* no problem */ }
+if (take('again')) $('hint').textContent = 'Das Spiel hat sich gerade erneuert. Tippe noch einmal auf „Anheuern“.';
+if (take('ended')) $('welcome').textContent = 'Die Party ist vorbei. Danke fürs Mitsegeln!';
 async function enlist(): Promise<void> {
   const f = $<HTMLInputElement>('name'); name = f.value.trim(); if (!name) { $('hint').textContent = 'Ohne Namen kommst du nicht an Bord.'; f.focus(); return; }
   f.blur(); store('name', name); ($('enlist') as HTMLButtonElement).disabled = true; const on = enableSensor(); fullScreen(); void stayAwake(); await on; connect();   // The sensor and the full screen need the same tap. The sensor must come first.
 }
 $('open').onclick = () => location.assign('/tv#new');
+// The short code from the TV leads to the same link as the QR code
+let asking: WebSocket | null = null;
+function find(short: string): void {
+  if (asking) return; const s = asking = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?c=${short}`), hint = (text: string) => { $('joinHint').textContent = text; };
+  hint(''); s.onopen = () => s.send(JSON.stringify({ t: 'find', short } satisfies FromPhone));
+  s.onmessage = e => { const m = JSON.parse(e.data as string) as ToPhone; if (m.t === 'party') location.hash = `r=${m.room}&k=${m.key}`; else if (m.t === 'refused') { hint(m.reason); $<HTMLInputElement>('short').select(); } };
+  s.onerror = () => hint('Der Server antwortet nicht. Versuch es gleich noch einmal.'); s.onclose = () => { asking = null; };
+}
+$('short').oninput = () => { const short = $<HTMLInputElement>('short').value.toUpperCase().replace(/[^A-Z]/g, ''); $('joinHint').textContent = ''; if (short.length === 4) find(short); };
+$('back').onclick = () => { history.replaceState(null, '', '/'); location.reload(); };
 // Full screen needs a tap, no page can start it alone. A question of the browser or the keyboard can end it, so each later tap brings it back.
 // iPhones cannot do it for a web page. There the page stays as it is.
 let asked = -9999;

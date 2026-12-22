@@ -1,8 +1,9 @@
 // Everything that is different between laptop and server is here and comes from the environment.
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 
 /** key: for the phones, it is in the QR code. host: for the TV that started the party. */
-export interface RoomKey { code: string; key: string; host: string }
+/** code: name of the room in links. short: the few letters that a player can type */
+export interface RoomKey { code: string; key: string; host: string; short?: string }
 
 export interface Settings {
   mode: 'laptop' | 'server';
@@ -26,8 +27,14 @@ export interface Settings {
 
 export const randomKey = (n = 16) => randomBytes(n).toString('base64url');
 
-export const writeRooms = (rooms: Iterable<RoomKey>) => [...rooms].map(r => `${r.code}.${r.key}.${r.host}`).join(',');
-export const readRooms = (text: string): RoomKey[] => text.split(',').filter(r => /^[\w-]{4,}\.[\w-]{20,}\.[\w-]{20,}$/.test(r)).map(r => { const [code, key, host] = r.split('.') as [string, string, string]; return { code, key, host }; });
+/** No vowels, so no words, and no letters that look alike on a TV. */
+const LETTERS = 'BCDFGHJKLMNPRSTWXZ';
+export const shortCode = (): string => Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+/** What a player types: small letters and spaces are fine */
+export const readShort = (text: unknown): string => String(text ?? '').slice(0, 40).toUpperCase().replace(/[^A-Z]/g, '');
+
+export const writeRooms = (rooms: Iterable<RoomKey>) => [...rooms].map(r => `${r.code}.${r.key}.${r.host}${r.short ? `.${r.short}` : ''}`).join(',');
+export const readRooms = (text: string): RoomKey[] => text.split(',').filter(r => /^[\w-]{4,}\.[\w-]{20,}\.[\w-]{20,}(\.[A-Z]{4})?$/.test(r)).map(r => { const [code, key, host, short] = r.split('.') as [string, string, string, string?]; return { code, key, host, ...(short && { short }) }; });
 
 export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = process.argv.slice(2)): Settings {
   const num = (name: string, fallback: number) => {
