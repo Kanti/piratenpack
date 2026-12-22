@@ -161,7 +161,13 @@ Danach aktualisiert sich der Server selbst:
 - Startet eine Fassung nicht, läuft die letzte gute weiter.
 - Was auf `main` landet, läuft ohne Rückfrage auf dem Server.
 
-`docker compose logs -f` zeigt, welche Fassung läuft. Ein anderer Reverse Proxy geht auch. Er braucht HTTPS, muss WebSockets durchreichen, den `Host`-Kopf unverändert lassen und `X-Forwarded-For` setzen. Ohne Auto-Update geht es mit dem `Dockerfile`.
+`docker compose logs -f` zeigt, welche Fassung läuft. Ein anderer Reverse Proxy geht auch. Er braucht HTTPS, muss WebSockets durchreichen, den `Host`-Kopf unverändert lassen und `X-Forwarded-For` setzen.
+
+Ohne Auto-Update geht es mit dem fertigen Image. Jeder Push auf `main`, der die Tests besteht, veröffentlicht es neu:
+
+```bash
+docker run -d -p 8080:8080 -e PARTYBOX_ADDRESS=https://party.example.de -e PARTYBOX_PASSWORD=mindestens-12-Zeichen ghcr.io/kanti/piratenpack:latest
+```
 
 | Variable | Standard | Bedeutung |
 |---|---|---|

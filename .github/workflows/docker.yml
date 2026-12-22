@@ -1,0 +1,48 @@
+# Tests each push to main and publishes the game as ghcr.io/kanti/piratenpack.
+name: Docker
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: docker
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run types
+      - run: npm test
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          push: true
+          tags: |
+            ghcr.io/kanti/piratenpack:latest
+            ghcr.io/kanti/piratenpack:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/Kanti/piratenpack
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
