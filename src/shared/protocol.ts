@@ -12,8 +12,8 @@ import type { GpuTimes } from '../stage/gpu-clock.ts';
  */
 export type Phase = 'tavern' | 'intro' | 'lobby' | 'film' | 'practice' | 'race' | 'ending';
 
-/** Work of a phone. fps: pictures per second, js: milliseconds of code for each picture, busy: percent of the time that code runs */
-export interface Load { fps: number; js: number; busy: number }
+/** Work of a phone. fps: pictures per second, js: milliseconds of code for each picture, busy: percent of the time that code runs, worst: the longest pause between two pictures in ms, lines: height of the picture in real pixels */
+export interface Load { fps: number; js: number; busy: number; worst: number; lines: number }
 
 /** What the TV measures about its own picture. All times are milliseconds for one picture. */
 export interface Speed {

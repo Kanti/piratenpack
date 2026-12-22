@@ -17,7 +17,8 @@ export class Pace {
   /** More than this was too slow before. */
   private limit: number;
   private times: number[] = []; private sum = 0; private clock = 0; private from = 1; private calm = 0; private raisedAt = -99; private start: { q: number; frame: number } | null = null;
-  constructor(memory = remembered()) { this.quality = memory.q; this.limit = memory.limit; }
+  /** key: where the browser keeps the values, or null when it forgets them */
+  constructor(memory = remembered(), private key: string | null = MEMORY) { this.quality = memory.q; this.limit = memory.limit; }
 
   /**
    * dt: real seconds since the last picture. gpu: milliseconds that the graphics card needs for one picture, or null when the browser does not tell it.
@@ -47,7 +48,7 @@ export class Pace {
 
   private change(q: number, wait = SECONDS_AFTER_A_CHANGE): boolean {
     this.quality = Math.max(LEAST, Math.min(1, q)); this.from = this.clock + wait; this.calm = 0;
-    try { localStorage.setItem(MEMORY, JSON.stringify({ q: this.quality, limit: this.limit })); } catch { /* The next party starts in the middle. */ }
+    if (this.key) try { localStorage.setItem(this.key, JSON.stringify({ q: this.quality, limit: this.limit })); } catch { /* The next party starts in the middle. */ }
     return true;
   }
 }

@@ -93,7 +93,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/harbor/` | der Start am Hafen: `timing.ts` der Ablauf, `lines.ts` die Sätze, `stage.ts` das Bild, `voices/` die Stimmen |
 | `src/shared/` | Protokoll, Kleiderschrank, Messung und das, was jedes Spiel erfüllen muss |
 | `src/paper/` | der flache Papier-Malkasten, für Browser ohne 3D-Grafik |
-| `src/stage/` | der Malkasten: Pappe, Figuren, Schiff, Hafen, Riff, Bildausgabe und Ton. `pace.ts` regelt die Auflösung, `painter.ts` malt die Figuren in einem zweiten Thread. TV, Handy und Probeszenen benutzen denselben |
+| `src/stage/` | der Malkasten: Pappe, Figuren, Schiff, Hafen, Riff, Bildausgabe und Ton. `pace.ts` regelt die Auflösung, `painter.ts` malt die Figuren von TV und Handy in einem zweiten Thread. TV, Handy und Probeszenen benutzen denselben |
 | `src/site/` | Icons, das Schiff der Startseite, das Vorschaubild für verschickte Links und `robots.txt` |
 | `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
 | `tools/` | `voices.py` spricht Krakeels Sätze, `points.py` würfelt die Punkteverteilung durch, `images.ts` macht Icons und Vorschaubild neu |
@@ -134,7 +134,7 @@ Diese Grenzen sind eine Schätzung für den Anfang. Entscheidend ist, wie es sic
 
 ## Wie schnell das Bild ist
 
-Der Fernseher misst alle fünf Sekunden, wie schnell er zeichnet und was wie lange braucht. Der Server hebt die letzten 1000 Zeilen in `speed.txt` auf:
+Der Fernseher misst alle fünf Sekunden, wie schnell er zeichnet und was wie lange braucht. Die Handys messen mit (`"phone": 1`). Der Server hebt die letzten 1000 Zeilen in `speed.txt` auf:
 
 ```bash
 curl 'https://party.example.de/speed?n=100'
@@ -148,6 +148,7 @@ Jede Zeile ist ein JSON-Objekt, die neueste steht unten. Alle Zeiten sind Millis
 | `fps`, `lines`, `quality` | Bilder pro Sekunde, Bildzeilen, Anteil der größten Auflösung |
 | `middle`, `slow`, `worst`, `late` | Abstand der Bilder: Median, 95 %, längster, Anzahl über 25 ms |
 | `stage`, `draw`, `page`, `blocked` | unser JavaScript: Szene bewegen, Zeichenbefehle, Texte. `blocked`: so viele Millisekunden pro Sekunde war die Seite blockiert |
+| `phone`, `js`, `busy` | Zeile eines Handys: Millisekunden JavaScript pro Bild und Anteil der Zeit in Prozent |
 | `gpu` | die Grafikkarte: Schatten, Szene, Unschärfe, Körnung. Nur Chrome und Edge verraten das |
 
 Die Adresse ist öffentlich. Darum stehen dort keine Namen, keine Netzadressen und keine Schlüssel.

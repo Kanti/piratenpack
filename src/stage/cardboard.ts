@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ART, CREW, PART, Puppet, lerp, paintParts, placePictures, sat, setScale, sheet, useStyle, type G2, type Sheet } from './paintbox.js';
 import { needParts } from './crew.ts';
-import { BERTA_DRAWINGS, PARROT_DRAWINGS, PIRATE_DRAWINGS, berta, bertaDrawing, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, Cutout, type Order, type ParrotState, type Pose, type Temper } from './cutout.ts';
+import { BERTA_DRAWINGS, PARROT_DRAWINGS, PIRATE_DRAWINGS, berta, bertaCutout, bertaDrawing, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, type Cutout, type Order, type ParrotState, type Pose, type Temper } from './cutout.ts';
 export { blinkAt, parrotState };
 
 export const EDGE_COLOR = 0xd9c49c, BACK_COLOR = 0xb79f78;
@@ -110,7 +110,7 @@ export class Parrot extends Figure {
 export class Innkeeper extends Figure {
   private who: { p: Puppet };
   protected override drawings = BERTA_DRAWINGS;
-  constructor(k?: number) { const who = { p: berta(0) }; super(new Cutout(330, 330, 165, 312, g => who.p.draw(g), { k }), { look: 'berta', i: 0, k }); this.who = who; }
+  constructor(k?: number) { const who = { p: berta(0) }; super(bertaCutout(() => who.p, k), { look: 'berta', i: 0, k }); this.who = who; }
   protected override setUp(n: number): void { this.who.p = berta(n); }
   /** She has only few drawings, so the stage paints them itself before the curtain opens. */
   override prepare(): void { for (let n = 0; n < this.drawings; n++) this.turnTo(n); }

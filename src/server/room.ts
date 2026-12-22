@@ -161,9 +161,9 @@ export class Room {
   }
 
   load(id: string, m: Load): void {
-    const s = this.players.find(q => q.id === id), L = [m.fps, m.js, m.busy].map(Number);
+    const s = this.players.find(q => q.id === id), L = [m.fps, m.js, m.busy, m.worst, m.lines].map(x => Number(x ?? 0));
     if (!s || !L.every(x => x >= 0 && x < 10000)) return;
-    s.load = { fps: Math.round(L[0]!), js: Math.round(L[1]! * 10) / 10, busy: Math.round(L[2]! * 10) / 10 }; this.crewStale = true;
+    s.load = { fps: Math.round(L[0]!), js: Math.round(L[1]! * 10) / 10, busy: Math.round(L[2]! * 10) / 10, worst: Math.round(L[3]!), lines: Math.round(L[4]!) }; this.crewStale = true;
   }
 
   private get leader(): Player | undefined { return this.players.find(s => !s.bot && !s.test && s.ws); }

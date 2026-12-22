@@ -64,7 +64,7 @@ const number = (x: number) => x.toLocaleString('de', { maximumFractionDigits: 1 
 setInterval(() => {
   const w = latency.values(), l = load(); if (!state) return;
   $('ms').textContent = `${w ? `${Math.round(w.ms)} ms bis zum Bild · ` : ''}${l.fps} FPS · JS ${number(l.js)} ms (${number(l.busy)} %)`;
-  if (w) send({ t: 'latency', ...w }); send({ t: 'load', ...l });
+  if (w) send({ t: 'latency', ...w }); send({ t: 'load', ...l, lines: view.lines });
 }, 1000);
 
 // ---------------------------------------------------------------- View

@@ -12,6 +12,8 @@ export function speedLine(m: Record<string, unknown>): Record<string, unknown> {
   const gpu = m.gpu && typeof m.gpu === 'object' ? numbers(m.gpu as Record<string, unknown>, ['shadow', 'scene', 'blur', 'finish']) : null;
   return { phase: PHASES.find(p => p === m.phase) ?? '?', ...numbers(m, ['boats', 'fps', 'lines', 'quality', 'middle', 'slow', 'worst', 'late', 'stage', 'draw', 'page', 'blocked']), gpu, ...numbers(m, ['calls', 'triangles']) };
 }
+/** The same for a phone, from its own values */
+export const phoneLine = (m: Record<string, unknown>): Record<string, unknown> => ({ phone: 1, phase: PHASES.find(p => p === m.phase) ?? '?', ...numbers(m, ['fps', 'worst', 'js', 'busy', 'lines']) });
 export const machineLine = (m: Record<string, unknown>): Record<string, unknown> => ({ card: words(m.card), browser: words(m.browser), screen: words(m.screen), ...numbers(m, ['cores', 'paint', 'shaders']) });
 
 export class SpeedLog {

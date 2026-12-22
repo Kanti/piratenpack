@@ -2,12 +2,14 @@
 import { needParts } from './crew.ts';
 import { INK, Puppet, TAU, parrotParts, type G2, type Sheet } from './paintbox.js';
 
+/** read: somebody reads the pixels again, so the graphics card has nothing to do with it */
+interface CutoutOptions { k?: number; border?: number; read?: boolean }
 /** Paints something and glues it on cream paper with a small border. (ax, ay) is the pivot in drawing points, k: canvas pixels per point. */
 export class Cutout {
   readonly canvas = document.createElement('canvas'); readonly k: number; private border: number;
   private t = document.createElement('canvas'); private g: G2; private q: G2;
-  constructor(readonly w: number, readonly h: number, readonly ax: number, readonly ay: number, private paint: (g: G2) => void, o: { k?: number; border?: number } = {}) {
-    const c = this.canvas; this.k = o.k || 1.45; this.border = o.border ?? 4.2; c.width = this.t.width = Math.ceil(w * this.k); c.height = this.t.height = Math.ceil(h * this.k); this.g = c.getContext('2d')!; this.q = this.t.getContext('2d')!;
+  constructor(readonly w: number, readonly h: number, readonly ax: number, readonly ay: number, private paint: (g: G2) => void, o: CutoutOptions = {}) {
+    const c = this.canvas; this.k = o.k || 1.45; this.border = o.border ?? 4.2; c.width = this.t.width = Math.ceil(w * this.k); c.height = this.t.height = Math.ceil(h * this.k); const how: CanvasRenderingContext2DSettings = { willReadFrequently: o.read }; this.g = c.getContext('2d', how)!; this.q = this.t.getContext('2d', how)!;
   }
   redraw(): void {
     const { g, q, k, t, canvas: c } = this; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, t.width, t.height); q.setTransform(k, 0, 0, k, this.ax * k, this.ay * k); q.lineCap = q.lineJoin = 'round'; this.paint(q);
@@ -15,8 +17,20 @@ export class Cutout {
     g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fbf0d6'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; g.drawImage(t, 0, 0);
   }
 }
-/** What a figure looks like, in words that another thread understands too. look: a name in PART, or parrot */
-export interface Order { look: string; i: number; k?: number }
+/** The soft shadows of a drawing also colour its cream border. A hard edge makes it paper again. In 3D the alpha test does the same. */
+export function hardEdge(c: HTMLCanvasElement): ImageData { const D = c.getContext('2d')!.getImageData(0, 0, c.width, c.height), d = D.data; for (let i = 3; i < d.length; i += 4) { const a = d[i]!; if (a && a < 255) d[i] = Math.max(0, Math.min(255, (a - 128) * 4 + 128)); } return D; }
+/**
+ * What a figure looks like, in words that another thread understands too. look: a name in PART, berta or parrot.
+ * scale: canvas pixels for each drawing point of its parts. flat: for a picture without 3D. only: just these drawings, the most important one first.
+ */
+export interface Order { look: string; i: number; k?: number; scale?: number; flat?: boolean; only?: readonly number[] }
+/** Somebody who can paint all drawings of one figure */
+export interface Artist { cut: Cutout; setUp: (n: number) => void }
+export function artistOf({ look, i, k, flat: read }: Order): Artist {
+  if (look === 'parrot') { const s = parrotState(); return { cut: parrotCutout(s, k, read), setUp: n => setUpParrot(s, n) }; }
+  if (look === 'berta') { let p = berta(0); return { cut: bertaCutout(() => p, k, read), setUp: n => { p = berta(n); } }; }
+  needParts(look); const p = new Puppet(look, 0, { S: 1, t: 0, ph: 0, blink: 1 }); return { cut: pirateCutout(p, k, read), setUp: n => setUpPirate(p, n, i) };
+}
 /** Below 0 the eyes are closed. s: a number for this figure */
 export const blinkAt = (t: number, s: number): number => { const q = (t + s * 1.7) % (3.1 + s * .37); return q < .13 ? -.05 : 1; };
 
@@ -24,7 +38,7 @@ export const blinkAt = (t: number, s: number): number => { const q = (t + s * 1.
 /** mood: calm, grim, fear, sad, relief or joy. row: phase of the oar stroke, when the pirate sits in a boat. */
 export interface Pose { cheer?: boolean; look?: number; duck?: number; mood?: string; row?: number }
 export const PIRATE_DRAWINGS = 27;
-export const pirateCutout = (p: Puppet, k?: number): Cutout => new Cutout(330, 330, 165, 312, g => p.draw(g), { k });
+export const pirateCutout = (p: Puppet, k?: number, read?: boolean): Cutout => new Cutout(330, 330, 165, 312, g => p.draw(g), { k, read });
 /**
  * 0 to 8 stand (three directions to look, three steps of a breath), 9 blinks, 10 to 13 cheer, 14 ducks.
  * 15 to 17 row, 18 rows and blinks, 19 to 21 row with full attention, 22 stands grim, 23 and 24 fear, 25 sad, 26 relief.
@@ -47,7 +61,7 @@ export function pirateDrawing(t: number, i: number, o: Pose): number {
 export const parrotState = () => ({ t: 0, op: 0, flight: 0, turn: 0, blink: 1, dir: 1, head: 0 });
 export type ParrotState = ReturnType<typeof parrotState>;
 export const PARROT_DRAWINGS = 24;
-export function parrotCutout(s: ParrotState, k?: number): Cutout { const Q = parrotParts(); return new Cutout(400, 430, 200, 380, g => paintParrot(g, Q, s), { border: 5, k }); }
+export function parrotCutout(s: ParrotState, k?: number, read?: boolean): Cutout { const Q = parrotParts(); return new Cutout(400, 430, 200, 380, g => paintParrot(g, Q, s), { border: 5, k, read }); }
 /** 0 to 2 sit, 3 blinks, 4 to 11 talk (two sizes of the open beak, four steps), 12 to 23 fly (closed or open beak, six steps). */
 export function setUpParrot(s: ParrotState, n: number): void {
   const fly = n >= 12, talk = n >= 4 && !fly; Object.assign(s, { dir: 1, turn: 0, head: 0, flight: fly ? 1 : 0, blink: n === 3 ? -.05 : 1, op: fly ? (n >= 18 ? .8 : 0) : talk ? (n >= 8 ? 1 : .4) : 0, t: fly ? n % 6 / 6 * TAU / 26 : talk ? n % 4 / 4 * TAU / 7 : n < 3 ? Math.asin((n - 1) * .8) / 2.1 : 0 });
@@ -66,6 +80,7 @@ function paintParrot(g: G2, Q: ReturnType<typeof parrotParts>, s: ParrotState): 
 /** op: how far the mouth is open */
 export interface Temper { op: number; furious?: boolean; armsUp?: boolean }
 export const BERTA_DRAWINGS = 14;
+export const bertaCutout = (who: () => Puppet, k?: number, read?: boolean): Cutout => new Cutout(330, 330, 165, 312, g => who().draw(g), { k, read });
 /** 0 to 2 polish a mug, 3 blinks, 4 to 7 talk, 8 to 11 are furious and talk, 12 is furious and silent, 13 throws up the arms. */
 export function berta(n: number): Puppet {
   const talks = n >= 4 && n < 12, k = n % 4, look = n < 8 ? 'berta' : 'furiousBerta'; needParts(look);

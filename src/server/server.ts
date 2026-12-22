@@ -10,7 +10,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import type { Placing, PlayerInfo, FromPhone, FromTv } from '../shared/protocol.ts';
 import { randomKey, readShort, type RoomKey, type Settings } from './settings.ts';
 import { Room, send } from './room.ts';
-import { SpeedLog, machineLine, speedLine } from './speedlog.ts';
+import { SpeedLog, machineLine, phoneLine, speedLine } from './speedlog.ts';
 import { wifiNetwork, type Network } from './wifi.ts';
 
 const fromHere = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -155,7 +155,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
           if (typeof m.device !== 'string' || !/^[\w-]{16,64}$/.test(m.device)) return refuse('Dein Handy hat sich nicht richtig gemeldet. Lade die Seite neu.');
           id = r.phoneJoins(ws, m.device, String(m.name ?? ''), m.outfit);
           if (!id) return refuse('Das Boot ist voll. Mehr passen nicht an Bord.');
-          send(ws, { t: 'version', f: version('/', '/phone.js') });
+          send(ws, { t: 'version', f: version('/', '/phone.js', '/painter.js') });
           room = r;
         }
         if (room) clearTimeout(deadline);
@@ -178,7 +178,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         if (m.t === 'steer') room.steer(id, m.n, m.x, m.y ?? 0);
         else if (m.t === 'ping') send(ws, { t: 'pong', z: Number(m.z) });
         else if (m.t === 'latency') room.latency(id, m);
-        else if (m.t === 'load') room.load(id, m);
+        else if (m.t === 'load') { room.load(id, m); if (t - measured > 5000) { measured = t; speed.add(nr, phoneLine({ ...m, phase: room.state })); } }
         else if (m.t === 'outfit') room.dress(id, m.outfit, m.done === true);
         else if (m.t === 'go') room.go(id);
         else if (m.t === 'skip') room.skip(id);
