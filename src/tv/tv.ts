@@ -25,7 +25,7 @@ function setClock(clock: number): void { const d = seconds() - clock; delay = Ma
 function worldNow(): ReefWorld {
   if (phase.phase !== 'practice' && phase.phase !== 'race') return world;
   const q = Math.max(-.05, Math.min(.12, serverClock() - worldClock)), v = world.speed * q;
-  return { ...world, distance: world.distance + v, boats: world.boats.map(b => b.out === null ? { ...b, x: b.x + b.v * q } : { ...b, d: b.d - v * .55 }), obstacles: world.obstacles.map(h => ({ ...h, d: h.d - v, x: h.x + h.v * q })) };
+  return { ...world, distance: world.distance + v, boats: world.boats.map(b => b.out === null ? { ...b, x: b.x + b.v * q, d: b.d + b.f * q } : { ...b, d: b.d - v * .55 }), obstacles: world.obstacles.map(h => ({ ...h, d: h.d - v, x: h.x + h.v * q })) };
 }
 
 // ---------------------------------------------------------------- Sound: only from the TV, the phones stay silent

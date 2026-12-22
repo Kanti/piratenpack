@@ -13,7 +13,7 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 
 ## Spielen
 
-Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server): Handys kommen aus jedem Netz herein und lenken durch Neigen.
+Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server): Handys kommen aus jedem Netz herein und lenken durch Neigen: links, rechts, vor und zurück.
 
 1. Am Laptop, der am Fernseher hängt, die Adresse öffnen und auf „Lobby starten“ klicken. `F` schaltet auf Vollbild.
 2. Alle scannen den QR-Code auf dem Fernseher und tippen auf „Anheuern“.
@@ -37,7 +37,7 @@ Zum Entwickeln, oder für eine Party ohne Internet. Du brauchst Node.js 20 oder 
 
 Beim ersten Mal lädt das Skript die Pakete, danach startet es sofort und der Browser öffnet die Lobby.
 
-Im WLAN lenkt man **mit dem Finger statt durch Neigen**. Browser geben den Sensor nur auf verschlüsselten Seiten frei, und die Adresse im WLAN ist nicht verschlüsselt.
+Im WLAN lenkt man **mit dem Finger statt durch Neigen**: nach links und rechts, nach oben für vorwärts. Browser geben den Sensor nur auf verschlüsselten Seiten frei, und die Adresse im WLAN ist nicht verschlüsselt.
 
 ## Live: neue Commits kommen von selbst
 
@@ -111,7 +111,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 
 - **Testhandy dazu:** Der Server spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, lenkt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
 - **Übungsboot dazu:** Ein Gegner ohne Netz. Er macht das Rennen voll, misst aber nichts.
-- **Klick auf den QR-Code:** Öffnet ein Handy in einem kleinen Fenster. Du lenkst mit den Pfeiltasten.
+- **Klick auf den QR-Code:** Öffnet ein Handy in einem kleinen Fenster. Du lenkst mit den Pfeiltasten, auch vor und zurück.
 - **Ganz ohne Handy:** `./start.sh self-test` oder `self-test.cmd` fährt zwei Rennen von allein.
 
 Nach jedem Rennen auf dem Laptop schreibt das Programm die Zeiten und die Bilder pro Sekunde in `measurements.txt`. Adressen, Schlüssel und Namen stehen nicht darin.

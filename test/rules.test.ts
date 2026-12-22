@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { steerValue, tilt } from '../src/phone/tilt.ts';
+import { ForwardTilt, slope, steerValue, tilt } from '../src/phone/tilt.ts';
 import { WIDTH, ReefSlalom } from '../src/games/reef-slalom/rules.ts';
 
-const drive = (game: ReefSlalom, ids: string[], bot: boolean, max = 200) => { for (let t = 0; t < max * 60 && !game.finished; t++) { if (bot) for (const id of ids) game.input(id, game.botSteering(id)); game.step(1 / 60); } };
+const drive = (game: ReefSlalom, ids: string[], bot: boolean, max = 200) => { for (let t = 0; t < max * 60 && !game.finished; t++) { if (bot) for (const id of ids) { const { x, y } = game.botSteering(id); game.input(id, x, y); } game.step(1 / 60); } };
 
 test('Exactly one boat stays, and the places match the times', () => {
   for (let s = 1; s <= 60; s++) {
@@ -24,6 +24,14 @@ test('No boat leaves the water, also not with bad inputs', () => {
   for (let i = 0; i < 90; i++) { g.step(1 / 60); for (const b of g.world().boats) assert.ok(Math.abs(b.x) <= WIDTH / 2); }
 });
 
+test('Boats go forward and back between two limits, and nobody drives through another boat', () => {
+  const g = new ReefSlalom(); g.start(['a', 'b'], 5); const run = (s: number) => { for (let i = 0; i < s * 60; i++) g.step(1 / 60); return g.world().boats; }, [a0] = g.world().boats;
+  g.input('a', 0, 1); let [a, b] = run(.5); assert.ok(a!.d > a0!.d + 2 && a!.f > 5, 'forward'); assert.equal(a!.x, a0!.x); assert.equal(b!.f, 0);
+  [a] = run(5); const front = a!.d; assert.ok(front > 6); g.input('a', 0, NaN); [a] = run(1); assert.equal(a!.d, front, 'a bad input changes nothing');
+  g.input('a', 0, -1); [a] = run(5); assert.ok(a!.d < 0 && a!.d > -2);
+  g.input('a', 0, 1); run(5); g.input('b', -1, 1); g.input('a', 1, 0); for (let i = 0; i < 600; i++) { [a, b] = run(1 / 60); assert.ok(Math.hypot(a!.x - b!.x, (a!.d - b!.d) / 2.4) > .9); }
+});
+
 test('The course is possible: a good helmsman lasts long', () => {
   const z: number[] = []; for (let s = 1; s <= 40; s++) { const g = new ReefSlalom(); g.start(['a'], s); g.begin(); drive(g, ['a'], true); z.push(g.ranking()[0]!.time); }
   z.sort((a, b) => a - b); console.log(`  Practice boat alone: median ${z[20]} s, shortest ${z[0]} s, longest ${z[39]} s`); assert.ok(z[20]! > 25);
@@ -40,6 +48,16 @@ test('Practice has no rocks and no end, and the boats already react', () => {
 test('A long practice does not make the race harder', () => {
   const rows = (practice: number) => { const g = new ReefSlalom(); g.start(['a'], 9); for (let i = 0; i < practice * 60; i++) g.step(1 / 60); g.begin(); for (let i = 0; i < 240; i++) g.step(1 / 60); return g.world().obstacles.length; };
   assert.equal(rows(0), rows(40));
+});
+
+test('The top edge away from the player goes forward, from each position of the hand', () => {
+  for (const hold of [10, 45, 75]) {
+    const f = new ForwardTilt(); let t = 0; const hand = (to: number, s: number) => { let v = 0; for (let i = 0; i < s * 60; i++) v = f.value(slope(to, 0), t += 1000 / 60); return v; };
+    assert.equal(hand(hold, 1), 0); assert.ok(hand(hold - 18, .1) > .7, `forward from ${hold}`); assert.equal(hand(hold, .1), 0); assert.ok(hand(hold + 14, .1) < -.5, `back from ${hold}`); hand(hold, 1);
+    assert.equal(hand(hold - 20, 60), 0, 'a new way to hold the phone becomes the middle');
+  }
+  assert.ok(Math.abs(slope(70, 0) - 70) < .001); assert.ok(Math.abs(slope(45, 25) - slope(45, 0)) < 4, 'a tilt to the side is not a tilt forward');
+  assert.ok(Math.abs(slope(0, -40, 90) - 40) < .001); assert.ok(Math.abs(slope(0, 40, 270) - 40) < .001);   // sideways, both ways
 });
 
 test('A tilt to the right steers to the right, in each position', () => {

@@ -45,10 +45,10 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
 #big{--sheet:var(--color);font-size:clamp(34px,10vw,54px);line-height:1;padding:.14em .6em .24em;transform:rotate(-1deg)}
 #big.empty,#small.empty{display:none}#go{grid-row:4}
 /* The one movement, until the player has done it */
-#move{position:fixed;left:50%;top:max(7vh,44px);height:20vh;transform:translateX(-50%);overflow:visible;filter:drop-shadow(-2px 5px 3px rgba(8,8,34,.42))}
-#move .turn{animation:turn 2.2s ease-in-out infinite;transform-origin:0 0}#move .tip,#move .straight,#move.finger .round{display:none}#move.finger .straight{display:block}#move.finger .turn{animation:none}#move.finger .tip{display:block;animation:slide 2.2s ease-in-out infinite}
+#move{position:fixed;left:50%;top:max(7vh,44px);height:29vh;transform:translateX(-50%);overflow:visible;filter:drop-shadow(-2px 5px 3px rgba(8,8,34,.42))}
+#move .turn{animation:turn 4.4s ease-in-out infinite;transform-origin:0 0}#move .tip,#move .straight,#move.finger .round{display:none}#move.finger .straight{display:block}#move.finger .turn{animation:none}#move.finger .tip{display:block;animation:slide 4.4s ease-in-out infinite}
 #move .sail{fill:var(--color)}
-@keyframes turn{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(24deg)}}@keyframes slide{0%,100%{transform:translateX(-27px)}50%{transform:translateX(27px)}}
+@keyframes turn{0%,50%,100%{transform:none}14%{transform:rotate(-24deg)}36%{transform:rotate(24deg)}64%{transform:translateY(-9px) scale(.92,.70)}86%{transform:translateY(9px) scale(1.08,.86)}}@keyframes slide{0%,50%,100%{transform:none}14%{transform:translateX(-29px)}36%{transform:translateX(29px)}64%{transform:translateY(-34px)}86%{transform:translateY(24px)}}
 @media (prefers-reduced-motion:reduce){#move *{animation:none!important}}
 #small{font-size:21px;padding:.35em .9em .5em;transform:rotate(.5deg)}
 #hint:empty{display:none}
@@ -62,7 +62,7 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
 }
 @media (orientation:landscape) and (max-height:520px){
   main{gap:12px}#start{align-content:center;padding-top:12px;padding-left:46vw}h1{font-size:48px}
-  #ride{grid-template-rows:1fr auto auto 1fr;padding-left:50vw;padding-top:18px}#big{grid-row:2;font-size:38px}#small{grid-row:3}#go{grid-row:4;align-self:start}#move{left:75%;top:30vh;height:36vh}
+  #ride{grid-template-rows:1fr auto auto 1fr;padding-left:50vw;padding-top:18px}#big{grid-row:2;font-size:38px}#small{grid-row:3}#go{grid-row:4;align-self:start}#move{left:75%;top:22vh;height:52vh}
 }
 </style>
 </head>
@@ -84,10 +84,10 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
 </main>
 <main id="ride" hidden>
   <div id="big" class="paper empty"></div>
-  <svg id="move" viewBox="-90 -62 180 124" aria-label="Neige dein Handy" hidden>
-    <g fill="none" stroke="#ffd670" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path class="round" d="M-62 -34A72 72 0 0 0 -62 34M-74 22L-62 36L-50 24M62 -34A72 72 0 0 1 62 34M74 22L62 36L50 24"/><path class="straight" d="M-46 26H-82M-70 13L-83 26L-70 39M46 26H82M70 13L83 26L70 39"/></g>
+  <svg id="move" viewBox="-92 -96 184 192" aria-label="Neige dein Handy" hidden>
+    <g fill="none" stroke="#ffd670" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path class="round" d="M-62 -34A72 72 0 0 0 -62 34M-74 22L-62 36L-50 24M62 -34A72 72 0 0 1 62 34M74 22L62 36L50 24"/><path d="M0 -64V-88M-13 -77L0 -90L13 -77M0 64V88M-13 77L0 90L13 77"/><path class="straight" d="M-46 26H-82M-70 13L-83 26L-70 39M46 26H82M70 13L83 26L70 39"/></g>
     <g class="turn"><rect x="-27" y="-50" width="54" height="100" rx="9" fill="#fbf0d6"/><rect x="-21" y="-42" width="42" height="80" rx="3" fill="#1b1836"/><path class="sail" d="M-13 8Q0 12 13 8Q10 20 0 20Q-10 20 -13 8ZM-2 4V-18L12 4Z"/></g>
-    <g class="tip"><circle r="13" cy="26" fill="#eda878" stroke="#1b1836" stroke-width="4"/></g>
+    <g class="tip"><circle r="13" cy="4" fill="#eda878" stroke="#1b1836" stroke-width="4"/></g>
   </svg>
   <div id="small" class="paper empty"></div>
   <button id="go" class="paper" hidden>Leinen los</button>

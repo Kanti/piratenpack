@@ -7,7 +7,7 @@ import { ENDING, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM } from '../games/r
 import { randomKey, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
-interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; n: number; since: number; /** smallest and largest input in this practice */ low: number; high: number }
+interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; n: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number] }
 
 const TICK_MS = 1000 / 60, MAX_TEST_PHONES = 3;
 /** A race with fewer boats is no fun. Practice boats fill the places. */
@@ -76,7 +76,7 @@ export class Room {
   addTestPhone(address: string): void {
     if (this.phase !== 'lobby' || this.testDevices.size >= MAX_TEST_PHONES || this.players.length >= this.maxPlayers) return;
     const device = randomKey(); this.testDevices.add(device);
-    this.stopTests.push(startTestPhone({ address, room: this.code, key: this.key, device, name: `Testhandy ${this.testDevices.size}`, steering: id => this.phase === 'race' ? this.game.botSteering(id) : Math.sin(performance.now() / 700) * .6 }));
+    this.stopTests.push(startTestPhone({ address, room: this.code, key: this.key, device, name: `Testhandy ${this.testDevices.size}`, steering: id => this.phase === 'race' ? this.game.botSteering(id) : { x: Math.sin(performance.now() / 700) * .6, y: Math.sin(performance.now() / 1100) * .5 } }));
   }
 
   get state(): Phase { return this.phase; }
@@ -101,7 +101,7 @@ export class Room {
 
   private create(device: string, name: string, ws: WebSocket | null, bot: boolean): Player {
     const color = COLORS.findIndex((_, i) => !this.players.some(s => s.color === i));
-    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, n: 0, since: Date.now(), low: 0, high: 0 };
+    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, n: 0, since: Date.now(), low: [0, 0], high: [0, 0] };
     this.players.push(s);
     this.greet(s);
     return s;
@@ -118,19 +118,19 @@ export class Room {
     const s = this.players.find(q => q.id === id);
     if (!s || s.ws !== ws) return;
     s.ws = null; s.since = Date.now(); s.ms = s.ms95 = null;
-    this.game.input(id, 0);
+    this.game.input(id, 0, 0);
     this.crew();
     if (this.phase === 'practice') this.sendPhase();   // The race does not wait for this phone any more.
     this.sendStates();
   }
 
-  steer(id: string, n: number, x: number): void {
+  steer(id: string, n: number, x: number, y: number): void {
     const s = this.players.find(q => q.id === id);
-    if (!s || !Number.isSafeInteger(n) || !Number.isFinite(x)) return;
+    if (!s || !Number.isSafeInteger(n) || !Number.isFinite(x) || !Number.isFinite(y)) return;
     s.n = n;
-    this.game.input(id, x);
+    this.game.input(id, x, y);
     if (this.phase !== 'practice') return;
-    const waited = this.waitsFor(s); s.low = Math.min(s.low, x); s.high = Math.max(s.high, x);
+    const waited = this.waitsFor(s); s.low = [Math.min(s.low[0], x), Math.min(s.low[1], y)]; s.high = [Math.max(s.high[0], x), Math.max(s.high[1], y)];
     if (waited && !this.waitsFor(s)) { this.sendPhase(); this.sendStates(); }
   }
 
@@ -159,19 +159,19 @@ export class Room {
   private switchTo(p: Phase): void { this.phase = p; this.phaseAt = this.time; this.sendPhase(); this.sendStates(); }
 
   /** The race waits for a connected phone that has not steered yet. */
-  private waitsFor(s: Player): boolean { return !s.bot && !!s.ws && this.racing.has(s.id) && s.high - s.low < FIRST_MOVE; }
+  private waitsFor(s: Player): boolean { return !s.bot && !!s.ws && this.racing.has(s.id) && Math.max(s.high[0] - s.low[0], s.high[1] - s.low[1]) < FIRST_MOVE; }
 
   /** Goes forward by a short time. The timer calls it 60 times per second. */
   advance(dt: number): void {
     if (this.phase !== 'lobby') this.time += dt;
-    if (this.phase === 'film' && this.time >= PUSH_OFF) { for (const s of this.players) { s.low = Infinity; s.high = -Infinity; } this.switchTo('practice'); }
+    if (this.phase === 'film' && this.time >= PUSH_OFF) { for (const s of this.players) { s.low = [Infinity, Infinity]; s.high = [-Infinity, -Infinity]; } this.switchTo('practice'); }
     else if (this.phase === 'practice') {
-      this.players.forEach((s, i) => { if (s.bot) this.game.input(s.id, Math.sin(this.time * 1.9 + i * 2.1) * .6); });
+      this.players.forEach((s, i) => { if (s.bot) this.game.input(s.id, Math.sin(this.time * 1.9 + i * 2.1) * .6, Math.sin(this.time * 1.3 + i * 1.7) * .4); });
       this.game.step(dt);
       if (this.time >= LATEST_START || (this.time >= RACE_FROM && !this.players.some(s => this.waitsFor(s)))) { this.game.begin(); this.switchTo('race'); }
     } else if (this.phase === 'race') {
       const before = this.countInRace();
-      for (const s of this.players) if (s.bot && this.racing.has(s.id)) this.game.input(s.id, this.game.botSteering(s.id));
+      for (const s of this.players) if (s.bot && this.racing.has(s.id)) { const { x, y } = this.game.botSteering(s.id); this.game.input(s.id, x, y); }
       this.game.step(dt);
       if (this.game.finished) { this.ranking = this.game.ranking(); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
       else if (this.countInRace() !== before) this.sendStates();

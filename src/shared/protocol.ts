@@ -25,7 +25,7 @@ export interface Placing { id: string; place: number; time: number }
 
 export type FromPhone =
   | { t: 'hello'; room: string; key: string; device: string; name: string }
-  | { t: 'steer'; n: number; x: number }   // x from -1 (left) to 1 (right)
+  | { t: 'steer'; n: number; x: number; y: number }   // x from -1 (left) to 1 (right), y from -1 (back) to 1 (forward)
   | { t: 'go' }
   | { t: 'ping'; z: number }
   | { t: 'latency'; ms: number; ms95: number };

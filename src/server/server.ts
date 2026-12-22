@@ -159,7 +159,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'picture' && m.fps > 0 && m.fps < 1000 && m.lines > 0 && m.lines < 10000) room.picture = { fps: Math.round(m.fps), lines: Math.round(m.lines) };
         else if (m.t === 'end') remove(room, 'Die Party ist vorbei. Danke fürs Mitsegeln!');
       } else if (id) {
-        if (m.t === 'steer') room.steer(id, m.n, m.x);
+        if (m.t === 'steer') room.steer(id, m.n, m.x, m.y ?? 0);
         else if (m.t === 'ping') send(ws, { t: 'pong', z: Number(m.z) });
         else if (m.t === 'latency') room.latency(id, Number(m.ms), Number(m.ms95));
         else if (m.t === 'go') room.go(id);

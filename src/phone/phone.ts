@@ -1,6 +1,6 @@
 import { COLORS, type ToPhone, type FromPhone } from '../shared/protocol.ts';
 import { LatencyMeter } from '../shared/latency.ts';
-import { steerValue, tilt } from './tilt.ts';
+import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
 import { PhoneView } from './view.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -11,7 +11,7 @@ const q = new URLSearchParams(location.hash.slice(1)), room = q.get('r') ?? '', 
 if (key) document.querySelector('link[rel=canonical]')?.remove();   // Else some browsers share this address without the party.
 let device = store('device'); if (!/^[\w-]{16,64}$/.test(device)) device = store('device', Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
 
-let ws: WebSocket | null = null, version = '', name = '', over = false, attempt = 0, x = 0, n = 0, sensor = false, finger: number | null = null, state: Extract<ToPhone, { t: 'state' }> | null = null, awake: { release(): Promise<void> } | null = null;
+let ws: WebSocket | null = null, version = '', name = '', over = false, attempt = 0, x = 0, y = 0, n = 0, sensor = false, finger: number | null = null, state: Extract<ToPhone, { t: 'state' }> | null = null, awake: { release(): Promise<void> } | null = null;
 const send = (m: FromPhone) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'start' : 'home'); let color = 0;
 view.onResize = () => { if (state) view.player(color, name); };
@@ -20,6 +20,7 @@ const finish = (reason: string) => { over = true; $('reason').textContent = reas
 
 // ---------------------------------------------------------------- Tilt
 type WithPermission = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> };
+const forward = new ForwardTilt(); let turned = -1;
 async function enableSensor(): Promise<void> {
   const D = window.DeviceOrientationEvent as WithPermission | undefined;
   if (!D || !isSecureContext) return;                 // Without HTTPS, thus with the Wi-Fi code, no browser gives access to the sensor.
@@ -28,24 +29,26 @@ async function enableSensor(): Promise<void> {
   addEventListener('deviceorientation', e => {
     if (e.beta === null || e.gamma === null) return;
     if (!sensor) { sensor = true; showTexts(); }
-    if (finger === null) setSteer(steerValue(tilt(e.beta, e.gamma, screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0)));
+    const angle = screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0; if (angle !== turned) { turned = angle; forward.reset(); }
+    if (finger === null) setSteer(steerValue(tilt(e.beta, e.gamma, angle)), forward.value(slope(e.beta, e.gamma, angle), performance.now()));
   });
 }
 // Without a sensor: a finger on the screen or the arrow keys
-const swipe = (e: PointerEvent) => { finger = e.pointerId; setSteer(Math.max(-1, Math.min(1, (e.clientX / innerWidth - .5) * 2.6))); };
+// To the side the place on the screen counts. Forward and back count from the place of the first touch.
+let touchY = 0; const swipe = (e: PointerEvent) => { if (finger === null) touchY = e.clientY; finger = e.pointerId; const up = (touchY - e.clientY) / (innerHeight * .16), limit = (v: number) => Math.max(-1, Math.min(1, v)); setSteer(limit((e.clientX / innerWidth - .5) * 2.6), Math.sign(up) * limit(Math.max(0, Math.abs(up) - .2) / .8)); };
 $('ride').addEventListener('pointerdown', e => { if (sensor || (e.target as Element).closest('button')) return; swipe(e); });
 $('ride').addEventListener('pointermove', e => { if (finger === e.pointerId) swipe(e); });
-for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, e => { if (finger === e.pointerId) { finger = null; if (!sensor) setSteer(0); } });
-const keys = new Set<string>(); const onKey = (e: KeyboardEvent, on: boolean) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; if (on) keys.add(e.key); else keys.delete(e.key); setSteer((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)); };
+for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, e => { if (finger === e.pointerId) { finger = null; if (!sensor) setSteer(0, 0); } });
+const keys = new Set<string>(); const onKey = (e: KeyboardEvent, on: boolean) => { if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return; const held = (k: string) => keys.has(`Arrow${k}`) ? 1 : 0; if (on) keys.add(e.key); else keys.delete(e.key); setSteer(held('Right') - held('Left'), held('Up') - held('Down')); };
 addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
 
 // ---------------------------------------------------------------- Send and measure
-let last = 0, lastX = 9; const latency = new LatencyMeter();
-function setSteer(v: number): void { x = v; view.steer(v); sendSteer(); }
+let last = 0, lastX = 9, lastY = 9; const latency = new LatencyMeter();
+function setSteer(toX: number, toY: number): void { x = toX; y = toY; view.steer(x, y); sendSteer(); }
 function sendSteer(): void {
-  const t = performance.now(); if (!state || ws?.readyState !== 1 || t - last < 18 || (Math.abs(x - lastX) < .008 && t - last < 120)) return;
-  last = t; lastX = x; n++; latency.sent(n, t);
-  send({ t: 'steer', n, x: Math.round(x * 1000) / 1000 });
+  const t = performance.now(); if (!state || ws?.readyState !== 1 || t - last < 18 || (Math.abs(x - lastX) < .008 && Math.abs(y - lastY) < .008 && t - last < 120)) return;
+  last = t; lastX = x; lastY = y; n++; latency.sent(n, t);
+  send({ t: 'steer', n, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
 }
 setInterval(sendSteer, 40);
 setInterval(() => send({ t: 'ping', z: performance.now() }), 700);
@@ -70,7 +73,7 @@ function receive(m: ToPhone): void {
   if (m.t === 'seen') return latency.seen(m.n, performance.now());
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
   if (m.t === 'welcome') { name = m.name; color = m.color; view.player(color, name); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; show('ride'); return; }
-  if (m.t === 'state') { const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) navigator.vibrate?.([90, 40, 160]); showTexts(); return; }
+  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) navigator.vibrate?.([90, 40, 160]); showTexts(); return; }
   if (m.t === 'version') { if (version && version !== m.f) { try { sessionStorage.setItem('again', '1'); } catch { /* no problem */ } location.reload(); } version = m.f; return; }
   if (m.t === 'refused') finish(m.reason);
 }

@@ -71,7 +71,7 @@ export class PhoneView {
   }
   show(place: Place, cheers = false): void { if (place !== this.place) { this.place = place; this.since = this.last / 1000; } this.cheers = cheers; }
   /** x: -1 is left, 1 is right. y: 1 is forward. */
-  steer(x: number, y = 0): void { this.toX = x; this.toY = y; }
+  steer(x: number, y: number): void { this.toX = x; this.toY = y; }
   /** Krakeel moves his beak for so many seconds. */
   speak(seconds: number): void { this.talk = this.last / 1000 + seconds; }
 
@@ -113,7 +113,7 @@ export class PhoneView {
       const ry = H - this.rail.height / k; g.save(); g.translate(cx, ry + 78 * u - fall * u); g.scale(1.22 * u, 1.22 * u); B.pirate.put(g, pirateDrawing(t, B.seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9) })); g.restore();
       g.drawImage(this.rail, 0, ry, W, this.rail.height / k); g.save(); g.translate(cx, ry + 46 * u); g.scale(u, u); put(g, B.ribbon); g.restore();
     } else if (B) {
-      const by = (this.rows[front]!.y + 26 * this.rows[front]!.s) + 14 * u - y * 34 * u + Math.sin(t * 2.1) * 4 * u, s = u * 1.12 * (1 - y * .09); g.save(); g.translate(cx + x * 34 * u, by); g.scale(s, s);
+      const by = (this.rows[front]!.y + 26 * this.rows[front]!.s) + 14 * u - y * 12 * u + Math.sin(t * 2.1) * 4 * u, s = u * 1.12 * (1 - y * .12); g.save(); g.translate(cx + x * 34 * u, by); g.scale(s, s);
       if (atSea) {
         g.rotate(x * .30 + breeze * .02); put(g, B.bow); g.save(); g.translate(0, 16 - fall); g.scale(x < -.1 ? -1 : 1, 1); B.pirate.put(g, pirateDrawing(t, B.seed, { cheer: this.cheers, look: Math.sin(t * 1.3) })); g.restore(); const row = t * (4.6 + y * 1.8);
         for (const d of [1, -1]) { g.save(); g.scale(d, 1); g.translate(88, -78); g.rotate(.42 - Math.max(0, Math.cos(row)) * .34); g.scale(.86 + Math.sin(row) * .12, 1); put(g, B.oar); g.restore(); } put(g, B.stern); g.translate(0, -22); put(g, B.ribbon);

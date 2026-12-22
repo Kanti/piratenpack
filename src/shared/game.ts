@@ -7,7 +7,8 @@ export interface Game<World> {
   start(players: string[], seed: number): void;
   /** The practice is over. From now on it counts. The players see no change. */
   begin(): void;
-  input(id: string, x: number): void;
+  /** x: from -1 (left) to 1 (right), y: from -1 (back) to 1 (forward) */
+  input(id: string, x: number, y: number): void;
   step(dt: number): void;
   world(): World;
   out(id: string): boolean;
