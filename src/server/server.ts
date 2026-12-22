@@ -2,6 +2,7 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import QRCode from 'qrcode';
@@ -16,17 +17,23 @@ const same = (a: string, b: string) => { const h = (s: string) => createHash('sh
 
 interface FileEntry { type: string; content: Buffer }
 
-async function files(): Promise<Map<string, FileEntry>> {
+/** What is in src/site/: icons, the picture for link previews, and what search engines ask for. */
+const SITE_TYPES: Record<string, string> = { '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+/** Link previews and search engines need full addresses. Without a public address, thus on the laptop, these lines go away. */
+const withAddress = (html: string, address: string | null) => address ? html.replaceAll('{address}', () => address.replace(/[&"'<>]/g, c => `&#${c.charCodeAt(0)};`)) : html.replace(/^.*\{address\}.*\n/gm, '');
+
+async function files(address: string | null): Promise<Map<string, FileEntry>> {
   const r = await build({
     entryPoints: { tv: fromHere('../tv/tv.ts'), phone: fromHere('../phone/phone.ts') },
     bundle: true, minify: true, format: 'iife', target: ['es2020', 'safari15'], write: false, outdir: 'out',
   });
   const m = new Map<string, FileEntry>(), js = 'text/javascript; charset=utf-8', html = 'text/html; charset=utf-8';
   for (const f of r.outputFiles) m.set('/' + f.path.split(/[\\/]/).pop()!, { type: js, content: Buffer.from(f.contents) });
-  m.set('/', { type: html, content: await readFile(fromHere('../phone/index.html')) });
+  m.set('/', { type: html, content: Buffer.from(withAddress(await readFile(fromHere('../phone/index.html'), 'utf8'), address)) });
   m.set('/tv', { type: html, content: await readFile(fromHere('../tv/index.html')) });
   m.set('/londrina.woff2', { type: 'font/woff2', content: await readFile(fileURLToPath(import.meta.resolve('@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2'))) });
   const voices = fromHere('../games/reef-slalom/voices/'); for (const f of await readdir(voices)) m.set(`/voices/${f}`, { type: 'audio/mpeg', content: await readFile(voices + f) });
+  const site = fromHere('../site/'); for (const f of await readdir(site)) { const type = SITE_TYPES[extname(f)]; if (type) m.set(`/${f}`, { type, content: await readFile(site + f) }); }
   m.set('/health', { type: 'text/plain; charset=utf-8', content: Buffer.from('ahoi') });
   return m;
 }
@@ -48,7 +55,7 @@ export interface Partybox {
 }
 
 export async function startServer(e: Settings): Promise<Partybox> {
-  const pages = await files(), rooms = new Map<string, Room>();
+  const pages = await files(e.address), rooms = new Map<string, Room>();
 
   const server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0]!, f = req.method === 'GET' || req.method === 'HEAD' ? pages.get(path) : undefined;
@@ -58,7 +65,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
     res.setHeader('Permissions-Policy', 'accelerometer=(self), gyroscope=(self), screen-wake-lock=(self), camera=(), microphone=(), geolocation=()');
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Hier ist nur Wasser.'); return; }
-    res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': /\.(woff2|mp3)$/.test(path) ? 'public, max-age=86400' : 'no-store', 'Content-Length': f.content.length });
+    res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': /\.(woff2|mp3|svg|ico|png|jpg|webmanifest|txt)$/.test(path) ? 'public, max-age=86400' : 'no-store', 'Content-Length': f.content.length });
     res.end(req.method === 'HEAD' ? undefined : f.content);
   });
 

@@ -7,6 +7,7 @@ const store = (k: string, v?: string): string => { try { if (v !== undefined) lo
 
 // Room and key are behind the #. This part of the address never goes to a server or into a log.
 const q = new URLSearchParams(location.hash.slice(1)), room = q.get('r') ?? '', key = q.get('k') ?? '';
+if (key) document.querySelector('link[rel=canonical]')?.remove();   // Else some browsers share this address without the party.
 let device = store('device'); if (!/^[\w-]{16,64}$/.test(device)) device = store('device', Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
 
 let ws: WebSocket | null = null, version = '', name = '', over = false, attempt = 0, x = 0, n = 0, sensor = false, finger: number | null = null, state: Extract<ToPhone, { t: 'state' }> | null = null, awake: { release(): Promise<void> } | null = null;

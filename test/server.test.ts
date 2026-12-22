@@ -36,6 +36,25 @@ test('Only known files, no path tricks', async () => {
   const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(host)); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /Lobby starten/);
 });
 
+test('Icons, link preview and search engines: all files are there, only the start page is for searching', async () => {
+  const get = (p: string) => fetch(`http://localhost:${box.port}${p}`);
+  const types = { '/favicon.svg': 'image/svg+xml', '/favicon.ico': 'image/x-icon', '/apple-touch-icon.png': 'image/png', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/icon-maskable.png': 'image/png', '/preview.jpg': 'image/jpeg', '/site.webmanifest': 'application/manifest+json', '/robots.txt': 'text/plain; charset=utf-8' };
+  for (const [p, type] of Object.entries(types)) { const a = await get(p); assert.equal(a.status, 200, p); assert.equal(a.headers.get('content-type'), type); assert.match(a.headers.get('cache-control')!, /max-age=86400/); }
+  for (const i of (await (await get('/site.webmanifest')).json()).icons) assert.ok(i.src in types, i.src);
+  const start = await (await get('/')).text(), view = await (await get('/tv')).text();
+  for (const html of [start, view]) { assert.match(html, /<html lang="de">/); assert.match(html, /<title>Piratenpack/); for (const [, p] of html.matchAll(/<link[^>]* href="([^"]+)"/g)) assert.ok(p! in types, p); }
+  assert.match(view, /<meta name="robots" content="noindex">/); assert.doesNotMatch(start, /noindex/); assert.doesNotMatch(await (await get('/robots.txt')).text(), /^Disallow: *\S/m, 'a search engine must read /tv to see the noindex');
+  assert.match(start, /og:title/); assert.doesNotMatch(start, /\{address\}|canonical|og:image|og:url|ld\+json/, 'the laptop has no public address');
+});
+
+test('On the server the pages know their full address', async () => {
+  const page = async (address: string) => { const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: address }, []), port: 0 }); try { return await (await fetch(`http://localhost:${own.port}/`)).text(); } finally { await own.close(); } };
+  const html = await page('https://party.example.de/'); assert.doesNotMatch(html, /\{address\}/);
+  for (const line of ['<link rel="canonical" href="https://party.example.de/">', '<meta property="og:url" content="https://party.example.de/">', '<meta property="og:image" content="https://party.example.de/preview.jpg">']) assert.ok(html.includes(line), line);
+  assert.equal(JSON.parse(/<script type="application\/ld\+json">(.*)<\/script>/.exec(html)![1]!).url, 'https://party.example.de/');
+  assert.doesNotMatch(await page('https://party.example.de/"><b>$&'), /<b>|\{address\}/);
+});
+
 test('Two phones race, one drops out for a moment and gets its place back', async () => {
   const a = new Wire(), b = new Wire();
   a.send({ t: 'hello', room: r, key: k, device: G1, name: '  Anna\u0000 <b> ' }); const wa = await a.until(m => m.t === 'welcome'); assert.equal(wa.name, 'Anna <b>');

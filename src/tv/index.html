@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 18h26q-2 10-13 10T3 18z' fill='%23bd3b3a'/%3E%3Cpath d='M15 3v13h12z' fill='%23f6a54e'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#16264e">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Piratenpack – TV</title>
 <style>
 @font-face{font-family:"Londrina Solid";src:url(/londrina.woff2) format("woff2");font-display:block}
@@ -37,8 +41,8 @@ button:disabled{opacity:.55;cursor:default}
 #caption.low{top:auto;bottom:calc(var(--e)*6.6);left:calc(var(--e)*34);right:calc(var(--e)*3);margin-inline:auto;text-align:center}
 #crew small{font-size:.75em;opacity:.7;font-variant-numeric:tabular-nums}
 #latency{width:max-content;margin:calc(var(--e)*1.1) 0 0 auto;font-size:calc(var(--e)*1.35);padding:.4em .9em .5em;font-variant-numeric:tabular-nums}
-#notice{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:rgba(22,38,78,.86);gap:1em}
-#notice .note{max-width:calc(var(--e)*48);font-size:calc(var(--e)*2.4)}
+#notice,#noscript{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:rgba(22,38,78,.86);gap:1em}
+#notice .note,#noscript .note{max-width:calc(var(--e)*48);font-size:calc(var(--e)*2.4)}
 #again{margin-top:.8em}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -58,6 +62,7 @@ button:disabled{opacity:.55;cursor:default}
 <div id="fps" hidden></div>
 <div id="buttons"><button id="go" class="primary">Leinen los</button><button id="bot">Übungsboot dazu</button><button id="test">Testhandy dazu</button><button id="sound" hidden>Ton an</button><button id="end">Party beenden</button></div>
 <div id="notice" hidden><div class="note"><div id="noticeText"></div><button id="again" class="primary">Neue Lobby starten</button></div></div>
+<noscript><div id="noscript"><p class="note">Das Spiel braucht JavaScript. Schalte es im Browser ein und lade die Seite neu.</p></div></noscript>
 <script src="/tv.js"></script>
 </body>
 </html>

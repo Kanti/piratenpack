@@ -1,0 +1,3 @@
+# /tv is not blocked here. Its page says noindex, and a search engine must read the page to see that.
+User-agent: *
+Disallow:
