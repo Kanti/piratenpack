@@ -62,6 +62,20 @@ export class Rock extends THREE.Group {
   /** fold 0 is flat on the water, fold 1 stands. */
   pose(x: number, y: number, z: number, r: number, fold: number): void { this.position.set(x, y, z); this.scale.set(r / 1.12 * (this.i % 2 ? -1 : 1), r / 1.12 * lerp(.85, 1.15, h1(this.i)), Math.min(1.5, r / 1.12)); this.fold.rotation.x = (1 - fold) * -1.5; this.visible = fold > .01; }
 }
+// ---------------------------------------------------------------- The coast on both sides of the strait
+/** Width of one piece, and the distance to the next one behind it */
+export const COAST_W = 40, COAST_STEP = 10;
+/** The side to the water is on the left of the picture. n: number of pieces, one for the left coast and one for the right coast by turns */
+export function buildCoast(n: number): THREE.Mesh[] {
+  const LAND: Tones[] = [['#6a6a88', '#5a4a78', '#2c2140'], ['#7c5a8a', '#4a3a68', '#2c2140'], ['#6a7a98', '#4a5a80', '#28305a']];
+  const papers = LAND.map((c, i) => { const map = textureOf(drawing(COAST_W * 25, 260, g => {
+    reseed(140 + i * 9); const W = COAST_W * 25; g.scale(1, 1); g.translate(0, 252); const P: number[][] = [[4, 6, 1], [16, -40, 1]]; let y = 70; for (let x = 40; x < W;) { y = Math.max(80, Math.min(232, y + rr(-34, 62) * (x < 260 ? 1 : .6))); P.push([x, -y, 1], [x + rr(14, 34), -y - rr(4, 18), 1], [x + rr(44, 60), -y + rr(18, 44), 1]); x += rr(62, 110); } P.push([W, -190, 1], [W, 6, 1]);
+    form(g, sp(P), { c, n: 260, in: q => { for (let k = 0; k < 16; k++) { const x = rr(20, W - 60), h = rr(40, 130), b = rr(20, 90); form(q, sp([[x, -b - h, 1], [x + rr(22, 46), -b - h * .6, 1], [x + rr(4, 26), -b, 1], [x - rr(10, 26), -b - h * .4, 1]]), { c: [c[0], mix(c[0], c[1], .5), c[1]], ink: 3 }); } } });
+    const S: number[][] = [[-4, 8, 1]]; for (let k = 0; k * 26 <= W; k++) S.push([k * 26, k % 2 ? -6 : -20]); S.push([W + 4, 8, 1]); form(g, sp(S), { raw: 1, c: ['#fbf0d6', '#fbf0d6', '#c4e2d6'] });
+  }, .9)); return { front: lambert({ map, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide }), edge: flatColor(map, EDGE_COLOR) }; });
+  const shape = new THREE.PlaneGeometry(COAST_W, 10.4); shape.translate(0, 5.2, 0);
+  return Array.from({ length: n }, (_, i) => { const p = papers[(i >> 1) % 3]!, m = new THREE.Mesh(shape, p.front), e = new THREE.Mesh(shape, p.edge); e.position.set(0, .12, -.16); m.add(e); return m; });
+}
 /** A shark that swims to the right: tail, back fin, eye and teeth out of the water. The water starts at y 0. */
 export function buildShark(): Card {
   const SKIN: Tones = ['#8fa0b8', '#5f7394', '#2f4066'];

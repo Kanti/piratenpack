@@ -1,7 +1,7 @@
 // Sound: one song without a break that gets faster with the speed, noises, and the voice of Krakeel. The browser makes everything except the voice.
 import { lerp, sat } from './paintbox.js';
 
-export interface Mood { /** 9 is slow, 22 is fast */ speed: number; race: boolean; /** seconds since the end of the race, below 0 before it */ ending: number; /** from 0 (calm) to 1 (storm) */ storm: number; film: boolean }
+export interface Mood { /** 9 is slow, 22 is fast */ speed: number; race: boolean; /** seconds since the end of the race, below 0 before it */ ending: number; /** from 0 (calm) to 1 (storm) */ storm: number; film: boolean; /** how near the ship is, from 0 to 1: Its old planks creak. */ wood?: number }
 type Wave = OscillatorType;
 const FREQUENCY = (m: number) => 440 * 2 ** ((m - 69) / 12);
 // Four parts of melody and bass, in eighth notes. 0 is a pause. Calm before the race, with drums in the race, thin and dark at the end.
@@ -12,7 +12,7 @@ export class Sound {
   /** Loudness of each voice track, 30 values per second. It moves the beak also when the sound is off. */
   readonly loudness: Record<string, number[]> = {};
   private ac: AudioContext | null = null; private out: GainNode | null = null; private voices: Record<string, AudioBuffer> = {};
-  private rough: AudioBuffer | null = null; private sea!: BiquadFilterNode; private wind!: GainNode; private beat = 0; private next = 0;
+  private rough: AudioBuffer | null = null; private sea!: BiquadFilterNode; private wind!: GainNode; private beat = 0; private next = 0; private creakAt = 0;
 
   /** Each voice as a file. A missing one is no problem, then only the text shows. */
   async load(files: Record<string, () => Promise<ArrayBuffer>>): Promise<void> {
@@ -54,10 +54,22 @@ export class Sound {
   win(): void { const s = this.now; if (s === null) return; [62, 69, 74, 78, 81].forEach((m, i) => this.pluck(s + i * .09, m, .15, 1.2)); }
   thunder(): void { const s = this.now; if (s === null) return; this.burst(s, 2.6, 320, .9, .4, 'lowpass', 45); this.drum(s, .9, 70); }
 
+  /** An old plank creaks: It sticks and slips many times in a second, and the hull is the body that makes it loud. */
+  creak(v = 1, low = 1): void {
+    const s = this.now; if (s === null) return; const ac = this.ac!, o = ac.createOscillator(), rough = ac.createBufferSource(), shake = ac.createGain(), g = ac.createGain(), d = .5 + Math.random() * .9, f = (24 + Math.random() * 14) * low, bend = Math.random() < .5 ? 1.9 : .6;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f, s); o.frequency.linearRampToValueAtTime(f * bend, s + d * .55); o.frequency.linearRampToValueAtTime(f * (bend + 1) / 2.4, s + d);
+    rough.buffer = this.noise(ac); rough.playbackRate.value = .012; shake.gain.value = f * .5; rough.connect(shake).connect(o.frequency); rough.start(s, Math.random() * 2); rough.stop(s + d + .05);
+    g.gain.setValueAtTime(0, s); for (let t = .06; t < d; t += .07 + Math.random() * .08) g.gain.linearRampToValueAtTime(v * (.35 + Math.random() * .65) * Math.sin(Math.PI * Math.min(1, t / d * .9 + .1)), s + t); g.gain.linearRampToValueAtTime(0, s + d);
+    for (const [fq, q, part] of [[310, 7, 1.5], [640, 11, 1.7], [1180, 13, 1.3], [2100, 9, .5]] as const) { const b = ac.createBiquadFilter(), p = ac.createGain(); b.type = 'bandpass'; b.frequency.value = fq * low * (.92 + Math.random() * .16); b.Q.value = q; p.gain.value = part; o.connect(b).connect(p).connect(g); }
+    g.connect(this.out!); o.start(s); o.stop(s + d + .05);
+  }
+
   /** Writes the next notes. Call it in each frame. */
   music(m: Mood): void {
     if (!this.on) return; const now = this.ac!.currentTime, u = m.ending, dark = m.storm, a = 60 / (m.race ? lerp(132, 176, sat((m.speed - 9) / 11)) : u < 0 ? (m.film ? 116 : 104) : lerp(150, 84, sat(u / 5))) / 2; if (this.next < now - .3) this.next = now + .05;
     while (this.next < now + .16) { const i = this.beat++ % 32, s = this.next, l = 1 - dark * .75; this.next += a; if (TUNE[i]) this.pluck(s, TUNE[i]! - (dark > .4 ? 12 : 0), .12 * l, m.race ? .5 : .85); if (BASS[i]) this.pluck(s, BASS[i]!, .17, .55, 'sine'); if (m.race) { if (i % 4 === 0) this.drum(s, .26, 95); if (i % 4 === 2) this.burst(s, .07, 1900, .10, 1.2); if (i % 2) this.burst(s, .03, 5200, .035, 1.5); } }
+    // The ship rolls, and at each side some planks answer. In the storm they do it all the time.
+    if (m.wood && now > this.creakAt) { this.creakAt = now + lerp(1.6, .5, dark) + Math.random() * lerp(3.2, 1.0, dark); this.creak(1.2 * m.wood * (1 + dark * .5), Math.random() < .3 ? .62 : 1); }
     const w = sat((m.speed - 9) / 13) * (m.race ? 1 : 0); this.sea.frequency.setTargetAtTime(420 + 500 * w, now, .4); this.wind.gain.setTargetAtTime(dark * .16 + w * .03, now, .5);
   }
 }

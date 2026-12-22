@@ -4,6 +4,7 @@ import { LatencyMeter } from '../shared/latency.ts';
 import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
 import { load, work } from './load.ts';
 import { PhoneView } from './view.ts';
+import { Sound } from '../stage/sound.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const store = (k: string, v?: string): string => { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k) ?? ''; } catch { return v ?? ''; } };
@@ -110,6 +111,12 @@ async function enlist(): Promise<void> {
   f.blur(); store('name', name); ($('enlist') as HTMLButtonElement).disabled = true; const on = enableSensor(); fullScreen(); void stayAwake(); await on; connect();   // The sensor and the full screen need the same tap. The sensor must come first.
 }
 $('open').onclick = () => location.assign('/tv#new');
+/** A laptop with a mouse is going to be the TV, so its start page has music too. A browser allows it only after a click or a key. Phones stay silent. */
+function music(): void {
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const sound = new Sound(), on = () => sound.start(); for (const t of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(t, on);
+  document.addEventListener('visibilitychange', () => sound.pause(document.hidden)); setInterval(() => sound.music({ speed: 9, race: false, ending: -1, storm: 0, film: false, wood: .8 }), 50); sound.start();
+}
 // The short code from the TV leads to the same link as the QR code
 let asking: WebSocket | null = null;
 function find(short: string): void {
@@ -132,4 +139,4 @@ $('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.ke
 $('go').onclick = () => send({ t: 'go' }); $('again').onclick = () => location.reload();
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('hashchange', () => location.reload());   // Somebody opened a party link in the tab of the start page
-if (!room && !key) show('home'); else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else { show('start'); view.speak(2.2); }
+if (!room && !key) { show('home'); music(); } else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else { show('start'); view.speak(2.2); }
