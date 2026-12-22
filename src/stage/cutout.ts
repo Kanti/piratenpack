@@ -1,4 +1,5 @@
 // Cut-out paper figures on a flat canvas. This file does not need 3D, so the phone uses the same figures as the TV.
+import { needParts } from './crew.ts';
 import { INK, Puppet, TAU, parrotParts, type G2, type Sheet } from './paintbox.js';
 
 /** Paints something and glues it on cream paper with a small border. (ax, ay) is the pivot in drawing points, k: canvas pixels per point. */
@@ -59,4 +60,18 @@ function paintParrot(g: G2, Q: ReturnType<typeof parrotParts>, s: ParrotState): 
   const im = (b: Sheet, a: number, c: number, r = 0, sx = 1) => { g.save(); g.translate(a, c); g.rotate(r); g.scale(sx, 1); g.drawImage(b, -b.ox, -b.oy, b.w, b.h); g.restore(); }, t = s.t, hp = s.op > .05 ? Math.abs(Math.sin(t * 7)) * 5 : 0, fl = Math.sin(t * 26) * s.flight;
   g.save(); g.scale(s.dir, 1); g.rotate(s.turn); if (s.flight > .02) im(Q.wing, 30, -150 - hp, -.5 - fl * 1.3, -1); im(Q.body, 0, -hp - 6, Math.sin(t * 1.6) * .015); g.save(); g.translate(8, -196 - hp + Math.sin(t * 2.1) * 2); g.rotate((s.op > .05 ? Math.sin(t * 6.3) * .07 : Math.sin(t * .9) * .05) - s.op * .05 + s.head); im(Q.lower, 46, 16, s.op * .42); im(Q.head, 0, 0); im(Q.upper, 50, -8, -s.op * .20);
   g.fillStyle = INK; g.beginPath(); g.arc(24, -16, 15, 0, TAU); g.fill(); g.fillStyle = s.blink < 0 ? '#d84a34' : '#fffdf2'; g.beginPath(); g.arc(24, -16, 12, 0, TAU); g.fill(); if (s.blink >= 0) { g.fillStyle = INK; g.beginPath(); g.arc(28, -15, 6, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(30, -18, 2.2, 0, TAU); g.fill(); } g.strokeStyle = INK; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(6, -38 - s.op * 5); g.lineTo(38, -32 - s.op * 7); g.stroke(); g.restore(); im(Q.wing, -34, -138 - hp, .12 + (s.flight > .02 ? .9 + fl * 1.3 : s.op > .05 ? Math.sin(t * 9) * .22 + .2 : Math.sin(t * 1.6) * .04)); g.restore();
+}
+
+// ---------------------------------------------------------------- Berta, who owns the tavern
+/** op: how far the mouth is open */
+export interface Temper { op: number; furious?: boolean; armsUp?: boolean }
+export const BERTA_DRAWINGS = 14;
+/** 0 to 2 polish a mug, 3 blinks, 4 to 7 talk, 8 to 11 are furious and talk, 12 is furious and silent, 13 throws up the arms. */
+export function berta(n: number): Puppet {
+  const talks = n >= 4 && n < 12, k = n % 4, look = n < 8 ? 'berta' : 'furiousBerta'; needParts(look);
+  return new Puppet(look, 0, { S: 1, ph: 0, v: 0, blink: n === 3 ? -.05 : 1, mode: n < 4 ? 'mug' : 'idle', text: talks ? 'talk' : '', said: 0, vis: 'A', op: talks ? [.95, .3, .7, .1][k]! : 0, cheer: n === 13 ? 1 : 0, t: talks ? k / 4 * TAU / 6.1 : n < 3 ? Math.asin((n - 1) * .8) / 2.3 : 0 });
+}
+export function bertaDrawing(t: number, o: Temper): number {
+  if (o.armsUp) return 13; if (o.op > .04) return (o.furious ? 8 : 4) + Math.floor(t * 5) % 2 * 2 + (o.op > .4 ? 0 : 1);
+  return o.furious ? 12 : blinkAt(t, 3) < 0 ? 3 : Math.round(Math.sin(t * 2.3) * 1.2) + 1;
 }

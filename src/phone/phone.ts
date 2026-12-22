@@ -4,6 +4,7 @@ import { LatencyMeter } from '../shared/latency.ts';
 import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
 import { load, work } from './load.ts';
 import { PhoneView } from './view.ts';
+import { Wardrobe } from './wardrobe.ts';
 import { Sound } from '../stage/sound.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -19,10 +20,11 @@ let device = store('device'); if (!/^[\w-]{16,64}$/.test(device)) device = store
 
 let ws: WebSocket | null = null, version = '', name = '', over = false, attempt = 0, x = 0, y = 0, n = 0, sensor = false, finger: number | null = null, state: Extract<ToPhone, { t: 'state' }> | null = null, awake: { release(): Promise<void> } | null = null;
 const send = (m: FromPhone) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
-const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'start' : 'home'); let color = 0;
-view.onResize = () => { if (state) view.player(color, name); };
-const show = (id: 'home' | 'start' | 'ride' | 'over') => { for (const k of ['home', 'start', 'ride', 'over']) $(k).hidden = k !== id; };
-const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; show('over'); };
+const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'counter' : 'home'); let color = 0, outfit = '', dressed = false;
+view.onResize = () => { if (state) { view.player(color, name); view.wear(color, outfit); } };
+const show = (id: 'home' | 'start' | 'dress' | 'ride' | 'over') => { for (const k of ['home', 'start', 'dress', 'ride', 'over']) $(k).hidden = k !== id; };
+const wardrobe = new Wardrobe(word => view.wear(color, outfit = word), (word, done) => { outfit = store('outfit', word); dressed = done; send({ t: 'outfit', outfit, done }); if (done) showTexts(); });
+const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; view.show('start'); show('over'); };
 
 // ---------------------------------------------------------------- Tilt
 type WithPermission = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> };
@@ -70,6 +72,9 @@ const SWIM_MS = SWIM * 1000; let swimUntil = 0;
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
   const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, atSea = s.phase !== 'lobby' && s.racing;
+  // Before the ship leaves, everybody can change the clothes.
+  const inPort = s.phase === 'lobby' || s.phase === 'tavern'; if (inPort && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
+  show('ride'); $('change').hidden = !inPort;
   // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
   // After a crash the pirate swims for a moment, and then the ship picks this one up.
   const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins); $('go').hidden = !(s.leader && s.phase === 'lobby');
@@ -87,7 +92,7 @@ function receive(m: ToPhone): void {
   if (m.t === 'seen') return latency.seen(m.n, performance.now(), m);
   if (m.t === 'mood') { view.mood = m.m; return; }
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
-  if (m.t === 'welcome') { name = m.name; color = m.color; view.player(color, name); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; show('ride'); return; }
+  if (m.t === 'welcome') { name = m.name; color = m.color; outfit = m.outfit; dressed = m.dressed; view.player(color, name); view.wear(color, outfit); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; return; }
   if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; state = m; view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
   if (m.t === 'version') { if (version && version !== m.f) { put('again'); location.reload(); } version = m.f; return; }
   if (m.t === 'end') { over = true; put('ended'); history.replaceState(null, '', '/'); location.reload(); return; }
@@ -97,7 +102,7 @@ function receive(m: ToPhone): void {
 // ---------------------------------------------------------------- Connection
 function connect(): void {
   const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?r=${encodeURIComponent(room)}`);
-  s.onopen = () => { latency.clear(); s.send(JSON.stringify({ t: 'hello', room, key, device, name } satisfies FromPhone)); s.send(JSON.stringify({ t: 'ping', z: performance.now() } satisfies FromPhone)); };
+  s.onopen = () => { latency.clear(); s.send(JSON.stringify({ t: 'hello', room, key, device, name, outfit: store('outfit') } satisfies FromPhone)); s.send(JSON.stringify({ t: 'ping', z: performance.now() } satisfies FromPhone)); };
   s.onmessage = e => work(() => receive(JSON.parse(e.data as string) as ToPhone));
   s.onclose = () => { if (ws !== s || over) return; $('line').hidden = false; $('line').textContent = attempt < 6 ? 'Verbindung weg. Ich versuche es weiter …' : 'Diese Adresse antwortet nicht mehr. Scanne den QR-Code auf dem Fernseher neu.'; setTimeout(connect, Math.min(3000, 300 * ++attempt)); };
 }
@@ -137,7 +142,7 @@ function fullScreen(): void {
 }
 document.addEventListener('click', () => { if (name) fullScreen(); });
 $('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.key === 'Enter') void enlist(); };
-$('go').onclick = () => send({ t: 'go' }); $('again').onclick = () => location.reload();
+$('go').onclick = () => send({ t: 'go' }); $('change').onclick = () => { dressed = false; showTexts(); }; $('again').onclick = () => location.reload();
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('hashchange', () => location.reload());   // Somebody opened a party link in the tab of the start page
 if (!room && !key) { show('home'); music(); } else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else { show('start'); view.speak(2.2); }

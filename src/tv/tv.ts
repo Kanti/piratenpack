@@ -1,6 +1,6 @@
 import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
-import { LINES, SHOUTS } from '../games/reef-slalom/lines.ts';
+import { RECORDINGS } from '../games/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
 import { Ping } from '../shared/latency.ts';
 import { Sound } from '../stage/sound.ts';
@@ -36,7 +36,7 @@ function worldNow(): ReefWorld {
 const sound = new Sound(), soundOn = () => { sound.start(); setTimeout(updateButtons, 300); };
 for (const t of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(t, soundOn);   // The first one that the browser accepts. A finger counts only when it goes up.
 document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
-void sound.load(Object.fromEntries(Object.keys({ ...LINES, ...SHOUTS }).map(k => [k, async () => { const r = await fetch(`/voices/${k}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }])));
+void sound.load(Object.fromEntries(RECORDINGS.map(k => [k, async () => { const r = await fetch(`/voices/${k}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }])));
 
 // ---------------------------------------------------------------- User interface
 const el = (t: string, k = '', s = '') => { const e = document.createElement(t); if (k) e.className = k; if (s) e.textContent = s; return e; };

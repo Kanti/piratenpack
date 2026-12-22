@@ -5,6 +5,7 @@ import { WebSocket } from 'ws';
 import { readRooms, settings, writeRooms } from '../src/server/settings.ts';
 import { Room, clean } from '../src/server/room.ts';
 import { LINES, SHOUTS } from '../src/games/reef-slalom/lines.ts';
+import { LINES as HARBOR } from '../src/games/harbor/lines.ts';
 import { LATEST_START, RACE_FROM } from '../src/games/reef-slalom/timing.ts';
 import { startServer, type Partybox } from '../src/server/server.ts';
 
@@ -35,13 +36,14 @@ test('Other websites cannot connect', async () => { const h = new Wire('https://
 
 test('Only known files, no path tricks', async () => {
   for (const p of ['/../package.json', '/%2e%2e/package.json', '/src/server/main.ts', '/.env', '/voices/', '/voices/../rules.ts', '/voices/r99.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 404);
-  for (const p of ['/', '/tv', '/tv.js', '/phone.js', '/health', '/londrina.woff2', '/voices/r1.mp3', '/voices/r8.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
+  for (const p of ['/', '/tv', '/tv.js', '/phone.js', '/health', '/londrina.woff2', '/voices/r1.mp3', '/voices/r8.mp3', '/voices/b6.mp3', '/voices/h1.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
   const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(host)); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /Lobby starten/);
 });
 
-test('Each line of Krakeel has a voice with the same words', () => {
-  const made = readFileSync(new URL('../tools/voices.py', import.meta.url), 'utf8'), lines = Object.entries({ ...LINES, ...SHOUTS }); assert.ok(lines.length >= 28);
-  for (const [id, text] of lines) { assert.ok(made.includes(`'${id}': '${text}'`), `${id} is different in tools/voices.py`); assert.ok(statSync(new URL(`../src/games/reef-slalom/voices/${id}.mp3`, import.meta.url)).size > 3000); }
+test('Each line has a voice with the same words, and no two lines share a name', () => {
+  const made = readFileSync(new URL('../tools/voices.py', import.meta.url), 'utf8'), scenes = { harbor: HARBOR, 'reef-slalom': { ...LINES, ...SHOUTS } }, all = Object.entries(scenes).flatMap(([scene, L]) => Object.entries(L).map(([id, text]) => [scene, id, text] as const));
+  assert.ok(all.length >= 40); assert.equal(new Set(all.map(l => l[1])).size, all.length);
+  for (const [scene, id, text] of all) { assert.ok(made.includes(`'${id}': '${text}'`), `${id} is different in tools/voices.py`); assert.ok(statSync(new URL(`../src/games/${scene}/voices/${id}.mp3`, import.meta.url)).size > 3000); }
 });
 
 test('Icons, link preview and search engines: all files are there, only the start page is for searching', async () => {
@@ -67,6 +69,8 @@ test('Two phones race, one drops out for a moment and gets its place back', asyn
   const a = new Wire(), b = new Wire();
   a.send({ t: 'hello', room: r, key: k, device: G1, name: '  Anna\u0000 <b> ' }); const wa = await a.until(m => m.t === 'welcome'); assert.equal(wa.name, 'Anna <b>');
   b.send({ t: 'hello', room: r, key: k, device: G2, name: 'Ben' }); const wb = await b.until(m => m.t === 'welcome'); assert.notEqual(wa.color, wb.color);
+  // The clothes: Everybody starts with own ones. The TV gets a change, and nobody can send nonsense.
+  assert.notEqual(wa.outfit, wb.outfit); assert.equal(wa.dressed, false); a.send({ t: 'outfit', outfit: 'x'.repeat(7), done: true }); a.send({ t: 'outfit', outfit: '5141555', done: true }); await tv.until(m => m.t === 'crew' && m.players.some((s: M) => s.id === wa.id && s.outfit === '5141555' && s.dressed) && m.players.some((s: M) => s.id === wb.id && !s.dressed)); assert.ok(!tv.all.some(m => m.t === 'crew' && m.players.some((s: M) => s.outfit.includes('x'))));
   await a.until(m => m.t === 'state' && m.leader); assert.ok(!b.all.some(m => m.t === 'state' && m.leader));
   b.send({ t: 'go' }); await new Promise(ok => setTimeout(ok, 150)); assert.ok(!tv.all.some(m => m.t === 'phase' && m.phase === 'film'), 'Ben is not the leader');
   a.send({ t: 'go' }); await tv.until(m => m.t === 'phase' && m.phase === 'film' && m.boats.length === 2);   // no practice boat, nobody asked for one

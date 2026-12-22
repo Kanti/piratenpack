@@ -59,8 +59,8 @@ export const tricorn: (c: Tones, feather: Tones | null) => Hat;
 export const strawHat: (c: Tones) => Hat;
 export const SK: Record<'a' | 'b' | 'c' | 'd' | 'g', Tones>;
 /** h and w: size of the body. hw and hh: size of the head. brow: below 0 is angry. mouth: above 0 smiles. */
-export interface Look { s: number; skin: Tones; coat: Tones; pants: Tones; h?: number; w?: number; head?: number; hw?: number; hh?: number; jaw?: number; long?: 1; patch?: 1; shirt?: string; stripes?: string; hair?: Tones; hat?: Hat; back?: (g: G2, x: number, y: number) => void; beard?: Hat; brow?: number; nose?: [number, number]; mouth?: number; grin?: (g: G2, x: number, y: number, w: number, open: number) => void }
-export interface Parts { torso: Sheet; head: Sheet; nose: Sheet; hat: Sheet | null; boot: Sheet; TH: number; o: Look }
+export interface Look { s: number; skin: Tones; coat: Tones; pants: Tones; h?: number; w?: number; head?: number; hw?: number; hh?: number; jaw?: number; long?: 1; patch?: 1; shirt?: string; stripes?: string; hair?: Tones; hat?: Hat; back?: (g: G2, x: number, y: number) => void; beard?: Hat; brow?: number; nose?: [number, number]; mouth?: number; grin?: (g: G2, x: number, y: number, w: number, open: number) => void; /** a wooden leg */ peg?: 1; hook?: 1; /** an animal on the shoulder. Its feet are at x, y. */ pet?: (g: G2, x: number, y: number) => void; /** paints over the coat in place of the belt. TH: height of the body */ front?: (g: G2, TH: number) => void }
+export interface Parts { torso: Sheet; head: Sheet; nose: Sheet; hat: Sheet | null; boot: Sheet; pet: Sheet | null; TH: number; o: Look }
 export const CREW: Record<string, Look>;
 /** Painted parts of each figure. A puppet needs them. */
 export const PART: Record<string, Parts>;
@@ -70,7 +70,7 @@ export function placePictures(): typeof ART.places;
 export function parrotParts(): Record<'body' | 'wing' | 'head' | 'upper' | 'lower', Sheet>;
 export class Puppet {
   constructor(id: string, x: number, o?: Partial<Puppet>);
-  x: number; y: number; dir: number; S: number; t: number; v: number; ph: number; blink: number; cheer: number; duck: number; look: number; mood: string; row: number | null; op: number; text: string; mode: string; p: Parts;
+  x: number; y: number; dir: number; S: number; t: number; v: number; ph: number; blink: number; cheer: number; duck: number; look: number; mood: string; row: number | null; op: number; text: string; mode: string; said: number; vis: string; p: Parts;
   draw(g: G2): void;
   top(): number;
 }

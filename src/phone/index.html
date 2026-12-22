@@ -40,10 +40,10 @@ input{font:inherit;font-size:28px;text-align:center;width:min(100%,300px);paddin
 button{font:inherit;font-size:32px;min-height:64px;padding:8px 36px 12px;cursor:pointer;touch-action:manipulation}button.paper{--sheet:var(--gold)}
 button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,button:focus-visible{outline:4px solid #7cbcc4;outline-offset:6px}
 #home{grid-template-rows:auto 1fr auto auto auto;align-content:stretch;padding-top:max(4vh,env(safe-area-inset-top));gap:16px}#join{grid-row:3;padding:12px 26px 16px;gap:8px}#short{text-transform:uppercase;letter-spacing:.22em;width:7.4em;padding:4px 0 6px .22em;font-size:34px}#short::placeholder{opacity:.28}#joinHint{font-size:19px;color:#a02c2c}#joinHint:empty{display:none}#home button{grid-row:4}#home .hint{grid-row:5;font-size:18px;padding:8px 20px 11px}#back{--sheet:var(--cream)}
-#start{align-content:start;padding-top:max(8vh,env(safe-area-inset-top))}
-#ride{grid-template-rows:auto auto 1fr auto;align-content:stretch;padding-top:max(44px,env(safe-area-inset-top))}
+#start{align-content:start;gap:12px;padding-top:max(20px,env(safe-area-inset-top))}#start h1{font-size:clamp(40px,12vw,54px)}#start .note{padding:10px 24px 16px;gap:8px}#start button{min-height:56px;font-size:29px;padding:4px 32px 9px}
+#ride{grid-template-rows:auto auto 1fr auto;align-content:stretch;padding-top:max(56px,calc(env(safe-area-inset-top) + 40px))}
 #big{--sheet:var(--color);font-size:clamp(34px,10vw,54px);line-height:1;padding:.14em .6em .24em;transform:rotate(-1deg)}
-#big.empty,#small.empty{display:none}#go{grid-row:4}
+#big.empty,#small.empty{display:none}
 /* The one movement, until the player has done it */
 #move{position:fixed;left:50%;top:max(7vh,44px);height:29vh;transform:translateX(-50%);overflow:visible;filter:drop-shadow(-2px 5px 3px rgba(8,8,34,.42))}
 #move .turn{animation:turn 4.4s ease-in-out infinite;transform-origin:0 0}#move .tip,#move .straight,#move.finger .round{display:none}#move.finger .straight{display:block}#move.finger .turn{animation:none}#move.finger .tip{display:block;animation:slide 4.4s ease-in-out infinite}
@@ -52,6 +52,13 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
 @media (prefers-reduced-motion:reduce){#move *{animation:none!important}}
 #small{font-size:21px;padding:.35em .9em .5em;transform:rotate(.5deg)}
 #hint:empty{display:none}
+#go{grid-row:4}#change{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(9px,env(safe-area-inset-top));--sheet:var(--cream);font-size:18px;min-height:34px;padding:2px 13px 5px}
+/* The wardrobe: the figure stands in the free space, everything else is under it */
+#dress{align-content:end;gap:min(14px,1.8vh);padding-left:10px;padding-right:10px}#piece{font-size:30px;line-height:1;padding:.16em .8em .32em;transform:rotate(-1deg)}
+.arrow{position:fixed;top:34vh;width:56px;min-height:72px;padding:0;display:grid;place-items:center}.arrow svg{width:26px}#before{left:14px}#after{right:14px}
+#dots{display:flex;gap:10px;height:42px;align-items:center}#dots button{width:36px;min-height:36px;padding:0;border:4px solid #fffdf2;border-radius:50%;box-shadow:-1px 3px 4px rgba(8,8,34,.45)}#dots button[aria-pressed=true]{outline:4px solid var(--gold);outline-offset:1px}
+#drawers{display:flex;gap:7px;justify-content:center;width:100%}#drawers button{--sheet:var(--cream);font-size:clamp(17px,5.1vw,22px);min-height:48px;padding:4px clamp(7px,2.6vw,14px) 8px}#drawers button[aria-pressed=true]{--sheet:var(--color);translate:0 -5px}
+#last{display:flex;gap:16px;align-items:center}#dice{--sheet:var(--cream);width:68px;padding:0;display:grid;place-items:center}#dice svg{width:36px}
 #ms{position:fixed;text-shadow:0 1px 4px rgba(8,8,34,.9);right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));font-size:17px;opacity:.75;font-variant-numeric:tabular-nums}
 #line{position:fixed;left:0;right:0;top:0;padding:max(8px,env(safe-area-inset-top)) 12px 8px;text-align:center;background:#bd3b3a;color:var(--cream);font-size:19px}
 @media (min-aspect-ratio:115/100){
@@ -62,6 +69,7 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
 }
 @media (orientation:landscape) and (max-height:520px){
   main{gap:12px}#home{gap:12px;padding-top:12px;padding-bottom:12px}#home h1{font-size:36px}#home p{font-size:18px}#home .note{padding:7px 18px 10px;gap:2px}#home button{font-size:27px;min-height:52px;padding:4px 26px 8px}#short{font-size:27px;padding:0 0 3px .22em}#start{align-content:center;padding-top:12px;padding-left:46vw}h1{font-size:48px}
+  #dress{align-content:center;padding-left:50vw;gap:9px}#piece{font-size:26px}#drawers button{font-size:18px;min-height:42px;padding:2px 9px 6px}#dots{height:36px}#last button{min-height:52px;font-size:27px}.arrow{top:36vh}#before{left:3vw}#after{right:52vw}
   #ride{grid-template-rows:1fr auto auto 1fr;padding-left:50vw;padding-top:18px}#big{grid-row:2;font-size:38px}#small{grid-row:3}#go{grid-row:4;align-self:start}#move{left:75%;top:22vh;height:52vh}
 }
 </style>
@@ -85,6 +93,14 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
   <p id="hint"></p></div>
   <button id="enlist" class="paper">Anheuern</button>
 </main>
+<main id="dress" hidden>
+  <button id="before" class="paper arrow" aria-label="Zurück"><svg viewBox="0 0 26 40" fill="none" stroke="#1b1836" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5L6 20L19 35"/></svg></button>
+  <button id="after" class="paper arrow" aria-label="Weiter"><svg viewBox="0 0 26 40" fill="none" stroke="#1b1836" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5L20 20L7 35"/></svg></button>
+  <div id="piece" class="paper" aria-live="polite"></div>
+  <div id="dots"></div>
+  <div id="drawers"><button class="paper" data-part="body">Körper</button><button class="paper" data-part="face">Gesicht</button><button class="paper" data-part="hair">Haare</button><button class="paper" data-part="hat">Hut</button><button class="paper" data-part="extra">Extra</button></div>
+  <div id="last"><button id="dice" class="paper" aria-label="Würfeln"><svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="#bd3b3a" stroke="#1b1836" stroke-width="3" transform="rotate(-8 20 20)"/><g fill="#fffdf2"><circle cx="12" cy="13.500" r="3.200"/><circle cx="20" cy="20" r="3.200"/><circle cx="28" cy="26.500" r="3.200"/><circle cx="26" cy="11.500" r="3.200"/><circle cx="14" cy="28.500" r="3.200"/></g></svg></button><button id="done" class="paper">Fertig</button></div>
+</main>
 <main id="ride" hidden>
   <div id="big" class="paper empty"></div>
   <svg id="move" viewBox="-92 -96 184 192" aria-label="Neige dein Handy" hidden>
@@ -93,6 +109,7 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
     <g class="tip"><circle r="13" cy="4" fill="#eda878" stroke="#1b1836" stroke-width="4"/></g>
   </svg>
   <div id="small" class="paper empty"></div>
+  <button id="change" class="paper" hidden>Umziehen</button>
   <button id="go" class="paper" hidden>Leinen los</button>
   <div id="ms"></div>
 </main>

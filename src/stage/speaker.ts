@@ -1,0 +1,39 @@
+// Who speaks on the stage: one sentence after the other, and never two voices at once.
+// Nothing breaks off a sentence: The next one waits, or it is left out when it comes too late.
+import { sat } from './paintbox.js';
+import type { Sound } from './sound.ts';
+
+export class Speaker<Line extends string, Shout extends string = never> {
+  /** The sentence that is spoken now, or nothing */
+  caption = '';
+  /** Its name, when it has a recording */
+  line: Line | null = null;
+  private queue: { line: Line | null; text: string; until: number }[] = []; private now = 0; private since = -9; private length = 0; private shoutEnd = 0; private lastShout = -9; private shouts = 0;
+  constructor(private sound: Sound, private lines: Record<Line, string>) { }
+
+  /** Call it first in each picture. now: seconds of a clock that only goes forward */
+  update(now: number): void { this.now = now; this.next(); }
+  get quiet(): boolean { return !this.caption && !this.queue.length && this.now >= this.shoutEnd; }
+  /** wait: so many seconds this line may come later */
+  say(line: Line, wait = 0): void { if (!this.queue.some(q => q.line === line)) this.queue.push({ line, text: this.lines[line], until: this.now + wait }); this.next(); }
+  /** A line with a name. No recording can know the name, so Krakeel screeches, and the text shows it. */
+  call(text: string, wait = 0): void { this.queue.push({ line: null, text, until: this.now + wait }); this.next(); }
+  /** A pirate shouts something, but only when nobody else speaks. The next sentence waits until it is over. rate: how high this voice is. over: also while somebody speaks */
+  shout(words: readonly Shout[], rate: number, pause = 0, over = false): void {
+    if (!(over ? this.now >= this.shoutEnd : this.quiet) || this.now - this.lastShout < pause) return; const k = words[this.shouts++ % words.length]!;
+    this.lastShout = this.now; this.shoutEnd = this.now + (this.sound.seconds(k) ?? .6) / rate + .15; this.sound.voice(k, rate);
+  }
+  /** Only a line without a recording ends at once. */
+  hush(): void { if (this.caption && !this.line) this.caption = ''; }
+  /** Forgets all lines that wait. The one that is spoken now ends normally. */
+  clear(): void { this.queue = []; }
+  private next(): void {
+    if (this.caption) { if (this.now - this.since <= this.length) return; this.caption = ''; this.line = null; }
+    if (this.now < this.shoutEnd) return;
+    while (this.queue.length && this.queue[0]!.until < this.now) this.queue.shift();
+    const q = this.queue.shift(); if (!q) return; this.line = q.line; this.caption = q.text; this.since = this.now;
+    if (q.line) { this.length = (this.sound.seconds(q.line) ?? .5 + q.text.length * .055) + .2; this.sound.voice(q.line); } else { this.length = 1.6 + q.text.length * .055; this.sound.squawk(); }
+  }
+  /** How far the mouth is open now, from 0 to 1. It follows the loudness of the recording. */
+  get mouth(): number { const u = this.now - this.since, E = this.line && this.sound.loudness[this.line]; if (!this.caption) return 0; if (E) return u < E.length / 30 ? sat(E[Math.floor(u * 30)]! * 3.4) : 0; return u < Math.min(1.8, this.length) ? .5 + .5 * Math.sin(u * 19) : 0; }
+}

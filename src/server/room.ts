@@ -2,13 +2,14 @@
 import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { COLORS, type ToPhone, type ToTv, type Load, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
+import { firstOutfit, packOutfit, readOutfit } from '../shared/outfit.ts';
 import { ReefSlalom, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { Feeling, moodOf } from '../games/reef-slalom/mood.ts';
 import { ALONE, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '../games/reef-slalom/timing.ts';
 import { randomKey, shortCode, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
-interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; parts: PlayerInfo['parts']; load: PlayerInfo['load']; n: number; /** time when the last input came, or 0 when the TV has it */ at: number; /** so long the last input waited here, in ms */ hold: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number]; feeling: Feeling }
+interface Player { id: string; device: string; name: string; color: number; outfit: string; dressed: boolean; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; parts: PlayerInfo['parts']; load: PlayerInfo['load']; n: number; /** time when the last input came, or 0 when the TV has it */ at: number; /** so long the last input waited here, in ms */ hold: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number]; feeling: Feeling }
 
 const TICK_MS = 1000 / 60, MAX_TEST_PHONES = 3;
 /** An input does not wait for the next tick. The TV gets it at once, but not more often than this. */
@@ -91,7 +92,7 @@ export class Room {
 
   // ---------------------------------------------------------------- Phones
   /** Returns the player id, or null when the room is full. The same phone gets its old place back. */
-  phoneJoins(ws: WebSocket, device: string, name: string): string | null {
+  phoneJoins(ws: WebSocket, device: string, name: string, outfit?: string): string | null {
     const old = this.players.find(s => !s.bot && s.device === device);
     if (old) {
       if (old.ws && old.ws !== ws) { send(old.ws, { t: 'refused', reason: 'Du spielst jetzt in einem anderen Fenster weiter.' }); old.ws.close(4001); }
@@ -104,19 +105,19 @@ export class Room {
       if (bot < 0) return null;
       this.players.splice(bot, 1);
     }
-    return this.create(device, clean(name), ws, false).id;
+    return this.create(device, clean(name), ws, false, outfit).id;
   }
 
-  private create(device: string, name: string, ws: WebSocket | null, bot: boolean): Player {
-    const color = COLORS.findIndex((_, i) => !this.players.some(s => s.color === i));
-    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0], feeling: new Feeling() };
+  private create(device: string, name: string, ws: WebSocket | null, bot: boolean, outfit?: string): Player {
+    const color = Math.max(0, COLORS.findIndex((_, i) => !this.players.some(s => s.color === i))), test = this.testDevices.has(device);
+    const s: Player = { id: randomKey(6), device, name, color, outfit: packOutfit(readOutfit(outfit) ?? firstOutfit(color)), dressed: bot || test, ws, bot, test, ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0], feeling: new Feeling() };
     this.players.push(s);
     this.greet(s);
     return s;
   }
 
   private greet(s: Player): void {
-    send(s.ws, { t: 'welcome', id: s.id, color: s.color, name: s.name }); s.feeling = new Feeling();
+    send(s.ws, { t: 'welcome', id: s.id, color: s.color, name: s.name, outfit: s.outfit, dressed: s.dressed }); s.feeling = new Feeling();
     this.crew();
     if (this.phase === 'practice') this.sendPhase();
     this.sendStates();
@@ -130,6 +131,12 @@ export class Room {
     this.crew();
     if (this.phase === 'practice') this.sendPhase();   // The race does not wait for this phone any more.
     this.sendStates();
+  }
+
+  /** A player chooses clothes. done: the figure is ready. Later in the evening nobody changes it. */
+  dress(id: string, outfit: unknown, done: boolean): void {
+    const s = this.players.find(q => q.id === id), o = readOutfit(outfit); if (!s || !o || (this.phase !== 'tavern' && this.phase !== 'lobby')) return;
+    s.outfit = packOutfit(o); s.dressed = done; this.crewStale = true;
   }
 
   steer(id: string, n: number, x: number, y: number): void {
@@ -210,7 +217,7 @@ export class Room {
   private planksLeft(): number { let k = 0; for (const id of this.racing) k += this.game.planks(id); return k; }
 
   // ---------------------------------------------------------------- Messages
-  infos(): PlayerInfo[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
+  infos(): PlayerInfo[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, outfit: s.outfit, dressed: s.dressed, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
   private crew(): void { this.crewStale = false; send(this.tv, { t: 'crew', players: this.infos() }); }
   private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking }); }
 

@@ -1,13 +1,14 @@
 // The paper picture on the phone: the same sea, the same boat and the same pirate as on the TV, but flat. Thus each phone can draw it.
 import { COLORS } from '../shared/protocol.ts';
 import { pictureDone, work } from './load.ts';
-import { playerLook } from '../stage/crew.ts';
-import { PIRATE_DRAWINGS, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, type Cutout } from '../stage/cutout.ts';
+import { forgetParts, lookName, needParts } from '../stage/crew.ts';
+import { PIRATE_DRAWINGS, berta, bertaDrawing, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, Cutout } from '../stage/cutout.ts';
+import { boards, barrel, lampLight, lantern, mug, nightWindow, shelf } from '../stage/inn.ts';
 import { Oars } from '../games/reef-slalom/oars.ts';
-import { PART, Puppet, TAU, form, lerp, mix, paintParts, reseed, rr, sat, setScale, sheet, sp, useStyle, type G2, type Point, type Sheet } from '../stage/paintbox.js';
+import { Puppet, TAU, form, lerp, mix, reseed, rr, sat, setScale, sheet, sp, useStyle, type G2, type Point, type Sheet } from '../stage/paintbox.js';
 
-/** home: the ship at sea. start: Krakeel on the rail. deck: the own pirate at the rail. boat: in the own boat. wreck: in the water. */
-export type Place = 'home' | 'start' | 'deck' | 'boat' | 'wreck';
+/** home: the ship at sea. counter: Berta in her tavern. wardrobe: the own pirate, big. inn: the own pirate waits in the tavern. start: Krakeel on the rail. deck: the own pirate at the rail. boat: in the own boat. wreck: in the water. */
+export type Place = 'home' | 'counter' | 'wardrobe' | 'inn' | 'start' | 'deck' | 'boat' | 'wreck';
 const SKY = ['#fbf0d6', '#e6ead2', '#c4e2d6', '#9ccfca', '#7cbcc4'], SEA = ['#9ccfca', '#5a94b4', '#3f82a8', '#28508a', '#1c2f5c'], CREST = '#fbf0d6', CREAM = '#fbf0d6';
 const PLANKS_LEFT = 3, GREEN = '#1f7f78', TRIM = '#f0c869', PLANKS = ['#a8704a', '#b98258'], ROWS = 10, PERIOD = 230;
 
@@ -32,12 +33,12 @@ class Drawings {
   put(g: G2, n: number): void { const { w, h, ax, ay } = this.cut; g.drawImage(this.get(n), -ax, -ay, w, h); }
 }
 
-interface Boat { pirate: Drawings; bow: Sheet; stern: Sheet; plank: Sheet; oar: Sheet; ribbon: Sheet; planks: Sheet[]; seed: number }
+interface Boat { bow: Sheet; stern: Sheet; plank: Sheet; oar: Sheet; ribbon: Sheet; planks: Sheet[]; seed: number }
 function buildBoat(color: number, name: string, k: number): Boat {
-  const c = COLORS[color] ?? COLORS[0], id = `player${color}`; setScale(k / 1.1); PART[id] ??= paintParts(playerLook(color)); const p = new Puppet(id, 0, { S: 1, t: 0, ph: 0, blink: 1 });
+  const c = COLORS[color] ?? COLORS[0];
   const wood = (g: G2, y: number, h: number, w: number) => { for (let i = 0; i < 4; i++) flat(g, [[-w, y + i * h, 1], [w, y + i * h, 1], [w, y + (i + 1) * h + 2, 1], [-w, y + (i + 1) * h + 2, 1]], PLANKS[i % 2]!); };
   return {
-    seed: color + 1, pirate: new Drawings(pirateCutout(p, k), n => setUpPirate(p, n, color + 1)),
+    seed: color + 1,
     bow: picture(260, 210, 130, 196, k, g => {
       reseed(color + 5); const rim = [[-96, 6, 1], [-100, -60], [-78, -128], [-34, -170], [0, -184, 1], [34, -170], [78, -128], [100, -60], [96, 6, 1]], inside = rim.map(q => [q[0]! * .86, (q[1]! + 4) * .92, ...(q[2] ? [1] : [])]);
       flat(g, rim, '#f3cda6'); form(g, sp(inside), { raw: 1, c: [c, c, c] }); const deep = inside.map(q => [q[0]! * .84, q[1]! * .84 + 6, ...(q[2] ? [1] : [])]); g.save(); g.beginPath(); sp(deep).forEach((q, i) => i ? g.lineTo(q[0]!, q[1]!) : g.moveTo(q[0]!, q[1]!)); g.clip(); wood(g, -160, 44, 100); g.fillStyle = 'rgba(27,24,54,.34)'; g.fillRect(-130, -200, 260, 220); g.restore();
@@ -57,8 +58,12 @@ function buildBoat(color: number, name: string, k: number): Boat {
   };
 }
 
+/** The own pirate in these clothes */
+function buildPirate(look: string, seed: number, k: number): Drawings { setScale(k / 1.1); needParts(look); const p = new Puppet(look, 0, { S: 1, t: 0, ph: 0, blink: 1 }); return new Drawings(pirateCutout(p, k), n => setUpPirate(p, n, seed)); }
+
 export class PhoneView {
   private g: G2; private W = 0; private H = 0; private k = 1; private u = 1; private back!: HTMLCanvasElement; private rows: { c: HTMLCanvasElement; y: number; s: number; j: number }[] = []; private rail!: HTMLCanvasElement;
+  private room: HTMLCanvasElement | null = null; private counter!: HTMLCanvasElement; private pirate: Drawings | null = null; private look = ''; private changed = -9; private berta: Drawings | null = null;
   private boat: Boat | null = null; private who = ''; private since = 0; private cheers = false; private slide = 0; private x = 0; private y = 0; private toX = 0; private toY = 0; private last = 0;
   private bird: Drawings | null = null; private talk = 0; private ship = new Image();
 
@@ -72,6 +77,10 @@ export class PhoneView {
   player(color: number, name: string): void {
     const who = `${color} ${name}`; if (this.who === who) return; this.who = who;
     void document.fonts.load('34px "Londrina Solid"').catch(() => []).then(() => { if (this.who === who) this.boat = buildBoat(color, name, this.k * Math.min(1.25, this.u)); });
+  }
+  /** The clothes of the own pirate. In the wardrobe it hops when they change. */
+  wear(color: number, outfit: string): void {
+    const look = lookName(color, outfit); if (look === this.look) return; const old = this.look; this.pirate = buildPirate(look, color + 1, this.k * Math.min(1.25, this.u)); this.look = look; if (old) forgetParts(old); this.changed = this.last / 1000;
   }
   /** The face of the pirate. The server knows how it feels. */
   mood = 'calm'; private oars = new Oars();
@@ -106,36 +115,64 @@ export class PhoneView {
     // The rail of the ship, for the time before the game
     { const h = H * (this.wide ? .30 : .27), [c, g] = canvas(W, h); setScale(k); const bar = (y: number, t: number, col: string) => flat(g, [[-20, y, 1], [W + 20, y, 1], [W + 20, y + t, 1], [-20, y + t, 1]], col); reseed(9);
       bar(22 * u, h, GREEN); for (let i = 0, y = 78 * u; y < h + 20; i++, y += 30 * u) { bar(y, 32 * u, PLANKS[i % 2]!); g.fillStyle = 'rgba(27,24,54,.22)'; for (let x = (i % 3) * 57 * u + 30 * u; x < W; x += 170 * u) g.fillRect(x, y + 1, 2, 30 * u); } bar(66 * u, 13 * u, TRIM); bar(6 * u, 20 * u, '#dcae80'); this.rail = c; }
-    if (this.boat) { this.who = ''; this.boat = null; } this.onResize();
+    this.room = this.berta = this.bird = null; if (this.boat) { this.who = ''; this.boat = null; } if (this.look) { this.look = ''; this.pirate = null; } this.onResize();
   }
   /** The page calls player() again, because the drawings have another size now. */
   onResize: () => void = () => { };
 
+  // ---------------------------------------------------------------- In the tavern
+  /** Height of the floor in the room, and the middle of the free space */
+  private get stand(): readonly [number, number] { return [this.W * (this.wide ? .27 : .5), this.wide ? this.H * .90 : Math.min(this.H * .62, this.H - 264)]; }
+  private buildRoom(): HTMLCanvasElement {
+    const { W, H, k, u } = this, make = (h: number) => { const c = document.createElement('canvas'); c.width = Math.ceil(W * k); c.height = Math.ceil(h * k); const g = c.getContext('2d')!; g.scale(k, k); return [c, g] as const; }, [cx, fy] = this.stand, wall = fy - 34 * u;
+    setScale(k); const [c, g] = make(H); boards(g, 0, 0, W, wall, 62 * u); lampLight(g, cx, wall * .44, Math.max(W * .62, wall * .60), k); const at = (x: number, y: number, s: number, fn: () => void) => { g.save(); g.translate(x, y); g.scale(s, s); fn(); g.restore(); }, side = this.wide ? .20 : .36;
+    at(cx - W * side, wall * .30, u * .72, () => nightWindow(g, 0, 0, 104, 130)); at(cx + W * side - 84 * u, wall * .34, u * .82, () => shelf(g, 0, 0, 190, 4)); at(cx + W * side - 84 * u, wall * .60, u * .82, () => shelf(g, 0, 0, 190, 9));
+    reseed(4); for (let y = wall, i = 0; y < H + 10; i++) { const h = (26 + i * 9) * u, col = PLANKS[i % 2]!; flat(g, [[-20, y, 1], [W + 20, y, 1], [W + 20, y + h + 2, 1], [-20, y + h + 2, 1]], mix(col, '#4a2648', .42 + i * .05)); g.fillStyle = 'rgba(27,24,54,.30)'; g.fillRect(-20, y, W + 40, 2.5); for (let x = (i * 97 % 160) * u; x < W; x += 210 * u) g.fillRect(x, y, 2.5, h); y += h; }
+    at(cx - W * side - 8 * u, fy + 26 * u, u * 1.05, () => barrel(g, 0, 0, 92, 112)); at(cx, 0, u * .8, () => lantern(g, 0, -10, Math.max(14, wall * .05 / u)));
+    // The counter hides the lower part of everybody behind it.
+    { const h = H * (this.wide ? .30 : .27), [d, b] = make(h); setScale(k); reseed(8); const bar = (y: number, t: number, col: string) => flat(b, [[-20, y, 1], [W + 20, y, 1], [W + 20, y + t, 1], [-20, y + t, 1]], col);
+      bar(30 * u, h, '#4a2648'); for (let x = -20, i = 0; x < W + 20; x += 66 * u, i++) flat(b, [[x + 3, 46 * u, 1], [x + 63 * u, 46 * u, 1], [x + 63 * u, h + 20, 1], [x + 3, h + 20, 1]], mix(PLANKS[i % 2]!, '#4a2648', .38)); bar(26 * u, 22 * u, '#96603f'); bar(8 * u, 22 * u, '#dcae80'); this.counter = d; }
+    return this.room = c;
+  }
+  private drawRoom(t: number): void {
+    const { g, W, H, u, k, pirate: P } = this, back = this.room ?? this.buildRoom(), [cx, fy] = this.stand, seed = this.boat?.seed ?? 1, u0 = t - this.since; g.setTransform(k, 0, 0, k, 0, 0); g.drawImage(back, 0, 0, W, H);
+    if (this.place === 'wardrobe') {
+      if (!P) return; const h = t - this.changed, hop = h < .34 ? Math.sin(h / .34 * Math.PI) * 16 : 0, sq = h < .5 ? Math.sin(h * 19) * .06 * (1 - h / .5) : 0, s = 1.24 * Math.min(u, (fy - (this.wide ? 8 : 30)) / 345); g.fillStyle = 'rgba(20,10,34,.34)'; g.beginPath(); g.ellipse(cx, fy + 3, 74 * s * (1 - hop / 90), 11 * s, 0, 0, TAU); g.fill();
+      g.save(); g.translate(cx, fy - hop * s); g.scale(s * (1 - sq), s * (1 + sq)); P.put(g, pirateDrawing(t, seed, { look: 0 })); g.restore(); return;
+    }
+    const cy = H - this.counter.height / k, behind = (top: number, tall: number) => Math.min(1.22 * u, (cy + 78 * u - top) / tall); if (this.place === 'counter') {
+      if (!this.berta) { setScale(k); let p = berta(0); this.berta = new Drawings(new Cutout(330, 330, 165, 312, q => p.draw(q), { k: k * Math.min(1.3, u) }), n => { p = berta(n); }); }
+      g.save(); g.translate(cx, cy + 78 * u); const s = behind(this.wide ? 6 : 268, 285) /* under the notice with the name */; g.scale(s, s); this.berta.put(g, bertaDrawing(t, { op: t < this.talk ? Math.abs(Math.sin(t * 11)) : 0 })); g.restore(); if (this.last % 5 < 2) this.berta.prepare(8);
+    } else if (P) { const fall = u0 < .5 ? Math.sin(u0 / .5 * Math.PI) * 22 * u : 0; g.save(); g.translate(cx, cy + 78 * u - fall); const s = behind(6, 325); g.scale(s, s); P.put(g, pirateDrawing(t, seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9), mood: this.mood })); g.restore(); }
+    g.drawImage(this.counter, 0, cy, W, this.counter.height / k); if (this.boat && this.place === 'inn') { g.save(); g.translate(cx, cy + 52 * u); g.scale(u, u); put(g, this.boat.ribbon); g.restore(); } setScale(k); g.save(); g.translate(cx + 112 * u, cy + 20 * u); g.scale(u * 1.1, u * 1.1); mug(g, 0, 0); g.restore();
+  }
+
   private draw(t: number, dt: number): void {
-    const { g, W, H, u, k, boat: B } = this; if (!this.back) return; const quick = 1 - Math.exp(-dt * 22); this.x += (this.toX - this.x) * quick; this.y += (this.toY - this.y) * quick; const atSea = this.place === 'boat', x = atSea ? this.x : 0, y = atSea ? this.y : 0; this.slide += x * dt * 150 + dt * 6;
+    if (this.place === 'counter' || this.place === 'wardrobe' || this.place === 'inn') { this.drawRoom(t); if (this.pirate && this.place === 'inn' && this.last % 5 < 2) this.pirate.prepare(PIRATE_DRAWINGS); return; }
+    const { g, W, H, u, k, boat: B, pirate: P } = this; if (!this.back) return; const quick = 1 - Math.exp(-dt * 22); this.x += (this.toX - this.x) * quick; this.y += (this.toY - this.y) * quick; const atSea = this.place === 'boat', x = atSea ? this.x : 0, y = atSea ? this.y : 0; this.slide += x * dt * 150 + dt * 6;
     const strip = (r: (typeof this.rows)[number]) => { const P = PERIOD * r.s, off = ((this.slide * r.s + Math.sin(t * .55 + r.j * 1.3) * 16 * r.s) % P + P) % P; g.drawImage(r.c, -off, r.y + Math.sin(t * 1.15 + r.j * .8) * 5 * r.s, r.c.width / k, r.c.height / k); };
     g.setTransform(k, 0, 0, k, 0, 0); g.drawImage(this.back, 0, 0, W, this.back.height / k); const front = ROWS - 3; for (const r of this.rows) if (r.j <= front) strip(r);
     const cx = W * (this.wide ? .27 : .5), u0 = t - this.since, fall = u0 < 1 ? (1 - sat(u0 / .42)) ** 1.5 * 260 + Math.abs(Math.sin(sat((u0 - .42) / .55) * Math.PI)) * 14 * (1 - u0) : 0, breeze = Math.sin(t * .9);
     if (this.place === 'start') { const ry = H - this.rail.height / k; this.krakeel(t, cx, ry + 12 * u); g.drawImage(this.rail, 0, ry, W, this.rail.height / k); }
     else if (this.place === 'home') { const p = this.ship, q = p.height / Math.max(1, p.width), w = this.wide ? Math.min(W * .56, H * .80 / Math.max(.1, q)) : Math.min(W * 1.02, H * .42 / Math.max(.1, q)), h = w * q, deep = this.wide ? 6 : 4; if (p.complete && h) { g.save(); g.translate(this.wide ? W * .70 : W * .5, this.rows[deep]!.y + 46 * this.rows[deep]!.s + Math.sin(t * 1.15) * 4 * u); g.rotate(Math.sin(t * .75) * .012); g.drawImage(p, -w / 2, -h, w, h); g.restore(); } for (const r of this.rows) if (r.j > deep && r.j <= front) strip(r); }
-    else if (B && this.place === 'deck') {
-      const ry = H - this.rail.height / k; g.save(); g.translate(cx, ry + 78 * u - fall * u); g.scale(1.22 * u, 1.22 * u); B.pirate.put(g, pirateDrawing(t, B.seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9), mood: this.mood })); g.restore();
+    else if (B && P && this.place === 'deck') {
+      const ry = H - this.rail.height / k; g.save(); g.translate(cx, ry + 78 * u - fall * u); const s = Math.min(1.22 * u, (ry + 78 * u - 6) / 325); g.scale(s, s); P.put(g, pirateDrawing(t, B.seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9), mood: this.mood })); g.restore();
       g.drawImage(this.rail, 0, ry, W, this.rail.height / k); g.save(); g.translate(cx, ry + 46 * u); g.scale(u, u); put(g, B.ribbon); g.restore();
-    } else if (B) {
+    } else if (B && P) {
       const by = (this.rows[front]!.y + 26 * this.rows[front]!.s) + 14 * u - y * 12 * u + Math.sin(t * 2.1) * 4 * u, s = u * 1.12 * (1 - y * .12), shake = t - this.hitAt < .5 ? (1 - (t - this.hitAt) / .5) * Math.sin(t * 70) : 0; g.save(); g.translate(cx + x * 34 * u + shake * 9 * u, by); g.scale(s, s);
       if (atSea) {
-        g.rotate(x * .30 + breeze * .02); put(g, B.bow); g.save(); g.translate(0, 16 - fall); g.scale(x < -.1 ? -1 : 1, 1); B.pirate.put(g, pirateDrawing(t, B.seed, { cheer: this.cheers, row: this.oars.body, mood: this.mood })); g.restore(); this.oars.row(dt, x, y);
+        g.rotate(x * .30 + breeze * .02); put(g, B.bow); g.save(); g.translate(0, 16 - fall); g.scale(x < -.1 ? -1 : 1, 1); P.put(g, pirateDrawing(t, B.seed, { cheer: this.cheers, row: this.oars.body, mood: this.mood })); g.restore(); this.oars.row(dt, x, y);
         for (const d of [1, -1]) { const o = d > 0 ? 1 : 0, row = this.oars.phase[o], far = this.oars.reach(o) / .4; g.save(); g.scale(d, 1); g.translate(88, -78); g.rotate(.42 - Math.max(0, Math.cos(row)) * .34 * Math.min(1, far + .2) - Math.sin(row) * .20 * far); g.scale(.88 + Math.sin(row) * .10 * far, 1); put(g, B.oar); g.restore(); } put(g, B.stern);
         // The planks at the stern. The one that broke flies away.
         const uh = t - this.hitAt; for (let i = 0; i < PLANKS_LEFT; i++) { const gone = i >= this.left, now = i === this.left && uh < .9; if (gone && !now) continue; g.save(); g.translate(now ? uh * 150 : 0, (i - 1) * 19 + 5 + (now ? 460 * uh * uh - 260 * uh : 0)); if (now) g.rotate(uh * 6); put(g, B.plank); g.restore(); }
         g.translate(0, -56); put(g, B.ribbon);
       } else {
-        const a = Math.min(1, u0 / .6), hop = u0 < .8 ? Math.max(0, 540 * u0 - 1100 * u0 * u0) : 0; g.save(); g.translate(0, 112 - hop); g.rotate(Math.sin(t * 1.7) * .06); B.pirate.put(g, pirateDrawing(t, B.seed, { mood: u0 < .9 ? 'fear' : 'sad' })); g.restore();
+        const a = Math.min(1, u0 / .6), hop = u0 < .8 ? Math.max(0, 540 * u0 - 1100 * u0 * u0) : 0; g.save(); g.translate(0, 112 - hop); g.rotate(Math.sin(t * 1.7) * .06); P.put(g, pirateDrawing(t, B.seed, { mood: u0 < .9 ? 'fear' : 'sad' })); g.restore();
         B.planks.forEach((c, i) => { const side = i % 2 ? 1 : -1, r = side * (74 + 24 * (i >> 1)) * (1 - Math.exp(-u0 * 3)); g.save(); g.translate(r, (i >> 1 ? 42 : 16) + Math.sin(t * 1.9 + i * 2) * 5 - (1 - a) * a * 420); g.rotate((1 - a) * 5 + side * .16 + Math.sin(t * 1.3 + i) * .08); put(g, c); g.restore(); });
       }
       g.restore();
     }
-    if (B && this.last % 5 < 2) B.pirate.prepare(PIRATE_DRAWINGS);
+    if (P && this.last % 5 < 2) P.prepare(PIRATE_DRAWINGS);
     if (this.place !== 'deck' && this.place !== 'start') for (const r of this.rows) if (r.j > front) strip(r);
   }
 

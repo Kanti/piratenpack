@@ -3,7 +3,9 @@ import type { Machine, PlayerInfo, Speed } from '../shared/protocol.ts';
 import { ReefStage, type ReefView } from '../games/reef-slalom/stage.ts';
 import { LINES } from '../games/reef-slalom/lines.ts';
 import { FIRST_CALL } from '../games/reef-slalom/timing.ts';
-import { Figure } from '../stage/cardboard.ts';
+import { newVoice, type Voice } from '../games/lines.ts';
+import { Figure, Parrot, openPaintbox } from '../stage/cardboard.ts';
+import { Cast } from '../stage/cast.ts';
 import { Renderer } from '../stage/renderer.ts';
 import type { Sound } from '../stage/sound.ts';
 import { startHelper } from './helper.ts';
@@ -29,18 +31,18 @@ export interface Picture {
 }
 
 class Theatre implements Picture {
-  private renderer: Renderer; private stage: ReefStage; private ready = false; readonly times = { stage: 0, draw: 0 }; machine: Machine | null = null;
+  private renderer: Renderer; private stage: ReefStage; private voice: Voice; private cast = new Cast(); private clock = 0; private ready = false; readonly times = { stage: 0, draw: 0 }; machine: Machine | null = null;
   constructor(view: HTMLCanvasElement, sound: Sound) {
-    const start = performance.now(); startHelper(); const { gl, camera } = this.renderer = new Renderer(view), stage = this.stage = new ReefStage(camera, sound); this.renderer.resize(); const painted = performance.now();
+    const start = performance.now(); startHelper(); openPaintbox(); const { gl, camera } = this.renderer = new Renderer(view), voice = this.voice = newVoice(sound), stage = this.stage = new ReefStage(camera, sound, voice, this.cast, new Parrot(1.1)); this.renderer.resize(); const painted = performance.now();
     void this.renderer.warmUp(stage.scene).catch(e => console.warn('The shaders are not ready yet.', e)).then(() => { this.ready = true; this.machine = machine(gl.getContext() as WebGL2RenderingContext, painted - start, performance.now() - painted); });
   }
   draw(v: ReefView, dt: number): void {
     if (!this.ready) return;
-    const start = performance.now(), { renderer, stage } = this, shot = stage.update(v, Math.min(1, dt)); for (const map of Figure.fresh.splice(0, 2)) renderer.gl.initTexture(map); const moved = performance.now();
+    const start = performance.now(), { renderer, stage } = this; this.voice.update(this.clock += dt); this.cast.keep(v.crew); const shot = stage.update(v, Math.min(1, dt)); for (const map of Figure.fresh.splice(0, 2)) renderer.gl.initTexture(map); const moved = performance.now();
     renderer.render(stage.scene, shot); renderer.watchSpeed(dt, v.phase !== 'race' && v.phase !== 'practice'); this.times.stage = moved - start; this.times.draw = performance.now() - moved;
   }
   resize(): void { this.renderer.resize(); }
-  get caption(): string { return this.stage.caption; }
+  get caption(): string { return this.voice.caption; }
   get speakerX(): number { return this.stage.speakerX; }
   get lines(): number { return this.renderer.lines; }
   get card() { const R = this.renderer; return { quality: R.quality, gpu: R.clock.take(), calls: R.calls, triangles: R.triangles }; }

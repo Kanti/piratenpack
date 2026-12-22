@@ -5,10 +5,11 @@ import type { Parts } from './latency.ts';
 import type { GpuTimes } from '../stage/gpu-clock.ts';
 
 /**
- * One chapter without a break: film, practice, race, ending, and then the lobby again.
+ * A party starts in the tavern, where everybody enlists and chooses a figure. The intro leads from there to the ship.
+ * Then comes one chapter without a break: film, practice, race, ending, and after it the lobby on the ship.
  * In the practice all can steer, but nothing counts. The race starts when everybody has steered once. No screen shows this moment.
  */
-export type Phase = 'lobby' | 'film' | 'practice' | 'race' | 'ending';
+export type Phase = 'tavern' | 'intro' | 'lobby' | 'film' | 'practice' | 'race' | 'ending';
 
 /** Work of a phone. fps: pictures per second, js: milliseconds of code for each picture, busy: percent of the time that code runs */
 export interface Load { fps: number; js: number; busy: number }
@@ -32,6 +33,8 @@ export interface PlayerInfo {
   id: string;
   name: string;
   color: number;
+  outfit: string;                // what the figure looks like, see outfit.ts
+  dressed: boolean;              // the player has finished the figure
   here: boolean;                 // is the phone connected now?
   bot: boolean;
   test: boolean;                 // a phone that the server simulates, it uses the same address as a real one
@@ -49,15 +52,17 @@ export interface Placing { id: string; place: number; time: number; way: number 
 
 export type FromPhone =
   | { t: 'find'; short: string }   // the start page looks for the party with this short code
-  | { t: 'hello'; room: string; key: string; device: string; name: string }
+  | { t: 'hello'; room: string; key: string; device: string; name: string; outfit?: string }   // outfit: the one from the last party
+  | { t: 'outfit'; outfit: string; done: boolean }
   | { t: 'steer'; n: number; x: number; y: number }   // x from -1 (left) to 1 (right), y from -1 (back) to 1 (forward)
   | { t: 'go' }
+  | { t: 'skip' }   // ends the intro
   | { t: 'ping'; z: number }
   | { t: 'latency'; ms: number; ms95: number; server: number; picture: number }
   | ({ t: 'load' } & Load);
 
 export type ToPhone =
-  | { t: 'welcome'; id: string; color: number; name: string }
+  | { t: 'welcome'; id: string; color: number; name: string; outfit: string; dressed: boolean }
   | { t: 'state'; phase: Phase; steered: boolean; leader: boolean; leaderName: string; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number }
   | { t: 'mood'; m: Mood }         // the face of the own pirate
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
@@ -70,6 +75,7 @@ export type ToPhone =
 export type FromTv =
   | { t: 'tv'; room?: string; host?: string }   // the party that this page showed before. Without it a new one starts.
   | { t: 'go' }
+  | { t: 'skip' }
   | { t: 'bot' }
   | { t: 'testPhone' }
   | { t: 'seen'; id: string; n: number; picture: number; back: number }

@@ -33,7 +33,7 @@ async function files(address: string | null): Promise<Map<string, FileEntry>> {
   m.set('/', { type: html, content: Buffer.from(withAddress(await readFile(fromHere('../phone/index.html'), 'utf8'), address)) });
   m.set('/tv', { type: html, content: await readFile(fromHere('../tv/index.html')) });
   m.set('/londrina.woff2', { type: 'font/woff2', content: await readFile(fileURLToPath(import.meta.resolve('@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2'))) });
-  const voices = fromHere('../games/reef-slalom/voices/'); for (const f of await readdir(voices)) m.set(`/voices/${f}`, { type: 'audio/mpeg', content: await readFile(voices + f) });
+  for (const scene of ['harbor', 'reef-slalom']) { const voices = fromHere(`../games/${scene}/voices/`); for (const f of await readdir(voices)) m.set(`/voices/${f}`, { type: 'audio/mpeg', content: await readFile(voices + f) }); }
   const site = fromHere('../site/'); for (const f of await readdir(site)) { const type = SITE_TYPES[extname(f)]; if (type) m.set(`/${f}`, { type, content: await readFile(site + f) }); }
   m.set('/health', { type: 'text/plain; charset=utf-8', content: Buffer.from('ahoi') });
   return m;
@@ -153,7 +153,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
           // The party key has 128 bits, so nobody can guess it. Thus an old QR code does not block the full Wi-Fi.
           if (!r || typeof m.key !== 'string' || !same(m.key, r.key)) return refuse('Diese Party gibt es nicht mehr. Scanne den QR-Code auf dem Fernseher noch einmal.');
           if (typeof m.device !== 'string' || !/^[\w-]{16,64}$/.test(m.device)) return refuse('Dein Handy hat sich nicht richtig gemeldet. Lade die Seite neu.');
-          id = r.phoneJoins(ws, m.device, String(m.name ?? ''));
+          id = r.phoneJoins(ws, m.device, String(m.name ?? ''), m.outfit);
           if (!id) return refuse('Das Boot ist voll. Mehr passen nicht an Bord.');
           send(ws, { t: 'version', f: version('/', '/phone.js') });
           room = r;
@@ -178,6 +178,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'ping') send(ws, { t: 'pong', z: Number(m.z) });
         else if (m.t === 'latency') room.latency(id, m);
         else if (m.t === 'load') room.load(id, m);
+        else if (m.t === 'outfit') room.dress(id, m.outfit, m.done === true);
         else if (m.t === 'go') room.go(id);
       }
     });

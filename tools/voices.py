@@ -1,7 +1,9 @@
 """Speaks the lines of Krakeel with a local voice and makes a parrot of it. The shouts of the pirates (s1, s2, ...) stay a human voice.
+Berta (b1, b2, ...) has another model, because she must be able to be angry.
 
-The voices are placeholders. You need Piper, NumPy, SciPy and ffmpeg, and the model
-de_DE-thorsten-low (CC0): https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten/low
+The voices are placeholders. You need Piper, NumPy, SciPy and ffmpeg, and two models (both CC0) in the same folder:
+de_DE-thorsten-low: https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten/low
+de_DE-thorsten_emotional-medium: https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten_emotional/medium
 
     pip install piper-tts numpy scipy
     python tools/voices.py de_DE-thorsten-low.onnx            # all lines
@@ -30,6 +32,22 @@ LINES = {
         'k4': 'Für Eisenzahn. Sie segeln zum Orakel-Felsen.',
         'k5': 'Ein Verräter! Unter uns!',
         'k6': 'Keiner verlässt das Schiff. Ich behalte euch im Auge.',
+    },
+    'src/games/harbor/voices': {
+        'b1': 'Noch eine Landratte? Mach die Tür zu, es zieht!',
+        'b2': 'Na, wer bist du denn? Setz dich, aber fass nichts an!',
+        'b3': 'Schon wieder einer! Hoffentlich kannst du bezahlen.',
+        'b4': 'Rein mit dir! Aber Stiefel abputzen!',
+        'b5': 'Wer Arbeit sucht: Da hängt der Zettel!',
+        'b6': 'So, ihr Piratenpack! Könnt ihr nicht rausgehen mit eurem Krach?',
+        'b7': 'Bezahlt hat hier auch noch keiner! Raus mit euch!',
+        'h1': 'Na, ihr Landratten? Hat Berta euch rausgeworfen?',
+        'h2': 'Ich bin Käpt’n Krakeel. Und ich kenne ein Geheimnis.',
+        'h3': 'Das Gold der Roten Margarete! Ich weiß, wo es liegt.',
+        'h4': 'Ihr braucht nur noch ein Schiff. Und ich habe zufällig eins!',
+        'h5': 'Tada! Die Rostige Möwe! Das beste Schiff im ganzen Hafen!',
+        'h6': 'Na gut. Sie ist ein Wrack.',
+        'h7': 'Also, jeder schnappt sich eine Planke! Dann flicken wir sie.',
     },
     'src/games/reef-slalom/voices': {
         'r1': 'Kurs Süd! Festhalten, ihr Landratten!',
@@ -66,10 +84,16 @@ LINES = {
         's9': 'Hurra, wir sind durch!',
     },
 }
-SLOW = {'k4', 'k6', 'r12'}
+SLOW = {'k4', 'k6', 'r12', 'h2', 'h6'}
+ANGRY = {'b6', 'b7'}
+BERTA = 'de_DE-thorsten_emotional-medium.onnx'
+AMUSED, FURIOUS = 0, 1  # the moods of this model
 RATE = 44100
 PARROT = f'asetrate=16000*1.42,aresample={RATE},atempo=0.75,vibrato=f=9:d=0.18,tremolo=f=34:d=0.35'
 HUMAN = f'aresample={RATE},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse'
+# A shorter throat makes a woman of the man. When the model is furious it already speaks high.
+WOMAN = f'asetrate=22050*1.16,aresample={RATE},atempo=0.93'
+CALM_WOMAN = f'{WOMAN},rubberband=pitch=1.2:formant=preserved'
 HIGHPASS = butter(2, 280, 'hp', fs=RATE, output='sos')
 
 
@@ -89,8 +113,10 @@ def speak(voice: PiperVoice, name: str, line: str, target: Path) -> None:
     with tempfile.TemporaryDirectory() as folder:
         raw, high, done = (str(Path(folder) / f) for f in ('raw.wav', 'high.wav', 'done.wav'))
         with wave.open(raw, 'wb') as file:
-            voice.synthesize_wav(line, file, syn_config=SynthesisConfig(length_scale=1.45 if name.startswith('s') else 1.12 if name in SLOW else 1.0, noise_scale=.8, noise_w_scale=.9))
-        ffmpeg('-i', raw, '-af', HUMAN if name.startswith('s') else PARROT, '-ac', '1', '-c:a', 'pcm_s16le', high)
+            mood = (FURIOUS if name in ANGRY else AMUSED) if name.startswith('b') else None
+            voice.synthesize_wav(line.replace('’', "'"), file, syn_config=SynthesisConfig(speaker_id=mood, length_scale=1.45 if name.startswith('s') else 1.12 if name in SLOW else 1.0, noise_scale=.8, noise_w_scale=.9))
+        effect = HUMAN if name.startswith('s') else PARROT if mood is None else WOMAN if name in ANGRY else CALM_WOMAN
+        ffmpeg('-i', raw, '-af', effect, '-ac', '1', '-c:a', 'pcm_s16le', high)
         # High-pass and level are here, not in ffmpeg: Its highpass filter changed one line into noise.
         x = sosfilt(HIGHPASS, wavfile.read(high)[1].astype(np.float64) / 32768)
         x /= np.sqrt((x[abs(x) > .02] ** 2).mean())
@@ -105,14 +131,14 @@ def speak(voice: PiperVoice, name: str, line: str, target: Path) -> None:
 def main() -> None:
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    voice, only = load(sys.argv[1]), set(sys.argv[2:])
+    voice, berta, only = load(sys.argv[1]), load(str(Path(sys.argv[1]).with_name(BERTA))), set(sys.argv[2:])
     for folder, lines in LINES.items():
         for name, line in lines.items():
             if only and name not in only:
                 continue
             target = ROOT / folder / f'{name}.mp3'
             target.parent.mkdir(parents=True, exist_ok=True)
-            speak(voice, name, line, target)
+            speak(berta if name.startswith('b') else voice, name, line, target)
             print(target.relative_to(ROOT), line)
 
 

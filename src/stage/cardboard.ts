@@ -2,7 +2,8 @@
 // 1 unit in the scene = 100 drawing points. The figures are drawn again and stand in the room as paper puppets.
 import * as THREE from 'three';
 import { ART, CREW, PART, Puppet, lerp, paintParts, placePictures, sat, setScale, sheet, useStyle, type G2, type Sheet } from './paintbox.js';
-import { PARROT_DRAWINGS, PIRATE_DRAWINGS, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, type Cutout, type Order, type ParrotState, type Pose } from './cutout.ts';
+import { needParts } from './crew.ts';
+import { BERTA_DRAWINGS, PARROT_DRAWINGS, PIRATE_DRAWINGS, berta, bertaDrawing, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, Cutout, type Order, type ParrotState, type Pose, type Temper } from './cutout.ts';
 export { blinkAt, parrotState };
 
 export const EDGE_COLOR = 0xd9c49c, BACK_COLOR = 0xb79f78;
@@ -64,7 +65,10 @@ export class Figure {
     const map = this.ready[n] = textureOf(c); map.onUpdate = () => { c.width = c.height = 0; }; Figure.fresh.push(map); return map;   // After the upload the canvas is not necessary any more.
   }
   /** Shows drawing n. Until it is ready the old one stays. */
-  protected turnTo(n: number): void { const map = this.ready[n] ?? ((Figure.budget >= 1 && !this.stopHelper) || !this.ready.length ? this.paintReady(n) : null); if (map) this.G.show(map); }
+  protected turnTo(n: number): void { const map = this.ready[n] ?? ((Figure.budget >= 1 && !this.stopHelper) || !this.ready.length ? this.paintReady(n) : this.shown ? null : this.ready.find(m => m)); if (map) { this.G.show(map); this.shown = true; } }
+  private shown = false;
+  /** At least one drawing is ready. */
+  get painted(): boolean { return this.ready.some(m => m); }
   /** Paints the next missing drawing, before somebody needs it. */
   prepare(): void {
     if (Figure.helper) { this.stopHelper ??= Figure.helper(this.order, (n, map) => { if (this.ready[n]) { map.dispose(); return; } this.ready[n] = map; Figure.fresh.push(map); }); return; }
@@ -82,9 +86,9 @@ export interface PoseOptions extends Pose { dir?: number; still?: boolean }
 /** A pirate. Everything is a function of time, so the film can jump to any point. */
 export class Pirate extends Figure {
   readonly p: Puppet;
-  constructor(id: string, readonly i: number, k?: number) { const p = new Puppet(id, 0, { S: 1, t: 0, ph: 0, blink: 1 }); super(pirateCutout(p, k), { look: id, i, k }); this.p = p; }
+  constructor(readonly id: string, readonly i: number, k?: number) { const p = new Puppet(id, 0, { S: 1, t: 0, ph: 0, blink: 1 }); super(pirateCutout(p, k), { look: id, i, k }); this.p = p; }
   protected override drawings = PIRATE_DRAWINGS;
-  protected override setUp(n: number): void { setUpPirate(this.p, n, this.i); }
+  protected override setUp(n: number): void { needParts(this.id); this.p.p = PART[this.id]!; setUpPirate(this.p, n, this.i); }   // Only the first drawing needs the parts here. The second thread has its own.
   /** Like pose, but with ready drawings, and it stays where it is. */
   act(t: number, o: PoseOptions = {}): void { this.G.inner.scale.x = o.dir ?? 1; this.turnTo(pirateDrawing(t, this.i, o)); }
   pose(t: number, path: readonly Waypoint[], extra: PoseOptions = {}): void {
@@ -101,4 +105,14 @@ export class Parrot extends Figure {
   /** Like redraw, but with ready drawings. */
   act(o: ParrotState): void { const inner = this.G.inner; inner.scale.x = Math.abs(inner.scale.x) * o.dir; inner.rotation.z = -o.turn * o.dir; this.turnTo(parrotDrawing(o)); }
   constructor(k?: number) { const s = parrotState(); super(parrotCutout(s, k), { look: 'parrot', i: 0, k }); this.s = s; this.G.inner.scale.setScalar(.44); this.G.inner.position.multiplyScalar(.44); }
+}
+/** Berta behind her counter */
+export class Innkeeper extends Figure {
+  private who: { p: Puppet };
+  protected override drawings = BERTA_DRAWINGS;
+  constructor(k?: number) { const who = { p: berta(0) }; super(new Cutout(330, 330, 165, 312, g => who.p.draw(g), { k }), { look: 'berta', i: 0, k }); this.who = who; }
+  protected override setUp(n: number): void { this.who.p = berta(n); }
+  /** She has only few drawings, so the stage paints them itself before the curtain opens. */
+  override prepare(): void { for (let n = 0; n < this.drawings; n++) this.turnTo(n); }
+  act(t: number, o: Temper): void { this.turnTo(bertaDrawing(t, o)); }
 }
