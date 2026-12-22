@@ -21,17 +21,19 @@ function grainTexture(): THREE.Texture {
 
 /** The lowest quality: 576 lines for a 16:9 picture */
 const LEAST = .4;
+/** The browser remembers the last quality that ran well, so a new party does not start from the beginning */
+const MEMORY = 'quality', remembered = (): number => { try { const q = Number(localStorage.getItem(MEMORY)); return q >= LEAST && q <= 1 ? q : .75; } catch { return .75; } };
 
 export class Renderer {
   readonly gl: THREE.WebGLRenderer;
   readonly camera: THREE.PerspectiveCamera;
   /** Part of the most pixels that we draw. 1 is QHD, .75 is Full HD. */
-  quality = .75;
+  quality = remembered();
   private sharp!: THREE.WebGLRenderTarget; private blurA!: THREE.WebGLRenderTarget; private blurB!: THREE.WebGLRenderTarget;
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private flat = new THREE.Scene(); private flatCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private blur = material(BLUR, { a: { value: null as THREE.Texture | null }, d: { value: new THREE.Vector2() } });
   private finish;
-  private frames = 0; private time = 0; private work = 0; private watched = 0; private settled = 0; private calm = 0; private limit = 1; private raised = -99; private patience = 0; private odd = false;
+  private times: number[] = []; private time = 0; private work = 0; private good = 0; private watched = 0; private settled = 0; private calm = 0; private limit = 1; private raised = -99; private patience = 0; private odd = false; private stale = true;
   private slowSince: { frame: number; quality: number } | null = null;
 
   /** The canvas fills its parent. The picture is never wider than 2.1 : 1. */
@@ -42,16 +44,21 @@ export class Renderer {
     const t = () => ({ value: null as THREE.Texture | null }); this.finish = material(FINISH, { a: t(), b: t(), z: t(), grain: { value: grainTexture() }, focus: { value: 10 }, range: { value: .8 }, light: { value: 1 }, near: { value: .3 }, far: { value: far }, res: { value: new THREE.Vector2(1, 1) } });
   }
 
-  resize(): void {
+  /** The size changes at the start of the next picture. A new size empties the canvas, so a change after the drawing shows one black picture. */
+  resize(): void { this.stale = true; }
+
+  private fit(): void {
+    this.stale = false;
     const B = this.view.parentElement!, W = B.clientWidth, H = B.clientHeight, target = W / H < .9 ? 1 : W / H > 2.1 ? 2.1 : W / H, w = Math.min(W, H * target), h = w / target, most = Math.sqrt(2560 * 1440 / (w * h)), dpr = Math.min(devicePixelRatio || 1, most * this.quality);
     this.gl.setPixelRatio(1); this.gl.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.view.style.width = w + 'px'; this.view.style.height = h + 'px'; const x = this.view.width, y = this.view.height; for (const r of [this.sharp, this.blurA, this.blurB] as (THREE.WebGLRenderTarget | undefined)[]) { r?.depthTexture?.dispose(); r?.dispose(); }
     this.sharp = new THREE.WebGLRenderTarget(x, y, { colorSpace: THREE.SRGBColorSpace, samples: 4 }); this.sharp.depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedIntType); const o = { colorSpace: THREE.SRGBColorSpace, depthBuffer: false }; this.blurA = new THREE.WebGLRenderTarget(x >> 1, y >> 1, o); this.blurB = new THREE.WebGLRenderTarget(x >> 1, y >> 1, o);
-    this.camera.aspect = w / h; this.finish.uniforms.res.value.set(x / Math.max(1, dpr * .9), y / Math.max(1, dpr * .9));
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.finish.uniforms.res.value.set(x / Math.max(1, dpr * .9), y / Math.max(1, dpr * .9));
   }
 
   private pass(m: THREE.Material, target: THREE.WebGLRenderTarget | null): void { this.quad.material = m; this.gl.setRenderTarget(target); this.gl.render(this.flat, this.flatCamera); }
 
   render(scene: THREE.Scene, s: Shot): void {
+    if (this.stale) this.fit();
     const { gl, blur, sharp, blurA, blurB } = this; gl.shadowMap.needsUpdate = this.odd = !this.odd;   // Shadows move slowly. Every second frame is enough.
     gl.setRenderTarget(sharp); gl.setClearColor(s.sky, 1); gl.clear(); gl.render(scene, this.camera);
     blur.uniforms.a.value = sharp.texture; blur.uniforms.d.value.set(1.5 / blurA.width, 0); this.pass(blur, blurA); blur.uniforms.a.value = blurA.texture; blur.uniforms.d.value.set(0, 1.5 / blurA.height); this.pass(blur, blurB);
@@ -64,13 +71,15 @@ export class Renderer {
   /**
    * Call it in each frame. dt: real seconds since the last one, work: seconds that our own code took. Slow pictures get fewer pixels,
    * but only when the graphics card is the slow part. quiet: nobody steers now, so more pixels can be tried.
+   * Single long breaks do not count. They come from new pictures, for example when a player joins.
    */
   watchSpeed(dt: number, work: number, quiet: boolean): void {
     if (dt > 1 || (this.watched += dt) < 3 || this.watched < this.settled) return;   // The first seconds are always slow. A hidden tab makes long breaks.
-    this.frames++; this.time += dt; this.work += work; if (this.time < 1.5) return;
-    const frame = this.time / this.frames, own = this.work / this.frames, q = this.quality, first = this.slowSince; this.frames = this.time = this.work = 0;
+    this.times.push(dt); this.time += dt; this.work += work; if (this.time < 1.5) return;
+    const most = this.times.sort((a, b) => a - b).slice(0, Math.ceil(this.times.length * .85)), frame = most.reduce((a, b) => a + b, 0) / most.length, own = this.work / this.times.length, q = this.quality, first = this.slowSince; this.times = []; this.time = this.work = 0;
     if (frame < .0205) {
-      this.slowSince = null; this.calm = quiet && frame < .0175 ? this.calm + 1 : 0;
+      this.slowSince = null; if (++this.good === 6) try { localStorage.setItem(MEMORY, String(q)); } catch { /* The next party starts in the middle */ }
+      this.calm = quiet && frame < .0175 ? this.calm + 1 : 0;
       if (this.calm > 2 && q < this.limit) { this.raised = this.watched; this.change(q * 1.15); }
     } else if (first && frame > first.frame * .93 && q <= first.quality * .62) {     // A lot fewer pixels, but not faster: Something else is slow, for example a 30 Hz screen.
       this.slowSince = null; this.patience = this.watched + 60; this.change(first.quality);
@@ -78,5 +87,5 @@ export class Renderer {
       if (this.watched - this.raised < 8) this.limit = q * .9; this.slowSince ??= { frame, quality: q }; this.change(q * Math.min(.88, Math.max(.7, Math.sqrt(.0155 / frame))));
     }
   }
-  private change(quality: number): void { this.quality = Math.max(LEAST, Math.min(this.limit, quality)); this.calm = 0; this.settled = this.watched + .4; this.resize(); }
+  private change(quality: number): void { this.quality = Math.max(LEAST, Math.min(this.limit, quality)); this.calm = this.good = 0; this.settled = this.watched + .4; this.resize(); }
 }

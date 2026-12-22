@@ -24,7 +24,7 @@ class Theatre implements Picture {
   constructor(view: HTMLCanvasElement, sound: Sound) { this.renderer = new Renderer(view); this.stage = new ReefStage(this.renderer.camera, sound); this.renderer.resize(); this.renderer.gl.compile(this.stage.scene, this.renderer.camera); }
   draw(v: ReefView, dt: number): void {
     const start = performance.now(), { renderer, stage } = this, shot = stage.update(v, Math.min(1, dt)); for (const map of Figure.fresh.splice(0)) renderer.gl.initTexture(map);
-    renderer.render(stage.scene, shot); renderer.watchSpeed(dt, (performance.now() - start) / 1000, v.phase === 'lobby');
+    renderer.render(stage.scene, shot); renderer.watchSpeed(dt, (performance.now() - start) / 1000, v.phase !== 'race' && v.phase !== 'practice');
   }
   resize(): void { this.renderer.resize(); }
   get caption(): string { return this.stage.caption; }
