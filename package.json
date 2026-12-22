@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "description": "Partyspiel für einen großen Bildschirm. Die Handys sind die Steuer.",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "tsx src/server/main.ts",
-    "lokal": "tsx src/server/main.ts --lokal",
+    "local": "tsx src/server/main.ts --local",
     "test": "tsx --test test/*.test.ts",
-    "typen": "tsc --noEmit",
+    "types": "tsc --noEmit",
     "szenen": "node szenen/bauen.mjs"
   },
   "dependencies": {

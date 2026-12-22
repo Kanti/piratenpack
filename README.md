@@ -7,7 +7,7 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Teil | Wo | Stand |
 |---|---|---|
 | Server, TV-Ansicht, Handy-Ansicht | `src/` | läuft, mit echtem Handy getestet |
-| Riff-Slalom | `src/spiele/riffslalom/` | spielbar, wird noch überarbeitet |
+| Riff-Slalom | `src/games/reef-slalom/` | spielbar, wird noch überarbeitet |
 | Übergang vom Film ins Riff und in den Sturm | `szenen/riff-uebergang/` | spielbare Probeszene im 3D-Papierlook, noch ohne Handys |
 | Die Wende | `szenen/die-wende/` | Probeszene, 50 Sekunden Film |
 
@@ -21,8 +21,8 @@ Du brauchst Node.js 20 oder neuer und Internet am Laptop.
 |---|---|---|
 | Spiel mit beiden QR-Codes | `./start.sh` | `start.cmd` |
 | dasselbe, hält sich selbst aktuell | `./start.sh live` | `live.cmd` |
-| ohne Handys, nur auf diesem Rechner | `./start.sh lokal` | `ohne-handys.cmd` |
-| Selbsttest durch den echten Tunnel | `./start.sh selbsttest` | `selbsttest.cmd` |
+| ohne Handys, nur auf diesem Rechner | `./start.sh local` | `without-phones.cmd` |
+| Selbsttest durch den echten Tunnel | `./start.sh self-test` | `self-test.cmd` |
 
 Beim ersten Mal lädt das Skript die Pakete, danach startet es sofort.
 
@@ -49,7 +49,7 @@ Beim ersten Mal lädt das Skript die Pakete, danach startet es sofort.
 - Eigene Änderungen im Ordner fasst es nicht an. Passen sie nicht zu einem neuen Commit, meldet es das und holt nichts.
 - Alles, was auf dem Branch landet, läuft damit ohne Rückfrage auf deinem Rechner.
 
-`PARTYBOX_LIVE_SEKUNDEN` ändert den Takt.
+`PARTYBOX_LIVE_SECONDS` ändert den Takt.
 
 ## WSL
 
@@ -87,15 +87,15 @@ Danach liegt jede Szene als einzelne HTML-Datei in `szenen/aus/`. Einfach im Bro
 | Ordner | Inhalt |
 |---|---|
 | `src/server/` | Räume, Schlüssel, Tunnel, WLAN-Eingang |
-| `src/tv/`, `src/handy/` | die beiden Ansichten |
-| `src/spiele/riffslalom/regeln.ts` | die Spielregeln, ohne Grafik und ohne Netz |
-| `src/gemeinsam/` | Protokoll, Messung und das, was jedes Spiel erfüllen muss |
-| `src/papier/` | der flache Papier-Malkasten der jetzigen TV-Ansicht |
+| `src/tv/`, `src/phone/` | die beiden Ansichten |
+| `src/games/reef-slalom/rules.ts` | die Spielregeln, ohne Grafik und ohne Netz |
+| `src/shared/` | Protokoll, Messung und das, was jedes Spiel erfüllen muss |
+| `src/paper/` | der flache Papier-Malkasten der jetzigen TV-Ansicht |
 | `szenen/gemeinsam/` | der 3D-Malkasten: Pappe, Figuren, das Schiff |
 | `szenen/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
-| `werkzeug/` | `stimmen.py` spricht Krakeels Sätze, `punkte.py` würfelt die Punkteverteilung durch |
+| `tools/` | `voices.py` spricht Krakeels Sätze, `points.py` würfelt die Punkteverteilung durch |
 
-`npm test` prüft Regeln, Neigung, Schlüssel, Grenzen, Tunnel und WLAN. `npm run typen` prüft die Typen.
+`npm test` prüft Regeln, Neigung, Schlüssel, Grenzen, Tunnel und WLAN. `npm run types` prüft die Typen.
 
 ## Regeln für alles, was dazukommt
 
@@ -104,14 +104,15 @@ Danach liegt jede Szene als einzelne HTML-Datei in `szenen/aus/`. Einfach im Bro
 - **Text verdeckt nie eine Figur.** Der Papagei Krakeel erklärt, was zu tun ist.
 - **Regeln rechnet der Server.** Ein Spiel ist ein Modul ohne Grafik und ohne Netz, damit Bots und Tests es benutzen können.
 - **Ein Handy genügt zum Testen.** Jedes Spiel braucht Übungsgegner.
+- **Code auf Englisch:** Dateien, Namen und Kommentare. Texte, die jemand beim Spielen sieht oder hört, sind deutsch.
 
 ## Mit nur einem Handy testen
 
 - **Testhandy dazu:** Der Laptop spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, also durch den Tunnel, lenkt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
 - **Übungsboot dazu:** Ein Gegner ohne Netz. Er macht das Rennen voll, misst aber nichts.
-- **Ganz ohne Handy:** `./start.sh selbsttest` oder `selbsttest.cmd` fährt zwei Rennen von allein.
+- **Ganz ohne Handy:** `./start.sh self-test` oder `self-test.cmd` fährt zwei Rennen von allein.
 
-Nach jedem Rennen schreibt das Programm die Zeiten in `messwerte.txt`. Adressen, Schlüssel und Namen stehen nicht darin.
+Nach jedem Rennen schreibt das Programm die Zeiten in `measurements.txt`. Adressen, Schlüssel und Namen stehen nicht darin.
 
 Beim ersten Start lädt das npm-Paket `cloudflared` das offizielle Tunnel-Programm von GitHub. Wer das nicht möchte, installiert es vorher selbst, z. B. mit `winget install Cloudflare.cloudflared` oder `brew install cloudflared`.
 
@@ -131,11 +132,11 @@ Diese Grenzen sind eine Schätzung für den Anfang. Entscheidend ist, wie es sic
 
 ## Ohne Handys ausprobieren
 
-`./start.sh lokal` oder `ohne-handys.cmd` startet ohne Tunnel und ohne WLAN-Eingang. Öffne den Link aus dem QR-Code im selben Browser und lenke mit den Pfeiltasten.
+`./start.sh local` oder `without-phones.cmd` startet ohne Tunnel und ohne WLAN-Eingang. Öffne den Link aus dem QR-Code im selben Browser und lenke mit den Pfeiltasten.
 
 ## Schutz
 
-- Der Server lauscht auf dem Laptop auf `127.0.0.1` für den Tunnel und auf der WLAN-Adresse für den linken QR-Code. Am Router ist nichts offen. Ohne WLAN-Eingang geht es mit `PARTYBOX_WLAN=aus`.
+- Der Server lauscht auf dem Laptop auf `127.0.0.1` für den Tunnel und auf der WLAN-Adresse für den linken QR-Code. Am Router ist nichts offen. Ohne WLAN-Eingang geht es mit `PARTYBOX_WIFI=off`.
 - Der Weg über das WLAN ist nicht verschlüsselt. Wer im selben WLAN mitliest, kann den Party-Schlüssel sehen und mitspielen. Mehr bekommt er damit nicht. Der Weg über Cloudflare ist verschlüsselt.
 - Der QR-Code enthält einen zufälligen Party-Schlüssel mit 128 Bit. Ohne ihn lehnt der Server jede Verbindung ab. Er steht hinter dem `#` in der Adresse und landet darum in keinem Zugriffsprotokoll.
 - Die TV-Ansicht braucht einen eigenen Gastgeber-Schlüssel, weil auch sie über die Tunnel-Adresse erreichbar ist.
@@ -149,8 +150,8 @@ Dasselbe Programm, andere Einstellungen. Passwort und HTTPS-Adresse sind auf dem
 ```bash
 docker build -t piratenpack .
 docker run -d -p 127.0.0.1:8080:8080 \
-  -e PARTYBOX_ADRESSE=https://party.example.de \
-  -e PARTYBOX_PASSWORT='mindestens-12-Zeichen' \
+  -e PARTYBOX_ADDRESS=https://party.example.de \
+  -e PARTYBOX_PASSWORD='mindestens-12-Zeichen' \
   piratenpack
 ```
 
@@ -158,23 +159,23 @@ Davor gehört ein Reverse Proxy mit HTTPS, der WebSockets durchreicht, den `Host
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `PARTYBOX_MODUS` | `laptop` | `server` schaltet den Tunnel ab und verlangt Passwort und Adresse |
-| `PARTYBOX_ADRESSE` | leer | öffentliche HTTPS-Adresse |
-| `PARTYBOX_PASSWORT` | zufällig | Gastgeber-Passwort für `/tv` |
-| `PARTYBOX_MAX_RAEUME` | 1, im Container 5 | gleichzeitige Partys |
-| `PARTYBOX_MAX_SPIELER` | 10 | Spieler pro Party |
-| `PARTYBOX_MAX_NACHRICHTEN` | 90 | pro Sekunde und Handy |
-| `PARTYBOX_MAX_FALSCHE` | 8 | falsche Passwörter pro Minute |
-| `PARTYBOX_LEERLAUF_MINUTEN` | 30 | danach verschwindet ein verlassener Raum |
-| `TUNNEL_TOKEN` | leer | fester Cloudflare-Tunnel auf dem Laptop, dann auch `PARTYBOX_ADRESSE` setzen |
-| `PARTYBOX_WLAN` | `suchen` | Eingang im WLAN: `aus` schaltet ihn ab, eine IP-Adresse legt ihn fest |
+| `PARTYBOX_MODE` | `laptop` | `server` schaltet den Tunnel ab und verlangt Passwort und Adresse |
+| `PARTYBOX_ADDRESS` | leer | öffentliche HTTPS-Adresse |
+| `PARTYBOX_PASSWORD` | zufällig | Gastgeber-Passwort für `/tv` |
+| `PARTYBOX_MAX_ROOMS` | 1, im Container 5 | gleichzeitige Partys |
+| `PARTYBOX_MAX_PLAYERS` | 10 | Spieler pro Party |
+| `PARTYBOX_MAX_MESSAGES` | 90 | pro Sekunde und Handy |
+| `PARTYBOX_MAX_WRONG` | 8 | falsche Passwörter pro Minute |
+| `PARTYBOX_IDLE_MINUTES` | 30 | danach verschwindet ein verlassener Raum |
+| `TUNNEL_TOKEN` | leer | fester Cloudflare-Tunnel auf dem Laptop, dann auch `PARTYBOX_ADDRESS` setzen |
+| `PARTYBOX_WIFI` | `find` | Eingang im WLAN: `off` schaltet ihn ab, eine IP-Adresse legt ihn fest |
 | `PORT` | 8080 | Port |
 
 ## Wenn etwas klemmt
 
 - **Kein QR-Code:** Der Tunnel steht nicht. Die Meldung im Terminal sagt, warum. Eine vorhandene `config.yml` im Ordner `~/.cloudflared` verhindert Quick Tunnels, benenn sie dann um.
 - **„Cloudflare gibt die Adresse noch nicht frei“:** Warten und nicht neu starten, denn jeder Start bekommt eine neue Adresse. Seit Mitte Dezember 2026 trägt Cloudflare neue Gratis-Adressen oft erst nach Minuten ein ([Issue 1835](https://github.com/cloudflare/cloudflared/issues/1835)). Nach vier Minuten öffnet das Programm einen zweiten Tunnel, nach acht einen dritten, und der erste erreichbare gewinnt.
-- **Ohne Wartezeit:** Ein fester Tunnel mit eigener Domain hat das Problem nicht. Dafür `TUNNEL_TOKEN` und `PARTYBOX_ADRESSE` setzen.
+- **Ohne Wartezeit:** Ein fester Tunnel mit eigener Domain hat das Problem nicht. Dafür `TUNNEL_TOKEN` und `PARTYBOX_ADDRESS` setzen.
 - **Der linke QR-Code lädt nicht:** Windows fragt beim ersten Start, ob Node.js ins Netz darf. Das muss erlaubt sein, auch für öffentliche Netzwerke, wenn Windows dein WLAN so führt. Hast du abgelehnt, ändere es unter „App durch die Windows-Firewall zulassen“. In Gast-WLANs sehen sich die Geräte oft nicht.
 - **Neigen geht über den linken Code nicht:** Browser geben den Sensor nur auf verschlüsselten Seiten frei. Der rechte Code ist verschlüsselt.
 - **Der rechte QR-Code lädt nicht:** Am Handy das WLAN ausschalten und noch einmal scannen. Manche Netze sperren `trycloudflare.com`.

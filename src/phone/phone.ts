@@ -1,0 +1,95 @@
+import { COLORS, type ToPhone, type FromPhone } from '../shared/protocol.ts';
+import { LatencyMeter } from '../shared/latency.ts';
+import { steerValue, tilt } from './tilt.ts';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const store = (k: string, v?: string): string => { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k) ?? ''; } catch { return v ?? ''; } };
+
+// Room and key are behind the #. This part of the address never goes to a server or into a log.
+const q = new URLSearchParams(location.hash.slice(1)), room = q.get('r') ?? '', key = q.get('k') ?? '';
+let device = store('device'); if (!/^[\w-]{16,64}$/.test(device)) device = store('device', Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
+
+let ws: WebSocket | null = null, version = '', name = '', over = false, attempt = 0, x = 0, n = 0, sensor = false, finger: number | null = null, state: Extract<ToPhone, { t: 'state' }> | null = null, awake: { release(): Promise<void> } | null = null;
+const send = (m: FromPhone) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+const show = (id: 'start' | 'ride' | 'over') => { for (const k of ['start', 'ride', 'over']) $(k).hidden = k !== id; };
+const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; show('over'); };
+
+// ---------------------------------------------------------------- Tilt
+type WithPermission = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
+async function enableSensor(): Promise<void> {
+  const D = window.DeviceOrientationEvent as WithPermission | undefined;
+  if (!D || !isSecureContext) return;                 // Without HTTPS, thus with the Wi-Fi code, no browser gives access to the sensor.
+  // iPhones ask for permission, and only directly after a tap.
+  if (typeof D.requestPermission === 'function') { try { if (await D.requestPermission() !== 'granted') return; } catch { return; } }
+  addEventListener('deviceorientation', e => {
+    if (e.beta === null || e.gamma === null) return;
+    if (!sensor) { sensor = true; showTexts(); }
+    if (finger === null) setSteer(steerValue(tilt(e.beta, e.gamma, screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0)));
+  });
+}
+// Without a sensor: a finger on the screen or the arrow keys
+const swipe = (e: PointerEvent) => { finger = e.pointerId; setSteer(Math.max(-1, Math.min(1, (e.clientX / innerWidth - .5) * 2.6))); };
+$('ride').addEventListener('pointerdown', e => { if (sensor || (e.target as Element).closest('button')) return; swipe(e); });
+$('ride').addEventListener('pointermove', e => { if (finger === e.pointerId) swipe(e); });
+for (const t of ['pointerup', 'pointercancel'] as const) addEventListener(t, e => { if (finger === e.pointerId) { finger = null; if (!sensor) setSteer(0); } });
+const keys = new Set<string>(); const onKey = (e: KeyboardEvent, on: boolean) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; if (on) keys.add(e.key); else keys.delete(e.key); setSteer((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)); };
+addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e => onKey(e, false));
+
+// ---------------------------------------------------------------- Send and measure
+let last = 0, lastX = 9; const latency = new LatencyMeter();
+function setSteer(v: number): void { x = v; $('boat').style.transform = `rotate(${(v * 26).toFixed(1)}deg)`; sendSteer(); }
+function sendSteer(): void {
+  const t = performance.now(); if (!state || ws?.readyState !== 1 || t - last < 18 || (Math.abs(x - lastX) < .008 && t - last < 120)) return;
+  last = t; lastX = x; n++; latency.sent(n, t);
+  send({ t: 'steer', n, x: Math.round(x * 1000) / 1000 });
+}
+setInterval(sendSteer, 40);
+setInterval(() => send({ t: 'ping', z: performance.now() }), 700);
+setInterval(() => { const w = latency.values(); if (!w) return; $('ms').textContent = `${Math.round(w.ms)} ms bis zum Bild`; send({ t: 'latency', ...w }); }, 1000);
+
+// ---------------------------------------------------------------- View
+function showTexts(): void {
+  const s = state; if (!s) return; const G = $('big'), K = $('small'), F = $('ride'), how = sensor ? 'Neige dein Handy, dann kippt dein Boot.' : isSecureContext ? 'Kein Neigesensor. Halte den Finger links oder rechts auf den Bildschirm.' : 'Du lenkst mit dem Finger. Halte ihn links oder rechts auf den Bildschirm.';
+  F.classList.toggle('out', s.phase === 'race' && s.out); $('go').hidden = !(s.leader && (s.phase === 'lobby' || s.phase === 'result')); $('go').textContent = s.phase === 'result' ? 'Noch eine Runde' : 'Los geht’s';
+  const waitText = s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Gastgeber'} gibt das Kommando.`;
+  if (s.phase === 'lobby') { G.textContent = `${name}, an Bord!`; K.textContent = `${how} ${waitText}`; }
+  else if (s.phase === 'countdown') { G.textContent = 'Festhalten!'; K.textContent = 'Schau auf den Fernseher.'; }
+  else if (s.phase === 'race') { G.textContent = !s.racing ? 'Gleich bist du dran' : s.out ? 'Gekracht!' : 'Ausweichen!'; K.textContent = !s.racing ? 'Diese Runde läuft schon. In der nächsten fährst du mit.' : s.out ? (s.place ? `Platz ${s.place} von ${s.outOf}.` : 'Du treibst auf einem Fass.') : 'Schau auf den Fernseher.'; }
+  else { G.textContent = !s.racing ? 'Gleich bist du dran' : s.outOf > 1 ? (s.place === 1 ? 'Gewonnen!' : `Platz ${s.place}`) : 'Runde vorbei'; K.textContent = waitText; }
+}
+function receive(m: ToPhone): void {
+  if (m.t === 'seen') return latency.seen(m.n, performance.now());
+  if (m.t === 'pong') return latency.pong(m.z, performance.now());
+  if (m.t === 'welcome') { name = m.name; document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); document.querySelectorAll('.hat').forEach((h, i) => h.classList.toggle('on', i === m.color % 5)); $('head').setAttribute('fill', ['#c47c50', '#fbd3ae', '#7e4732', '#eda878'][m.color % 4]!); $('line').hidden = true; attempt = 0; show('ride'); return; }
+  if (m.t === 'state') { const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) navigator.vibrate?.([90, 40, 160]); if (m.phase === 'countdown') navigator.vibrate?.(40); showTexts(); return; }
+  if (m.t === 'version') { if (version && version !== m.f) { try { sessionStorage.setItem('again', '1'); } catch { /* no problem */ } location.reload(); } version = m.f; return; }
+  if (m.t === 'refused') finish(m.reason);
+}
+
+// ---------------------------------------------------------------- Connection
+function connect(): void {
+  const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  s.onopen = () => { latency.clear(); s.send(JSON.stringify({ t: 'hello', room, key, device, name } satisfies FromPhone)); s.send(JSON.stringify({ t: 'ping', z: performance.now() } satisfies FromPhone)); };
+  s.onmessage = e => receive(JSON.parse(e.data as string) as ToPhone);
+  s.onclose = () => { if (ws !== s || over) return; $('line').hidden = false; $('line').textContent = attempt < 6 ? 'Verbindung weg. Ich versuche es weiter …' : 'Diese Adresse antwortet nicht mehr. Scanne den QR-Code auf dem Fernseher neu.'; setTimeout(connect, Math.min(3000, 300 * ++attempt)); };
+}
+async function stayAwake(): Promise<void> { try { awake = await (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { awake = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || !name || over) return; void stayAwake(); if (ws && ws.readyState > 1) { attempt = 0; connect(); } });
+
+($('name') as HTMLInputElement).value = store('name');
+try { if (sessionStorage.getItem('again')) { sessionStorage.removeItem('again'); $('hint').textContent = 'Das Spiel hat sich gerade erneuert. Tippe noch einmal auf „Anheuern“.'; } } catch { /* no problem */ }
+async function enlist(): Promise<void> {
+  const f = $<HTMLInputElement>('name'); name = f.value.trim(); if (!name) { $('hint').textContent = 'Ohne Namen kommst du nicht an Bord.'; f.focus(); return; }
+  f.blur(); store('name', name); ($('enlist') as HTMLButtonElement).disabled = true; const on = enableSensor(); void stayAwake(); await on; connect();
+}
+// Full screen on the first tap. If the player leaves it, the next button brings it back. If the browser cannot do it, the page stays as it is.
+// This listener is on the document, so it runs after the buttons: The sensor permission needs the same tap and must come first.
+let tapped = false;
+document.addEventListener('click', e => {
+  if (document.fullscreenElement || (tapped && !(e.target as Element).closest('button'))) return; tapped = true;
+  (document.documentElement as { requestFullscreen?: (o: FullscreenOptions) => Promise<void> }).requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { /* It also works without full screen. */ });
+});
+$('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.key === 'Enter') void enlist(); };
+$('go').onclick = () => send({ t: 'go' }); $('again').onclick = () => location.reload();
+addEventListener('contextmenu', e => e.preventDefault());
+if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.');

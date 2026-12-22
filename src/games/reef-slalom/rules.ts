@@ -1,0 +1,159 @@
+// Reef slalom: All boats race at the same time. Rocks and sharks come from the front.
+// A boat that crashes is out. The last one wins. This file draws nothing and knows no network.
+import type { Game } from '../../shared/game.ts';
+import type { Placing } from '../../shared/protocol.ts';
+
+export const WIDTH = 16;    // water from -8 to 8
+export const SIGHT = 46;    // obstacles appear at this distance
+export const BEHIND = -5;   // from here on they are out of the picture
+const EDGE = WIDTH / 2 - .6, BOAT_R = .5, SIDE_SPEED = 10, SOFTNESS = 9, MAX_TIME = 150;
+
+export interface Obstacle { id: number; kind: 'rock' | 'shark'; x: number; d: number; r: number; v: number }
+export interface Boat { id: string; x: number; d: number; v: number; out: number | null; place: number | null }
+export interface ReefWorld { time: number; distance: number; speed: number; boats: Boat[]; obstacles: Obstacle[] }
+
+interface InnerBoat extends Boat { steer: number }
+
+export function random(seed: number): () => number {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+
+export class ReefSlalom implements Game<ReefWorld> {
+  private boats: InnerBoat[] = [];
+  private obs: Obstacle[] = [];
+  private r = random(1);
+  private time = 0;
+  private distance = 0;
+  private nextRow = 0;   // distance mark of the next row
+  private gap = 0;       // centre of the safe gap
+  private nextId = 0;
+  finished = false;
+
+  start(players: string[], seed: number): void {
+    this.r = random(seed);
+    this.time = 0; this.distance = 0; this.nextRow = 52; this.gap = 0; this.nextId = 0; this.obs = []; this.finished = false;
+    const n = players.length, spacing = Math.min(2.4, (WIDTH - 3) / Math.max(1, n - 1));
+    this.boats = players.map((id, i) => ({
+      id, x: (i - (n - 1) / 2) * spacing, d: i % 2 ? .9 : 0, v: 0, steer: 0, out: null, place: null,
+    }));
+  }
+
+  input(id: string, x: number): void {
+    const b = this.boats.find(q => q.id === id);
+    if (b && Number.isFinite(x)) b.steer = clamp(x, -1, 1);
+  }
+
+  /** Speed in units per second: slow at first, sporty after one minute. */
+  get speed(): number { return 9 + 13 * (1 - Math.exp(-this.time / 38)); }
+
+  step(dt: number): void {
+    if (this.finished) return;
+    dt = clamp(dt, 0, .05);
+    this.time += dt;
+    const ahead = this.speed * dt;
+    this.distance += ahead;
+    while (this.distance + SIGHT > this.nextRow) this.spawnRow();
+    for (const h of this.obs) {
+      h.d -= ahead;
+      if (h.kind === 'shark') { h.x += h.v * dt; if (Math.abs(h.x) > EDGE) { h.x = clamp(h.x, -EDGE, EDGE); h.v = -h.v; } }
+    }
+    this.obs = this.obs.filter(h => h.d > BEHIND);
+
+    for (const b of this.boats) {
+      if (b.out !== null) { b.d -= ahead * .55; continue; }
+      b.v += (b.steer * SIDE_SPEED - b.v) * Math.min(1, dt * SOFTNESS);
+      b.x += b.v * dt;
+      if (Math.abs(b.x) > EDGE) { b.x = clamp(b.x, -EDGE, EDGE); b.v = 0; }
+    }
+    this.pushApart();
+    this.checkCrashes();
+  }
+
+  /** Boats push each other away, so that they do not overlap. */
+  private pushApart(): void {
+    const L = this.boats.filter(b => b.out === null);
+    for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) {
+      const a = L[i]!, b = L[k]!, dx = b.x - a.x, overlap = BOAT_R * 2 - Math.abs(dx);
+      if (overlap <= 0) continue;
+      const s = (dx || (i % 2 ? 1 : -1)) > 0 ? 1 : -1;
+      a.x = clamp(a.x - s * overlap / 2, -EDGE, EDGE);
+      b.x = clamp(b.x + s * overlap / 2, -EDGE, EDGE);
+    }
+  }
+
+  private checkCrashes(): void {
+    const inRace = this.boats.filter(b => b.out === null);
+    const crashed = inRace.filter(b => this.obs.some(h => Math.hypot(h.x - b.x, (h.d - b.d) * 1.1) < h.r * .86 + BOAT_R * .72));
+    if (crashed.length) {
+      const place = inRace.length - crashed.length + 1;
+      for (const b of crashed) { b.out = this.time; b.place = place; }
+    }
+    const left = this.boats.filter(b => b.out === null);
+    const lastOne = this.boats.length > 1 && left.length <= 1;
+    if (lastOne || left.length === 0 || this.time > MAX_TIME) {
+      for (const b of left) b.place = 1;
+      this.finished = true;
+    }
+  }
+
+  /** One row across the water. The gap moves only as far as a boat can go in that time. */
+  private spawnRow(): void {
+    const r = this.r, t = this.nextRow / 12, hardness = clamp(t / 55, 0, 1);
+    const spacing = 11 - 2.6 * hardness, timeUntil = spacing / this.speed;
+    const reach = SIDE_SPEED * timeUntil * .55;
+    this.gap = clamp(this.gap + (r() * 2 - 1) * reach, -EDGE + 1.4, EDGE - 1.4);
+    const half = 2.9 - 1.25 * hardness, density = .32 + .56 * hardness, d = this.nextRow - this.distance;
+    for (let x = -EDGE; x <= EDGE; ) {
+      const g = .62 + r() * .62;
+      if (Math.abs(x - this.gap) > half + g && r() < density) this.obs.push({ id: this.nextId++, kind: 'rock', x, d: d + (r() - .5) * 2.2, r: g, v: 0 });
+      x += g * 2 + .5 + r() * 1.5;
+    }
+    if (this.nextRow > 130 && r() < .30 + .35 * hardness) {
+      const s = r() < .5 ? -1 : 1;
+      this.obs.push({ id: this.nextId++, kind: 'shark', x: s * EDGE * r(), d: d + spacing / 2, r: .55, v: -s * (1.6 + 2 * r()) });
+    }
+    this.nextRow += spacing;
+  }
+
+  /** Simple helmsman for practice boats: looks for the most open lane ahead. */
+  botSteering(id: string): number {
+    const b = this.boats.find(q => q.id === id);
+    if (!b || b.out !== null) return 0;
+    let best = b.x, score = -1e9;
+    for (let x = -EDGE; x <= EDGE; x += .4) {
+      let w = -Math.abs(x - b.x) * .22;
+      for (const h of this.obs) {
+        const ahead = h.d - b.d;
+        if (ahead < -.8 || ahead > 20) continue;
+        const hx = h.x + h.v * Math.max(0, ahead) / this.speed, free = Math.abs(hx - x) - h.r - BOAT_R;
+        if (free < .45) w -= (.45 - free) * 14 / (1 + Math.max(0, ahead) * .22);
+      }
+      if (w > score) { score = w; best = x; }
+    }
+    return clamp((best - b.x) * .9, -1, 1);
+  }
+
+  out(id: string): boolean { const b = this.boats.find(q => q.id === id); return !b || b.out !== null; }
+
+  world(): ReefWorld {
+    const z = (x: number) => Math.round(x * 1000) / 1000;
+    return {
+      time: z(this.time), distance: z(this.distance), speed: z(this.speed),
+      boats: this.boats.filter(b => b.d > BEHIND).map(b => ({ id: b.id, x: z(b.x), d: z(b.d), v: z(b.v), out: b.out, place: b.place })),
+      obstacles: this.obs.map(h => ({ ...h, x: z(h.x), d: z(h.d), r: z(h.r), v: z(h.v) })),
+    };
+  }
+
+  ranking(): Placing[] {
+    return this.boats.map(b => ({ id: b.id, place: b.place ?? 1, time: Math.round((b.out ?? this.time) * 10) / 10 }))
+      .sort((a, b) => a.place - b.place);
+  }
+}

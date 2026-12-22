@@ -1,0 +1,95 @@
+"""Speaks the lines of Krakeel with a local voice and makes a parrot of it.
+
+The voices are placeholders. You need Piper, NumPy, SciPy and ffmpeg, and the model
+de_DE-thorsten-low (CC0): https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten/low
+
+    pip install piper-tts numpy scipy
+    python tools/voices.py de_DE-thorsten-low.onnx            # all lines
+    python tools/voices.py de_DE-thorsten-low.onnx r5 r6      # only some lines
+
+Piper speaks a little differently each time. Thus the finished files are in the repo.
+"""
+import subprocess
+import sys
+import tempfile
+import unicodedata
+import wave
+from pathlib import Path
+
+import numpy as np
+from piper import PiperVoice, SynthesisConfig
+from scipy.io import wavfile
+from scipy.signal import butter, sosfilt
+
+SCENES = Path(__file__).resolve().parent.parent / 'szenen'
+LINES = {
+    'die-wende': {
+        'k1': 'Alles an Bord? Proviant? Seile? Rum?',
+        'k2': 'Moment mal. Da fehlt doch was.',
+        'k3': 'Leer! Aber da steckt ein Zettel.',
+        'k4': 'Für Eisenzahn. Sie segeln zum Orakel-Felsen.',
+        'k5': 'Ein Verräter! Unter uns!',
+        'k6': 'Keiner verlässt das Schiff. Ich behalte euch im Auge.',
+    },
+    'riff-uebergang': {
+        'r1': 'Kurs Süd! Festhalten, ihr Landratten!',
+        'r2': 'Riffe voraus! Da passt die Möwe nie durch.',
+        'r3': 'Anker runter! Alle in die Boote!',
+        'r4': 'Neigt eure Handys! Links! Rechts! Na also.',
+        'r5': 'Rums! Das war mal ein Boot.',
+        'r6': 'Autsch! Das gibt Splitter.',
+        'r7': 'Da geht es durch! Möwe, hinterher!',
+        'r8': 'Moment. Warum wird es so dunkel?',
+    },
+}
+SLOW = {'k4', 'k6'}
+RATE = 44100
+PARROT = f'asetrate=16000*1.42,aresample={RATE},atempo=0.75,vibrato=f=9:d=0.18,tremolo=f=34:d=0.35'
+HIGHPASS = butter(2, 280, 'hp', fs=RATE, output='sos')
+
+
+def ffmpeg(*args: str) -> None:
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *args], check=True)
+
+
+def load(model: str) -> PiperVoice:
+    voice = PiperVoice.load(model)
+    phonemize = voice.phonemize
+    # The model knows umlauts only in the composed form.
+    voice.phonemize = lambda text: [list(unicodedata.normalize('NFC', ''.join(s))) for s in phonemize(text)]
+    return voice
+
+
+def speak(voice: PiperVoice, name: str, line: str, target: Path) -> None:
+    with tempfile.TemporaryDirectory() as folder:
+        raw, high, done = (str(Path(folder) / f) for f in ('raw.wav', 'high.wav', 'done.wav'))
+        with wave.open(raw, 'wb') as file:
+            voice.synthesize_wav(line, file, syn_config=SynthesisConfig(length_scale=1.12 if name in SLOW else 1.0, noise_scale=.8, noise_w_scale=.9))
+        ffmpeg('-i', raw, '-af', PARROT, '-ac', '1', '-c:a', 'pcm_s16le', high)
+        # High-pass and level are here, not in ffmpeg: Its highpass filter changed one line into noise.
+        x = sosfilt(HIGHPASS, wavfile.read(high)[1].astype(np.float64) / 32768)
+        x /= np.sqrt((x[abs(x) > .02] ** 2).mean())
+        x = np.tanh(x * .32) * .92
+        edge = int(.01 * RATE)
+        x[:edge] *= np.linspace(0, 1, edge)
+        x[-edge:] *= np.linspace(1, 0, edge)
+        wavfile.write(done, RATE, (x * 32767).astype(np.int16))
+        ffmpeg('-i', done, '-ac', '1', '-b:a', '56k', str(target))
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    voice, only = load(sys.argv[1]), set(sys.argv[2:])
+    for scene, lines in LINES.items():
+        for name, line in lines.items():
+            if only and name not in only:
+                continue
+            target = SCENES / scene / 'stimmen' / f'{name}.mp3'
+            target.parent.mkdir(parents=True, exist_ok=True)
+            speak(voice, name, line, target)
+            print(target.relative_to(SCENES.parent), line)
+
+
+if __name__ == '__main__':
+    main()
