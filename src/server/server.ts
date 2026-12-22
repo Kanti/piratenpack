@@ -1,7 +1,7 @@
 // HTTP for the two pages, WebSocket for everything that is live.
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import QRCode from 'qrcode';
@@ -26,6 +26,7 @@ async function files(): Promise<Map<string, FileEntry>> {
   m.set('/', { type: html, content: await readFile(fromHere('../phone/index.html')) });
   m.set('/tv', { type: html, content: await readFile(fromHere('../tv/index.html')) });
   m.set('/londrina.woff2', { type: 'font/woff2', content: await readFile(fileURLToPath(import.meta.resolve('@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2'))) });
+  const voices = fromHere('../games/reef-slalom/voices/'); for (const f of await readdir(voices)) m.set(`/voices/${f}`, { type: 'audio/mpeg', content: await readFile(voices + f) });
   m.set('/health', { type: 'text/plain; charset=utf-8', content: Buffer.from('ahoi') });
   return m;
 }
@@ -39,7 +40,7 @@ export interface Partybox {
   close(): Promise<void>;
   /** A room is new or gone. */
   onRooms: () => void;
-  onResult: (players: PlayerInfo[], ranking: Placing[]) => void;
+  onResult: (players: PlayerInfo[], ranking: Placing[], picture: Room['picture']) => void;
   /** This address is in the QR code. */
   address: string;
   /** The entrance in the Wi-Fi, if there is one. */
@@ -57,16 +58,11 @@ export async function startServer(e: Settings): Promise<Partybox> {
     res.setHeader('Permissions-Policy', 'accelerometer=(self), gyroscope=(self), screen-wake-lock=(self), camera=(), microphone=(), geolocation=()');
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Hier ist nur Wasser.'); return; }
-    res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': path.endsWith('.woff2') ? 'public, max-age=86400' : 'no-store', 'Content-Length': f.content.length });
+    res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': /\.(woff2|mp3)$/.test(path) ? 'public, max-age=86400' : 'no-store', 'Content-Length': f.content.length });
     res.end(req.method === 'HEAD' ? undefined : f.content);
   });
 
-  // The laptop itself needs no password. The Host check stops a website that points its own name to this computer.
-  const local = (req: IncomingMessage) => e.mode === 'laptop' && fromLaptop(req) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '');
   // On the server the reverse proxy adds the address of the phone at the end. Without a proxy only the real peer counts, because anybody can fake a header.
-  // On the server the reverse proxy adds the address of the phone at the end. Without a proxy only the real peer counts, because anybody can fake a header.
-  // The entrance counts, not the sender: Only the laptop itself reaches 127.0.0.1, and in WSL the sender can look different.
-  const fromLaptop = (req: IncomingMessage) => /^(::1|(::ffff:)?127\.0\.0\.1)$/.test(req.socket.localAddress ?? '');
   const who = (req: IncomingMessage) => String((e.mode === 'server' && req.headers['x-forwarded-for']) || '').split(',').pop()!.trim() || req.socket.remoteAddress || '?';
 
   const wss = new WebSocketServer({
@@ -96,7 +92,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   const remove = (r: Room, reason: string) => { r.shutDown(reason); rooms.delete(r.code); box.onRooms(); };
   const newRoom = (owner: string, fixed?: RoomKey): Room => {
     const r = new Room(e.maxPlayers, owner, fixed);
-    r.onResult = (s, l) => box.onResult(s, l); rooms.set(r.code, r); box.onRooms(); return r;
+    r.onResult = (s, l) => box.onResult(s, l, r.picture); rooms.set(r.code, r); box.onRooms(); return r;
   };
   /** Anybody can start a lobby. When there is no more space, the oldest empty one goes away. A party with people in it always stays. */
   const newLobby = (owner: string): Room | null => {
@@ -153,6 +149,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'bot') room.addBot();
         else if (m.t === 'testPhone') room.addTestPhone(box.address);
         else if (m.t === 'seen' && 'id' in m) room.seen(String(m.id), Number(m.n));
+        else if (m.t === 'picture' && m.fps > 0 && m.fps < 1000 && m.quality > 0 && m.quality <= 1) room.picture = { fps: Math.round(m.fps), quality: Math.round(m.quality * 100) / 100 };
         else if (m.t === 'end') remove(room, 'Die Party ist vorbei. Danke fürs Mitsegeln!');
       } else if (id) {
         if (m.t === 'steer') room.steer(id, m.n, m.x);

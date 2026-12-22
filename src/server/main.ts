@@ -9,7 +9,7 @@ const pause = (ms: number) => new Promise(ok => setTimeout(ok, ms));
 
 /** Two simulated phones and two practice boats run two races through the real entrance. The result goes to measurements.txt. */
 async function selfTest(box: Partybox): Promise<void> {
-  console.log('  Selbsttest: Lass das TV-Fenster offen und sichtbar. Er dauert etwa drei Minuten.\n');
+  console.log('  Selbsttest: Lass das TV-Fenster offen und sichtbar. Er dauert etwa vier Minuten.\n');
   const waitFor = async (what: string, f: () => boolean, s: number) => { for (let i = 0; i < s * 5; i++) { if (f()) return; await pause(200); } throw new Error(`Selbsttest abgebrochen: ${what}`); };
   const room = () => [...box.rooms.values()].find(r => r.tv);
   await waitFor('Die TV-Ansicht ist nicht offen.', () => !!room(), 240);
@@ -17,7 +17,7 @@ async function selfTest(box: Partybox): Promise<void> {
   for (let i = 0; i < 2; i++) { r.addTestPhone(a); r.addBot(); await pause(400); }
   await waitFor('Die Testhandys kommen nicht herein.', () => phones().length === 2, 30);
   await waitFor('Es kommen keine Messwerte an. Ist das TV-Fenster sichtbar?', () => phones().every(s => s.ms !== null), 60);
-  for (let round = 0; round < 2; round++) { r.go(null); await pause(1000); await waitFor('Das Rennen endet nicht.', () => r.state === 'result', 240); await pause(4000); }
+  for (let round = 0; round < 2; round++) { r.go(null); await pause(1000); await waitFor('Das Rennen endet nicht.', () => r.state === 'ending', 280); await waitFor('Die Lobby kommt nicht zurück.', () => r.state === 'lobby', 40); await pause(1000); }
   note('Selbsttest fertig.'); console.log('  Selbsttest fertig. Die Werte stehen in measurements.txt.\n');
 }
 
@@ -44,7 +44,7 @@ async function main(): Promise<void> {
   let races = 0;
   if (e.mode === 'laptop') {
     note(`Start. ${process.platform}, Node ${process.versions.node}, WLAN: ${box.wifi ? `bereit über „${box.wifi.name}“` : e.wifi ? 'kein Netz gefunden' : 'aus'}`);
-    box.onResult = (players, list) => { races++; for (const s of players) if (!s.bot && s.ms !== null) note(`Rennen ${races}: ${s.test ? s.name : 'echtes Handy'}, Median ${s.ms} ms, 95 % unter ${s.ms95} ms, Platz ${list.find(p => p.id === s.id)?.place ?? '-'} von ${list.length}`); };
+    box.onResult = (players, list, picture) => { races++; if (picture) note(`Rennen ${races}: TV zeichnet ${picture.fps} Bilder pro Sekunde bei ${Math.round(picture.quality * 100)} % Auflösung, ${list.length} Boote`); for (const s of players) if (!s.bot && s.ms !== null) note(`Rennen ${races}: ${s.test ? s.name : 'echtes Handy'}, Median ${s.ms} ms, 95 % unter ${s.ms95} ms, Platz ${list.find(p => p.id === s.id)?.place ?? '-'} von ${list.length}`); };
     if (process.argv.includes('--self-test')) selfTest(box).catch(f => { note((f as Error).message); console.error(`\n  ${(f as Error).message}\n`); });
   }
   if (parent) asChild(box);

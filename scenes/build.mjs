@@ -7,10 +7,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url)), out = join(here, 'out');
+// The game needs these voices too, so they are there.
+const VOICES = { 'reef-crossing': '../src/games/reef-slalom/voices' };
 
 async function scene(name) {
   const folder = join(here, name), parts = (await readdir(folder)).filter(f => /^\d+_.*\.js$/.test(f)).sort();
-  const voices = {}; for (const f of (await readdir(join(folder, 'voices'))).sort()) voices[f.replace('.mp3', '')] = `data:audio/mpeg;base64,${(await readFile(join(folder, 'voices', f))).toString('base64')}`;
+  const from = join(here, VOICES[name] ?? `${name}/voices`), voices = {}; for (const f of (await readdir(from)).sort()) voices[f.replace('.mp3', '')] = `data:audio/mpeg;base64,${(await readFile(join(from, f))).toString('base64')}`;
   const contents = (await Promise.all(parts.map(f => readFile(join(folder, f), 'utf8')))).join('\n');
   const code = (await build({ stdin: { contents, resolveDir: folder, sourcefile: `${name}.js` }, bundle: true, format: 'esm', target: 'es2022', external: ['three'], charset: 'utf8', write: false })).outputFiles[0].text;
   const page = `${await readFile(join(folder, 'head.html'), 'utf8')}<script>window.VOICES=${JSON.stringify(voices)};</script>\n<script type="module">\n${code}</script>\n</body>\n</html>\n`;

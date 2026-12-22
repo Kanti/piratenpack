@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { WebSocket } from 'ws';
 import { settings } from '../src/server/settings.ts';
-import { clean } from '../src/server/room.ts';
+import { Room, clean } from '../src/server/room.ts';
 import { startServer, type Partybox } from '../src/server/server.ts';
 
 const G1 = 'a'.repeat(32), G2 = 'b'.repeat(32), G3 = 'c'.repeat(32);
@@ -31,8 +31,8 @@ test('Nobody gets in without the correct party key', async () => {
 test('Other websites cannot connect', async () => { const h = new Wire('https://evil.example'); await new Promise(ok => setTimeout(ok, 200)); assert.equal(h.ws.readyState, 3); });
 
 test('Only known files, no path tricks', async () => {
-  for (const p of ['/../package.json', '/%2e%2e/package.json', '/src/server/main.ts', '/.env']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 404);
-  for (const p of ['/', '/tv', '/tv.js', '/phone.js', '/health', '/londrina.woff2']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
+  for (const p of ['/../package.json', '/%2e%2e/package.json', '/src/server/main.ts', '/.env', '/voices/', '/voices/../rules.ts', '/voices/r9.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 404);
+  for (const p of ['/', '/tv', '/tv.js', '/phone.js', '/health', '/londrina.woff2', '/voices/r1.mp3', '/voices/r8.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
   const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(host)); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /Lobby starten/);
 });
 
@@ -41,14 +41,33 @@ test('Two phones race, one drops out for a moment and gets its place back', asyn
   a.send({ t: 'hello', room: r, key: k, device: G1, name: '  Anna\u0000 <b> ' }); const wa = await a.until(m => m.t === 'welcome'); assert.equal(wa.name, 'Anna <b>');
   b.send({ t: 'hello', room: r, key: k, device: G2, name: 'Ben' }); const wb = await b.until(m => m.t === 'welcome'); assert.notEqual(wa.color, wb.color);
   await a.until(m => m.t === 'state' && m.leader); assert.ok(!b.all.some(m => m.t === 'state' && m.leader));
-  b.send({ t: 'go' }); await new Promise(ok => setTimeout(ok, 150)); assert.ok(!tv.all.some(m => m.t === 'phase' && m.phase === 'countdown'), 'Ben is not the leader');
-  a.send({ t: 'go' }); await tv.until(m => m.t === 'phase' && m.phase === 'countdown');
-  await tv.until(m => m.t === 'phase' && m.phase === 'race', 6000);
-  a.send({ t: 'steer', n: 1, x: 1 }); await tv.until(m => m.t === 'world' && m.n[wa.id] === 1 && m.w.boats.find((q: M) => q.id === wa.id).v > 1);
-  tv.send({ t: 'seen', id: wa.id, n: 1 }); await a.until(m => m.t === 'seen' && m.n === 1);
+  b.send({ t: 'go' }); await new Promise(ok => setTimeout(ok, 150)); assert.ok(!tv.all.some(m => m.t === 'phase' && m.phase === 'film'), 'Ben is not the leader');
+  a.send({ t: 'go' }); await tv.until(m => m.t === 'phase' && m.phase === 'film' && m.boats.length === 3);   // and one practice boat
+  const room = box.rooms.get(r)!, forward = (s: number) => { for (let i = 0; i < s * 60; i++) room.advance(1 / 60); };
+  forward(18); assert.equal(room.state, 'practice'); await tv.until(m => m.t === 'phase' && m.phase === 'practice' && m.waiting.length === 2);
+  a.send({ t: 'steer', n: 1, x: 0 }); a.send({ t: 'steer', n: 2, x: 1 }); await tv.until(m => m.t === 'phase' && m.waiting.join() === wb.id); await a.until(m => m.t === 'state' && m.steered && m.phase === 'practice');
+  forward(4); assert.equal(room.state, 'practice', 'Ben has not steered yet'); await tv.until(m => m.t === 'world' && m.n[wa.id] === 2 && m.w.boats.find((q: M) => q.id === wa.id).v > 1);
+  tv.send({ t: 'seen', id: wa.id, n: 2 }); await a.until(m => m.t === 'seen' && m.n === 2);
   b.ws.terminate(); await tv.until(m => m.t === 'crew' && m.players.some((s: M) => s.id === wb.id && !s.here));
+  forward(.1); assert.equal(room.state, 'race', 'nobody waits for a phone that is gone');
   const b2 = new Wire(); b2.send({ t: 'hello', room: r, key: k, device: G2, name: 'Ben' }); assert.equal((await b2.until(m => m.t === 'welcome')).id, wb.id);
+  for (let i = 0; i < 300 * 60 && room.state !== 'lobby'; i++) room.advance(1 / 60); assert.equal(room.state, 'lobby');
   a.ws.close(); b2.ws.close();
+});
+
+test('One chapter: film, practice, race, ending, and back to the lobby', () => {
+  const room = new Room(10), forward = (s: number, until?: string) => { for (let i = 0; i < s * 60 && room.state !== until; i++) room.advance(1 / 60); };
+  const phases: string[] = [], tv = { readyState: 1, send: (t: string) => { const m = JSON.parse(t); if (m.t === 'phase') phases.push(m.phase); if (m.t === 'world') last = m; }, close() { } } as unknown as WebSocket; let last: M = {}, result: M[] = [];
+  room.onResult = (_, l) => { result = l; }; room.tvJoins(tv); room.go(null); assert.equal(room.state, 'lobby', 'nobody is on board');
+  room.addBot(); room.go(null); assert.equal(room.state, 'film'); assert.equal(last.w?.boats?.length ?? 0, 0); forward(1); assert.equal(last.w.boats.length, 3, 'practice boats fill the places');
+  forward(60, 'race'); assert.ok(last.clock >= 15 && last.clock < 15.4, `race from ${last.clock}`); assert.ok(last.w.distance > 13);
+  forward(200, 'ending'); assert.equal(result.length, 3); assert.equal(result[0]!.place, 1); room.go(null); assert.equal(room.state, 'ending');
+  forward(12, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['lobby', 'lobby', 'film', 'practice', 'race', 'ending', 'lobby'].slice(1)); room.shutDown('');
+});
+
+test('The race does not wait forever', () => {
+  const room = new Room(10), phone = { readyState: 1, send() { }, close() { } } as unknown as WebSocket; const id = room.phoneJoins(phone, G1, 'Anna')!; room.go(id);
+  for (let i = 0; i < 30 * 60; i++) room.advance(1 / 60); assert.equal(room.state, 'practice'); for (let i = 0; i < 20 * 60; i++) room.advance(1 / 60); assert.equal(room.state, 'race'); room.shutDown('');
 });
 
 test('The boat has a limit', async () => {

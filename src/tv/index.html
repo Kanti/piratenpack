@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 18h26q-2 10-13 10T3 18z' fill='%23bd3b3a'/%3E%3Cpath d='M15 3v13h12z' fill='%23f6a54e'/%3E%3C/svg%3E">
-<title>Riff-Slalom – TV</title>
+<title>Piratenpack – TV</title>
 <style>
 @font-face{font-family:"Londrina Solid";src:url(/londrina.woff2) format("woff2");font-display:block}
 :root{--ink:#1b1836;--cream:#fbf0d6;--sand:#f3cda6;--gold:#ffd670;--red:#bd3b3a;--e:min(1vw,1.7778vh)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:#16264e;color:var(--ink);font:calc(var(--e)*1.7)/1.25 "Londrina Solid",sans-serif}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#grain{position:fixed;inset:0;pointer-events:none;mix-blend-mode:soft-light;opacity:.75}
+#stage{position:fixed;inset:0;display:grid;place-items:center}
+canvas{display:block;width:100%;height:100%}
 [hidden]{display:none!important}
 .note{background:var(--cream);box-shadow:-.15em .35em .8em rgba(8,8,34,.5),inset -1px 1px 0 #fffdf4;padding:calc(var(--e)*1.6) calc(var(--e)*2)}
 h1{font-size:calc(var(--e)*5.4);line-height:.95;margin:0;font-weight:400}
@@ -32,14 +32,10 @@ button:disabled{opacity:.55;cursor:default}
 .dot{width:1em;height:1em;border-radius:50%;flex:none;box-shadow:inset 0 -.15em 0 rgba(27,24,54,.25),0 0 0 .1em rgba(27,24,54,.25)}
 .gone{opacity:.5}
 #buttons button{white-space:nowrap}#buttons{position:fixed;right:calc(var(--e)*1.2);bottom:calc(var(--e)*1.2);display:flex;gap:calc(var(--e)*1.2);align-items:center}
-#count{position:fixed;left:0;right:0;top:calc(var(--e)*5);text-align:center;color:var(--cream);font-size:calc(var(--e)*4);text-shadow:-.05em .08em 0 rgba(8,8,34,.55)}
-#count b{display:block;font-weight:400;font-size:calc(var(--e)*15);line-height:1;color:var(--gold)}
-#state{position:fixed;left:50%;top:calc(var(--e)*1.6);transform:translateX(-50%) rotate(-.5deg);padding:.35em 1.1em .45em;font-size:calc(var(--e)*2.3)}
-#result{position:fixed;left:50%;top:calc(var(--e)*3.4);transform:translateX(-50%) rotate(.4deg);min-width:calc(var(--e)*40)}
-#result ol{list-style:none;margin:.5em 0 0;padding:0}
-#result li{display:grid;grid-template-columns:1.6em 1.3em 1fr auto;align-items:center;gap:.3em;padding:.22em 0;font-size:calc(var(--e)*2);border-top:.08em dashed #dcae80}
-#latency{position:fixed;right:calc(var(--e)*1.2);bottom:calc(var(--e)*8);font-size:calc(var(--e)*1.35);padding:.6em .9em;max-width:calc(var(--e)*25)}
-#latency table{border-collapse:collapse}#latency td{padding:.08em .7em .08em 0}#latency td+td{text-align:right;font-variant-numeric:tabular-nums}
+#caption{position:fixed;top:calc(var(--e)*1.4);max-width:calc(var(--e)*46);width:max-content;background:var(--cream);box-shadow:-.15em .35em .8em rgba(8,8,34,.5),inset -1px 1px 0 #fffdf4;padding:.28em .9em .4em;font-size:calc(var(--e)*2.5);line-height:1.1;transform:rotate(-.6deg);text-wrap:balance}
+#caption.low{top:auto;bottom:calc(var(--e)*6.6);left:calc(var(--e)*34);right:calc(var(--e)*3);margin-inline:auto;text-align:center}
+#crew small{font-size:.75em;opacity:.7;font-variant-numeric:tabular-nums}
+#latency{width:max-content;margin:calc(var(--e)*1.1) 0 0 auto;font-size:calc(var(--e)*1.35);padding:.4em .9em .5em;font-variant-numeric:tabular-nums}
 #notice{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:rgba(22,38,78,.86);gap:1em}
 #notice .note{max-width:calc(var(--e)*48);font-size:calc(var(--e)*2.4)}
 #again{margin-top:.8em}
@@ -47,21 +43,18 @@ button:disabled{opacity:.55;cursor:default}
 </style>
 </head>
 <body>
-<canvas id="view"></canvas><div id="grain"></div>
+<div id="stage"><canvas id="view"></canvas></div>
 <section id="lobby">
   <div id="invite" class="note">
-    <h1>Riff-Slalom</h1>
+    <h1>Piratenpack</h1>
     <p>Scanne den Code mit der Handykamera und tippe auf „Anheuern“.</p>
     <a id="qr" target="_blank" rel="noopener" aria-label="Handy in einem Fenster öffnen"></a>
     <p id="how"></p>
   </div>
-  <ul id="crew"></ul>
+  <div><ul id="crew"></ul><aside id="latency" class="note" hidden></aside></div>
 </section>
-<div id="count" hidden>Zu eng für die Möwe. Alle in die Beiboote!<b></b></div>
-<div id="state" class="note" hidden></div>
-<section id="result" class="note" hidden><h1></h1><ol></ol></section>
-<aside id="latency" class="note" hidden></aside>
-<div id="buttons"><button id="go" class="primary">Los geht’s</button><button id="bot">Übungsboot dazu</button><button id="test">Testhandy dazu</button><button id="end">Party beenden</button></div>
+<div id="caption" hidden></div>
+<div id="buttons"><button id="go" class="primary">Leinen los</button><button id="bot">Übungsboot dazu</button><button id="test">Testhandy dazu</button><button id="sound" hidden>Ton an</button><button id="end">Party beenden</button></div>
 <div id="notice" hidden><div class="note"><div id="noticeText"></div><button id="again" class="primary">Neue Lobby starten</button></div></div>
 <script src="/tv.js"></script>
 </body>

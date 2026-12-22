@@ -7,6 +7,7 @@ export const WIDTH = 16;    // water from -8 to 8
 export const SIGHT = 46;    // obstacles appear at this distance
 export const BEHIND = -5;   // from here on they are out of the picture
 const EDGE = WIDTH / 2 - .6, BOAT_R = .5, SIDE_SPEED = 10, SOFTNESS = 9, MAX_TIME = 150;
+export const WARM_UP = 3.2;   // seconds until the boats are at racing speed
 
 export interface Obstacle { id: number; kind: 'rock' | 'shark'; x: number; d: number; r: number; v: number }
 export interface Boat { id: string; x: number; d: number; v: number; out: number | null; place: number | null }
@@ -30,6 +31,9 @@ export class ReefSlalom implements Game<ReefWorld> {
   private boats: InnerBoat[] = [];
   private obs: Obstacle[] = [];
   private r = random(1);
+  private practice = true;
+  private warmUp = 0;    // seconds of practice
+  private origin = 0;    // distance where the race began
   private time = 0;
   private distance = 0;
   private nextRow = 0;   // distance mark of the next row
@@ -37,14 +41,18 @@ export class ReefSlalom implements Game<ReefWorld> {
   private nextId = 0;
   finished = false;
 
+  /** Practice: The boats get up to speed on free water. Everybody can steer, nothing can go wrong. */
   start(players: string[], seed: number): void {
-    this.r = random(seed);
-    this.time = 0; this.distance = 0; this.nextRow = 52; this.gap = 0; this.nextId = 0; this.obs = []; this.finished = false;
+    this.r = random(seed); this.practice = true; this.warmUp = 0; this.origin = 0;
+    this.time = 0; this.distance = 0; this.nextRow = 0; this.gap = 0; this.nextId = 0; this.obs = []; this.finished = false;
     const n = players.length, spacing = Math.min(2.4, (WIDTH - 3) / Math.max(1, n - 1));
     this.boats = players.map((id, i) => ({
       id, x: (i - (n - 1) / 2) * spacing, d: i % 2 ? .9 : 0, v: 0, steer: 0, out: null, place: null,
     }));
   }
+
+  /** The race begins. The first rocks are far away, so nobody sees a border. */
+  begin(): void { if (!this.practice) return; this.practice = false; this.origin = this.distance; this.nextRow = this.distance + 52; }
 
   input(id: string, x: number): void {
     const b = this.boats.find(q => q.id === id);
@@ -52,15 +60,15 @@ export class ReefSlalom implements Game<ReefWorld> {
   }
 
   /** Speed in units per second: slow at first, sporty after one minute. */
-  get speed(): number { return 9 + 13 * (1 - Math.exp(-this.time / 38)); }
+  get speed(): number { return this.practice ? 9 * Math.min(1, this.warmUp / WARM_UP) : 9 + 13 * (1 - Math.exp(-this.time / 38)); }
 
   step(dt: number): void {
     if (this.finished) return;
     dt = clamp(dt, 0, .05);
-    this.time += dt;
+    if (this.practice) this.warmUp += dt; else this.time += dt;
     const ahead = this.speed * dt;
     this.distance += ahead;
-    while (this.distance + SIGHT > this.nextRow) this.spawnRow();
+    while (!this.practice && this.distance + SIGHT > this.nextRow) this.spawnRow();
     for (const h of this.obs) {
       h.d -= ahead;
       if (h.kind === 'shark') { h.x += h.v * dt; if (Math.abs(h.x) > EDGE) { h.x = clamp(h.x, -EDGE, EDGE); h.v = -h.v; } }
@@ -74,7 +82,7 @@ export class ReefSlalom implements Game<ReefWorld> {
       if (Math.abs(b.x) > EDGE) { b.x = clamp(b.x, -EDGE, EDGE); b.v = 0; }
     }
     this.pushApart();
-    this.checkCrashes();
+    if (!this.practice) this.checkCrashes();
   }
 
   /** Boats push each other away, so that they do not overlap. */
@@ -106,7 +114,7 @@ export class ReefSlalom implements Game<ReefWorld> {
 
   /** One row across the water. The gap moves only as far as a boat can go in that time. */
   private spawnRow(): void {
-    const r = this.r, t = this.nextRow / 12, hardness = clamp(t / 55, 0, 1);
+    const r = this.r, row = this.nextRow - this.origin, t = row / 12, hardness = clamp(t / 55, 0, 1);
     const spacing = 11 - 2.6 * hardness, timeUntil = spacing / this.speed;
     const reach = SIDE_SPEED * timeUntil * .55;
     this.gap = clamp(this.gap + (r() * 2 - 1) * reach, -EDGE + 1.4, EDGE - 1.4);
@@ -116,7 +124,7 @@ export class ReefSlalom implements Game<ReefWorld> {
       if (Math.abs(x - this.gap) > half + g && r() < density) this.obs.push({ id: this.nextId++, kind: 'rock', x, d: d + (r() - .5) * 2.2, r: g, v: 0 });
       x += g * 2 + .5 + r() * 1.5;
     }
-    if (this.nextRow > 130 && r() < .30 + .35 * hardness) {
+    if (row > 130 && r() < .30 + .35 * hardness) {
       const s = r() < .5 ? -1 : 1;
       this.obs.push({ id: this.nextId++, kind: 'shark', x: s * EDGE * r(), d: d + spacing / 2, r: .55, v: -s * (1.6 + 2 * r()) });
     }

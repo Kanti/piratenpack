@@ -6,12 +6,10 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 
 | Teil | Wo | Stand |
 |---|---|---|
-| Server, TV-Ansicht, Handy-Ansicht | `src/` | läuft, mit echtem Handy getestet |
-| Riff-Slalom | `src/games/reef-slalom/` | spielbar, wird noch überarbeitet |
-| Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | spielbare Probeszene im 3D-Papierlook, noch ohne Handys |
+| Server, TV-Ansicht, Handy-Ansicht | `src/` | läuft |
+| Riff-Slalom | `src/games/reef-slalom/` | spielbar im 3D-Papierlook, von der Lobby an Deck bis in den Sturm. Auf echten Laptops noch nicht gemessen |
+| Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | die Probeszene dazu, für einen Spieler ohne Handy |
 | Die Wende | `scenes/the-turn/` | Probeszene, 50 Sekunden Film |
-
-Als Nächstes kommt das Riff-Slalom im 3D-Papierlook mit den Handys zusammen.
 
 ## Spielen
 
@@ -19,9 +17,12 @@ Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server)
 
 1. Am Laptop, der am Fernseher hängt, die Adresse öffnen und auf „Lobby starten“ klicken. `F` schaltet auf Vollbild.
 2. Alle scannen den QR-Code auf dem Fernseher und tippen auf „Anheuern“.
-3. Wer zuerst angeheuert hat, startet mit „Los geht’s“. Am Laptop geht es auch mit der Eingabetaste.
+3. Wer zuerst angeheuert hat, startet mit „Leinen los“. Am Laptop geht es auch mit der Eingabetaste.
+4. Alles Weitere sagt Krakeel. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach dem Sturm liegt die Crew wieder in der Lobby.
 
-„Übungsboot dazu“ setzt Computergegner ins Wasser. `M` blendet die Messung ein und aus.
+Bei weniger als drei Booten fahren Übungsboote mit, „Übungsboot dazu“ holt weitere. `M` blendet die Messung in der Lobby ein und aus.
+
+Hat der Browser keine 3D-Grafik, zeigt der Fernseher das Rennen flach von oben. Ist der Laptop zu langsam, zeichnet er von selbst mit weniger Auflösung.
 
 ## Auf dem Laptop starten
 
@@ -87,9 +88,9 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 |---|---|
 | `src/server/` | Räume, Schlüssel, WLAN-Eingang, Auto-Update |
 | `src/tv/`, `src/phone/` | TV-Ansicht, Handy-Ansicht mit der Startseite |
-| `src/games/reef-slalom/rules.ts` | die Spielregeln, ohne Grafik und ohne Netz |
+| `src/games/reef-slalom/` | `rules.ts` die Spielregeln ohne Grafik und ohne Netz, `timing.ts` der Ablauf, `stage.ts` das Bild, `voices/` Krakeels Stimme |
 | `src/shared/` | Protokoll, Messung und das, was jedes Spiel erfüllen muss |
-| `src/paper/` | der flache Papier-Malkasten der jetzigen TV-Ansicht |
+| `src/paper/` | der flache Papier-Malkasten, für Browser ohne 3D-Grafik |
 | `src/stage/` | der 3D-Malkasten: Pappe, Figuren, Schiff, Riff, Bildausgabe und Ton. Spiel und Probeszenen benutzen denselben |
 | `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
 | `tools/` | `voices.py` spricht Krakeels Sätze, `points.py` würfelt die Punkteverteilung durch |
@@ -98,7 +99,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 
 ## Regeln für alles, was dazukommt
 
-- **Keine Gameshow:** Film und Spiel gehen ohne Schnitt ineinander über. Es gibt keine Titelkarten, Rundenzähler oder Ergebnistafeln. Die jetzige TV-Ansicht hat davon noch einige, sie fallen mit der Überarbeitung weg.
+- **Keine Gameshow:** Film und Spiel gehen ohne Schnitt ineinander über. Es gibt keine Titelkarten, Rundenzähler oder Ergebnistafeln.
 - **Papiertheater:** Alles ist aus Pappe ausgeschnitten, mit Schnittkante, Dicke und Schatten. Im Film fährt die Kamera, im Spiel ruht sie.
 - **Text verdeckt nie eine Figur.** Der Papagei Krakeel erklärt, was zu tun ist.
 - **Regeln rechnet der Server.** Ein Spiel ist ein Modul ohne Grafik und ohne Netz, damit Bots und Tests es benutzen können.
@@ -112,11 +113,11 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 - **Klick auf den QR-Code:** Öffnet ein Handy in einem kleinen Fenster. Du lenkst mit den Pfeiltasten.
 - **Ganz ohne Handy:** `./start.sh self-test` oder `self-test.cmd` fährt zwei Rennen von allein.
 
-Nach jedem Rennen auf dem Laptop schreibt das Programm die Zeiten in `measurements.txt`. Adressen, Schlüssel und Namen stehen nicht darin.
+Nach jedem Rennen auf dem Laptop schreibt das Programm die Zeiten und die Bilder pro Sekunde in `measurements.txt`. Adressen, Schlüssel und Namen stehen nicht darin.
 
 ## Was die Messung bedeutet
 
-Unten rechts steht für jedes Handy die Zeit vom Senden der Neigung bis zum gezeichneten Bild. Die erste Zahl ist der Median, unter der zweiten liegen 95 Prozent der Eingaben.
+In der Lobby steht neben jedem Namen die Zeit vom Senden der Neigung bis zum gezeichneten Bild, als Median. Darunter steht der Wert, unter dem beim langsamsten Handy 95 Prozent der Eingaben liegen, und wie viele Bilder pro Sekunde der Laptop zeichnet.
 
 Nicht enthalten sind der Sensor im Handy und die Verzögerung des Fernsehers. Stell den Fernseher auf den **Spielmodus**, sonst kommen dort leicht spürbar Millisekunden dazu.
 

@@ -1,7 +1,11 @@
 // Everything that goes over the wire. Server, TV and phone use the same types.
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
 
-export type Phase = 'lobby' | 'countdown' | 'race' | 'result';
+/**
+ * One chapter without a break: film, practice, race, ending, and then the lobby again.
+ * In the practice all can steer, but nothing counts. The race starts when everybody has steered once. No screen shows this moment.
+ */
+export type Phase = 'lobby' | 'film' | 'practice' | 'race' | 'ending';
 
 export interface PlayerInfo {
   id: string;
@@ -28,7 +32,7 @@ export type FromPhone =
 
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string }
-  | { t: 'state'; phase: Phase; remaining: number; leader: boolean; leaderName: string; racing: boolean; out: boolean; place: number | null; outOf: number; players: number }
+  | { t: 'state'; phase: Phase; steered: boolean; leader: boolean; leaderName: string; racing: boolean; out: boolean; place: number | null; outOf: number; players: number }
   | { t: 'seen'; n: number }      // the TV has drawn input n
   | { t: 'pong'; z: number }
   | { t: 'version'; f: string }   // id of the page, on a new one it reloads itself
@@ -40,13 +44,15 @@ export type FromTv =
   | { t: 'bot' }
   | { t: 'testPhone' }
   | { t: 'seen'; id: string; n: number }
+  | { t: 'picture'; fps: number; quality: number }   // speed of the TV picture, and its part of the full resolution
   | { t: 'end' };
 
 export type ToTv =
   | { t: 'room'; code: string; host: string; address: string; qr: string; reach: Reach }
   | { t: 'crew'; players: PlayerInfo[] }
-  | { t: 'phase'; phase: Phase; remaining: number; ranking: Placing[] }
-  | { t: 'world'; w: ReefWorld; n: Record<string, number> }
+  /** clock: seconds of the chapter. at: the clock when this phase started. boats: the players in it. waiting: they have not steered yet. */
+  | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[] }
+  | { t: 'world'; clock: number; w: ReefWorld; n: Record<string, number> }
   | { t: 'end' }
   | { t: 'version'; f: string }   // id of the page, on a new one it reloads itself
   | { t: 'refused'; reason: string };

@@ -48,20 +48,24 @@ setInterval(() => send({ t: 'ping', z: performance.now() }), 700);
 setInterval(() => { const w = latency.values(); if (!w) return; $('ms').textContent = `${Math.round(w.ms)} ms bis zum Bild`; send({ t: 'latency', ...w }); }, 1000);
 
 // ---------------------------------------------------------------- View
+/** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
-  const s = state; if (!s) return; const G = $('big'), K = $('small'), F = $('ride'), how = sensor ? 'Neige dein Handy, dann kippt dein Boot.' : isSecureContext ? 'Kein Neigesensor. Halte den Finger links oder rechts auf den Bildschirm.' : 'Du lenkst mit dem Finger. Halte ihn links oder rechts auf den Bildschirm.';
-  F.classList.toggle('out', s.phase === 'race' && s.out); $('go').hidden = !(s.leader && (s.phase === 'lobby' || s.phase === 'result')); $('go').textContent = s.phase === 'result' ? 'Noch eine Runde' : 'Los geht’s';
-  const waitText = s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Gastgeber'} gibt das Kommando.`;
-  if (s.phase === 'lobby') { G.textContent = `${name}, an Bord!`; K.textContent = `${how} ${waitText}`; }
-  else if (s.phase === 'countdown') { G.textContent = 'Festhalten!'; K.textContent = 'Schau auf den Fernseher.'; }
-  else if (s.phase === 'race') { G.textContent = !s.racing ? 'Gleich bist du dran' : s.out ? 'Gekracht!' : 'Ausweichen!'; K.textContent = !s.racing ? 'Diese Runde läuft schon. In der nächsten fährst du mit.' : s.out ? (s.place ? `Platz ${s.place} von ${s.outOf}.` : 'Du treibst auf einem Fass.') : 'Schau auf den Fernseher.'; }
-  else { G.textContent = !s.racing ? 'Gleich bist du dran' : s.outOf > 1 ? (s.place === 1 ? 'Gewonnen!' : `Platz ${s.place}`) : 'Runde vorbei'; K.textContent = waitText; }
+  const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, atSea = s.phase !== 'lobby' && s.racing;
+  $('ride').classList.toggle('out', s.phase === 'race' && lost); $('go').hidden = !(s.leader && s.phase === 'lobby');
+  $('move').toggleAttribute('hidden', !(s.phase === 'practice' && s.racing && !s.steered)); $('move').classList.toggle('finger', !sensor);
+  const [big, small] = s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
+    : !atSea ? ['Gleich bist du dran', 'Diese Fahrt läuft schon. Bei der nächsten bist du dabei.']
+    : s.phase === 'film' ? ['Schau nach vorn!', '']
+    : s.phase === 'race' && lost ? ['Gekracht!', s.place ? `Platz ${s.place} von ${s.outOf}` : '']
+    : s.phase === 'ending' ? [wins ? 'Riffkönig!' : s.place === s.outOf ? 'Landratte!' : `Platz ${s.place}`, wins ? 'Als Letzter noch im Boot.' : s.place === s.outOf ? 'Als Erster gekracht.' : `von ${s.outOf} Booten`]
+    : ['', ''];
+  for (const [id, text] of [['big', big], ['small', small]] as const) { $(id).textContent = text!; $(id).classList.toggle('empty', !text); }
 }
 function receive(m: ToPhone): void {
   if (m.t === 'seen') return latency.seen(m.n, performance.now());
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
   if (m.t === 'welcome') { name = m.name; document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); document.querySelectorAll('.hat').forEach((h, i) => h.classList.toggle('on', i === m.color % 5)); $('head').setAttribute('fill', ['#c47c50', '#fbd3ae', '#7e4732', '#eda878'][m.color % 4]!); $('line').hidden = true; attempt = 0; show('ride'); return; }
-  if (m.t === 'state') { const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) navigator.vibrate?.([90, 40, 160]); if (m.phase === 'countdown') navigator.vibrate?.(40); showTexts(); return; }
+  if (m.t === 'state') { const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) navigator.vibrate?.([90, 40, 160]); showTexts(); return; }
   if (m.t === 'version') { if (version && version !== m.f) { try { sessionStorage.setItem('again', '1'); } catch { /* no problem */ } location.reload(); } version = m.f; return; }
   if (m.t === 'refused') finish(m.reason);
 }

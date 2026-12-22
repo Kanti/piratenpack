@@ -3,13 +3,17 @@ import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { COLORS, type ToPhone, type ToTv, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
 import { ReefSlalom } from '../games/reef-slalom/rules.ts';
+import { ENDING, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM } from '../games/reef-slalom/timing.ts';
 import { randomKey, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
-interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; n: number; since: number }
+interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; n: number; since: number; /** smallest and largest input in this practice */ low: number; high: number }
 
-const COUNTDOWN = 4, TICK_MS = 1000 / 60;
-const MAX_TEST_PHONES = 3;
+const TICK_MS = 1000 / 60, MAX_TEST_PHONES = 3;
+/** A race with fewer boats is no fun. Practice boats fill the places. */
+const MIN_BOATS = 3;
+/** So much must an input change before it counts as steering. A phone in a quiet hand moves less. */
+const FIRST_MOVE = .4;
 const BOT_NAMES = ['Holzbein-Hein', 'Rum-Rosi', 'Einauge Ede', 'Kiel-Kalle'];
 
 export function send(ws: WebSocket | null, m: ToPhone | ToTv): void {
@@ -27,7 +31,9 @@ export class Room {
   readonly key: string;
   /** Only the TV of this party knows it. With it the party continues after a reload. */
   readonly host: string;
-  /** Runs at the end of each round. */
+  /** Speed of the TV picture, for the measurements */
+  picture: { fps: number; quality: number } | null = null;
+  /** Runs at the end of each race. */
   onResult: (players: PlayerInfo[], ranking: Placing[]) => void = () => { };
   private testDevices = new Set<string>();
   private stopTests: (() => void)[] = [];
@@ -36,16 +42,17 @@ export class Room {
   private players: Player[] = [];
   private game = new ReefSlalom();
   private phase: Phase = 'lobby';
-  private remaining = 0;
+  private time = 0;        // the clock of the chapter
+  private phaseAt = 0;     // the clock when this phase started
   private ranking: Placing[] = [];
   private racing = new Set<string>();
-  private clock: NodeJS.Timeout;
+  private timer: NodeJS.Timeout;
   private last = performance.now();
   private crewStale = false;
 
   constructor(private maxPlayers: number, readonly owner = '', fixed?: RoomKey) {
     this.code = fixed?.code ?? randomKey(4); this.key = fixed?.key ?? randomKey(); this.host = fixed?.host ?? randomKey();
-    this.clock = setInterval(() => this.tick(), TICK_MS);
+    this.timer = setInterval(() => { const now = performance.now(), dt = (now - this.last) / 1000; this.last = now; this.advance(Math.min(.1, dt)); }, TICK_MS);
   }
 
   // ---------------------------------------------------------------- TV
@@ -61,15 +68,13 @@ export class Room {
   seen(id: string, n: number): void { send(this.players.find(s => s.id === id)?.ws ?? null, { t: 'seen', n }); }
 
   addBot(): void {
-    if (this.phase === 'countdown' || this.phase === 'race' || this.players.length >= this.maxPlayers) return;
-    const n = this.players.filter(s => s.bot).length;
-    if (n >= BOT_NAMES.length) return;
-    this.create(`bot-${n}`, BOT_NAMES[n]!, null, true);
+    const name = BOT_NAMES.find(q => !this.players.some(s => s.bot && s.name === q));
+    if (this.phase === 'lobby' && this.players.length < this.maxPlayers && name) this.create(`bot-${name}`, name, null, true);
   }
 
   /** Starts a simulated phone. It comes in through the network like all others. */
   addTestPhone(address: string): void {
-    if (this.phase === 'countdown' || this.phase === 'race' || this.testDevices.size >= MAX_TEST_PHONES || this.players.length >= this.maxPlayers) return;
+    if (this.phase !== 'lobby' || this.testDevices.size >= MAX_TEST_PHONES || this.players.length >= this.maxPlayers) return;
     const device = randomKey(); this.testDevices.add(device);
     this.stopTests.push(startTestPhone({ address, room: this.code, key: this.key, device, name: `Testhandy ${this.testDevices.size}`, steering: id => this.phase === 'race' ? this.game.botSteering(id) : Math.sin(performance.now() / 700) * .6 }));
   }
@@ -96,7 +101,7 @@ export class Room {
 
   private create(device: string, name: string, ws: WebSocket | null, bot: boolean): Player {
     const color = COLORS.findIndex((_, i) => !this.players.some(s => s.color === i));
-    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, n: 0, since: Date.now() };
+    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, n: 0, since: Date.now(), low: 0, high: 0 };
     this.players.push(s);
     this.greet(s);
     return s;
@@ -105,6 +110,7 @@ export class Room {
   private greet(s: Player): void {
     send(s.ws, { t: 'welcome', id: s.id, color: s.color, name: s.name });
     this.crew();
+    if (this.phase === 'practice') this.sendPhase();
     this.sendStates();
   }
 
@@ -114,6 +120,7 @@ export class Room {
     s.ws = null; s.since = Date.now(); s.ms = s.ms95 = null;
     this.game.input(id, 0);
     this.crew();
+    if (this.phase === 'practice') this.sendPhase();   // The race does not wait for this phone any more.
     this.sendStates();
   }
 
@@ -122,6 +129,9 @@ export class Room {
     if (!s || !Number.isSafeInteger(n) || !Number.isFinite(x)) return;
     s.n = n;
     this.game.input(id, x);
+    if (this.phase !== 'practice') return;
+    const waited = this.waitsFor(s); s.low = Math.min(s.low, x); s.high = Math.max(s.high, x);
+    if (waited && !this.waitsFor(s)) { this.sendPhase(); this.sendStates(); }
   }
 
   latency(id: string, ms: number, ms95: number): void {
@@ -132,36 +142,44 @@ export class Room {
 
   private get leader(): Player | undefined { return this.players.find(s => !s.bot && !s.test && s.ws); }
 
-  /** The TV can start, and the player who enlisted first. */
+  /** The TV can give the command, and the player who enlisted first. */
   go(id: string | null): void {
-    if (this.phase === 'countdown' || this.phase === 'race') return;
-    if (id !== null && this.leader?.id !== id) return;
-    const drivers = this.players.filter(s => s.bot || s.ws);
-    if (!drivers.length) return;
+    if (this.phase !== 'lobby' || (id !== null && this.leader?.id !== id)) return;
+    const ready = () => this.players.filter(s => s.bot || s.ws);
+    if (!ready().length) return;
+    while (ready().length < MIN_BOATS) { const n = this.players.length; this.addBot(); if (this.players.length === n) break; }
+    const drivers = ready();
     this.racing = new Set(drivers.map(s => s.id));
     this.game.start(drivers.map(s => s.id), randomInt(1 << 30));
     this.ranking = [];
-    this.switchTo('countdown', COUNTDOWN);
+    this.time = FILM_FROM; this.switchTo('film');
   }
 
-  // ---------------------------------------------------------------- Tick
-  private switchTo(p: Phase, remaining = 0): void { this.phase = p; this.remaining = remaining; this.sendPhase(); this.sendStates(); }
+  // ---------------------------------------------------------------- The clock
+  private switchTo(p: Phase): void { this.phase = p; this.phaseAt = this.time; this.sendPhase(); this.sendStates(); }
 
-  private tick(): void {
-    const now = performance.now(), dt = Math.min(.1, (now - this.last) / 1000);
-    this.last = now;
-    if (this.phase === 'countdown') { this.remaining -= dt; if (this.remaining <= 0) this.switchTo('race'); }
-    if (this.phase === 'race') {
+  /** The race waits for a connected phone that has not steered yet. */
+  private waitsFor(s: Player): boolean { return !s.bot && !!s.ws && this.racing.has(s.id) && s.high - s.low < FIRST_MOVE; }
+
+  /** Goes forward by a short time. The timer calls it 60 times per second. */
+  advance(dt: number): void {
+    if (this.phase !== 'lobby') this.time += dt;
+    if (this.phase === 'film' && this.time >= PUSH_OFF) { for (const s of this.players) { s.low = Infinity; s.high = -Infinity; } this.switchTo('practice'); }
+    else if (this.phase === 'practice') {
+      this.players.forEach((s, i) => { if (s.bot) this.game.input(s.id, Math.sin(this.time * 1.9 + i * 2.1) * .6); });
+      this.game.step(dt);
+      if (this.time >= LATEST_START || (this.time >= RACE_FROM && !this.players.some(s => this.waitsFor(s)))) { this.game.begin(); this.switchTo('race'); }
+    } else if (this.phase === 'race') {
       const before = this.countInRace();
       for (const s of this.players) if (s.bot && this.racing.has(s.id)) this.game.input(s.id, this.game.botSteering(s.id));
       this.game.step(dt);
-      if (this.game.finished) { this.ranking = this.game.ranking(); this.switchTo('result'); this.onResult(this.infos(), this.ranking); }
+      if (this.game.finished) { this.ranking = this.game.ranking(); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
       else if (this.countInRace() !== before) this.sendStates();
-    }
+    } else if (this.phase === 'ending' && this.time - this.phaseAt >= ENDING) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.switchTo('lobby'); }
     if (this.tv) {
       const n: Record<string, number> = {};
       for (const s of this.players) if (s.ws) n[s.id] = s.n;
-      send(this.tv, { t: 'world', w: this.game.world(), n });
+      send(this.tv, { t: 'world', clock: Math.round(this.time * 1000) / 1000, w: this.game.world(), n });
       if (this.crewStale) this.crew();
     }
   }
@@ -171,7 +189,7 @@ export class Room {
   // ---------------------------------------------------------------- Messages
   infos(): PlayerInfo[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95 })); }
   private crew(): void { this.crewStale = false; send(this.tv, { t: 'crew', players: this.infos() }); }
-  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, remaining: this.remaining, ranking: this.ranking }); }
+  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking }); }
 
   private sendStates(): void {
     const leader = this.leader, boats = this.game.world().boats;
@@ -179,8 +197,8 @@ export class Room {
       if (!s.ws) continue;
       const racing = this.racing.has(s.id), place = this.ranking.find(p => p.id === s.id)?.place ?? boats.find(b => b.id === s.id)?.place ?? null;
       send(s.ws, {
-        t: 'state', phase: this.phase, remaining: this.remaining, leader: leader?.id === s.id, leaderName: leader?.name ?? '', racing,
-        out: racing && this.phase !== 'lobby' && this.game.out(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length,
+        t: 'state', phase: this.phase, steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', racing,
+        out: racing && this.game.out(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length,
       });
     }
   }
@@ -188,7 +206,7 @@ export class Room {
   get empty(): boolean { return !this.tv && !this.players.some(s => s.ws); }
 
   shutDown(reason: string): void {
-    clearInterval(this.clock);
+    clearInterval(this.timer);
     for (const close of this.stopTests) close();
     send(this.tv, { t: 'end' });
     this.tv?.close(4000);

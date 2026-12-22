@@ -1,0 +1,59 @@
+// Sound: one song without a break that gets faster with the speed, noises, and the voice of Krakeel. The browser makes everything except the voice.
+import { lerp, sat } from './paintbox.js';
+
+export interface Mood { /** 9 is slow, 22 is fast */ speed: number; race: boolean; /** seconds since the end of the race, below 0 before it */ ending: number; film: boolean }
+type Wave = OscillatorType;
+const FREQUENCY = (m: number) => 440 * 2 ** ((m - 69) / 12);
+// Four parts of melody and bass, in eighth notes. 0 is a pause. Calm before the race, with drums in the race, thin and dark at the end.
+const TUNE = [62, 0, 65, 69, 0, 67, 65, 0, 64, 60, 0, 64, 67, 0, 65, 64, 62, 0, 65, 69, 0, 74, 72, 0, 69, 65, 67, 0, 64, 0, 62, 0];
+const BASS = [38, 0, 45, 0, 38, 0, 45, 0, 36, 0, 43, 0, 36, 0, 43, 0, 38, 0, 45, 0, 46, 0, 41, 0, 45, 0, 40, 0, 45, 0, 38, 0];
+
+export class Sound {
+  /** Loudness of each voice track, 30 values per second. It moves the beak also when the sound is off. */
+  readonly loudness: Record<string, number[]> = {};
+  private ac: AudioContext | null = null; private out: GainNode | null = null; private voices: Record<string, AudioBuffer> = {}; private speech: AudioBufferSourceNode | null = null;
+  private rough: AudioBuffer | null = null; private sea!: BiquadFilterNode; private wind!: GainNode; private beat = 0; private next = 0;
+
+  /** Each voice as a file. A missing one is no problem, then only the text shows. */
+  async load(files: Record<string, () => Promise<ArrayBuffer>>): Promise<void> {
+    const oc = new OfflineAudioContext(1, 44100, 44100);
+    await Promise.all(Object.entries(files).map(async ([k, get]) => {
+      try { const a = await oc.decodeAudioData(await get()), x = a.getChannelData(0), n = Math.floor(a.sampleRate / 30), E: number[] = []; for (let i = 0; i < x.length; i += n) { let s = 0; for (let j = i; j < Math.min(x.length, i + n); j++) s += x[j]! * x[j]!; E.push(Math.sqrt(s / n)); } this.voices[k] = a; this.loudness[k] = E; }
+      catch (e) { console.warn(`Voice ${k} is missing`, e); }
+    }));
+  }
+
+  get on(): boolean { return !!this.out && this.ac?.state === 'running'; }
+  /** Browsers allow sound only after a click or a key. */
+  start(): void {
+    if (this.on) return; this.stop(); const ac = this.ac ??= new AudioContext(); void ac.resume(); const M = this.out = ac.createGain(); M.gain.value = .9; const C = ac.createDynamicsCompressor(); C.threshold.value = -14; M.connect(C).connect(ac.destination); this.beat = 0; this.next = ac.currentTime + .1;
+    const sea = (fq: number, v: number, lfo: number) => { const S = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); S.buffer = this.noise(ac); S.loop = true; f.type = 'lowpass'; f.frequency.value = fq; g.gain.value = v; l.frequency.value = lfo; lg.gain.value = v * .5; l.connect(lg).connect(g.gain); S.connect(f).connect(g).connect(M); S.start(); l.start(); return { f, g }; };
+    this.sea = sea(420, .16, .17).f; this.wind = sea(900, 0, .31).g;
+  }
+  stop(): void { this.out?.disconnect(); this.out = null; }
+  pause(on: boolean): void { if (this.ac) void (on ? this.ac.suspend() : this.ac.resume()); }
+
+  private noise(ac: AudioContext): AudioBuffer { if (this.rough) return this.rough; const B = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), x = B.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; return this.rough = B; }
+  private pluck(s: number, m: number, v: number, d = .8, type: Wave = 'triangle', fq = 1900): void { const ac = this.ac!, o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(); o.type = type; o.frequency.value = FREQUENCY(m); f.type = 'lowpass'; f.frequency.value = fq; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + .012); g.gain.exponentialRampToValueAtTime(.0008, s + d); o.connect(f).connect(g).connect(this.out!); o.start(s); o.stop(s + d + .05); }
+  private burst(s: number, d: number, fq: number, v: number, q = .8, type: BiquadFilterType = 'bandpass', to = fq): void { const ac = this.ac!, S = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); S.buffer = this.noise(ac); f.type = type; f.frequency.setValueAtTime(fq, s); f.frequency.exponentialRampToValueAtTime(Math.max(30, to), s + d); f.Q.value = q; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v, s + .02); g.gain.exponentialRampToValueAtTime(.0008, s + d); S.connect(f).connect(g).connect(this.out!); S.start(s, Math.random() * 1.5); S.stop(s + d + .05); }
+  private drum(s: number, v: number, f0: number): void { const ac = this.ac!, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(34, s + .4); g.gain.setValueAtTime(v, s); g.gain.exponentialRampToValueAtTime(.001, s + .8); o.connect(g).connect(this.out!); o.start(s); o.stop(s + .9); }
+  /** Start time for a noise that comes now, or null when there is no sound */
+  private get now(): number | null { return this.on ? this.ac!.currentTime + .01 : null; }
+
+  voice(k: string): void { const s = this.now, b = this.voices[k]; if (s === null || !b) return; try { this.speech?.stop(); } catch { /* finished */ } const q = this.ac!.createBufferSource(), g = this.ac!.createGain(); q.buffer = b; g.gain.value = 1.2; q.connect(g).connect(this.out!); q.start(s); this.speech = q; }
+  /** Krakeel calls somebody. No voice track can know the name, so he only screeches. */
+  squawk(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 3; i++) { this.burst(s + i * .17, .14, 1500 + i * 160, .5, 6, 'bandpass', 900); this.pluck(s + i * .17, 79 + i * 2, .10, .14, 'sawtooth', 2600); } }
+  splash(v: number): void { const s = this.now; if (s === null) return; this.burst(s, .55, 1300, .34 * v, .5, 'lowpass', 260); this.drum(s, .22 * v, 130); }
+  chain(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 13; i++) this.burst(s + i * .07, .05, 2400 + (i % 3) * 500, .22, 7); }
+  crash(): void { const s = this.now; if (s === null) return; this.drum(s, .8, 150); for (let i = 0; i < 6; i++) this.burst(s + i * .035, .09, 700 + i * 210, .4 - i * .04, 2.5); }
+  coin(i: number): void { const s = this.now; if (s === null) return; this.pluck(s, 88 + (i * 5) % 12, .12, .5, 'sine', 6000); this.pluck(s + .03, 95 + (i * 7) % 9, .06, .4, 'sine', 6000); }
+  win(): void { const s = this.now; if (s === null) return; [62, 69, 74, 78, 81].forEach((m, i) => this.pluck(s + i * .09, m, .15, 1.2)); }
+  thunder(): void { const s = this.now; if (s === null) return; this.burst(s, 2.6, 320, .9, .4, 'lowpass', 45); this.drum(s, .9, 70); }
+
+  /** Writes the next notes. Call it in each frame. */
+  music(m: Mood): void {
+    if (!this.on) return; const now = this.ac!.currentTime, u = m.ending, dark = sat((u - 5) / 3), a = 60 / (m.race ? lerp(132, 176, sat((m.speed - 9) / 11)) : u < 0 ? (m.film ? 116 : 104) : lerp(150, 84, sat(u / 5))) / 2; if (this.next < now - .3) this.next = now + .05;
+    while (this.next < now + .16) { const i = this.beat++ % 32, s = this.next, l = 1 - dark * .75; this.next += a; if (TUNE[i]) this.pluck(s, TUNE[i]! - (dark > .4 ? 12 : 0), .12 * l, m.race ? .5 : .85); if (BASS[i]) this.pluck(s, BASS[i]!, .17, .55, 'sine'); if (m.race) { if (i % 4 === 0) this.drum(s, .26, 95); if (i % 4 === 2) this.burst(s, .07, 1900, .10, 1.2); if (i % 2) this.burst(s, .03, 5200, .035, 1.5); } }
+    const w = sat((m.speed - 9) / 13) * (m.race ? 1 : 0); this.sea.frequency.setTargetAtTime(420 + 500 * w, now, .4); this.wind.gain.setTargetAtTime(dark * .16 + w * .03, now, .5);
+  }
+}

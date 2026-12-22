@@ -54,7 +54,8 @@ export const blinkAt = (t: number, s: number): number => { const q = (t + s * 1.
 
 /** [time, x, y, z] */
 export type Waypoint = readonly [number, number, number, number];
-export interface PoseOptions { cheer?: boolean; look?: number; duck?: number; dir?: number }
+/** still: keep the old drawing in this frame. A new drawing is the most expensive part of a figure. */
+export interface PoseOptions { cheer?: boolean; look?: number; duck?: number; dir?: number; still?: boolean }
 /** A pirate. Everything is a function of time, so the film can jump to any point. */
 export class Pirate extends Figure {
   readonly p: Puppet;
@@ -62,7 +63,7 @@ export class Pirate extends Figure {
   pose(t: number, path: readonly Waypoint[], extra: PoseOptions = {}): void {
     const p = this.p; let i = 0; while (i < path.length - 2 && t > path[i + 1]![0]) i++; const a = path[i]!, b = path[Math.min(i + 1, path.length - 1)]!, k = b === a ? 1 : sat((t - a[0]) / (b[0] - a[0])), e = k * k * (3 - 2 * k), dx = b[1] - a[1], dz = b[3] - a[3], len = Math.hypot(dx, dz), T = b[0] - a[0] || 1, v = k > 0 && k < 1 ? len / T * 6 * k * (1 - k) : 0; let s = 0; for (let j = 0; j < i; j++) s += Math.hypot(path[j + 1]![1] - path[j]![1], path[j + 1]![3] - path[j]![3]); s += len * e;
     p.t = t + this.i * 2.3; p.v = v * 100; p.ph = s * 100 / 132 + this.i * .3; p.blink = blinkAt(t, this.i); p.cheer = extra.cheer ? 1 : 0; p.duck = extra.duck || 0; p.look = extra.look || 0; p.op = 0; p.text = ''; if (v > .05 && Math.abs(dx) > .1) p.dir = Math.sign(dx); else if (extra.dir) p.dir = extra.dir;
-    this.G.position.set(lerp(a[1], b[1], e), lerp(a[2], b[2], e), lerp(a[3], b[3], e)); this.redraw();
+    this.G.position.set(lerp(a[1], b[1], e), lerp(a[2], b[2], e), lerp(a[3], b[3], e)); if (!extra.still) this.redraw();
   }
 }
 const parrotState = () => ({ t: 0, op: 0, flight: 0, turn: 0, blink: 1, dir: 1, head: 0 });

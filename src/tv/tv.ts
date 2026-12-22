@@ -1,11 +1,13 @@
-import { COLORS, type ToTv, type Phase, type Placing, type PlayerInfo, type FromTv } from '../shared/protocol.ts';
+import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
-import { grain } from '../paper/paper.ts';
-import { Scene } from './scene.ts';
+import { LINES, type ReefView } from '../games/reef-slalom/stage.ts';
+import { Sound } from '../stage/sound.ts';
+import { openPicture, type Picture } from './pictures.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world: ReefWorld | null = null, worldT = 0, inputs: Record<string, number> = {}, phase: Phase = 'lobby', remaining = 0, remainingT = 0, over = false, measuring = true, attempt = 0, counting = -1;
+const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [] };
+let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
+let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'lobby', clock: 0, at: 0, boats: [], waiting: [], ranking: [] };
 let version = '', room = '', host = '';
 // The party of this tab, or else the last party of this browser. From the start page always a new one.
 if (location.hash === '#new') history.replaceState(null, '', location.pathname);
@@ -14,45 +16,48 @@ const keep = (party: string) => { for (const s of ['sessionStorage', 'localStora
 
 const send = (m: FromTv) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 
+// ---------------------------------------------------------------- The clock of the server
+// Messages come a little early or late. The TV uses the average delay, so the picture runs smoothly between them.
+let delay = 0; const seconds = () => performance.now() / 1000, serverClock = () => seconds() - delay;
+function setClock(clock: number): void { const d = seconds() - clock; delay = Math.abs(d - delay) > .4 ? d : delay + (d - delay) * .04; }
+
+/** The world at this moment: the last one of the server, moved on by the time since then */
+function worldNow(): ReefWorld {
+  if (phase.phase !== 'practice' && phase.phase !== 'race') return world;
+  const q = Math.max(-.05, Math.min(.12, serverClock() - worldClock)), v = world.speed * q;
+  return { ...world, distance: world.distance + v, boats: world.boats.map(b => b.out === null ? { ...b, x: b.x + b.v * q } : { ...b, d: b.d - v * .55 }), obstacles: world.obstacles.map(h => ({ ...h, d: h.d - v, x: h.x + h.v * q })) };
+}
+
 // ---------------------------------------------------------------- Sound: only from the TV, the phones stay silent
-let audio: AudioContext | null = null;
-const audioOn = () => { audio ??= new AudioContext(); void audio.resume(); };
-addEventListener('pointerdown', audioOn); addEventListener('keydown', audioOn);
-function beep(f: number, d: number, volume = .16): void { if (!audio || audio.state !== 'running') return; const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + d); }
-function noise(d: number, f: number, volume: number): void { if (!audio || audio.state !== 'running') return; const n = Math.floor(audio.sampleRate * d), b = audio.createBuffer(1, n, audio.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const q = audio.createBufferSource(), w = audio.createBiquadFilter(), g = audio.createGain(); q.buffer = b; w.type = 'lowpass'; w.frequency.value = f; g.gain.value = volume; q.connect(w).connect(g).connect(audio.destination); q.start(); }
+const sound = new Sound(), soundOn = () => { sound.start(); setTimeout(updateButtons, 300); };
+addEventListener('pointerdown', soundOn); addEventListener('keydown', soundOn);
+document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
+void sound.load(Object.fromEntries(Object.keys(LINES).map(k => [k, async () => { const r = await fetch(`/voices/${k}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }])));
 
 // ---------------------------------------------------------------- User interface
-const cv = $<HTMLCanvasElement>('view'), scene = new Scene(cv);
-scene.onCrash = () => { noise(.5, 700, .7); beep(70, .3, .4); };
-$('grain').style.backgroundImage = `url(${grain()})`;
-let resizeTimer = 0; addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = window.setTimeout(() => scene.resize(), 150); });
-
 const el = (t: string, k = '', s = '') => { const e = document.createElement(t); if (k) e.className = k; if (s) e.textContent = s; return e; };
 const dot = (f: number) => { const e = el('span', 'dot'); e.style.background = COLORS[f] ?? '#fff'; return e; };
+let fps = 0;
 
 function showCrew(): void {
-  $('crew').replaceChildren(...crew.map(c => { const l = el('li', c.here ? '' : 'gone'); l.append(dot(c.color), el('span', '', c.here ? c.name : `${c.name} (Handy weg)`)); return l; }));
-  const measured = crew.filter(c => c.here && !c.bot), m = $('latency'); m.hidden = !measuring || !measured.length || phase === 'countdown';
-  if (!m.hidden) { const tb = el('table'); for (const c of measured) { const r = el('tr'), a = el('td'); a.append(dot(c.color)); a.firstElementChild!.setAttribute('style', `background:${COLORS[c.color]};display:inline-block;vertical-align:-.12em;margin-right:.4em`); a.append(c.name); r.append(a, el('td', '', c.ms === null ? 'misst …' : `${c.ms} ms`), el('td', '', c.ms95 === null ? '' : `meist unter ${c.ms95}`)); tb.append(r); } m.replaceChildren(el('div', '', 'Vom Neigen bis zum Bild'), tb); }
+  const measured = measuring ? crew.filter(c => c.here && !c.bot) : [];
+  $('crew').replaceChildren(...crew.map(c => { const l = el('li', c.here ? '' : 'gone'); l.append(dot(c.color), el('span', '', c.here ? c.name : `${c.name} (Handy weg)`)); if (measured.includes(c) && c.ms !== null) l.append(el('small', '', `${c.ms} ms`)); return l; }));
+  const slowest = Math.max(0, ...measured.map(c => c.ms95 ?? 0)); $('latency').hidden = !slowest;
+  $('latency').textContent = `Vom Neigen bis zum Bild, meist unter ${slowest} ms.${fps ? ` ${Math.round(fps)} Bilder pro Sekunde bei ${Math.round((picture?.quality ?? 1) * 100)} % Auflösung.` : ''}`;
   updateButtons();
 }
 function updateButtons(): void {
-  const running = phase === 'countdown' || phase === 'race'; $('buttons').hidden = running; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
-  $('go').textContent = phase === 'result' ? 'Noch eine Runde' : 'Los geht’s'; $('bot').hidden = crew.filter(c => c.bot).length >= 4 || crew.length >= 10; $('test').hidden = crew.filter(c => c.test).length >= 3 || crew.length >= 10;
-}
-function showState(): void { const inRace = world?.boats.filter(b => b.out === null).length ?? 0, all = crew.filter(c => c.here).length; $('state').textContent = `Noch ${inRace} von ${Math.max(all, inRace)} im Rennen, ${Math.floor(world?.time ?? 0)} Sekunden`; }
-function showPhase(list: Placing[]): void {
-  $('lobby').hidden = phase !== 'lobby'; $('count').hidden = phase !== 'countdown'; $('state').hidden = phase !== 'race'; $('result').hidden = phase !== 'result';
-  if (phase === 'countdown') { scene.newRound(); counting = -1; }
-  if (phase === 'result') {
-    const winners = list.filter(p => p.place === 1).map(p => crew.find(c => c.id === p.id)?.name ?? '?');
-    $('result').querySelector('h1')!.textContent = list.length === 1 ? `${list[0]!.time.toLocaleString('de')} Sekunden!` : winners.length === 1 ? `${winners[0]} findet die Durchfahrt!` : 'Gleichstand!';
-    $('result').querySelector('ol')!.replaceChildren(...list.map(p => { const c = crew.find(q => q.id === p.id), l = el('li'); l.append(el('span', '', `${p.place}.`), dot(c?.color ?? 0), el('span', '', c?.name ?? '?'), el('span', '', `${p.time.toLocaleString('de')} s`)); return l; }));
-    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .35), i * 130));
-  }
-  showCrew();
+  const lobby = phase.phase === 'lobby', full = crew.length >= 10; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
+  $('bot').hidden = full || crew.filter(c => c.bot).length >= 4; $('test').hidden = full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
 }
 function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
+let text = '';
+/** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
+function showCaption(p: Picture): void {
+  const c = $('caption'); if (p.caption !== text) { text = p.caption; c.hidden = !text; if (text) c.textContent = text; } if (!text) return;
+  const lobby = phase.phase === 'lobby'; c.classList.toggle('low', lobby); if (lobby) { c.style.left = c.style.right = ''; return; }
+  const x = Math.max(.12, Math.min(.88, p.speakerX)) * 100; c.style.left = x < 50 ? `${x + 6}%` : 'auto'; c.style.right = x < 50 ? 'auto' : `${106 - x}%`;
+}
 
 $('go').onclick = () => send({ t: 'go' });
 $('bot').onclick = () => send({ t: 'bot' });
@@ -74,9 +79,9 @@ function connect(): void {
   s.onopen = () => { attempt = 0; s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
   s.onmessage = e => {
     const m = JSON.parse(e.data as string) as ToTv;
-    if (m.t === 'world') { world = m.w; inputs = m.n; worldT = performance.now(); if (phase === 'race') showState(); }
+    if (m.t === 'world') { world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
-    else if (m.t === 'phase') { phase = m.phase; remaining = m.remaining; remainingT = performance.now(); showPhase(m.ranking); }
+    else if (m.t === 'phase') { phase = m; setClock(m.clock); showCrew(); }
     else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; }
     else if (m.t === 'version') { if (version && version !== m.f) location.reload(); version = m.f; }
     else if (m.t === 'refused') showNotice(m.reason);
@@ -87,19 +92,19 @@ function connect(): void {
 connect();
 
 // ---------------------------------------------------------------- Frame loop
-const reported = new Map<string, { n: number; t: number }>(); let before = performance.now(), pending: [string, number][] = [];
+const reported = new Map<string, { n: number; t: number }>(); let picture: Picture | null = null, before = 0, pending: [string, number][] = [], count = 0, countSince = 0;
 function frame(now: number): void {
+  requestAnimationFrame(frame); if (!picture) return;
   // The last picture is on the screen now: Only now an input counts as seen.
   for (const [id, n] of pending) send({ t: 'seen', id, n }); pending = [];
-  const dt = Math.min(.05, (now - before) / 1000); before = now;
-  let w = world;
-  if (w && phase === 'race') {                          // Continue the motion between two server pictures, so that it looks smooth
-    const q = Math.min(.05, Math.max(0, (performance.now() - worldT) / 1000)), v = w.speed * q;
-    w = { ...w, distance: w.distance + v, boats: w.boats.map(b => b.out === null ? { ...b, x: b.x + b.v * q } : b), obstacles: w.obstacles.map(h => ({ ...h, d: h.d - v, x: h.x + h.v * q })) };
-  }
-  scene.draw(phase === 'lobby' ? null : w, crew, now / 1000, dt, calm);
+  const dt = before ? (now - before) / 1000 : .016; before = now; count++;
+  if (now - countSince > 2000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, quality: picture.quality }); if (phase.phase === 'lobby') showCrew(); }
+  const view: ReefView = { clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew, winner: phase.ranking[0]?.id ?? null };
+  picture.draw(view, dt); showCaption(picture);
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n]); } }
-  if (phase === 'countdown') { const z = Math.max(1, Math.ceil(remaining - (performance.now() - remainingT) / 1000)); if (z !== counting) { counting = z; $('count').querySelector('b')!.textContent = z > 3 ? '' : String(z); if (z <= 3) beep(330, .16); } }
-  requestAnimationFrame(frame);
 }
-void document.fonts.load('27px "Londrina Solid"').finally(() => requestAnimationFrame(frame));
+// The invitation is on the screen at once. The paper theatre needs some seconds, then the light goes on behind it.
+void document.fonts.load('27px "Londrina Solid"').finally(() => setTimeout(() => {
+  const view = $<HTMLCanvasElement>('view'); picture = openPicture(view, sound); let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(() => picture?.resize(), 150); });
+  sound.start(); setTimeout(updateButtons, 500); requestAnimationFrame(frame);
+}, 60));

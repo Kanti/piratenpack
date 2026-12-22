@@ -21,9 +21,9 @@ from piper import PiperVoice, SynthesisConfig
 from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
-SCENES = Path(__file__).resolve().parent.parent / 'scenes'
+ROOT = Path(__file__).resolve().parent.parent
 LINES = {
-    'the-turn': {
+    'scenes/the-turn/voices': {
         'k1': 'Alles an Bord? Proviant? Seile? Rum?',
         'k2': 'Moment mal. Da fehlt doch was.',
         'k3': 'Leer! Aber da steckt ein Zettel.',
@@ -31,7 +31,7 @@ LINES = {
         'k5': 'Ein Verräter! Unter uns!',
         'k6': 'Keiner verlässt das Schiff. Ich behalte euch im Auge.',
     },
-    'reef-crossing': {
+    'src/games/reef-slalom/voices': {
         'r1': 'Kurs Süd! Festhalten, ihr Landratten!',
         'r2': 'Riffe voraus! Da passt die Möwe nie durch.',
         'r3': 'Anker runter! Alle in die Boote!',
@@ -81,14 +81,14 @@ def main() -> None:
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     voice, only = load(sys.argv[1]), set(sys.argv[2:])
-    for scene, lines in LINES.items():
+    for folder, lines in LINES.items():
         for name, line in lines.items():
             if only and name not in only:
                 continue
-            target = SCENES / scene / 'voices' / f'{name}.mp3'
+            target = ROOT / folder / f'{name}.mp3'
             target.parent.mkdir(parents=True, exist_ok=True)
             speak(voice, name, line, target)
-            print(target.relative_to(SCENES.parent), line)
+            print(target.relative_to(ROOT), line)
 
 
 if __name__ == '__main__':

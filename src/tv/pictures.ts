@@ -1,0 +1,44 @@
+// What the TV shows: the paper theatre in 3D. A computer without 3D graphics gets the flat picture.
+import type { PlayerInfo } from '../shared/protocol.ts';
+import { ReefStage, type ReefView } from '../games/reef-slalom/stage.ts';
+import { PUSH_OFF } from '../games/reef-slalom/timing.ts';
+import { Renderer } from '../stage/renderer.ts';
+import type { Sound } from '../stage/sound.ts';
+import { Scene } from './scene.ts';
+
+export interface Picture {
+  /** Draws one picture. dt: real seconds since the last one */
+  draw(v: ReefView, dt: number): void;
+  resize(): void;
+  /** What Krakeel says now */
+  readonly caption: string;
+  /** Where he is, from 0 (left) to 1 (right) */
+  readonly speakerX: number;
+  /** Part of the full resolution */
+  readonly quality: number;
+}
+
+class Theatre implements Picture {
+  private renderer: Renderer; private stage: ReefStage;
+  constructor(view: HTMLCanvasElement, sound: Sound) { this.renderer = new Renderer(view); this.stage = new ReefStage(this.renderer.camera, sound); this.renderer.resize(); }
+  draw(v: ReefView, dt: number): void { this.renderer.render(this.stage.scene, this.stage.update(v, Math.min(1, dt))); this.renderer.watchSpeed(dt); }
+  resize(): void { this.renderer.resize(); }
+  get caption(): string { return this.stage.caption; }
+  get speakerX(): number { return this.stage.speakerX; }
+  get quality(): number { return this.renderer.quality; }
+}
+
+class Flat implements Picture {
+  caption = ''; readonly speakerX = .5; readonly quality = 1; private scene: Scene; private t = 0; private calm = matchMedia('(prefers-reduced-motion: reduce)').matches; private wasLobby = true;
+  constructor(view: HTMLCanvasElement, sound: Sound) { this.scene = new Scene(view); this.scene.onCrash = () => sound.crash(); }
+  draw(v: ReefView, dt: number): void {
+    const lobby = v.phase === 'lobby', name = (id: string | null | undefined) => v.crew.find((c: PlayerInfo) => c.id === id)?.name ?? ''; if (this.wasLobby && !lobby) this.scene.newRound(); this.wasLobby = lobby;
+    this.caption = v.phase === 'film' ? 'Anker runter! Alle in die Boote!' : v.phase === 'practice' ? (v.waiting.length && v.clock > PUSH_OFF + 6 ? `${name(v.waiting[0])}! Beweg dein Boot!` : 'Links! Rechts! Lenkt mit euren Handys!') : v.phase === 'ending' ? `${name(v.winner)} findet die Durchfahrt!` : '';
+    this.scene.draw(lobby ? null : v.world, [...v.crew], this.t += dt, Math.min(.05, dt), this.calm);
+  }
+  resize(): void { this.scene.resize(); }
+}
+
+export function openPicture(view: HTMLCanvasElement, sound: Sound): Picture {
+  try { return new Theatre(view, sound); } catch (e) { console.warn('No 3D graphics, the TV shows the flat picture.', e); return new Flat(view, sound); }
+}
