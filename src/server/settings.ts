@@ -1,7 +1,8 @@
 // Everything that is different between laptop and server is here and comes from the environment.
 import { randomBytes } from 'node:crypto';
 
-export interface RoomKey { code: string; key: string }
+/** key: for the phones, it is in the QR code. host: for the TV that started the party. */
+export interface RoomKey { code: string; key: string; host: string }
 
 export interface Settings {
   mode: 'laptop' | 'server';
@@ -11,14 +12,13 @@ export interface Settings {
   wifi: string | 'find' | null;
   /** Public HTTPS address of the server. */
   address: string | null;
-  /** Starts a lobby. The laptop itself does not need it, there it is random. */
-  hostKey: string;
   /** Rooms from before a restart, so that the QR codes stay valid. The live start sets this. */
   rooms: RoomKey[];
   maxRooms: number;
+  maxRoomsEach: number;        // per address, so that one visitor cannot use all the space
   maxPlayers: number;
   maxMessages: number;         // per second and phone
-  maxWrong: number;            // wrong passwords per minute and address
+  graceSeconds: number;        // so long an empty room is safe, because its TV can come back
   idleMinutes: number;         // after this time an empty room goes away
 }
 
@@ -34,13 +34,9 @@ export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = 
   };
   const mode = env.PARTYBOX_MODE === 'server' ? 'server' : 'laptop';
   const address = env.PARTYBOX_ADDRESS?.replace(/\/+$/, '') || null;
-  const password = env.PARTYBOX_PASSWORD || '';
   const local = args.includes('--local');
 
-  if (mode === 'server') {
-    if (password.length < 12) throw new Error('Auf dem Server braucht PARTYBOX_PASSWORD mindestens 12 Zeichen.');
-    if (!address?.startsWith('https://')) throw new Error('Auf dem Server muss PARTYBOX_ADDRESS gesetzt sein und mit https:// beginnen.');
-  }
+  if (mode === 'server' && !address?.startsWith('https://')) throw new Error('Auf dem Server muss PARTYBOX_ADDRESS gesetzt sein und mit https:// beginnen.');
 
   return {
     mode,
@@ -49,12 +45,12 @@ export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = 
     bindAddress: mode === 'server' ? '0.0.0.0' : '127.0.0.1',
     wifi: mode === 'server' || local || env.PARTYBOX_WIFI === 'off' ? null : env.PARTYBOX_WIFI || 'find',
     address: mode === 'server' ? address : null,
-    hostKey: password || randomKey(),
-    rooms: (env.PARTYBOX_ROOMS ?? '').split(',').filter(r => /^[\w-]{4,}\.[\w-]{20,}$/.test(r)).map(r => ({ code: r.split('.')[0]!, key: r.split('.')[1]! })),
-    maxRooms: num('PARTYBOX_MAX_ROOMS', mode === 'server' ? 5 : 1),
+    rooms: (env.PARTYBOX_ROOMS ?? '').split(',').filter(r => /^[\w-]{4,}\.[\w-]{20,}\.[\w-]{20,}$/.test(r)).map(r => { const [code, key, host] = r.split('.') as [string, string, string]; return { code, key, host }; }),
+    maxRooms: num('PARTYBOX_MAX_ROOMS', 50),
+    maxRoomsEach: num('PARTYBOX_MAX_ROOMS_EACH', 10),
     maxPlayers: Math.min(10, num('PARTYBOX_MAX_PLAYERS', 10)),
     maxMessages: num('PARTYBOX_MAX_MESSAGES', 90),
-    maxWrong: num('PARTYBOX_MAX_WRONG', 8),
+    graceSeconds: 60,
     idleMinutes: num('PARTYBOX_IDLE_MINUTES', 30),
   };
 }

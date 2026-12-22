@@ -23,7 +23,7 @@ async function selfTest(box: Partybox): Promise<void> {
 /** In the live start the game is a child process. The parent gets new versions and then asks for a restart. */
 function asChild(box: Partybox): void {
   // The parent keeps the room keys. Thus each party continues after a restart.
-  box.onRooms = () => process.send?.({ t: 'rooms', rooms: [...box.rooms.values()].map(r => `${r.code}.${r.key}`).join(',') });
+  box.onRooms = () => process.send?.({ t: 'rooms', rooms: [...box.rooms.values()].map(r => `${r.code}.${r.key}.${r.host}`).join(',') });
   const inRace = () => [...box.rooms.values()].some(r => r.state === 'countdown' || r.state === 'race');
   process.on('message', (m: { t?: string }) => {
     // Leave without a goodbye: Phones and TV think that this is a short failure and connect again.
@@ -47,14 +47,13 @@ async function main(): Promise<void> {
     box.onResult = (players, list) => { races++; for (const s of players) if (!s.bot && s.ms !== null) note(`Rennen ${races}: ${s.test ? s.name : 'echtes Handy'}, Median ${s.ms} ms, 95 % unter ${s.ms95} ms, Platz ${list.find(p => p.id === s.id)?.place ?? '-'} von ${list.length}`); };
     if (process.argv.includes('--self-test')) selfTest(box).catch(f => { note((f as Error).message); console.error(`\n  ${(f as Error).message}\n`); });
   }
-  box.onEnd = () => { console.log('\n  Party beendet.'); process.send?.({ t: 'end' }); void end(); };
   if (parent) asChild(box);
 
   if (parent) { process.send!({ t: 'ready' }); return; }
-  if (e.mode === 'server') { console.log(`Piratenpack läuft auf Port ${box.port}. TV-Ansicht: ${e.address}/tv`); return; }
+  if (e.mode === 'server') { console.log(`Piratenpack läuft auf Port ${box.port}. Lobby starten: ${e.address}`); return; }
 
   const tv = `http://localhost:${box.port}/tv`;
-  console.log(`\n  🏴‍☠️  Piratenpack\n\n  TV-Ansicht auf diesem Laptop: ${tv}\n  Beenden: Knopf im TV-Fenster oder Strg+C.\n`);
+  console.log(`\n  🏴‍☠️  Piratenpack\n\n  TV-Ansicht auf diesem Laptop: ${tv}\n  Beenden mit Strg+C.\n`);
   if (box.wifi) console.log(`  Handys kommen über das WLAN herein: ${box.address}\n  Fragt Windows nach der Firewall, dann erlaube den Zugriff.\n`);
   else if (e.wifi && wslHidden()) console.log('  Die WSL ist im WLAN nicht zu sehen, darum kommen keine Handys herein. In der README steht unter „WSL“, wie du das änderst.\n');
   else if (e.wifi) console.log('  Kein WLAN gefunden, darum kommen keine Handys herein. Eine feste IP geht mit PARTYBOX_WIFI=192.168.x.y.\n');

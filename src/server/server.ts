@@ -30,20 +30,11 @@ async function files(): Promise<Map<string, FileEntry>> {
   return m;
 }
 
-/** Counts wrong passwords per address. After too many it blocks the address for one minute. */
-class Lockout {
-  private z = new Map<string, { n: number; until: number }>();
-  constructor(private max: number) { setInterval(() => { const t = Date.now(); for (const [k, v] of this.z) if (v.until < t) this.z.delete(k); }, 60_000).unref(); }
-  blocked(who: string): boolean { const v = this.z.get(who); return !!v && v.until > Date.now() && v.n >= this.max; }
-  wrong(who: string): void { const v = this.z.get(who), t = Date.now(); if (!v || v.until < t) this.z.set(who, { n: 1, until: t + 60_000 }); else { v.n++; v.until = t + 60_000; } }
-}
-
 export interface Partybox {
   server: Server;
   port: number;
   rooms: Map<string, Room>;
   close(): Promise<void>;
-  onEnd: () => void;
   /** A room is new or gone. */
   onRooms: () => void;
   onResult: (players: PlayerInfo[], ranking: Placing[]) => void;
@@ -54,7 +45,7 @@ export interface Partybox {
 }
 
 export async function startServer(e: Settings): Promise<Partybox> {
-  const pages = await files(), rooms = new Map<string, Room>(), lockout = new Lockout(e.maxWrong);
+  const pages = await files(), rooms = new Map<string, Room>();
 
   const server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0]!, f = req.method === 'GET' || req.method === 'HEAD' ? pages.get(path) : undefined;
@@ -71,6 +62,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   // The laptop itself needs no password. The Host check stops a website that points its own name to this computer.
   const local = (req: IncomingMessage) => e.mode === 'laptop' && fromLaptop(req) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '');
   // On the server the reverse proxy adds the address of the phone at the end. Without a proxy only the real peer counts, because anybody can fake a header.
+  // On the server the reverse proxy adds the address of the phone at the end. Without a proxy only the real peer counts, because anybody can fake a header.
   // The entrance counts, not the sender: Only the laptop itself reaches 127.0.0.1, and in WSL the sender can look different.
   const fromLaptop = (req: IncomingMessage) => /^(::1|(::ffff:)?127\.0\.0\.1)$/.test(req.socket.localAddress ?? '');
   const who = (req: IncomingMessage) => String((e.mode === 'server' && req.headers['x-forwarded-for']) || '').split(',').pop()!.trim() || req.socket.remoteAddress || '?';
@@ -83,20 +75,26 @@ export async function startServer(e: Settings): Promise<Partybox> {
 
   const sendRoom = async (r: Room) => {
     const address = `${box.address}/#r=${r.code}&k=${r.key}`, reach = e.mode === 'server' ? 'internet' : box.wifi ? 'wifi' : 'here';
-    send(r.tv, { t: 'room', code: r.code, address, reach, qr: await QRCode.toString(address, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1b1836', light: '#fbf0d6' } }) });
+    send(r.tv, { t: 'room', code: r.code, host: r.host, address, reach, qr: await QRCode.toString(address, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1b1836', light: '#fbf0d6' } }) });
   };
 
   let near: Server | null = null;
   const box: Partybox = {
-    server, port: e.port, address: '', rooms, wifi: null, onEnd: () => { }, onRooms: () => { }, onResult: () => { },
+    server, port: e.port, address: '', rooms, wifi: null, onRooms: () => { }, onResult: () => { },
     async close() { clearInterval(sweep); for (const r of rooms.values()) r.shutDown('Die Party ist vorbei.'); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
   };
 
-  const newRoom = (fixed?: RoomKey): Room => {
-    const r = new Room(e.maxPlayers, fixed);
+  const remove = (r: Room, reason: string) => { r.shutDown(reason); rooms.delete(r.code); box.onRooms(); };
+  const newRoom = (owner: string, fixed?: RoomKey): Room => {
+    const r = new Room(e.maxPlayers, owner, fixed);
     r.onResult = (s, l) => box.onResult(s, l); rooms.set(r.code, r); box.onRooms(); return r;
   };
-  for (const r of e.rooms) newRoom(r);   // They exist before the TV does, so that a fast phone finds its room after a restart.
+  /** Anybody can start a lobby. When there is no more space, the oldest empty one goes away. A party with people in it always stays. */
+  const newLobby = (owner: string): Room | null => {
+    const makeSpace = (list: Room[], max: number) => { if (list.length < max) return true; const old = list.filter(r => r.empty && Date.now() - r.emptySince > e.graceSeconds * 1000).sort((a, b) => a.emptySince - b.emptySince)[0]; if (old) remove(old, ''); return !!old; };
+    return makeSpace([...rooms.values()].filter(r => r.owner === owner), e.maxRoomsEach) && makeSpace([...rooms.values()], e.maxRooms) ? newRoom(owner) : null;
+  };
+  for (const r of e.rooms) newRoom('', r);   // They exist before the TV does, so that a fast phone finds its room after a restart.
   /** Id of a view. When it changes, the open page reloads itself. */
   const version = (...names: string[]) => { const h = createHash('sha256'); for (const n of names) h.update(pages.get(n)!.content); return h.digest('base64url').slice(0, 12); };
 
@@ -118,14 +116,10 @@ export async function startServer(e: Settings): Promise<Partybox> {
 
       if (!room) {
         if (m.t === 'tv') {
-          if (lockout.blocked(from)) return refuse('Zu viele falsche Versuche. Warte eine Minute.');
-          if (!m.key && !local(req)) return refuse('Hier startet die Lobby für den großen Bildschirm. Gib das Gastgeber-Passwort ein.');
-          if (m.key && (typeof m.key !== 'string' || !same(m.key, e.hostKey))) { lockout.wrong(from); return refuse('Das Gastgeber-Passwort stimmt nicht.'); }
-          // When the TV page reloads, its party continues. A new lobby takes an old one only when there is no more space. On the laptop there is exactly one party.
-          const own = typeof m.room === 'string' ? rooms.get(m.room) : undefined, fresh = m.fresh === true && rooms.size < e.maxRooms;
-          const free = own ?? (fresh ? undefined : [...rooms.values()].find(r => !r.tv)) ?? (e.maxRooms === 1 ? [...rooms.values()][0] : undefined);
-          if (!free && rooms.size >= e.maxRooms) return refuse('Gerade laufen schon genug Partys.');
-          room = free ?? newRoom();
+          // When the TV page reloads, its party continues. Only the TV that started it has the host key.
+          const own = typeof m.room === 'string' ? rooms.get(m.room) : undefined;
+          room = own && typeof m.host === 'string' && same(m.host, own.host) ? own : newLobby(from);
+          if (!room) return refuse('Gerade laufen schon genug Partys. Versuch es später noch einmal.');
           isTv = true;
           send(ws, { t: 'version', f: version('/tv', '/tv.js') });
           room.tvJoins(ws);
@@ -150,7 +144,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'bot') room.addBot();
         else if (m.t === 'testPhone') room.addTestPhone(box.address);
         else if (m.t === 'seen' && 'id' in m) room.seen(String(m.id), Number(m.n));
-        else if (m.t === 'end') { room.shutDown('Die Party ist vorbei. Danke fürs Mitsegeln!', e.mode === 'server'); rooms.delete(room.code); box.onRooms(); if (e.mode === 'laptop') setTimeout(() => box.onEnd(), 300); }
+        else if (m.t === 'end') remove(room, 'Die Party ist vorbei. Danke fürs Mitsegeln!');
       } else if (id) {
         if (m.t === 'steer') room.steer(id, m.n, m.x);
         else if (m.t === 'ping') send(ws, { t: 'pong', z: Number(m.z) });
@@ -162,7 +156,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   });
 
   // The server removes empty rooms.
-  const sweep = setInterval(() => { for (const [k, r] of rooms) if (r.empty && Date.now() - r.emptySince > e.idleMinutes * 60_000) { r.shutDown(''); rooms.delete(k); box.onRooms(); } }, 30_000);
+  const sweep = setInterval(() => { for (const r of rooms.values()) if (r.empty && Date.now() - r.emptySince > e.idleMinutes * 60_000) remove(r, ''); }, 30_000);
   sweep.unref();
 
   wss.on('error', () => { /* The server reports the same error again. It is handled there. */ });

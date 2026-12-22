@@ -43,7 +43,6 @@ button:disabled{opacity:.55;cursor:default}
 #notice{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:rgba(22,38,78,.86);gap:1em}
 #notice .note{max-width:calc(var(--e)*48);font-size:calc(var(--e)*2.4)}
 #again{margin-top:.8em}
-#notice input{font:inherit;font-size:.9em;padding:.3em .6em;width:100%;margin-top:.6em;border:.1em solid var(--ink);background:#fff}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -63,7 +62,7 @@ button:disabled{opacity:.55;cursor:default}
 <section id="result" class="note" hidden><h1></h1><ol></ol></section>
 <aside id="latency" class="note" hidden></aside>
 <div id="buttons"><button id="go" class="primary">Los geht’s</button><button id="bot">Übungsboot dazu</button><button id="test">Testhandy dazu</button><button id="end">Party beenden</button></div>
-<div id="notice" hidden><div class="note"><div id="noticeText"></div><form id="hostForm" hidden><input id="hostPassword" type="password" autocomplete="current-password" aria-label="Gastgeber-Passwort"><p><button class="primary">Lobby starten</button></p></form><button id="again" class="primary" hidden>Neue Lobby starten</button></div></div>
+<div id="notice" hidden><div class="note"><div id="noticeText"></div><button id="again" class="primary">Neue Lobby starten</button></div></div>
 <script src="/tv.js"></script>
 </body>
 </html>

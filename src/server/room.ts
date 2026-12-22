@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { COLORS, type ToPhone, type ToTv, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
 import { ReefSlalom } from '../games/reef-slalom/rules.ts';
-import { randomKey } from './settings.ts';
+import { randomKey, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
 interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; n: number; since: number }
@@ -25,6 +25,8 @@ export function clean(name: unknown): string {
 export class Room {
   readonly code: string;
   readonly key: string;
+  /** Only the TV of this party knows it. With it the party continues after a reload. */
+  readonly host: string;
   /** Runs at the end of each round. */
   onResult: (players: PlayerInfo[], ranking: Placing[]) => void = () => { };
   private testDevices = new Set<string>();
@@ -41,8 +43,8 @@ export class Room {
   private last = performance.now();
   private crewStale = false;
 
-  constructor(private maxPlayers: number, fixed?: { code: string; key: string } | null) {
-    this.code = fixed?.code ?? randomKey(4); this.key = fixed?.key ?? randomKey();
+  constructor(private maxPlayers: number, readonly owner = '', fixed?: RoomKey) {
+    this.code = fixed?.code ?? randomKey(4); this.key = fixed?.key ?? randomKey(); this.host = fixed?.host ?? randomKey();
     this.clock = setInterval(() => this.tick(), TICK_MS);
   }
 
@@ -185,10 +187,10 @@ export class Room {
 
   get empty(): boolean { return !this.tv && !this.players.some(s => s.ws); }
 
-  shutDown(reason: string, again = false): void {
+  shutDown(reason: string): void {
     clearInterval(this.clock);
     for (const close of this.stopTests) close();
-    send(this.tv, { t: 'end', again });
+    send(this.tv, { t: 'end' });
     this.tv?.close(4000);
     for (const s of this.players) { send(s.ws, { t: 'refused', reason }); s.ws?.close(4000); }
     this.players = []; this.tv = null;

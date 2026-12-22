@@ -8,7 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url)), HOST_KEY = 'secret-secret-123';
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 type M = Record<string, any>;
 const pause = (ms: number) => new Promise(ok => setTimeout(ok, ms));
 const freePort = () => new Promise<number>(ok => { const s = createServer().listen(0, () => { const p = (s.address() as { port: number }).port; s.close(() => ok(p)); }); });
@@ -22,7 +22,7 @@ test('On the server a push goes live by itself, the party continues, and a broke
   git(dev, 'add', '-A'); git(dev, 'commit', '-qm', 'First'); git(dev, 'push', '-q', '-u', 'origin', 'HEAD:main'); git(tmp, 'clone', '-q', origin, app); symlinkSync(join(ROOT, 'node_modules'), join(app, 'node_modules'));
 
   let log = '';
-  const live = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts', '--live'], { cwd: app, env: { ...process.env, PORT: String(port), PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_PASSWORD: HOST_KEY, PARTYBOX_LIVE_SECONDS: '2' } });
+  const live = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts', '--live'], { cwd: app, env: { ...process.env, PORT: String(port), PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_LIVE_SECONDS: '2' } });
   live.stdout.on('data', b => { log += b; }); live.stderr.on('data', b => { log += b; });
   const logs = async (text: string, n = 1) => { for (let i = 0; i < 120; i++) { if (log.split(text).length > n) return; await pause(100); } throw new Error(`Missing in the log: ${text}\n${log}`); };
   /** Sends one message and gives the first answers by type. */
@@ -32,13 +32,13 @@ test('On the server a push goes live by itself, the party continues, and a broke
   };
   try {
     await logs('Es läuft');
-    const [room] = await ask({ t: 'tv', key: HOST_KEY }, 'room'), q = new URLSearchParams(room!.address.split('#')[1]), hello = { t: 'hello', room: q.get('r'), key: q.get('k'), device: 'a'.repeat(32), name: 'Anna' };
+    const [room] = await ask({ t: 'tv' }, 'room'), q = new URLSearchParams(room!.address.split('#')[1]), hello = { t: 'hello', room: q.get('r'), key: q.get('k'), device: 'a'.repeat(32), name: 'Anna' };
     const [, first] = await ask(hello, 'welcome', 'version');
-    assert.ok(!log.includes(HOST_KEY), 'The password is not in the log');
+    assert.ok(![q.get('k')!, room!.host].some(s => log.includes(s)), 'The keys are not in the log');
 
     push('src/phone/index.html', s => s.replace('<body', '<!-- new --><body')); await logs('Es läuft', 2);
     const [, second] = await ask(hello, 'welcome', 'version'); assert.notEqual(second!.f, first!.f);
-    const [again] = await ask({ t: 'tv', key: HOST_KEY, room: room!.code }, 'room'); assert.equal(again!.address, room!.address);
+    const [again] = await ask({ t: 'tv', room: room!.code, host: room!.host }, 'room'); assert.equal(again!.address, room!.address);
 
     push('src/server/room.ts', s => `throw new Error('broken');\n${s}`); await logs('Diese Fassung startet nicht');
     for (let i = 0; i < 50 && !await fetch(`http://localhost:${port}/health`).then(r => r.ok, () => false); i++) await pause(100);

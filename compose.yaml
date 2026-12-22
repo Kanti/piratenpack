@@ -1,5 +1,5 @@
 # Runs Piratenpack on a server behind nginx-proxy and keeps it up to date with the main branch.
-# It needs a file .env next to it with DOMAIN and PARTYBOX_PASSWORD, see README.md.
+# It needs a file .env next to it with DOMAIN, see README.md.
 services:
   piratenpack:
     image: node:22
@@ -20,7 +20,6 @@ services:
       VIRTUAL_PORT: 8080
       PARTYBOX_MODE: server
       PARTYBOX_ADDRESS: https://${DOMAIN:?}
-      PARTYBOX_PASSWORD: ${PARTYBOX_PASSWORD:?}
       PARTYBOX_LIVE_SECONDS: 5
 
 volumes:

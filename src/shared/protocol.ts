@@ -35,7 +35,7 @@ export type ToPhone =
   | { t: 'refused'; reason: string };
 
 export type FromTv =
-  | { t: 'tv'; key: string; room?: string; fresh?: boolean }   // room: the party that this page showed before, fresh: start a new one
+  | { t: 'tv'; room?: string; host?: string }   // the party that this page showed before. Without it a new one starts.
   | { t: 'go' }
   | { t: 'bot' }
   | { t: 'testPhone' }
@@ -43,11 +43,11 @@ export type FromTv =
   | { t: 'end' };
 
 export type ToTv =
-  | { t: 'room'; code: string; address: string; qr: string; reach: Reach }
+  | { t: 'room'; code: string; host: string; address: string; qr: string; reach: Reach }
   | { t: 'crew'; players: PlayerInfo[] }
   | { t: 'phase'; phase: Phase; remaining: number; ranking: Placing[] }
   | { t: 'world'; w: ReefWorld; n: Record<string, number> }
-  | { t: 'end'; again: boolean }  // again: the server stays up, a new lobby is possible
+  | { t: 'end' }
   | { t: 'version'; f: string }   // id of the page, on a new one it reloads itself
   | { t: 'refused'; reason: string };
 

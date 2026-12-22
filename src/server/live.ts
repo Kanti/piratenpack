@@ -4,7 +4,7 @@
 import { execFile, fork, spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openUrl } from './browser.ts';
-import { settings, randomKey } from './settings.ts';
+import { settings } from './settings.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url)), MAIN = fileURLToPath(new URL('./main.ts', import.meta.url));
 const INTERVAL = Math.max(2, Number(process.env.PARTYBOX_LIVE_SECONDS) || 15) * 1000;
@@ -32,14 +32,14 @@ async function pull(head: string, exact: boolean): Promise<{ head: string; reaso
 export async function live(): Promise<void> {
   const args = process.argv.slice(2).filter(a => a !== '--live'), e = settings(process.env, args), server = e.mode === 'server';
   try { await git('rev-parse', '--abbrev-ref', '@{u}'); } catch { throw new Error('Der Live-Start braucht den Ordner so, wie git clone ihn anlegt. Hier fehlt Git oder der Bezug zu GitHub.'); }
-  // The same keys for each restart: Thus TV and phones stay valid.
-  let rooms = server ? '' : `${randomKey(4)}.${randomKey()}`;
+  // The keys of the open parties. The next child gets them, thus TV and phones stay valid.
+  let rooms = '';
   let child: ChildProcess | null = null, ended = false;
 
   const startChild = () => new Promise<boolean>(ok => {
-    const k = child = fork(MAIN, args, { cwd: ROOT, env: { ...process.env, PARTYBOX_CHILD: '1', PARTYBOX_PASSWORD: e.hostKey, PARTYBOX_ROOMS: rooms }, windowsHide: true }); let ready = false;
+    const k = child = fork(MAIN, args, { cwd: ROOT, env: { ...process.env, PARTYBOX_CHILD: '1', PARTYBOX_ROOMS: rooms }, windowsHide: true }); let ready = false;
     const deadline = setTimeout(() => k.kill(), 60_000);
-    k.on('message', (m: { t?: string; rooms?: string }) => { if (m.t === 'ready') { ready = true; clearTimeout(deadline); ok(true); } else if (m.t === 'rooms') rooms = m.rooms ?? ''; else if (m.t === 'end') end(); });
+    k.on('message', (m: { t?: string; rooms?: string }) => { if (m.t === 'ready') { ready = true; clearTimeout(deadline); ok(true); } else if (m.t === 'rooms') rooms = m.rooms ?? ''; });
     k.on('exit', () => { clearTimeout(deadline); if (child === k) child = null; if (!ready) ok(false); });
   });
   const stopChild = async () => { const k = child; if (!k) return; const gone = new Promise(ok => k.once('exit', ok)); k.send({ t: 'leave' }); await gone; };
@@ -50,8 +50,8 @@ export async function live(): Promise<void> {
   if (!await startChild()) throw new Error('Das Spiel startet nicht. Die Meldung steht weiter oben.');
   const end = () => { if (ended) return; ended = true; setTimeout(() => process.exit(0), child ? 1800 : 100); };
   process.on('SIGINT', end); process.on('SIGTERM', () => { child?.kill(); end(); }); process.on('SIGHUP', end);
-  const tv = server ? `${e.address}/tv` : `http://localhost:${e.port}/tv`;
-  console.log(`\n  🏴‍☠️  Piratenpack live\n\n  Das Spiel hält sich selbst aktuell. Alle ${INTERVAL / 1000} Sekunden schaue ich ins Repo.${server ? '' : ' Lass dieses Fenster offen.'}\n  TV-Ansicht: ${tv}\n`);
+  const tv = server ? `${e.address}` : `http://localhost:${e.port}/tv`;
+  console.log(`\n  🏴‍☠️  Piratenpack live\n\n  Das Spiel hält sich selbst aktuell. Alle ${INTERVAL / 1000} Sekunden schaue ich ins Repo.${server ? '' : ' Lass dieses Fenster offen.'}\n  Lobby starten: ${tv}\n`);
   say(`Es läuft ${await git('log', '-1', '--format=%h %s')}\n`);
   if (!server && !process.env.PARTYBOX_NO_BROWSER) openUrl(tv);
 

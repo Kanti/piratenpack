@@ -6,9 +6,11 @@ import { Scene } from './scene.ts';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world: ReefWorld | null = null, worldT = 0, inputs: Record<string, number> = {}, phase: Phase = 'lobby', remaining = 0, remainingT = 0, over = false, measuring = true, attempt = 0, counting = -1;
-let pass = '', version = '', room = '', fresh = false;
-try { pass = sessionStorage.getItem('host') ?? ''; room = sessionStorage.getItem('room') ?? ''; } catch { /* it also works without storage */ }
-if (location.hash === '#new') { fresh = true; room = ''; history.replaceState(null, '', location.pathname); }   // From the start page
+let version = '', room = '', host = '';
+// The party of this tab, or else the last party of this browser. From the start page always a new one.
+if (location.hash === '#new') history.replaceState(null, '', location.pathname);
+else try { [room = '', host = ''] = (sessionStorage.getItem('party') ?? localStorage.getItem('party') ?? '').split(' '); } catch { /* it also works without storage */ }
+const keep = (party: string) => { for (const s of ['sessionStorage', 'localStorage'] as const) try { window[s].setItem('party', party); } catch { /* no problem */ } };
 
 const send = (m: FromTv) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 
@@ -50,15 +52,14 @@ function showPhase(list: Placing[]): void {
   }
   showCrew();
 }
-function showNotice(text: string, password = false): void { $('notice').hidden = false; $('noticeText').textContent = text; $('hostForm').hidden = !password; if (password) $('hostPassword').focus(); }
+function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
 
 $('go').onclick = () => send({ t: 'go' });
 $('bot').onclick = () => send({ t: 'bot' });
 $('test').onclick = () => send({ t: 'testPhone' });
 $('end').onclick = () => { if (confirm('Party beenden? Danach kommt niemand mehr über den QR-Code herein.')) send({ t: 'end' }); };
-$('hostForm').onsubmit = e => { e.preventDefault(); pass = ($('hostPassword') as HTMLInputElement).value; $('notice').hidden = true; over = false; connect(); };
 $('again').onclick = () => { location.hash = 'new'; location.reload(); };
-addEventListener('keydown', e => { if (e.target instanceof HTMLInputElement) return; if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) send({ t: 'go' }); if (e.key === 'm') { measuring = !measuring; showCrew(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
+addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) send({ t: 'go' }); if (e.key === 'm') { measuring = !measuring; showCrew(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
 
 // ---------------------------------------------------------------- Connection
 const HOW = {
@@ -70,16 +71,16 @@ const HOW = {
 $('qr').onclick = e => { e.preventDefault(); open($<HTMLAnchorElement>('qr').href, '_blank', 'popup,noopener,width=420,height=800'); };
 function connect(): void {
   const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  s.onopen = () => { attempt = 0; s.send(JSON.stringify({ t: 'tv', key: pass, room, fresh } satisfies FromTv)); };
+  s.onopen = () => { attempt = 0; s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
   s.onmessage = e => {
     const m = JSON.parse(e.data as string) as ToTv;
     if (m.t === 'world') { world = m.w; inputs = m.n; worldT = performance.now(); if (phase === 'race') showState(); }
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
     else if (m.t === 'phase') { phase = m.phase; remaining = m.remaining; remainingT = performance.now(); showPhase(m.ranking); }
-    else if (m.t === 'room') { room = m.code; fresh = false; try { sessionStorage.setItem('host', pass); sessionStorage.setItem('room', room); } catch { /* no problem */ } $('notice').hidden = true; const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; }
+    else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; }
     else if (m.t === 'version') { if (version && version !== m.f) location.reload(); version = m.f; }
-    else if (m.t === 'refused') { over = true; const wrong = m.reason.includes('Passwort'); if (wrong) { pass = ''; try { sessionStorage.removeItem('host'); } catch { /* no problem */ } } showNotice(m.reason, wrong); }
-    else if (m.t === 'end') { over = true; showNotice('Die Party ist vorbei. Der QR-Code gilt nicht mehr.'); $('again').hidden = !m.again; }
+    else if (m.t === 'refused') showNotice(m.reason);
+    else if (m.t === 'end') { keep(''); showNotice('Die Party ist vorbei. Der QR-Code gilt nicht mehr.'); }
   };
   s.onclose = () => { if (ws !== s || over) return; setTimeout(connect, Math.min(4000, 400 * ++attempt)); };
 }

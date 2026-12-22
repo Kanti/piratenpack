@@ -5,7 +5,7 @@ import { settings } from '../src/server/settings.ts';
 import { clean } from '../src/server/room.ts';
 import { startServer, type Partybox } from '../src/server/server.ts';
 
-const HOST_KEY = 'secret-secret-123', G1 = 'a'.repeat(32), G2 = 'b'.repeat(32), G3 = 'c'.repeat(32);
+const G1 = 'a'.repeat(32), G2 = 'b'.repeat(32), G3 = 'c'.repeat(32);
 let box: Partybox;
 type M = Record<string, any>;
 class Wire {
@@ -15,11 +15,11 @@ class Wire {
   async until(f: (m: M) => boolean, ms = 3000): Promise<M> { const t = Date.now(); for (; ;) { const m = this.all.find(f); if (m) return m; if (Date.now() - t > ms) throw new Error('Message missing, last ones: ' + JSON.stringify(this.all.filter(q => q.t !== 'world').slice(-3))); await new Promise(r => setTimeout(r, 10)); } }
 }
 const link = (m: M) => new URLSearchParams(String(m.address).split('#')[1]);
-let tv: Wire, r = '', k = '';
+let tv: Wire, r = '', k = '', host = '';
 
 before(async () => {
-  box = await startServer({ ...settings({ PARTYBOX_PASSWORD: HOST_KEY, PARTYBOX_MAX_PLAYERS: '3' }, ['--local']), port: 0 });
-  tv = new Wire(); tv.send({ t: 'tv', key: HOST_KEY }); const l = link(await tv.until(m => m.t === 'room' && m.address)); r = l.get('r')!; k = l.get('k')!;
+  box = await startServer({ ...settings({ PARTYBOX_MAX_PLAYERS: '3' }, ['--local']), port: 0 });
+  tv = new Wire(); tv.send({ t: 'tv' }); const m = await tv.until(q => q.t === 'room'), l = link(m); host = m.host; r = l.get('r')!; k = l.get('k')!;
 });
 after(() => box.close());
 
@@ -33,7 +33,7 @@ test('Other websites cannot connect', async () => { const h = new Wire('https://
 test('Only known files, no path tricks', async () => {
   for (const p of ['/../package.json', '/%2e%2e/package.json', '/src/server/main.ts', '/.env']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 404);
   for (const p of ['/', '/tv', '/tv.js', '/phone.js', '/health', '/londrina.woff2']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
-  const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(HOST_KEY));
+  const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(host)); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /Lobby starten/);
 });
 
 test('Two phones race, one drops out for a moment and gets its place back', async () => {
@@ -58,52 +58,39 @@ test('The boat has a limit', async () => {
 
 test('Messages that are too large close the connection', async () => { const h = new Wire(); h.send({ t: 'hello', name: 'x'.repeat(5000) }); await new Promise(ok => setTimeout(ok, 200)); assert.equal(h.code, 1009); });
 
-test('After too many wrong passwords the TV is blocked for a while, phones still get in', async () => {
-  for (let i = 0; i < 8; i++) { const h = new Wire(); h.send({ t: 'tv', key: 'x' + i }); await h.until(m => m.t === 'refused'); }
-  const h = new Wire(); h.send({ t: 'tv', key: HOST_KEY }); assert.match((await h.until(m => m.t === 'refused')).reason, /Zu viele/);
-  const a = new Wire(); a.send({ t: 'hello', room: r, key: k, device: G1, name: 'Anna' }); await a.until(m => m.t === 'welcome'); a.ws.close();
-});
-
 test('After the end of the party the QR code is dead', async () => {
-  let called = false; box.onEnd = () => { called = true; }; tv.send({ t: 'end' }); await tv.until(m => m.t === 'end');
-  const h = new Wire(); h.send({ t: 'hello', room: r, key: k, device: G1, name: 'Anna' }); await h.until(m => m.t === 'refused'); await new Promise(ok => setTimeout(ok, 400)); assert.ok(called);
+  tv.send({ t: 'end' }); await tv.until(m => m.t === 'end');
+  const h = new Wire(); h.send({ t: 'hello', room: r, key: k, device: G1, name: 'Anna' }); await h.until(m => m.t === 'refused'); assert.ok(!box.rooms.has(r));
 });
 
-test('The start page opens a lobby: on the laptop without a password, on the server with it, and each time a new one', async () => {
-  const start = async (env: Record<string, string>, args: string[]) => {
-    const own = await startServer({ ...settings({ PARTYBOX_PASSWORD: HOST_KEY, ...env }, args), port: 0 });
-    const ask = async (m: M, host = `localhost:${own.port}`): Promise<M> => { const w = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://${host}`, headers: { host } }); w.on('open', () => w.send(JSON.stringify({ t: 'tv', ...m }))); const a = await new Promise<M>(ok => w.on('message', b => { const q = JSON.parse(String(b)); if (q.t === 'room' || q.t === 'refused') ok(q); })); w.close(); await new Promise(ok => setTimeout(ok, 50)); return a; };
-    return { own, ask };
-  };
-  const laptop = await start({}, ['--local']);
+test('Anybody can start a lobby, nobody can take over the lobby of somebody else', async () => {
+  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_MAX_ROOMS: '4', PARTYBOX_MAX_ROOMS_EACH: '2' }, []), port: 0, graceSeconds: .2 });
+  const open = async (from: string, m: M = {}): Promise<{ m: M; close(): void }> => { const w = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}`, headers: { 'x-forwarded-for': `9.9.9.9, ${from}` } }); w.on('open', () => w.send(JSON.stringify({ t: 'tv', ...m }))); return { m: await new Promise<M>(ok => w.on('message', b => { const q = JSON.parse(String(b)); if (q.t === 'room' || q.t === 'refused') ok(q); })), close: () => w.close() }; };
+  const pause = (ms: number) => new Promise(ok => setTimeout(ok, ms));
   try {
-    assert.match(await (await fetch(`http://localhost:${laptop.own.port}/`)).text(), /Lobby starten/);
-    assert.equal((await laptop.ask({ key: '', fresh: true })).t, 'room');
-    assert.match((await laptop.ask({ key: '' }, 'evil.example')).reason, /Passwort/, 'Another name for this computer does not help');
-  } finally { await laptop.own.close(); }
-  const server = await start({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_MAX_ROOMS: '2' }, []);
-  try {
-    for (let i = 0; i < 12; i++) assert.match((await server.ask({ key: '', fresh: true })).reason, /Passwort/);
-    const one = await server.ask({ key: HOST_KEY, fresh: true }), two = await server.ask({ key: HOST_KEY, fresh: true }); assert.notEqual(one.code, two.code);
-    assert.equal((await server.ask({ key: HOST_KEY, room: two.code })).code, two.code, 'A reload continues the party');
-    assert.equal((await server.ask({ key: HOST_KEY, fresh: true })).code, one.code, 'With no space left it takes an empty lobby'); assert.equal(server.own.rooms.size, 2);
-  } finally { await server.own.close(); }
+    const a = await open('1.1.1.1'), b = await open('2.2.2.2'); assert.notEqual(a.m.code, b.m.code);
+    a.close(); await pause(50);
+    for (const wrong of [undefined, 'x', link(a.m).get('k')]) { const t = await open(`3.3.3.${String(wrong).length}`, { room: a.m.code, host: wrong }); assert.notEqual(t.m.code, a.m.code, 'Also the key from the QR code does not open the TV view'); own.rooms.get(t.m.code)!.shutDown(''); own.rooms.delete(t.m.code); }
+    const again = await open('1.1.1.1', { room: a.m.code, host: a.m.host }); assert.equal(again.m.address, a.m.address, 'A reload continues the party');
+    const second = await open('1.1.1.1'); assert.match((await open('1.1.1.1')).m.reason, /genug Partys/, 'One address cannot use all the space');
+    const third = await open('4.4.4.4'); assert.match((await open('5.5.5.5')).m.reason, /genug Partys/);
+    second.close(); await pause(300); assert.equal((await open('5.5.5.5')).m.t, 'room', 'An empty lobby makes space'); assert.ok(!own.rooms.has(second.m.code) && own.rooms.has(third.m.code)); assert.equal(own.rooms.size, 4);
+  } finally { await own.close(); }
 });
 
-test('On the server a password and an HTTPS address are mandatory', () => {
-  assert.throws(() => settings({ PARTYBOX_MODE: 'server' }, []), /PASSWORD/); assert.throws(() => settings({ PARTYBOX_MODE: 'server', PARTYBOX_PASSWORD: 'long-enough-1234' }, []), /ADDRESS/);
-  assert.throws(() => settings({ PARTYBOX_MODE: 'server', PARTYBOX_PASSWORD: 'long-enough-1234', PARTYBOX_ADDRESS: 'http://x.de' }, []), /https/); assert.throws(() => settings({ PORT: 'abc' }, []), /PORT/);
-  const e = settings({ PARTYBOX_MODE: 'server', PARTYBOX_PASSWORD: 'long-enough-1234', PARTYBOX_ADDRESS: 'https://party.example.de/' }, []); assert.equal(e.bindAddress, '0.0.0.0'); assert.equal(e.address, 'https://party.example.de'); assert.equal(settings({}, []).bindAddress, '127.0.0.1');
+test('On the server an HTTPS address is mandatory', () => {
+  assert.throws(() => settings({ PARTYBOX_MODE: 'server' }, []), /ADDRESS/); assert.throws(() => settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'http://x.de' }, []), /https/); assert.throws(() => settings({ PORT: 'abc' }, []), /PORT/);
+  const e = settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de/' }, []); assert.equal(e.bindAddress, '0.0.0.0'); assert.equal(e.address, 'https://party.example.de'); assert.equal(settings({}, []).bindAddress, '127.0.0.1');
 });
 
 test('Names are cleaned', () => { assert.equal(clean('\u202Eabc\n\tdef'), 'abc def'); assert.equal(clean(''), 'Landratte'); assert.equal(clean('🏴‍☠️'.repeat(20)), '🏴‍☠️'.repeat(14)); });
 
 test('A test phone comes in through the address, measures and never leads', async () => {
-  const own = await startServer({ ...settings({ PARTYBOX_PASSWORD: HOST_KEY }, ['--local']), port: 0 });
+  const own = await startServer({ ...settings({}, ['--local']), port: 0 });
   try {
     const f = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}` }), all: M[] = [];
     f.on('message', b => { const m = JSON.parse(String(b)); all.push(m); if (m.t === 'world') for (const [id, n] of Object.entries(m.n)) f.send(JSON.stringify({ t: 'seen', id, n })); });
-    await new Promise(ok => f.once('open', ok)); f.send(JSON.stringify({ t: 'tv', key: HOST_KEY })); await new Promise(ok => setTimeout(ok, 200)); f.send(JSON.stringify({ t: 'testPhone' })); f.send(JSON.stringify({ t: 'bot' }));
+    await new Promise(ok => f.once('open', ok)); f.send(JSON.stringify({ t: 'tv' })); await new Promise(ok => setTimeout(ok, 200)); f.send(JSON.stringify({ t: 'testPhone' })); f.send(JSON.stringify({ t: 'bot' }));
     await new Promise(ok => setTimeout(ok, 2500)); const crew = all.filter(m => m.t === 'crew').at(-1)!.players, h = crew.find((s: M) => s.test);
     assert.equal(crew.length, 2); assert.ok(h && !h.bot && h.here); assert.ok(h.ms !== null && h.ms < 100, `measured: ${h.ms}`);
     const e = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}` }), l = link(all.find(m => m.t === 'room' && m.address)!), got: M[] = []; e.on('message', b => got.push(JSON.parse(String(b))));

@@ -131,22 +131,21 @@ Diese Grenzen sind eine Schätzung für den Anfang. Entscheidend ist, wie es sic
 ## Schutz
 
 - Der QR-Code enthält einen zufälligen Party-Schlüssel mit 128 Bit. Ohne ihn lehnt der Server jede Verbindung ab. Er steht hinter dem `#` in der Adresse und landet darum in keinem Zugriffsprotokoll.
-- Eine Lobby startet nur mit dem Gastgeber-Passwort. Der Laptop selbst braucht keines, dort genügt `http://localhost:8080`.
+- Jeder darf eine Lobby starten, ein Passwort gibt es nicht. Eine laufende Party übernimmt trotzdem niemand: Den Schlüssel für die TV-Ansicht hat nur der Browser, der sie gestartet hat.
 - „Party beenden“ macht den QR-Code ungültig.
-- Grenzen: 10 Spieler, 90 Nachrichten pro Sekunde und Handy, 2 KB pro Nachricht, eine Minute Sperre nach 8 falschen Passwörtern.
+- Grenzen: 10 Spieler, 90 Nachrichten pro Sekunde und Handy, 2 KB pro Nachricht, 50 Lobbys zugleich und 10 pro Anschluss. Wird es voll, weicht die älteste verlassene Lobby.
 - Auf dem Laptop lauscht das Spiel nur auf `127.0.0.1` und auf der WLAN-Adresse. Am Router ist nichts offen. Ohne WLAN-Eingang geht es mit `PARTYBOX_WIFI=off`.
-- Der Weg über das WLAN ist nicht verschlüsselt. Wer im selben WLAN mitliest, kann den Party-Schlüssel sehen und mitspielen. Mehr bekommt er damit nicht.
+- Der Weg über das WLAN ist nicht verschlüsselt. Wer im selben WLAN mitliest, kann mitspielen und die Party stören. An den Laptop kommt er damit nicht.
 
 ## Auf einem eigenen Server
 
-`compose.yaml` startet das Spiel hinter einem [nginx-proxy](https://github.com/nginx-proxy/nginx-proxy) im Docker-Netz `global`. Auf dem Server genügt diese eine Datei, bauen muss man nichts. Daneben gehört eine `.env`:
+`compose.yaml` startet das Spiel hinter einem [nginx-proxy](https://github.com/nginx-proxy/nginx-proxy) im Docker-Netz `global`. Auf dem Server genügt diese eine Datei, bauen muss man nichts. Daneben gehört eine `.env` mit der Adresse:
 
 ```ini
 DOMAIN=party.example.de
-PARTYBOX_PASSWORD=mindestens-12-Zeichen
 ```
 
-Dann `docker compose up -d`. Der erste Start holt das Repo und die Pakete. Am Fernseher öffnest du `https://<DOMAIN>`, tippst auf „Lobby starten“ und gibst das Passwort ein. Jeder Klick darauf öffnet eine neue Lobby. `https://<DOMAIN>/tv` macht dagegen mit einer verlassenen Party weiter, wenn es noch eine gibt.
+Dann `docker compose up -d`. Der erste Start holt das Repo und die Pakete. Am Fernseher öffnest du `https://<DOMAIN>` und tippst auf „Lobby starten“. Jeder Klick darauf öffnet eine neue Lobby. `https://<DOMAIN>/tv` macht dagegen mit der letzten Party dieses Browsers weiter, wenn es sie noch gibt.
 
 Danach aktualisiert sich der Server selbst:
 
@@ -160,19 +159,18 @@ Danach aktualisiert sich der Server selbst:
 Ohne Auto-Update geht es mit dem fertigen Image. Jeder Push auf `main`, der die Tests besteht, veröffentlicht es neu:
 
 ```bash
-docker run -d -p 8080:8080 -e PARTYBOX_ADDRESS=https://party.example.de -e PARTYBOX_PASSWORD=mindestens-12-Zeichen ghcr.io/kanti/piratenpack:latest
+docker run -d -p 8080:8080 -e PARTYBOX_ADDRESS=https://party.example.de ghcr.io/kanti/piratenpack:latest
 ```
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `PARTYBOX_MODE` | `laptop` | `server` öffnet das Spiel nach außen und verlangt Passwort und Adresse |
+| `PARTYBOX_MODE` | `laptop` | `server` öffnet das Spiel nach außen und verlangt eine Adresse |
 | `PARTYBOX_ADDRESS` | leer | öffentliche HTTPS-Adresse des Servers |
-| `PARTYBOX_PASSWORD` | zufällig | Gastgeber-Passwort, startet eine Lobby |
 | `PARTYBOX_LIVE_SECONDS` | 15, in `compose.yaml` 5 | so oft schaut der Live-Start ins Repo |
-| `PARTYBOX_MAX_ROOMS` | 1, auf dem Server 5 | gleichzeitige Partys |
+| `PARTYBOX_MAX_ROOMS` | 50 | gleichzeitige Lobbys |
+| `PARTYBOX_MAX_ROOMS_EACH` | 10 | davon höchstens so viele pro Anschluss |
 | `PARTYBOX_MAX_PLAYERS` | 10 | Spieler pro Party |
 | `PARTYBOX_MAX_MESSAGES` | 90 | pro Sekunde und Handy |
-| `PARTYBOX_MAX_WRONG` | 8 | falsche Passwörter pro Minute |
 | `PARTYBOX_IDLE_MINUTES` | 30 | danach verschwindet ein verlassener Raum |
 | `PARTYBOX_WIFI` | `find` | Eingang im WLAN auf dem Laptop: `off` schaltet ihn ab, eine IP-Adresse legt ihn fest |
 | `PORT` | 8080 | Port |
