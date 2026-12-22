@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Piratenpack: Die Wende</title>
+<meta name="description" content="Kurzer 3D-Film im Papiertheater-Stil für das Partyspiel Piratenpack: Ein Piratenschiff aus Karton, laufende Papierfiguren, eine kopfüber startende Kamera und ein Zettel mit einem Verrat. Man spielt ihn ab, springt zwischen den Einstellungen und dreht die Kamera durch Ziehen selbst.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Londrina+Solid&family=Caveat+Brush&display=swap">
+<style>
+:root{color-scheme:dark;--nacht:#101a3a;--creme:#fbf0d6;--tinte:#1b1836;--gold:#ffd670;--rot:#bd3b3a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--nacht);color:var(--creme);font:19px/1.35 "Londrina Solid",system-ui,sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+button,input{font:inherit;color:inherit}
+#buehne{position:relative;display:grid;place-items:center;overflow:hidden;touch-action:none;cursor:grab}#buehne:active{cursor:grabbing}
+canvas{display:block}
+#start{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;background:rgba(16,26,58,.55);padding:20px;cursor:default}
+#start h1{margin:0;font-weight:400;font-size:clamp(44px,9vw,104px);line-height:.95}
+#start p{margin:0;max-width:26em;font-size:clamp(18px,2.2vw,24px)}
+#filmab{background:var(--gold);color:var(--tinte);border:0;padding:12px 38px 16px;font-size:32px;box-shadow:-2px 6px 14px rgba(8,8,34,.6),inset -1px 1px 0 #fff3c8;cursor:pointer}
+#pult{padding:8px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:8px}
+#text{min-height:1.4em;text-align:center;font-size:clamp(20px,2.4vw,30px);line-height:1.3;color:var(--gold)}
+#reihe{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center}
+#reihe button,#bilder button{min-height:44px;padding:4px 16px 7px;border:0;background:var(--creme);color:var(--tinte);cursor:pointer;white-space:nowrap}
+#los{min-width:92px;background:var(--gold)!important}
+#bilder{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}#bilder::-webkit-scrollbar{display:none}
+#bilder button{flex:none;background:#28508a;color:var(--creme)}#bilder [aria-current=true]{background:var(--creme);color:var(--tinte)}
+[aria-pressed=false]{opacity:.55}
+input[type=range]{width:100%;height:44px;accent-color:var(--gold);background:none;margin:0}
+:focus-visible{outline:3px solid #7cbcc4;outline-offset:2px}
+[hidden]{display:none!important}
+@media(max-width:560px){#reihe{grid-template-columns:1fr auto auto}#zeit{grid-column:1/-1;grid-row:2;height:30px}#los{min-width:84px}}
+@media(max-height:480px){body{font-size:16px}#text{font-size:19px}#pult{gap:4px;padding-block:4px 6px}#bilder{display:none}}
+</style>
+</head>
+<body>
+<div id="buehne"><canvas id="view"></canvas><div id="start"><h1 id="titel">Die Wende</h1><p id="lade">Die Kulissen werden ausgeschnitten …</p><button id="filmab" hidden>Film ab</button></div></div>
+<div id="pult"><div id="text" aria-live="off"></div>
+<div id="reihe"><button id="los">Start</button><input id="zeit" type="range" min="0" max="50" step="0.05" value="0" aria-label="Stelle im Film"><button id="ton" aria-pressed="true">Ton</button><button id="schrift" aria-pressed="true">Text</button></div>
+<div id="bilder"></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
