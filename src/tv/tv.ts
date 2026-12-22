@@ -48,7 +48,7 @@ function showCrew(): void {
 }
 /** The small counter in the corner. When the computer is too slow, the picture gets fewer pixels, and the counter tells it. */
 function showSpeed(): void {
-  const q = Math.round((picture?.quality ?? 1) * 100); $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS${q < 100 ? ` · ${q} % Auflösung` : ''}`;
+  $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS · ${picture?.lines ?? 0}p`;
 }
 function updateButtons(): void {
   const lobby = phase.phase === 'lobby', full = crew.length >= 10; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
@@ -103,7 +103,7 @@ function frame(now: number): void {
   // The last picture is on the screen now: Only now an input counts as seen.
   for (const [id, n] of pending) send({ t: 'seen', id, n }); pending = [];
   const dt = before ? (now - before) / 1000 : .016; before = now; count++;
-  if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, quality: picture.quality }); showSpeed(); }
+  if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
   const view: ReefView = { clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew, winner: phase.ranking[0]?.id ?? null };
   picture.draw(view, dt); showCaption(picture);
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n]); } }

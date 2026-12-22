@@ -44,7 +44,7 @@ async function main(): Promise<void> {
   let races = 0;
   if (e.mode === 'laptop') {
     note(`Start. ${process.platform}, Node ${process.versions.node}, WLAN: ${box.wifi ? `bereit über „${box.wifi.name}“` : e.wifi ? 'kein Netz gefunden' : 'aus'}`);
-    box.onResult = (players, list, picture) => { races++; if (picture) note(`Rennen ${races}: TV zeichnet ${picture.fps} Bilder pro Sekunde bei ${Math.round(picture.quality * 100)} % Auflösung, ${list.length} Boote`); for (const s of players) if (!s.bot && s.ms !== null) note(`Rennen ${races}: ${s.test ? s.name : 'echtes Handy'}, Median ${s.ms} ms, 95 % unter ${s.ms95} ms, Platz ${list.find(p => p.id === s.id)?.place ?? '-'} von ${list.length}`); };
+    box.onResult = (players, list, picture) => { races++; if (picture) note(`Rennen ${races}: TV zeichnet ${picture.fps} Bilder pro Sekunde mit ${picture.lines} Zeilen, ${list.length} Boote`); for (const s of players) if (!s.bot && s.ms !== null) note(`Rennen ${races}: ${s.test ? s.name : 'echtes Handy'}, Median ${s.ms} ms, 95 % unter ${s.ms95} ms, Platz ${list.find(p => p.id === s.id)?.place ?? '-'} von ${list.length}`); };
     if (process.argv.includes('--self-test')) selfTest(box).catch(f => { note((f as Error).message); console.error(`\n  ${(f as Error).message}\n`); });
   }
   if (parent) asChild(box);

@@ -19,44 +19,64 @@ function grainTexture(): THREE.Texture {
   const q = new THREE.CanvasTexture(c); q.wrapS = q.wrapT = THREE.RepeatWrapping; return q;
 }
 
+/** The lowest quality: 576 lines for a 16:9 picture */
+const LEAST = .4;
+
 export class Renderer {
   readonly gl: THREE.WebGLRenderer;
   readonly camera: THREE.PerspectiveCamera;
-  /** Part of the full resolution, 1 is all pixels */
-  quality = 1;
+  /** Part of the most pixels that we draw. 1 is QHD, .75 is Full HD. */
+  quality = .75;
   private sharp!: THREE.WebGLRenderTarget; private blurA!: THREE.WebGLRenderTarget; private blurB!: THREE.WebGLRenderTarget;
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private flat = new THREE.Scene(); private flatCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private blur = material(BLUR, { a: { value: null as THREE.Texture | null }, d: { value: new THREE.Vector2() } });
   private finish;
-  private frameTime = 0; private watched = 0;
+  private frames = 0; private time = 0; private work = 0; private watched = 0; private settled = 0; private calm = 0; private limit = 1; private raised = -99; private patience = 0; private odd = false;
+  private slowSince: { frame: number; quality: number } | null = null;
 
   /** The canvas fills its parent. The picture is never wider than 2.1 : 1. */
   constructor(private view: HTMLCanvasElement, far = 170) {
     const gl = this.gl = new THREE.WebGLRenderer({ canvas: view, antialias: false, powerPreference: 'high-performance' });
-    gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.toneMapping = THREE.NoToneMapping;
+    gl.shadowMap.enabled = true; gl.shadowMap.autoUpdate = false; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.toneMapping = THREE.NoToneMapping;
     this.camera = new THREE.PerspectiveCamera(38, 16 / 9, .3, far); this.quad.frustumCulled = false; this.flat.add(this.quad);
     const t = () => ({ value: null as THREE.Texture | null }); this.finish = material(FINISH, { a: t(), b: t(), z: t(), grain: { value: grainTexture() }, focus: { value: 10 }, range: { value: .8 }, light: { value: 1 }, near: { value: .3 }, far: { value: far }, res: { value: new THREE.Vector2(1, 1) } });
   }
 
   resize(): void {
-    const B = this.view.parentElement!, W = B.clientWidth, H = B.clientHeight, target = W / H < .9 ? 1 : W / H > 2.1 ? 2.1 : W / H, w = Math.min(W, H * target), h = w / target, dpr = Math.min(devicePixelRatio || 1, 2) * this.quality;
+    const B = this.view.parentElement!, W = B.clientWidth, H = B.clientHeight, target = W / H < .9 ? 1 : W / H > 2.1 ? 2.1 : W / H, w = Math.min(W, H * target), h = w / target, most = Math.sqrt(2560 * 1440 / (w * h)), dpr = Math.min(devicePixelRatio || 1, most * this.quality);
     this.gl.setPixelRatio(1); this.gl.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.view.style.width = w + 'px'; this.view.style.height = h + 'px'; const x = this.view.width, y = this.view.height; for (const r of [this.sharp, this.blurA, this.blurB] as (THREE.WebGLRenderTarget | undefined)[]) { r?.depthTexture?.dispose(); r?.dispose(); }
-    this.sharp = new THREE.WebGLRenderTarget(x, y, { type: THREE.HalfFloatType, samples: 4 }); this.sharp.depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedIntType); const o = { type: THREE.HalfFloatType, depthBuffer: false }; this.blurA = new THREE.WebGLRenderTarget(x >> 1, y >> 1, o); this.blurB = new THREE.WebGLRenderTarget(x >> 1, y >> 1, o);
+    this.sharp = new THREE.WebGLRenderTarget(x, y, { colorSpace: THREE.SRGBColorSpace, samples: 4 }); this.sharp.depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedIntType); const o = { colorSpace: THREE.SRGBColorSpace, depthBuffer: false }; this.blurA = new THREE.WebGLRenderTarget(x >> 1, y >> 1, o); this.blurB = new THREE.WebGLRenderTarget(x >> 1, y >> 1, o);
     this.camera.aspect = w / h; this.finish.uniforms.res.value.set(x / Math.max(1, dpr * .9), y / Math.max(1, dpr * .9));
   }
 
   private pass(m: THREE.Material, target: THREE.WebGLRenderTarget | null): void { this.quad.material = m; this.gl.setRenderTarget(target); this.gl.render(this.flat, this.flatCamera); }
 
   render(scene: THREE.Scene, s: Shot): void {
-    const { gl, blur, sharp, blurA, blurB } = this; gl.setRenderTarget(sharp); gl.setClearColor(s.sky, 1); gl.clear(); gl.render(scene, this.camera);
+    const { gl, blur, sharp, blurA, blurB } = this; gl.shadowMap.needsUpdate = this.odd = !this.odd;   // Shadows move slowly. Every second frame is enough.
+    gl.setRenderTarget(sharp); gl.setClearColor(s.sky, 1); gl.clear(); gl.render(scene, this.camera);
     blur.uniforms.a.value = sharp.texture; blur.uniforms.d.value.set(1.5 / blurA.width, 0); this.pass(blur, blurA); blur.uniforms.a.value = blurA.texture; blur.uniforms.d.value.set(0, 1.5 / blurA.height); this.pass(blur, blurB);
     const u = this.finish.uniforms; u.a.value = sharp.texture; u.b.value = blurB.texture; u.z.value = sharp.depthTexture; u.focus.value = s.focus; u.range.value = s.range; u.light.value = s.light ?? 1; this.pass(this.finish, null);
   }
 
-  /** Call it in each frame with the real time since the last one. Slow pictures get fewer pixels. */
-  watchSpeed(dt: number): void {
-    if (dt > 1 || (this.watched += dt) < 4) return;             // The first seconds are always slow. A hidden tab makes long breaks.
-    this.frameTime += (dt - this.frameTime) * (1 - Math.exp(-dt * 1.5));
-    if (this.frameTime > .026 && this.quality > .45) { this.quality = Math.max(.45, this.quality * Math.min(.85, Math.max(.6, Math.sqrt(.018 / this.frameTime)))); this.frameTime = .016; this.resize(); }
+  /** Lines of the picture in real pixels */
+  get lines(): number { return this.view.height; }
+
+  /**
+   * Call it in each frame. dt: real seconds since the last one, work: seconds that our own code took. Slow pictures get fewer pixels,
+   * but only when the graphics card is the slow part. quiet: nobody steers now, so more pixels can be tried.
+   */
+  watchSpeed(dt: number, work: number, quiet: boolean): void {
+    if (dt > 1 || (this.watched += dt) < 3 || this.watched < this.settled) return;   // The first seconds are always slow. A hidden tab makes long breaks.
+    this.frames++; this.time += dt; this.work += work; if (this.time < 1.5) return;
+    const frame = this.time / this.frames, own = this.work / this.frames, q = this.quality, first = this.slowSince; this.frames = this.time = this.work = 0;
+    if (frame < .0205) {
+      this.slowSince = null; this.calm = quiet && frame < .0175 ? this.calm + 1 : 0;
+      if (this.calm > 2 && q < this.limit) { this.raised = this.watched; this.change(q * 1.15); }
+    } else if (first && frame > first.frame * .93 && q <= first.quality * .62) {     // A lot fewer pixels, but not faster: Something else is slow, for example a 30 Hz screen.
+      this.slowSince = null; this.patience = this.watched + 60; this.change(first.quality);
+    } else if (own < frame * .6 && q > LEAST && this.watched > this.patience) {
+      if (this.watched - this.raised < 8) this.limit = q * .9; this.slowSince ??= { frame, quality: q }; this.change(q * Math.min(.88, Math.max(.7, Math.sqrt(.0155 / frame))));
+    }
   }
+  private change(quality: number): void { this.quality = Math.max(LEAST, Math.min(this.limit, quality)); this.calm = 0; this.settled = this.watched + .4; this.resize(); }
 }

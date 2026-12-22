@@ -11,12 +11,19 @@ const ROW_GAP = 2.2, ROWS = 56;
 export const h1 = (n: number): number => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 export const spring = (k: number): number => k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.cos(k * 7.2) * Math.pow(1 - k, 2.2);
 export const REEF: Palette = { ...PALETTES[1]!.night!, sky: ['#3f82a8', '#5a94b4', '#7cbcc4', '#9ccfca', '#c4e2d6', '#e6ead2', '#fbf0d6'], orb: ['#fffdf2', '#fbf0d6', '#ffe9a8'], spot: '#fbf0d6', halo: '#fbf0d6', cl: [['#c4e2d6', '#7cbcc4', '#5a94b4'], ['#fbf0d6', '#c4e2d6', '#7cbcc4']], sea: SEA(['#9ccfca', '#5a94b4', '#3f82a8', '#28508a', '#1c2f5c'], ['#9ccfca', '#5a94b4', '#3f82a8', '#28508a', '#1c2f5c']), crest: '#fbf0d6', star: 0 };
-type Paint = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
 export class OpenSea extends THREE.Group { move: (t: number, cameraZ: number) => void = () => { }; }
 export function buildOpenSea(p: Palette): OpenSea {
-  const M = new OpenSea(), C = p.sea.map(a => toColor(a[0]!)), crestColor = toColor(p.crest), geo = (j: number) => { const V: number[] = [], I: number[] = [], n = 300, L = 170; for (let i = 0; i <= n; i++) { const x = (i / n - .5) * L, f = ((x / 7.4 + j * .37) % 1 + 1) % 1, y = .24 * (1 - Math.cos(Math.pow(f, 1.6) * TAU)) + .12 * Math.sin(x * .27 + j * 2); V.push(x, y, 0, x, -4.6, 0); if (i < n) { const a = i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } const g = surface(V, I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); return g; }, GEO = [0, 1, 2, 3].map(geo), Z: { G: THREE.Group; T: Paint[] }[] = [];
-  for (let i = 0; i < ROWS; i++) { const G = new THREE.Group(), T: Paint[] = []; for (const dy of [0, .13]) { const m = new THREE.Mesh(GEO[i % 4], lambert({ side: THREE.DoubleSide })); m.position.set(0, dy, dy ? -.06 : 0); m.receiveShadow = true; G.add(m); T.push(m); } G.rotation.x = -.92; M.add(G); Z.push({ G, T }); }
-  M.move = (t, cz) => { const j0 = Math.ceil((cz + 9) / ROW_GAP); for (let n = 0; n < ROWS; n++) { const j = j0 - n, { G, T } = Z[((j % ROWS) + ROWS) % ROWS]!, low = T[0]!.material.color, z = j * ROW_GAP, k = sat((cz + 9 - z) / (ROWS * ROW_GAP * .92)), q = Math.pow(1 - k, 1.25) * 3.99, a = Math.floor(q); G.position.set(Math.sin(t * .55 + j * 1.3) * 1.1, Math.sin(t * 1.15 + j * .8) * .13 - .16, z); low.copy(C[a]!).lerp(C[Math.min(4, a + 1)]!, q - a); T[1]!.material.color.copy(low).lerp(crestColor, .5); } }; return M;
+  const M = new OpenSea(), C = p.sea.map(a => toColor(a[0]!)), crestColor = toColor(p.crest), geo = (j: number) => { const V: number[] = [], I: number[] = [], n = 300, L = 170; for (let i = 0; i <= n; i++) { const x = (i / n - .5) * L, f = ((x / 7.4 + j * .37) % 1 + 1) % 1, y = .24 * (1 - Math.cos(Math.pow(f, 1.6) * TAU)) + .12 * Math.sin(x * .27 + j * 2); V.push(x, y, 0, x, -4.6, 0); if (i < n) { const a = i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } const g = surface(V, I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); return g; }, PER = ROWS / 4 * 2, F = [0, 1, 2, 3].map(j => { const m = new THREE.InstancedMesh(geo(j), lambert({ side: THREE.DoubleSide }), PER); m.receiveShadow = true; m.frustumCulled = false; M.add(m); return m; });
+  // Each strip has two layers: the water and its light edge behind it. The near strips come first, so the graphics card skips the hidden part of the far ones.
+  const tilt = -.92, m4 = new THREE.Matrix4().makeRotationX(tilt), low = new THREE.Color(), high = new THREE.Color(), up = .13 * Math.cos(tilt) + .06 * Math.sin(tilt), back = .13 * Math.sin(tilt) - .06 * Math.cos(tilt);
+  M.move = (t, cz) => {
+    const j0 = Math.ceil((cz + 9) / ROW_GAP);
+    for (let n = 0; n < ROWS; n++) {
+      const j = j0 - n, f = F[((j % 4) + 4) % 4]!, i = (n >> 2) * 2, z = j * ROW_GAP, k = sat((cz + 9 - z) / (ROWS * ROW_GAP * .92)), q = Math.pow(1 - k, 1.25) * 3.99, a = Math.floor(q), x = Math.sin(t * .55 + j * 1.3) * 1.1, y = Math.sin(t * 1.15 + j * .8) * .13 - .16;
+      low.copy(C[a]!).lerp(C[Math.min(4, a + 1)]!, q - a); high.copy(low).lerp(crestColor, .5); m4.setPosition(x, y, z); f.setMatrixAt(i, m4); f.setColorAt(i, low); m4.setPosition(x, y + up, z + back); f.setMatrixAt(i + 1, m4); f.setColorAt(i + 1, high);
+    }
+    for (const f of F) { f.instanceMatrix.needsUpdate = true; f.instanceColor!.needsUpdate = true; }
+  }; M.move(0, 0); return M;
 }
 type Flat = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 export class Sky extends THREE.Group {

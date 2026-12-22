@@ -44,7 +44,7 @@ export type FromTv =
   | { t: 'bot' }
   | { t: 'testPhone' }
   | { t: 'seen'; id: string; n: number }
-  | { t: 'picture'; fps: number; quality: number }   // speed of the TV picture, and its part of the full resolution
+  | { t: 'picture'; fps: number; lines: number }   // speed of the TV picture, and its height in real pixels
   | { t: 'end' };
 
 export type ToTv =

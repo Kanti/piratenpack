@@ -32,7 +32,7 @@ export class Room {
   /** Only the TV of this party knows it. With it the party continues after a reload. */
   readonly host: string;
   /** Speed of the TV picture, for the measurements */
-  picture: { fps: number; quality: number } | null = null;
+  picture: { fps: number; lines: number } | null = null;
   /** Runs at the end of each race. */
   onResult: (players: PlayerInfo[], ranking: Placing[]) => void = () => { };
   private testDevices = new Set<string>();
