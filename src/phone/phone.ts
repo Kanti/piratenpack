@@ -15,12 +15,12 @@ const show = (id: 'home' | 'start' | 'ride' | 'over') => { for (const k of ['hom
 const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; show('over'); };
 
 // ---------------------------------------------------------------- Tilt
-type WithPermission = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
+type WithPermission = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> };
 async function enableSensor(): Promise<void> {
   const D = window.DeviceOrientationEvent as WithPermission | undefined;
   if (!D || !isSecureContext) return;                 // Without HTTPS, thus with the Wi-Fi code, no browser gives access to the sensor.
-  // iPhones ask for permission, and only directly after a tap.
-  if (typeof D.requestPermission === 'function') { try { if (await D.requestPermission() !== 'granted') return; } catch { return; } }
+  // iPhones ask for permission, and only directly after a tap. The answer does not matter here: Without permission no event comes, and the finger steers.
+  if (typeof D.requestPermission === 'function') { try { await D.requestPermission(); } catch { /* no permission */ } }
   addEventListener('deviceorientation', e => {
     if (e.beta === null || e.gamma === null) return;
     if (!sensor) { sensor = true; showTexts(); }
