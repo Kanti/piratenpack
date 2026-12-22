@@ -1,11 +1,13 @@
 // What the TV shows: the paper theatre in 3D. A computer without 3D graphics gets the flat picture.
-import type { PlayerInfo } from '../shared/protocol.ts';
+import type { Machine, PlayerInfo, Speed } from '../shared/protocol.ts';
 import { ReefStage, type ReefView } from '../games/reef-slalom/stage.ts';
 import { LINES } from '../games/reef-slalom/lines.ts';
 import { FIRST_CALL } from '../games/reef-slalom/timing.ts';
 import { Figure } from '../stage/cardboard.ts';
 import { Renderer } from '../stage/renderer.ts';
 import type { Sound } from '../stage/sound.ts';
+import { startHelper } from './helper.ts';
+import { machine } from './meter.ts';
 import { Scene } from './scene.ts';
 
 export interface Picture {
@@ -18,19 +20,30 @@ export interface Picture {
   readonly speakerX: number;
   /** Lines of the picture in real pixels */
   readonly lines: number;
+  /** Milliseconds of code for the last picture */
+  readonly times: { stage: number; draw: number };
+  /** What the graphics card did since the last call */
+  readonly card: Pick<Speed, 'quality' | 'gpu' | 'calls' | 'triangles'>;
+  /** What this computer is, as soon as everything is ready */
+  readonly machine: Machine | null;
 }
 
 class Theatre implements Picture {
-  private renderer: Renderer; private stage: ReefStage;
-  constructor(view: HTMLCanvasElement, sound: Sound) { this.renderer = new Renderer(view); this.stage = new ReefStage(this.renderer.camera, sound); this.renderer.resize(); this.renderer.gl.compile(this.stage.scene, this.renderer.camera); }
+  private renderer: Renderer; private stage: ReefStage; private ready = false; readonly times = { stage: 0, draw: 0 }; machine: Machine | null = null;
+  constructor(view: HTMLCanvasElement, sound: Sound) {
+    const start = performance.now(); startHelper(); const { gl, camera } = this.renderer = new Renderer(view), stage = this.stage = new ReefStage(camera, sound); this.renderer.resize(); const painted = performance.now();
+    void this.renderer.warmUp(stage.scene).catch(e => console.warn('The shaders are not ready yet.', e)).then(() => { this.ready = true; this.machine = machine(gl.getContext() as WebGL2RenderingContext, painted - start, performance.now() - painted); });
+  }
   draw(v: ReefView, dt: number): void {
-    const start = performance.now(), { renderer, stage } = this, shot = stage.update(v, Math.min(1, dt)); for (const map of Figure.fresh.splice(0)) renderer.gl.initTexture(map);
-    renderer.render(stage.scene, shot); renderer.watchSpeed(dt, (performance.now() - start) / 1000, v.phase !== 'race' && v.phase !== 'practice');
+    if (!this.ready) return;
+    const start = performance.now(), { renderer, stage } = this, shot = stage.update(v, Math.min(1, dt)); for (const map of Figure.fresh.splice(0, 2)) renderer.gl.initTexture(map); const moved = performance.now();
+    renderer.render(stage.scene, shot); renderer.watchSpeed(dt, v.phase !== 'race' && v.phase !== 'practice'); this.times.stage = moved - start; this.times.draw = performance.now() - moved;
   }
   resize(): void { this.renderer.resize(); }
   get caption(): string { return this.stage.caption; }
   get speakerX(): number { return this.stage.speakerX; }
   get lines(): number { return this.renderer.lines; }
+  get card() { const R = this.renderer; return { quality: R.quality, gpu: R.clock.take(), calls: R.calls, triangles: R.triangles }; }
 }
 
 class Flat implements Picture {
@@ -43,6 +56,7 @@ class Flat implements Picture {
   }
   resize(): void { this.scene.resize(); }
   get lines(): number { return this.view.height; }
+  readonly times = { stage: 0, draw: 0 }; readonly card = { quality: 1, gpu: null, calls: 0, triangles: 0 }; readonly machine = machine(null, 0, 0);
 }
 
 export function openPicture(view: HTMLCanvasElement, sound: Sound): Picture {

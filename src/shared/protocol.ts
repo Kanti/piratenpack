@@ -2,6 +2,7 @@
 import type { Mood } from '../games/reef-slalom/mood.ts';
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
 import type { Parts } from './latency.ts';
+import type { GpuTimes } from '../stage/gpu-clock.ts';
 
 /**
  * One chapter without a break: film, practice, race, ending, and then the lobby again.
@@ -11,6 +12,21 @@ export type Phase = 'lobby' | 'film' | 'practice' | 'race' | 'ending';
 
 /** Work of a phone. fps: pictures per second, js: milliseconds of code for each picture, busy: percent of the time that code runs */
 export interface Load { fps: number; js: number; busy: number }
+
+/** What the TV measures about its own picture. All times are milliseconds for one picture. */
+export interface Speed {
+  phase: Phase; boats: number;
+  fps: number; lines: number; quality: number;
+  /** Half of the pictures are faster than middle, 95 percent are faster than slow. late: so many took longer than 25 ms */
+  middle: number; slow: number; worst: number; late: number;
+  /** Our own code. stage: moves everything, draw: gives the commands to the graphics card, page: text and messages. blocked: milliseconds in each second in which the page could do nothing. */
+  stage: number; draw: number; page: number; blocked: number;
+  /** The graphics card, when the browser tells it */
+  gpu: GpuTimes | null;
+  calls: number; triangles: number;
+}
+/** What the TV runs on. paint, shaders: milliseconds until the theatre was ready */
+export interface Machine { card: string; cores: number; screen: string; browser: string; paint: number; shaders: number }
 
 export interface PlayerInfo {
   id: string;
@@ -58,6 +74,8 @@ export type FromTv =
   | { t: 'seen'; id: string; n: number; picture: number; back: number }
   | { t: 'ping'; z: number }
   | { t: 'picture'; fps: number; lines: number }   // speed of the TV picture, and its height in real pixels
+  | ({ t: 'speed' } & Speed)
+  | ({ t: 'machine' } & Machine)
   | { t: 'end' };
 
 export type ToTv =

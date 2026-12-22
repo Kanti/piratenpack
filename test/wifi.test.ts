@@ -17,7 +17,7 @@ test('The laptop finds its Wi-Fi between VPN, WSL and cable', () => {
 
 const own = Object.values(networkInterfaces()).flat().find(q => q && q.family === 'IPv4' && !q.internal)?.address;
 test('A phone with the key gets in through the Wi-Fi entrance, without it does not', { skip: !own }, async () => {
-  const box = await startServer({ ...settings({}, []), port: 0, wifi: own! });
+  const box = await startServer({ ...settings({}, []), port: 0, speedFile: null, wifi: own! });
   try {
     assert.equal(box.address, `http://${own}:${box.port}`);
     const until = (w: WebSocket, t: string) => new Promise<any>(ok => w.on('message', b => { const m = JSON.parse(String(b)); if (m.t === t) ok(m); }));

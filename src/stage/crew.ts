@@ -1,5 +1,5 @@
 // The ten looks of the players. Hat, skin and colour are the same on the phone, so everybody finds the own figure.
-import { CREAM, CREW, SK, bandana, form, keepColor, mix, sp, strawHat, tricorn, type Hat, type Look, type Tones } from './paintbox.js';
+import { CREAM, CREW, PART, SK, bandana, form, keepColor, mix, paintParts, sp, strawHat, tricorn, type Hat, type Look, type Tones } from './paintbox.js';
 import { COLORS } from '../shared/protocol.ts';
 
 const knitCap = (c: Tones): Hat => (g, x, y, w, h) => {
@@ -22,3 +22,6 @@ export function playerLook(color: number): Look {
   const c = COLORS[color] ?? COLORS[0], shape = CREW[SHAPES[color % 10]!]!, T: Tones = [c, c, mix(c, '#1b1836', .45)], dark = color === 4 || color === 1 ? '#bd3b3a' : '#fbf0d6';
   return { ...shape, mouth: Math.max(5, shape.mouth ?? 6), s: 20 + color, skin: SKINS[color % 4]!, coat: T, hat: HATS[color % 5]!(T), shirt: shape.stripes ? c : undefined, stripes: shape.stripes ? dark : undefined };
 }
+
+/** Paints the parts of a look, when nobody has done it yet. */
+export function needParts(look: string): void { if (!PART[look]) PART[look] = paintParts(CREW[look] ?? playerLook(Number(look.slice(6)))); }

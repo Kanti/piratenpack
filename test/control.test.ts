@@ -8,7 +8,7 @@ import { settings } from '../src/server/settings.ts';
 type M = Record<string, any>;
 
 test('In an update the race ends on the old server, and its party moves to the new one', async () => {
-  const start = async () => { const box = await startServer({ ...settings({}, ['--local']), port: 0 }), control = await startControl(box, 0); return { box, control, ask: (path: string, body?: string) => fetch(`http://127.0.0.1:${control.port}${path}`, body === undefined ? {} : { method: 'POST', body }).then(a => a.text()) }; };
+  const start = async () => { const box = await startServer({ ...settings({}, ['--local']), port: 0, speedFile: null }), control = await startControl(box, 0); return { box, control, ask: (path: string, body?: string) => fetch(`http://127.0.0.1:${control.port}${path}`, body === undefined ? {} : { method: 'POST', body }).then(a => a.text()) }; };
   const old = await start(), next = await start();
   /** The result is the first message of this type, or the HTTP status that refused the connection. */
   const say = (port: number, room: string, m: M, type: string, headers: Record<string, string> = {}) => new Promise<M | number>((ok, fail) => {

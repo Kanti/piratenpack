@@ -22,7 +22,7 @@ Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server)
 
 Bei weniger als drei Booten fahren Übungsboote mit, „Übungsboot dazu“ holt weitere. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links. Zu jedem Handy stehen dort auch FPS und JavaScript-Zeit pro Bild. Die Prozentzahl sagt, wie viel der Zeit das Handy rechnet, sie ist ein Maß für den Akku.
 
-Hat der Browser keine 3D-Grafik, zeigt der Fernseher das Rennen flach von oben. Ist der Laptop zu langsam, zeichnet er von selbst mit weniger Auflösung.
+Hat der Browser keine 3D-Grafik, zeigt der Fernseher das Rennen flach von oben. Ist der Laptop zu langsam, zeichnet er sofort von selbst mit weniger Auflösung: Flüssig ist wichtiger als scharf.
 
 ## Auf dem Laptop starten
 
@@ -91,7 +91,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/reef-slalom/` | `rules.ts` die Spielregeln ohne Grafik und ohne Netz, `timing.ts` der Ablauf, `lines.ts` Krakeels Sätze, `mood.ts` die Gesichter, `oars.ts` die Ruder, `stage.ts` das Bild, `voices/` Krakeels Stimme und die Ausrufe der Crew |
 | `src/shared/` | Protokoll, Messung und das, was jedes Spiel erfüllen muss |
 | `src/paper/` | der flache Papier-Malkasten, für Browser ohne 3D-Grafik |
-| `src/stage/` | der Malkasten: Pappe, Figuren, Schiff, Riff, Bildausgabe und Ton. TV, Handy und Probeszenen benutzen denselben |
+| `src/stage/` | der Malkasten: Pappe, Figuren, Schiff, Riff, Bildausgabe und Ton. `pace.ts` regelt die Auflösung, `painter.ts` malt die Figuren in einem zweiten Thread. TV, Handy und Probeszenen benutzen denselben |
 | `src/site/` | Icons, das Schiff der Startseite, das Vorschaubild für verschickte Links und `robots.txt` |
 | `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
 | `tools/` | `voices.py` spricht Krakeels Sätze, `points.py` würfelt die Punkteverteilung durch, `images.ts` macht Icons und Vorschaubild neu |
@@ -129,6 +129,26 @@ Nicht enthalten sind der Sensor im Handy und die Verzögerung des Fernsehers. St
 | über 150 ms | zu träge für Riff-Slalom, dann ist der direkte Weg im WLAN besser |
 
 Diese Grenzen sind eine Schätzung für den Anfang. Entscheidend ist, wie es sich für euch anfühlt.
+
+## Wie schnell das Bild ist
+
+Der Fernseher misst alle fünf Sekunden, wie schnell er zeichnet und was wie lange braucht. Der Server hebt die letzten 1000 Zeilen in `speed.txt` auf:
+
+```bash
+curl 'https://party.example.de/speed?n=100'
+```
+
+Jede Zeile ist ein JSON-Objekt, die neueste steht unten. Alle Zeiten sind Millisekunden pro Bild.
+
+| Feld | Bedeutung |
+|---|---|
+| `card`, `browser`, `screen`, `cores` | der Computer, einmal pro Seite. `paint` und `shaders`: so lange dauert der Start |
+| `fps`, `lines`, `quality` | Bilder pro Sekunde, Bildzeilen, Anteil der größten Auflösung |
+| `middle`, `slow`, `worst`, `late` | Abstand der Bilder: Median, 95 %, längster, Anzahl über 25 ms |
+| `stage`, `draw`, `page`, `blocked` | unser JavaScript: Szene bewegen, Zeichenbefehle, Texte. `blocked`: so viele Millisekunden pro Sekunde war die Seite blockiert |
+| `gpu` | die Grafikkarte: Schatten, Szene, Unschärfe, Körnung. Nur Chrome und Edge verraten das |
+
+Die Adresse ist öffentlich. Darum stehen dort keine Namen, keine Netzadressen und keine Schlüssel.
 
 ## Schutz
 

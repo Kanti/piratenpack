@@ -17,6 +17,8 @@ export interface Settings {
   rooms: RoomKey[];
   /** Only for an update with two containers, see control.ts. */
   controlPort: number | null;
+  /** Here are the measurements of the TVs. null: only in memory. */
+  speedFile?: string | null;
   maxRooms: number;
   maxRoomsEach: number;        // per address, so that one visitor cannot use all the space
   maxPlayers: number;

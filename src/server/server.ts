@@ -8,8 +8,9 @@ import { build } from 'esbuild';
 import QRCode from 'qrcode';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Placing, PlayerInfo, FromPhone, FromTv } from '../shared/protocol.ts';
-import { readShort, type RoomKey, type Settings } from './settings.ts';
+import { randomKey, readShort, type RoomKey, type Settings } from './settings.ts';
 import { Room, send } from './room.ts';
+import { SpeedLog, machineLine, speedLine } from './speedlog.ts';
 import { wifiNetwork, type Network } from './wifi.ts';
 
 const fromHere = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -24,7 +25,7 @@ const withAddress = (html: string, address: string | null) => address ? html.rep
 
 async function files(address: string | null): Promise<Map<string, FileEntry>> {
   const r = await build({
-    entryPoints: { tv: fromHere('../tv/tv.ts'), phone: fromHere('../phone/phone.ts') },
+    entryPoints: { tv: fromHere('../tv/tv.ts'), phone: fromHere('../phone/phone.ts'), painter: fromHere('../stage/painter.ts') },
     bundle: true, minify: true, format: 'iife', target: ['es2020', 'safari15'], write: false, outdir: 'out',
   });
   const m = new Map<string, FileEntry>(), js = 'text/javascript; charset=utf-8', html = 'text/html; charset=utf-8';
@@ -55,7 +56,7 @@ export interface Partybox {
 }
 
 export async function startServer(e: Settings): Promise<Partybox> {
-  const pages = await files(e.address), rooms = new Map<string, Room>();
+  const pages = await files(e.address), rooms = new Map<string, Room>(), speed = new SpeedLog(e.speedFile);
 
   const server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0]!, f = req.method === 'GET' || req.method === 'HEAD' ? pages.get(path) : undefined;
@@ -64,6 +65,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Permissions-Policy', 'accelerometer=(self), gyroscope=(self), screen-wake-lock=(self), camera=(), microphone=(), geolocation=()');
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    if (path === '/speed' && req.method === 'GET') { const n = Number(new URL(req.url!, 'http://x').searchParams.get('n')) || 60; res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).end(speed.read(Math.min(1000, Math.max(1, n)))); return; }
     if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Hier ist nur Wasser.'); return; }
     res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': /\.(woff2|mp3|svg|ico|png|jpg|webp|webmanifest|txt)$/.test(path) ? 'public, max-age=86400' : 'no-store', 'Content-Length': f.content.length });
     res.end(req.method === 'HEAD' ? undefined : f.content);
@@ -116,7 +118,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
 
   wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
     const from = who(req);
-    let room: Room | null = null, id: string | null = null, isTv = false, count = 0, windowStart = Date.now();
+    let room: Room | null = null, id: string | null = null, isTv = false, count = 0, windowStart = Date.now(), measured = 0, machine = false; const nr = randomKey(3);
     const refuse = (reason: string) => { send(ws, { t: 'refused', reason }); ws.close(4003); };
     const deadline = setTimeout(() => { if (!room) refuse('Zu lange nichts gesagt.'); }, 10_000);
 
@@ -137,7 +139,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
           room = own && typeof m.host === 'string' && same(m.host, own.host) ? own : newLobby(from);
           if (!room) return refuse('Gerade laufen schon genug Partys. Versuch es später noch einmal.');
           isTv = true;
-          send(ws, { t: 'version', f: version('/tv', '/tv.js') });
+          send(ws, { t: 'version', f: version('/tv', '/tv.js', '/painter.js') });
           room.tvJoins(ws);
           void sendRoom(room);
         } else if (m.t === 'find') {
@@ -168,6 +170,8 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'seen' && 'id' in m) room.seen(String(m.id), Number(m.n), Number(m.picture), Number(m.back));
         else if (m.t === 'ping') send(ws, { t: 'pong', z: Number(m.z) });
         else if (m.t === 'picture' && m.fps > 0 && m.fps < 1000 && m.lines > 0 && m.lines < 10000) room.picture = { fps: Math.round(m.fps), lines: Math.round(m.lines) };
+        else if (m.t === 'speed' && t - measured > 3000) { measured = t; speed.add(nr, speedLine({ ...m })); }
+        else if (m.t === 'machine') { if (!machine) speed.add(nr, machineLine({ ...m })); machine = true; }
         else if (m.t === 'end') remove(room);
       } else if (id) {
         if (m.t === 'steer') room.steer(id, m.n, m.x, m.y ?? 0);

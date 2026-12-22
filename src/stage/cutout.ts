@@ -14,6 +14,8 @@ export class Cutout {
     g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fbf0d6'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; g.drawImage(t, 0, 0);
   }
 }
+/** What a figure looks like, in words that another thread understands too. look: a name in PART, or parrot */
+export interface Order { look: string; i: number; k?: number }
 /** Below 0 the eyes are closed. s: a number for this figure */
 export const blinkAt = (t: number, s: number): number => { const q = (t + s * 1.7) % (3.1 + s * .37); return q < .13 ? -.05 : 1; };
 

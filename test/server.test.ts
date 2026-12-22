@@ -21,7 +21,7 @@ const link = (m: M) => new URLSearchParams(String(m.address).split('#')[1]);
 let tv: Wire, r = '', k = '', host = '';
 
 before(async () => {
-  box = await startServer({ ...settings({ PARTYBOX_MAX_PLAYERS: '3' }, ['--local']), port: 0 });
+  box = await startServer({ ...settings({ PARTYBOX_MAX_PLAYERS: '3' }, ['--local']), port: 0, speedFile: null });
   tv = new Wire(); tv.send({ t: 'tv' }); const m = await tv.until(q => q.t === 'room'), l = link(m); host = m.host; r = l.get('r')!; k = l.get('k')!;
 });
 after(() => box.close());
@@ -56,7 +56,7 @@ test('Icons, link preview and search engines: all files are there, only the star
 });
 
 test('On the server the pages know their full address', async () => {
-  const page = async (address: string) => { const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: address }, []), port: 0 }); try { return await (await fetch(`http://localhost:${own.port}/`)).text(); } finally { await own.close(); } };
+  const page = async (address: string) => { const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: address }, []), port: 0, speedFile: null }); try { return await (await fetch(`http://localhost:${own.port}/`)).text(); } finally { await own.close(); } };
   const html = await page('https://party.example.de/'); assert.doesNotMatch(html, /\{address\}/);
   for (const line of ['<link rel="canonical" href="https://party.example.de/">', '<meta property="og:url" content="https://party.example.de/">', '<meta property="og:image" content="https://party.example.de/preview.jpg">']) assert.ok(html.includes(line), line);
   assert.equal(JSON.parse(/<script type="application\/ld\+json">(.*)<\/script>/.exec(html)![1]!).url, 'https://party.example.de/');
@@ -111,7 +111,7 @@ test('After the end of the party the QR code is dead', async () => {
 });
 
 test('The short code from the TV opens the party, nobody can try all codes', async () => {
-  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de' }, []), port: 0 });
+  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de' }, []), port: 0, speedFile: null });
   const ask = async (from: string, first: M): Promise<M> => { const w = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}`, headers: { 'x-forwarded-for': from } }); w.on('open', () => w.send(JSON.stringify(first))); return new Promise(ok => w.on('message', b => { const m = JSON.parse(String(b)); if (['room', 'party', 'refused'].includes(m.t)) ok(m); })); };
   try {
     const room = await ask('1.1.1.1', { t: 'tv' }), l = link(room), find = (from: string, short: unknown) => ask(from, { t: 'find', short });
@@ -125,7 +125,7 @@ test('The short code from the TV opens the party, nobody can try all codes', asy
 });
 
 test('Anybody can start a lobby, nobody can take over the lobby of somebody else', async () => {
-  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_MAX_ROOMS: '4', PARTYBOX_MAX_ROOMS_EACH: '2' }, []), port: 0, graceSeconds: .2 });
+  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_MAX_ROOMS: '4', PARTYBOX_MAX_ROOMS_EACH: '2' }, []), port: 0, speedFile: null, graceSeconds: .2 });
   const open = async (from: string, m: M = {}): Promise<{ m: M; close(): void }> => { const w = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}`, headers: { 'x-forwarded-for': `9.9.9.9, ${from}` } }); w.on('open', () => w.send(JSON.stringify({ t: 'tv', ...m }))); return { m: await new Promise<M>(ok => w.on('message', b => { const q = JSON.parse(String(b)); if (q.t === 'room' || q.t === 'refused') ok(q); })), close: () => w.close() }; };
   const pause = (ms: number) => new Promise(ok => setTimeout(ok, ms));
   try {
@@ -147,7 +147,7 @@ test('On the server an HTTPS address is mandatory', () => {
 test('Names are cleaned', () => { assert.equal(clean('\u202Eabc\n\tdef'), 'abc def'); assert.equal(clean(''), 'Landratte'); assert.equal(clean('🏴‍☠️'.repeat(20)), '🏴‍☠️'.repeat(14)); });
 
 test('A test phone comes in through the address, measures and never leads', async () => {
-  const own = await startServer({ ...settings({}, ['--local']), port: 0 });
+  const own = await startServer({ ...settings({}, ['--local']), port: 0, speedFile: null });
   try {
     const f = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}` }), all: M[] = [];
     f.on('message', b => { const m = JSON.parse(String(b)); all.push(m); if (m.t === 'world') for (const [id, n] of Object.entries(m.n)) f.send(JSON.stringify({ t: 'seen', id, n, picture: 5, back: 0 })); });
@@ -159,4 +159,15 @@ test('A test phone comes in through the address, measures and never leads', asyn
     await new Promise(ok => e.once('open', ok)); e.send(JSON.stringify({ t: 'hello', room: l.get('r'), key: l.get('k'), device: G1, name: 'Echt' })); await new Promise(ok => setTimeout(ok, 200));
     assert.ok(got.some(m => m.t === 'state' && m.leader), 'The real phone is the leader, although the test phone was first'); f.close(); e.close();
   } finally { await own.close(); }
+});
+
+test('The measurements of the TV are readable and contain only known values', async () => {
+  const get = async (q = '') => (await (await fetch(`http://localhost:${box.port}/speed${q}`)).text()).split('\n').filter(Boolean).map(l => JSON.parse(l) as M);
+  const tv = new Wire(); tv.send({ t: 'tv' }); const { host } = await tv.until(q => q.t === 'room');
+  tv.send({ t: 'machine', card: 'Card <b>\u0007 1', cores: 8, screen: '1920x1080 @1', browser: 'Chrome 140', paint: 100, shaders: 200, secret: host });
+  tv.send({ t: 'speed', phase: 'race', fps: 59.987, lines: 900, middle: 16.7, stage: -4, gpu: { shadow: 1, scene: 2.345, evil: 'x' }, name: 'Anna' }); tv.send({ t: 'speed', phase: 'race', fps: 1 });
+  for (let i = 0; i < 100 && (await get()).length < 2; i++) await new Promise(ok => setTimeout(ok, 10));
+  const [a, b, ...rest] = await get(); assert.equal(rest.length, 0, 'one TV cannot fill the list');
+  assert.equal(a!.card, 'Card <b> 1'); assert.equal(b!.fps, 59.99); assert.equal(b!.stage, 0); assert.deepEqual(b!.gpu, { shadow: 1, scene: 2.35, blur: 0, finish: 0 }); assert.equal((await get('?n=1')).length, 1);
+  const all = JSON.stringify([a, b]); for (const no of [host, k, 'Anna', 'evil', 'secret']) assert.ok(!all.includes(no), no);
 });

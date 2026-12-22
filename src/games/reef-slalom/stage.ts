@@ -1,12 +1,12 @@
 // Draws this chapter: one single shot from the lobby to the wheel, into the boats, between the rocks and into the storm.
 // The server decides everything that counts. This file gets the clock and the world and shows them.
 import * as THREE from 'three';
-import { PART, TAU, form, lerp, paintParts, sat, smooth, sp } from '../../stage/paintbox.js';
+import { TAU, form, lerp, sat, smooth, sp } from '../../stage/paintbox.js';
 import { Card, Figure, Parrot, Pirate, blinkAt, cardboard, lambert, mesh, openPaintbox, parrotState, piece, textureOf, toColor } from '../../stage/cardboard.ts';
-import { playerLook } from '../../stage/crew.ts';
+import { needParts } from '../../stage/crew.ts';
 import { AFTERDECK, DECK, buildShip } from '../../stage/ship.ts';
 import { Q, REEF, Rock, beforeSea, buildBoat, buildOpenSea, buildRibbon, buildShark, buildSky, coinPicture, h1, splashPicture, spring, type Boat } from '../../stage/reef.ts';
-import type { Shot } from '../../stage/renderer.ts';
+import { moveSun, type Shot } from '../../stage/renderer.ts';
 import type { Sound } from '../../stage/sound.ts';
 import { COLORS, type Phase, type PlayerInfo } from '../../shared/protocol.ts';
 import { edgeAt, type ReefWorld } from './rules.ts';
@@ -38,6 +38,7 @@ function pathAt(j: 1 | 2, t: number): number[] {
 }
 /** Where and when the boats hit the water: [x, z, time]. The first ones are the best places. */
 const LANDINGS: readonly V3[] = [[4.4, -6.8, 10.9], [-4.0, -.8, 10.7], [5.6, 2.2, 9.9], [-3.8, -5.4, 10.15], [5.0, -2.2, 10.4], [7.6, -4.6, 10.6], [-6.4, -3.2, 10.45], [7.4, -9.4, 11.0], [-6.2, -8.0, 10.95], [3.0, -11.4, 11.05]];
+const SUN = new THREE.Vector3(-16, 34, 24);
 /** Places of the crew on the deck, in the ship: [x, z] */
 const SPOTS: readonly (readonly [number, number])[] = [4, 2, 6, 3, 5, 1, 7, 0, 8, 9].map(k => [-2.4 + k * .8, k % 2 ? .95 : .15]);
 
@@ -66,7 +67,8 @@ export class ReefStage {
     this.rocks = Array.from({ length: 44 }, (_, i) => new Rock(i)); this.sideRocks = Array.from({ length: 26 }, (_, i) => new Rock(44 + i)); this.sharks = Array.from({ length: 6 }, buildShark); sc.add(...this.rocks, ...this.sideRocks, ...this.sharks);
     { const c = splashPicture(), map = textureOf(c); this.splashes = Array.from({ length: 16 }, () => ({ card: cardboard(c, 300, 260, 150, 236, { map, d: .08, n: 2, recv: false }), t0: -99, s: 1 })); sc.add(...this.splashes.map(s => s.card)); }
     { const c = coinPicture(), map = textureOf(c); this.coins = Array.from({ length: 18 }, () => cardboard(c, 70, 70, 35, 35, { map, d: .08, n: 3, glow: .25, edge: '#b07838', back: '#ffd670' })); sc.add(...this.coins); }
-    this.amb = new THREE.HemisphereLight(0xeaf4f2, 0x3f6f90, 2.0); const S = this.sun = new THREE.DirectionalLight(0xfff0d8, 2.2); S.castShadow = true; Object.assign(S.shadow.camera, { left: -26, right: 26, top: 26, bottom: -34, near: 1, far: 110 }); S.shadow.mapSize.set(2048, 2048); S.shadow.bias = -.0008; S.shadow.normalBias = .05; S.shadow.radius = 4; sc.add(this.amb, S, S.target);
+    { const spare = buildBoat(COLORS[0], 0); spare.visible = false; sc.add(spare); }   // Nobody sees this boat. With it the shaders of all boats are ready before the first player comes.
+    this.amb = new THREE.HemisphereLight(0xeaf4f2, 0x3f6f90, 2.0); const S = this.sun = new THREE.DirectionalLight(0xfff0d8, 2.2); S.castShadow = true; Object.assign(S.shadow.camera, { left: -26, right: 26, top: 26, bottom: -34, near: 1, far: 110 }); S.shadow.mapSize.set(1536, 1536); S.shadow.bias = -.001; S.shadow.normalBias = .1; sc.add(this.amb, S, S.target);
   }
 
   // ---------------------------------------------------------------- What Krakeel says
@@ -97,7 +99,7 @@ export class ReefStage {
     for (const c of v.crew) {
       let p = this.players.get(c.id);
       if (!p) {
-        const look = `player${c.color}`; PART[look] ??= paintParts(playerLook(c.color));
+        const look = `player${c.color}`; needParts(look);
         const used = new Set([...this.players.values()].map(q => q.spot)); let spot = 0; while (used.has(spot)) spot++;
         p = { id: c.id, color: c.color, name: c.name, pirate: new Pirate(look, c.color + 1, 1.15), boat: buildBoat(COLORS[c.color] ?? COLORS[0], c.color), ribbon: null, ribbonWidth: 0, joined: this.known ? this.idle : -9, spot, x: 0, feeling: new Feeling(), oars: new Oars() }; beforeSea(p.pirate.G); if (this.known && v.phase === 'lobby') this.shout(p, ['s1'], 1.5, true);
         this.players.set(c.id, p); this.scene.add(p.pirate.G, p.boat); 
@@ -181,7 +183,7 @@ export class ReefStage {
     this.sea.move(w, cz); this.sky.position.set(cam.position.x * .92, 0, cz); this.sky.clouds.forEach((m, i) => { m.position.x = (i ? 24 : -18) + Math.sin(w * (i ? .012 : .009) + i) * 14; });
     // Light: grey morning, the storm comes at the end
     const dusk = ease((uE - E.storm) / 4.0), flash = w - this.lightning < .28 ? 1 - (w - this.lightning) / .28 : 0; this.sky.darken(dusk * (1 - flash * .16)); this.sky.lightning.forEach((m, i) => { const u = uE - E.storm - LIGHTNING[i]!; m.visible = u > 0 && u < .34; m.position.x = (sx > 2.5 ? -1 : 1) * [-4, -26][i]!; m.material.opacity = 1 - sat((u - .16) / .18); });
-    this.amb.intensity = lerp(2.0, .62, dusk) + flash * 1.7; this.sun.intensity = lerp(2.2, .30, dusk) + flash * 1.5; (this.scene.fog as THREE.Fog).color.copy(toColor('#c4e2d6')).lerp(toColor('#2c2c50'), dusk * (1 - flash * .3)); this.sun.target.position.set(cam.position.x * .5, 0, cut >= 0 ? -4 : inBoats ? B - 4 : lerp(0, B, easeMore((t - 9) / 5))); this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(-16, 34, 24)); this.sun.target.updateMatrixWorld();
+    this.amb.intensity = lerp(2.0, .62, dusk) + flash * 1.7; this.sun.intensity = lerp(2.2, .30, dusk) + flash * 1.5; (this.scene.fog as THREE.Fog).color.copy(toColor('#c4e2d6')).lerp(toColor('#2c2c50'), dusk * (1 - flash * .3)); this.sun.target.position.set(cam.position.x * .5, 0, cut >= 0 ? -4 : inBoats ? B - 4 : lerp(0, B, easeMore((t - 9) / 5))); moveSun(this.sun, SUN);
     // The ship: in the lobby it shows its side, then it turns to its course. At the end it catches up with the last boat.
     const behind = uS >= 0, swell = 1 + 2.4 * ease((uE - 1) / 6), ry = behind ? Math.PI / 2 : lerp(LOBBY.ry, Math.PI / 2, course); this.gull.visible = cut >= 0 || (behind ? uS > 1.2 : t < LINED + 3); this.gull.rotation.y = ry; this.gull.position.set(behind ? sx - 1.2 : 0, Math.sin(w * 1.15) * .09 * swell, behind ? lerp(cz + 46, B + 1.5, easeMore((uS - 1.4) / 6.0)) : cut >= 0 ? -3.5 * ease((cut - 1.5) / 2) : 0);
     { const curve = smooth(-4.6, -2.2, t) * (1 - smooth(-1.4, .6, t)) + (behind ? 0 : smooth(1.6, 3.6, t) * (1 - smooth(5.0, 8.0, t))); this.ship.rotation.set(Math.sin(w * .9) * .014 * swell + curve * .07, 0, Math.sin(w * .75 + 1) * .012 * swell); this.ship.wheel.inner.rotation.z = -(smooth(-4.6, -1, t) * 4.2 + smooth(1.5, 3.6, t) * 5.6) + Math.sin(w * .8) * .06; this.ship.wave(w); for (const m of this.ship.frontShrouds) m.visible = t > -1.6; this.gull.updateMatrixWorld(true); }

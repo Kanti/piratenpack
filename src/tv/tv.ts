@@ -4,6 +4,7 @@ import { LINES, SHOUTS } from '../games/reef-slalom/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
 import { Ping } from '../shared/latency.ts';
 import { Sound } from '../stage/sound.ts';
+import { Meter } from './meter.ts';
 import { openPicture, type Picture } from './pictures.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -58,12 +59,14 @@ function updateButtons(): void {
   $('bot').hidden = full || crew.filter(c => c.bot).length >= 4; $('test').hidden = full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
 }
 function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
-let text = '';
+let text = '', place = '', across = 0;
 /** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
 function showCaption(p: Picture): void {
   const c = $('caption'); if (p.caption !== text) { text = p.caption; c.hidden = !text; if (text) c.textContent = text; } if (!text) return;
-  const lobby = phase.phase === 'lobby'; c.classList.toggle('low', lobby); if (lobby) { c.style.left = c.style.right = ''; return; }
-  const x = Math.max(.12, Math.min(.88, p.speakerX)) * 100; c.style.left = x < 50 ? `${x + 6}%` : 'auto'; c.style.right = x < 50 ? 'auto' : `${106 - x}%`;
+  const lobby = phase.phase === 'lobby', x = Math.max(.12, Math.min(.88, p.speakerX)); c.classList.toggle('low', lobby);
+  // It follows him only by a transform. A new left or right would make the browser paint the text again in each picture.
+  const side = lobby ? 'low' : x < .5 ? 'left' : 'right'; if (side !== place) { place = side; c.style.left = side === 'left' ? '0' : ''; c.style.right = side === 'right' ? '0' : ''; }
+  const to = lobby ? 0 : Math.round((side === 'left' ? x + .06 : x - 1.06) * innerWidth); if (to !== across) { across = to; c.style.translate = `${to}px 0`; }
 }
 
 $('go').onclick = () => send({ t: 'go' });
@@ -86,7 +89,7 @@ const ping = new Ping(), arrived = new Map<string, number>();   // when the newe
 setInterval(() => send({ t: 'ping', z: performance.now() }), 700);
 function connect(): void {
   const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?r=${encodeURIComponent(room)}`);
-  s.onopen = () => { attempt = 0; ping.clear(); s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
+  s.onopen = () => { attempt = 0; told = false; ping.clear(); s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
   s.onmessage = e => {
     const m = JSON.parse(e.data as string) as ToTv;
     if (m.t === 'world') { for (const id in m.n) if (inputs[id] !== m.n[id]) arrived.set(id, performance.now()); world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
@@ -108,11 +111,19 @@ function frame(now: number): void {
   requestAnimationFrame(frame); if (!picture) return;
   // The last picture is on the screen now: Only now an input counts as seen.
   for (const [id, n, came] of pending) send({ t: 'seen', id, n, picture: performance.now() - came, back: ping.half ?? 0 }); pending = [];
-  const dt = before ? (now - before) / 1000 : .016; before = now; count++;
+  const start = performance.now(), dt = before ? (now - before) / 1000 : .016; before = now; count++;
   if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
+  if (now - speedSince > 5000) { speedSince = now; report(picture); }
   const view: ReefView = { clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew, winner: phase.ranking[0]?.id ?? null };
   picture.draw(view, dt); showCaption(picture);
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n, arrived.get(id) ?? now]); } }
+  const { stage, draw } = picture.times; meter.frame(dt * 1000, stage, draw, performance.now() - start - stage - draw);
+}
+/** Every five seconds the server gets what took how long. */
+const meter = new Meter(); let speedSince = 0, told = false;
+function report(p: Picture): void {
+  if (p.machine && !told && ws?.readyState === 1) { told = true; send({ t: 'machine', ...p.machine }); }
+  const m = meter.take(); if (m && !document.hidden) send({ t: 'speed', phase: phase.phase, boats: phase.boats.length || crew.length, lines: p.lines, ...m, ...p.card });
 }
 // The invitation is on the screen at once. The paper theatre needs some seconds, then the light goes on behind it.
 void document.fonts.load('27px "Londrina Solid"').finally(() => setTimeout(() => {
