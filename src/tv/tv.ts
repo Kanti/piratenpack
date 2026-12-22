@@ -1,6 +1,7 @@
 import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
 import { LINES, type ReefView } from '../games/reef-slalom/stage.ts';
+import { Ping } from '../shared/latency.ts';
 import { Sound } from '../stage/sound.ts';
 import { openPicture, type Picture } from './pictures.ts';
 
@@ -38,13 +39,13 @@ void sound.load(Object.fromEntries(Object.keys(LINES).map(k => [k, async () => {
 // ---------------------------------------------------------------- User interface
 const el = (t: string, k = '', s = '') => { const e = document.createElement(t); if (k) e.className = k; if (s) e.textContent = s; return e; };
 const dot = (f: number) => { const e = el('span', 'dot'); e.style.background = COLORS[f] ?? '#fff'; return e; };
-let fps = 0;
+let fps = 0; const number = (x: number) => x.toLocaleString('de', { maximumFractionDigits: 1 });
 
 function showCrew(): void {
   const measured = measuring ? crew.filter(c => c.here && !c.bot) : [];
-  $('crew').replaceChildren(...crew.map(c => { const l = el('li', c.here ? 'paper' : 'paper gone'); l.append(dot(c.color), el('span', '', c.here ? c.name : `${c.name} (Handy weg)`)); if (measured.includes(c) && c.ms !== null) l.append(el('small', '', `${c.ms} ms`)); return l; }));
-  const slowest = Math.max(0, ...measured.map(c => c.ms95 ?? 0)); $('latency').hidden = !slowest;
-  $('latency').textContent = `Vom Neigen bis zum Bild, meist unter ${slowest} ms`;
+  $('crew').replaceChildren(...crew.map(c => { const l = el('li', c.here ? 'paper' : 'paper gone'); l.append(dot(c.color), el('span', '', c.here ? c.name : `${c.name} (Handy weg)`)); if (measured.includes(c) && c.ms !== null) l.append(el('small', '', `${c.ms} ms`)); if (measured.includes(c) && c.load) l.append(el('small', '', `${c.load.fps} FPS · JS ${number(c.load.js)} ms (${number(c.load.busy)} %)`)); return l; }));
+  const s = measured.reduce<PlayerInfo | null>((a, b) => (b.ms ?? -1) > (a?.ms ?? -1) ? b : a, null); $('latency').hidden = !s?.ms;
+  if (s?.ms) $('latency').textContent = `Vom Neigen bis zum Bild ${s.ms} ms${s.parts ? `: Netz ${Math.max(0, s.ms - s.parts.server - s.parts.picture)}, Server ${s.parts.server}, Fernseher ${s.parts.picture}` : ''}`;
   updateButtons();
 }
 /** The small counter in the corner. When the computer is too slow, the picture gets fewer pixels, and the counter tells it. */
@@ -80,12 +81,15 @@ const HOW = {
 };
 /** A click on the QR code opens a phone in its own window. In a second tab the browser would stop the TV view. */
 $('qr').onclick = e => { e.preventDefault(); open($<HTMLAnchorElement>('qr').href, '_blank', 'popup,noopener,width=420,height=800'); };
+const ping = new Ping(), arrived = new Map<string, number>();   // when the newest input of each player came here
+setInterval(() => send({ t: 'ping', z: performance.now() }), 700);
 function connect(): void {
   const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?r=${encodeURIComponent(room)}`);
-  s.onopen = () => { attempt = 0; s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
+  s.onopen = () => { attempt = 0; ping.clear(); s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
   s.onmessage = e => {
     const m = JSON.parse(e.data as string) as ToTv;
-    if (m.t === 'world') { world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
+    if (m.t === 'world') { for (const id in m.n) if (inputs[id] !== m.n[id]) arrived.set(id, performance.now()); world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
+    else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
     else if (m.t === 'phase') { phase = m; setClock(m.clock); showCrew(); }
     else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; }
@@ -98,16 +102,16 @@ function connect(): void {
 connect();
 
 // ---------------------------------------------------------------- Frame loop
-const reported = new Map<string, { n: number; t: number }>(); let picture: Picture | null = null, before = 0, pending: [string, number][] = [], count = 0, countSince = 0;
+const reported = new Map<string, { n: number; t: number }>(); let picture: Picture | null = null, before = 0, pending: [string, number, number][] = [], count = 0, countSince = 0;
 function frame(now: number): void {
   requestAnimationFrame(frame); if (!picture) return;
   // The last picture is on the screen now: Only now an input counts as seen.
-  for (const [id, n] of pending) send({ t: 'seen', id, n }); pending = [];
+  for (const [id, n, came] of pending) send({ t: 'seen', id, n, picture: performance.now() - came, back: ping.half ?? 0 }); pending = [];
   const dt = before ? (now - before) / 1000 : .016; before = now; count++;
   if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
   const view: ReefView = { clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew, winner: phase.ranking[0]?.id ?? null };
   picture.draw(view, dt); showCaption(picture);
-  for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n]); } }
+  for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n, arrived.get(id) ?? now]); } }
 }
 // The invitation is on the screen at once. The paper theatre needs some seconds, then the light goes on behind it.
 void document.fonts.load('27px "Londrina Solid"').finally(() => setTimeout(() => {

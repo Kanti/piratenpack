@@ -20,7 +20,7 @@ export function startTestPhone(z: Target): () => void {
   });
   ws.on('message', raw => {
     const m = JSON.parse(String(raw)) as ToPhone, t = performance.now();
-    if (m.t === 'welcome') id = m.id; else if (m.t === 'seen') latency.seen(m.n, t); else if (m.t === 'pong') latency.pong(m.z, t); else if (m.t === 'refused') close();
+    if (m.t === 'welcome') id = m.id; else if (m.t === 'seen') latency.seen(m.n, t, m); else if (m.t === 'pong') latency.pong(m.z, t); else if (m.t === 'refused') close();
   });
   ws.on('error', f => { console.error(`  ${z.name} kommt nicht herein: ${f.message}`); close(); });
   ws.on('close', close);

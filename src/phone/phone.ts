@@ -1,6 +1,7 @@
 import { COLORS, type ToPhone, type FromPhone } from '../shared/protocol.ts';
 import { LatencyMeter } from '../shared/latency.ts';
 import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
+import { load, work } from './load.ts';
 import { PhoneView } from './view.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -26,12 +27,12 @@ async function enableSensor(): Promise<void> {
   if (!D || !isSecureContext) return;                 // Without HTTPS, thus with the Wi-Fi code, no browser gives access to the sensor.
   // iPhones ask for permission, and only directly after a tap. The answer does not matter here: Without permission no event comes, and the finger steers.
   if (typeof D.requestPermission === 'function') { try { await D.requestPermission(); } catch { /* no permission */ } }
-  addEventListener('deviceorientation', e => {
+  addEventListener('deviceorientation', e => work(() => {
     if (e.beta === null || e.gamma === null) return;
     if (!sensor) { sensor = true; showTexts(); }
     const angle = screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0; if (angle !== turned) { turned = angle; forward.reset(); }
     if (finger === null) setSteer(steerValue(tilt(e.beta, e.gamma, angle)), forward.value(slope(e.beta, e.gamma, angle), performance.now()));
-  });
+  }));
 }
 // Without a sensor: a finger on the screen or the arrow keys
 // To the side the place on the screen counts. Forward and back count from the place of the first touch.
@@ -46,13 +47,18 @@ addEventListener('keydown', e => onKey(e, true)); addEventListener('keyup', e =>
 let last = 0, lastX = 9, lastY = 9; const latency = new LatencyMeter();
 function setSteer(toX: number, toY: number): void { x = toX; y = toY; view.steer(x, y); sendSteer(); }
 function sendSteer(): void {
-  const t = performance.now(); if (!state || ws?.readyState !== 1 || t - last < 18 || (Math.abs(x - lastX) < .008 && Math.abs(y - lastY) < .008 && t - last < 120)) return;
+  const t = performance.now(); if (!state || ws?.readyState !== 1 || t - last < 12 || (Math.abs(x - lastX) < .008 && Math.abs(y - lastY) < .008 && t - last < 120)) return;
   last = t; lastX = x; lastY = y; n++; latency.sent(n, t);
   send({ t: 'steer', n, x: Math.round(x * 1000) / 1000, y: Math.round(y * 1000) / 1000 });
 }
-setInterval(sendSteer, 40);
+setInterval(() => work(sendSteer), 40);
 setInterval(() => send({ t: 'ping', z: performance.now() }), 700);
-setInterval(() => { const w = latency.values(); if (!w) return; $('ms').textContent = `${Math.round(w.ms)} ms bis zum Bild`; send({ t: 'latency', ...w }); }, 1000);
+const number = (x: number) => x.toLocaleString('de', { maximumFractionDigits: 1 });
+setInterval(() => {
+  const w = latency.values(), l = load(); if (!state) return;
+  $('ms').textContent = `${w ? `${Math.round(w.ms)} ms bis zum Bild · ` : ''}${l.fps} FPS · JS ${number(l.js)} ms (${number(l.busy)} %)`;
+  if (w) send({ t: 'latency', ...w }); send({ t: 'load', ...l });
+}, 1000);
 
 // ---------------------------------------------------------------- View
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
@@ -70,7 +76,7 @@ function showTexts(): void {
   for (const [id, text] of [['big', big], ['small', small]] as const) { $(id).textContent = text!; $(id).classList.toggle('empty', !text); }
 }
 function receive(m: ToPhone): void {
-  if (m.t === 'seen') return latency.seen(m.n, performance.now());
+  if (m.t === 'seen') return latency.seen(m.n, performance.now(), m);
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
   if (m.t === 'welcome') { name = m.name; color = m.color; view.player(color, name); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; show('ride'); return; }
   if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) navigator.vibrate?.([90, 40, 160]); showTexts(); return; }
@@ -82,7 +88,7 @@ function receive(m: ToPhone): void {
 function connect(): void {
   const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?r=${encodeURIComponent(room)}`);
   s.onopen = () => { latency.clear(); s.send(JSON.stringify({ t: 'hello', room, key, device, name } satisfies FromPhone)); s.send(JSON.stringify({ t: 'ping', z: performance.now() } satisfies FromPhone)); };
-  s.onmessage = e => receive(JSON.parse(e.data as string) as ToPhone);
+  s.onmessage = e => work(() => receive(JSON.parse(e.data as string) as ToPhone));
   s.onclose = () => { if (ws !== s || over) return; $('line').hidden = false; $('line').textContent = attempt < 6 ? 'Verbindung weg. Ich versuche es weiter …' : 'Diese Adresse antwortet nicht mehr. Scanne den QR-Code auf dem Fernseher neu.'; setTimeout(connect, Math.min(3000, 300 * ++attempt)); };
 }
 async function stayAwake(): Promise<void> { try { awake = await (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { awake = null; } }

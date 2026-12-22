@@ -1,11 +1,15 @@
 // Everything that goes over the wire. Server, TV and phone use the same types.
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
+import type { Parts } from './latency.ts';
 
 /**
  * One chapter without a break: film, practice, race, ending, and then the lobby again.
  * In the practice all can steer, but nothing counts. The race starts when everybody has steered once. No screen shows this moment.
  */
 export type Phase = 'lobby' | 'film' | 'practice' | 'race' | 'ending';
+
+/** Work of a phone. fps: pictures per second, js: milliseconds of code for each picture, busy: percent of the time that code runs */
+export interface Load { fps: number; js: number; busy: number }
 
 export interface PlayerInfo {
   id: string;
@@ -16,6 +20,8 @@ export interface PlayerInfo {
   test: boolean;                 // a phone that the server simulates, it uses the same address as a real one
   ms: number | null;             // median: from the tilt to the picture
   ms95: number | null;           // 95 percent of the inputs are faster
+  parts: { server: number; picture: number } | null;   // the part of ms that the server and the TV need. The rest is the network.
+  load: Load | null;
 }
 
 /** Who can use the QR code: everybody, phones in the same Wi-Fi, or only this computer. */
@@ -28,12 +34,13 @@ export type FromPhone =
   | { t: 'steer'; n: number; x: number; y: number }   // x from -1 (left) to 1 (right), y from -1 (back) to 1 (forward)
   | { t: 'go' }
   | { t: 'ping'; z: number }
-  | { t: 'latency'; ms: number; ms95: number };
+  | { t: 'latency'; ms: number; ms95: number; server: number; picture: number }
+  | ({ t: 'load' } & Load);
 
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string }
   | { t: 'state'; phase: Phase; steered: boolean; leader: boolean; leaderName: string; racing: boolean; out: boolean; place: number | null; outOf: number; players: number }
-  | { t: 'seen'; n: number }      // the TV has drawn input n
+  | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
   | { t: 'pong'; z: number }
   | { t: 'version'; f: string }   // id of the page, on a new one it reloads itself
   | { t: 'refused'; reason: string };
@@ -43,7 +50,8 @@ export type FromTv =
   | { t: 'go' }
   | { t: 'bot' }
   | { t: 'testPhone' }
-  | { t: 'seen'; id: string; n: number }
+  | { t: 'seen'; id: string; n: number; picture: number; back: number }
+  | { t: 'ping'; z: number }
   | { t: 'picture'; fps: number; lines: number }   // speed of the TV picture, and its height in real pixels
   | { t: 'end' };
 
@@ -53,6 +61,7 @@ export type ToTv =
   /** clock: seconds of the chapter. at: the clock when this phase started. boats: the players in it. waiting: they have not steered yet. */
   | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[] }
   | { t: 'world'; clock: number; w: ReefWorld; n: Record<string, number> }
+  | { t: 'pong'; z: number }
   | { t: 'end' }
   | { t: 'version'; f: string }   // id of the page, on a new one it reloads itself
   | { t: 'refused'; reason: string };

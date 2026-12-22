@@ -1,5 +1,6 @@
 // The paper picture on the phone: the same sea, the same boat and the same pirate as on the TV, but flat. Thus each phone can draw it.
 import { COLORS } from '../shared/protocol.ts';
+import { pictureDone, work } from './load.ts';
 import { playerLook } from '../stage/crew.ts';
 import { PIRATE_DRAWINGS, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, type Cutout } from '../stage/cutout.ts';
 import { PART, Puppet, TAU, form, lerp, mix, paintParts, reseed, rr, sat, setScale, sheet, sp, useStyle, type G2, type Point, type Sheet } from '../stage/paintbox.js';
@@ -61,7 +62,8 @@ export class PhoneView {
 
   constructor(private view: HTMLCanvasElement, private place: Place) {
     this.g = view.getContext('2d')!; useStyle(1); this.resize(); if (place === 'home') this.ship.src = '/ship.webp'; let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(() => this.resize(), 120); });
-    const loop = (now: number) => { requestAnimationFrame(loop); const dt = Math.min(.1, (now - this.last) / 1000); this.last = now; if (view.offsetParent !== null || view.clientWidth) this.draw(now / 1000, dt); }; requestAnimationFrame(loop);
+    // Fewer pictures save battery: 60 per second while the player steers, 30 in all other places
+    const loop = (now: number) => { requestAnimationFrame(loop); const ms = now - this.last; if (ms < (this.place === 'boat' ? 14 : 30)) return; this.last = now; if (view.offsetParent !== null || view.clientWidth) { work(() => this.draw(now / 1000, Math.min(.1, ms / 1000))); pictureDone(); } }; requestAnimationFrame(loop);
   }
 
   /** The own look. The same call again changes nothing. */

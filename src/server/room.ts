@@ -1,15 +1,17 @@
 // One party: one TV, up to ten phones, its own key. Rooms know nothing about each other.
 import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
-import { COLORS, type ToPhone, type ToTv, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
+import { COLORS, type ToPhone, type ToTv, type Load, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
 import { ReefSlalom } from '../games/reef-slalom/rules.ts';
 import { ENDING, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM } from '../games/reef-slalom/timing.ts';
 import { randomKey, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
-interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; n: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number] }
+interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; parts: PlayerInfo['parts']; load: PlayerInfo['load']; n: number; /** time when the last input came, or 0 when the TV has it */ at: number; /** so long the last input waited here, in ms */ hold: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number] }
 
 const TICK_MS = 1000 / 60, MAX_TEST_PHONES = 3;
+/** An input does not wait for the next tick. The TV gets it at once, but not more often than this. */
+const LEAST_MS = 7;
 /** A race with fewer boats is no fun. Practice boats fill the places. */
 const MIN_BOATS = 3;
 /** So much must an input change before it counts as steering. A phone in a quiet hand moves less. */
@@ -47,13 +49,18 @@ export class Room {
   private ranking: Placing[] = [];
   private racing = new Set<string>();
   private timer: NodeJS.Timeout;
+  private soon: NodeJS.Timeout | null = null;
   private last = performance.now();
   private crewStale = false;
 
   constructor(private maxPlayers: number, readonly owner = '', fixed?: RoomKey) {
     this.code = fixed?.code ?? randomKey(4); this.key = fixed?.key ?? randomKey(); this.host = fixed?.host ?? randomKey();
-    this.timer = setInterval(() => { const now = performance.now(), dt = (now - this.last) / 1000; this.last = now; this.advance(Math.min(.1, dt)); }, TICK_MS);
+    this.timer = setInterval(() => this.tick(), TICK_MS);
   }
+
+  private tick(): void { const now = performance.now(), ms = now - this.last; if (ms < LEAST_MS) return; this.last = now; this.advance(Math.min(.1, ms / 1000)); }
+  /** Sends a new input to the TV now, or as soon as the last message is old enough */
+  private tickSoon(): void { const wait = this.last + LEAST_MS - performance.now(); if (wait <= 0) this.tick(); else this.soon ??= setTimeout(() => { this.soon = null; this.tick(); }, Math.ceil(wait)); }
 
   // ---------------------------------------------------------------- TV
   tvJoins(ws: WebSocket): void {
@@ -65,7 +72,7 @@ export class Room {
 
   tvLeaves(ws: WebSocket): void { if (this.tv === ws) { this.tv = null; this.emptySince = Date.now(); } }
 
-  seen(id: string, n: number): void { send(this.players.find(s => s.id === id)?.ws ?? null, { t: 'seen', n }); }
+  seen(id: string, n: number, picture: number, back: number): void { const s = this.players.find(q => q.id === id), ms = (x: number) => x >= 0 && x < 10000 ? Math.round(x * 10) / 10 : 0; if (s) send(s.ws, { t: 'seen', n, server: ms(s.hold), picture: ms(picture), back: ms(back) }); }
 
   addBot(): void {
     const name = BOT_NAMES.find(q => !this.players.some(s => s.bot && s.name === q));
@@ -101,7 +108,7 @@ export class Room {
 
   private create(device: string, name: string, ws: WebSocket | null, bot: boolean): Player {
     const color = COLORS.findIndex((_, i) => !this.players.some(s => s.color === i));
-    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, n: 0, since: Date.now(), low: [0, 0], high: [0, 0] };
+    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0] };
     this.players.push(s);
     this.greet(s);
     return s;
@@ -117,7 +124,7 @@ export class Room {
   phoneLeaves(id: string, ws: WebSocket): void {
     const s = this.players.find(q => q.id === id);
     if (!s || s.ws !== ws) return;
-    s.ws = null; s.since = Date.now(); s.ms = s.ms95 = null;
+    s.ws = null; s.since = Date.now(); s.ms = s.ms95 = s.parts = s.load = null;
     this.game.input(id, 0, 0);
     this.crew();
     if (this.phase === 'practice') this.sendPhase();   // The race does not wait for this phone any more.
@@ -127,17 +134,25 @@ export class Room {
   steer(id: string, n: number, x: number, y: number): void {
     const s = this.players.find(q => q.id === id);
     if (!s || !Number.isSafeInteger(n) || !Number.isFinite(x) || !Number.isFinite(y)) return;
-    s.n = n;
+    s.n = n; s.at = performance.now();
     this.game.input(id, x, y);
+    this.tickSoon();
     if (this.phase !== 'practice') return;
     const waited = this.waitsFor(s); s.low = [Math.min(s.low[0], x), Math.min(s.low[1], y)]; s.high = [Math.max(s.high[0], x), Math.max(s.high[1], y)];
     if (waited && !this.waitsFor(s)) { this.sendPhase(); this.sendStates(); }
   }
 
-  latency(id: string, ms: number, ms95: number): void {
-    const s = this.players.find(q => q.id === id);
-    if (!s || !(ms >= 0 && ms < 10000 && ms95 >= 0 && ms95 < 10000)) return;
-    s.ms = Math.round(ms); s.ms95 = Math.round(ms95); this.crewStale = true;
+  latency(id: string, m: { ms: number; ms95: number; server: number; picture: number }): void {
+    const s = this.players.find(q => q.id === id), L = [m.ms, m.ms95, m.server, m.picture].map(Number);
+    if (!s || !L.every(x => x >= 0 && x < 10000)) return;
+    const [ms, ms95, server, picture] = L.map(Math.round) as [number, number, number, number];
+    s.ms = ms; s.ms95 = ms95; s.parts = { server, picture }; this.crewStale = true;
+  }
+
+  load(id: string, m: Load): void {
+    const s = this.players.find(q => q.id === id), L = [m.fps, m.js, m.busy].map(Number);
+    if (!s || !L.every(x => x >= 0 && x < 10000)) return;
+    s.load = { fps: Math.round(L[0]!), js: Math.round(L[1]! * 10) / 10, busy: Math.round(L[2]! * 10) / 10 }; this.crewStale = true;
   }
 
   private get leader(): Player | undefined { return this.players.find(s => !s.bot && !s.test && s.ws); }
@@ -178,7 +193,7 @@ export class Room {
     } else if (this.phase === 'ending' && this.time - this.phaseAt >= ENDING) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.switchTo('lobby'); }
     if (this.tv) {
       const n: Record<string, number> = {};
-      for (const s of this.players) if (s.ws) n[s.id] = s.n;
+      for (const s of this.players) if (s.ws) { n[s.id] = s.n; if (s.at) { s.hold = performance.now() - s.at; s.at = 0; } }
       send(this.tv, { t: 'world', clock: Math.round(this.time * 1000) / 1000, w: this.game.world(), n });
       if (this.crewStale) this.crew();
     }
@@ -187,7 +202,7 @@ export class Room {
   private countInRace(): number { let k = 0; for (const id of this.racing) if (!this.game.out(id)) k++; return k; }
 
   // ---------------------------------------------------------------- Messages
-  infos(): PlayerInfo[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95 })); }
+  infos(): PlayerInfo[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
   private crew(): void { this.crewStale = false; send(this.tv, { t: 'crew', players: this.infos() }); }
   private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking }); }
 
@@ -206,7 +221,7 @@ export class Room {
   get empty(): boolean { return !this.tv && !this.players.some(s => s.ws); }
 
   shutDown(reason: string): void {
-    clearInterval(this.timer);
+    clearInterval(this.timer); clearTimeout(this.soon ?? undefined);
     for (const close of this.stopTests) close();
     send(this.tv, { t: 'end' });
     this.tv?.close(4000);

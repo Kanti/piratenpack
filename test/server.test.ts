@@ -134,10 +134,11 @@ test('A test phone comes in through the address, measures and never leads', asyn
   const own = await startServer({ ...settings({}, ['--local']), port: 0 });
   try {
     const f = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}` }), all: M[] = [];
-    f.on('message', b => { const m = JSON.parse(String(b)); all.push(m); if (m.t === 'world') for (const [id, n] of Object.entries(m.n)) f.send(JSON.stringify({ t: 'seen', id, n })); });
+    f.on('message', b => { const m = JSON.parse(String(b)); all.push(m); if (m.t === 'world') for (const [id, n] of Object.entries(m.n)) f.send(JSON.stringify({ t: 'seen', id, n, picture: 5, back: 0 })); });
     await new Promise(ok => f.once('open', ok)); f.send(JSON.stringify({ t: 'tv' })); await new Promise(ok => setTimeout(ok, 200)); f.send(JSON.stringify({ t: 'testPhone' })); f.send(JSON.stringify({ t: 'bot' }));
     await new Promise(ok => setTimeout(ok, 2500)); const crew = all.filter(m => m.t === 'crew').at(-1)!.players, h = crew.find((s: M) => s.test);
     assert.equal(crew.length, 2); assert.ok(h && !h.bot && h.here); assert.ok(h.ms !== null && h.ms < 100, `measured: ${h.ms}`);
+    assert.ok(h.parts.picture === 5 && h.parts.server < 8, `An input does not wait for the next tick: ${JSON.stringify(h.parts)}`);
     const e = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}` }), l = link(all.find(m => m.t === 'room' && m.address)!), got: M[] = []; e.on('message', b => got.push(JSON.parse(String(b))));
     await new Promise(ok => e.once('open', ok)); e.send(JSON.stringify({ t: 'hello', room: l.get('r'), key: l.get('k'), device: G1, name: 'Echt' })); await new Promise(ok => setTimeout(ok, 200));
     assert.ok(got.some(m => m.t === 'state' && m.leader), 'The real phone is the leader, although the test phone was first'); f.close(); e.close();
