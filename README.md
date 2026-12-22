@@ -20,7 +20,7 @@ Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server)
 3. Wer zuerst angeheuert hat, startet mit „Leinen los“. Am Laptop geht es auch mit der Eingabetaste.
 4. Alles Weitere sagt Krakeel. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach dem Sturm liegt die Crew wieder in der Lobby.
 
-Bei weniger als drei Booten fahren Übungsboote mit, „Übungsboot dazu“ holt weitere. `M` blendet die Messung in der Lobby ein und aus.
+Bei weniger als drei Booten fahren Übungsboote mit, „Übungsboot dazu“ holt weitere. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links.
 
 Hat der Browser keine 3D-Grafik, zeigt der Fernseher das Rennen flach von oben. Ist der Laptop zu langsam, zeichnet er von selbst mit weniger Auflösung.
 
@@ -117,7 +117,7 @@ Nach jedem Rennen auf dem Laptop schreibt das Programm die Zeiten und die Bilder
 
 ## Was die Messung bedeutet
 
-In der Lobby steht neben jedem Namen die Zeit vom Senden der Neigung bis zum gezeichneten Bild, als Median. Darunter steht der Wert, unter dem beim langsamsten Handy 95 Prozent der Eingaben liegen, und wie viele Bilder pro Sekunde der Laptop zeichnet.
+In der Lobby steht neben jedem Namen die Zeit vom Senden der Neigung bis zum gezeichneten Bild, als Median. Darunter steht der Wert, unter dem beim langsamsten Handy 95 Prozent der Eingaben liegen.
 
 Nicht enthalten sind der Sensor im Handy und die Verzögerung des Fernsehers. Stell den Fernseher auf den **Spielmodus**, sonst kommen dort leicht spürbar Millisekunden dazu.
 

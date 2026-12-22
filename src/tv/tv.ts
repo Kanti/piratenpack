@@ -43,8 +43,12 @@ function showCrew(): void {
   const measured = measuring ? crew.filter(c => c.here && !c.bot) : [];
   $('crew').replaceChildren(...crew.map(c => { const l = el('li', c.here ? '' : 'gone'); l.append(dot(c.color), el('span', '', c.here ? c.name : `${c.name} (Handy weg)`)); if (measured.includes(c) && c.ms !== null) l.append(el('small', '', `${c.ms} ms`)); return l; }));
   const slowest = Math.max(0, ...measured.map(c => c.ms95 ?? 0)); $('latency').hidden = !slowest;
-  $('latency').textContent = `Vom Neigen bis zum Bild, meist unter ${slowest} ms.${fps ? ` ${Math.round(fps)} Bilder pro Sekunde bei ${Math.round((picture?.quality ?? 1) * 100)} % Auflösung.` : ''}`;
+  $('latency').textContent = `Vom Neigen bis zum Bild, meist unter ${slowest} ms`;
   updateButtons();
+}
+/** The small counter in the corner. When the computer is too slow, the picture gets fewer pixels, and the counter tells it. */
+function showSpeed(): void {
+  const q = Math.round((picture?.quality ?? 1) * 100); $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS${q < 100 ? ` · ${q} % Auflösung` : ''}`;
 }
 function updateButtons(): void {
   const lobby = phase.phase === 'lobby', full = crew.length >= 10; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
@@ -64,7 +68,8 @@ $('bot').onclick = () => send({ t: 'bot' });
 $('test').onclick = () => send({ t: 'testPhone' });
 $('end').onclick = () => { if (confirm('Party beenden? Danach kommt niemand mehr über den QR-Code herein.')) send({ t: 'end' }); };
 $('again').onclick = () => { location.hash = 'new'; location.reload(); };
-addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) send({ t: 'go' }); if (e.key === 'm') { measuring = !measuring; showCrew(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
+$('buttons').addEventListener('click', e => { if (e.detail) (document.activeElement as HTMLElement | null)?.blur(); });   // After a mouse click, Enter must give the command and not press this button again.
+addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) send({ t: 'go' }); if (e.key === 'm') { measuring = !measuring; showCrew(); showSpeed(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
 
 // ---------------------------------------------------------------- Connection
 const HOW = {
@@ -98,7 +103,7 @@ function frame(now: number): void {
   // The last picture is on the screen now: Only now an input counts as seen.
   for (const [id, n] of pending) send({ t: 'seen', id, n }); pending = [];
   const dt = before ? (now - before) / 1000 : .016; before = now; count++;
-  if (now - countSince > 2000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, quality: picture.quality }); if (phase.phase === 'lobby') showCrew(); }
+  if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, quality: picture.quality }); showSpeed(); }
   const view: ReefView = { clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew, winner: phase.ranking[0]?.id ?? null };
   picture.draw(view, dt); showCaption(picture);
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n]); } }
