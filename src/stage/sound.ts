@@ -11,7 +11,7 @@ const BASS = [38, 0, 45, 0, 38, 0, 45, 0, 36, 0, 43, 0, 36, 0, 43, 0, 38, 0, 45,
 export class Sound {
   /** Loudness of each voice track, 30 values per second. It moves the beak also when the sound is off. */
   readonly loudness: Record<string, number[]> = {};
-  private ac: AudioContext | null = null; private out: GainNode | null = null; private voices: Record<string, AudioBuffer> = {}; private speech: AudioBufferSourceNode | null = null;
+  private ac: AudioContext | null = null; private out: GainNode | null = null; private voices: Record<string, AudioBuffer> = {};
   private rough: AudioBuffer | null = null; private sea!: BiquadFilterNode; private wind!: GainNode; private beat = 0; private next = 0;
 
   /** Each voice as a file. A missing one is no problem, then only the text shows. */
@@ -40,7 +40,10 @@ export class Sound {
   /** Start time for a noise that comes now, or null when there is no sound */
   private get now(): number | null { return this.on ? this.ac!.currentTime + .01 : null; }
 
-  voice(k: string): void { const s = this.now, b = this.voices[k]; if (s === null || !b) return; try { this.speech?.stop(); } catch { /* finished */ } const q = this.ac!.createBufferSource(), g = this.ac!.createGain(); q.buffer = b; g.gain.value = 1.2; q.connect(g).connect(this.out!); q.start(s); this.speech = q; }
+  /** Length of a voice in seconds, or null when it is missing */
+  seconds(k: string): number | null { return this.voices[k]?.duration ?? null; }
+  /** Nothing stops a voice. Who calls this waits until the one before is over. */
+  voice(k: string): void { const s = this.now, b = this.voices[k]; if (s === null || !b) return; const q = this.ac!.createBufferSource(), g = this.ac!.createGain(); q.buffer = b; g.gain.value = 1.2; q.connect(g).connect(this.out!); q.start(s); }
   /** Krakeel calls somebody. No voice track can know the name, so he only screeches. */
   squawk(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 3; i++) { this.burst(s + i * .17, .14, 1500 + i * 160, .5, 6, 'bandpass', 900); this.pluck(s + i * .17, 79 + i * 2, .10, .14, 'sawtooth', 2600); } }
   splash(v: number): void { const s = this.now; if (s === null) return; this.burst(s, .55, 1300, .34 * v, .5, 'lowpass', 260); this.drum(s, .22 * v, 130); }

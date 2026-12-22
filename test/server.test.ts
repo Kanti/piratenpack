@@ -4,6 +4,8 @@ import test, { after, before } from 'node:test';
 import { WebSocket } from 'ws';
 import { readRooms, settings, writeRooms } from '../src/server/settings.ts';
 import { Room, clean } from '../src/server/room.ts';
+import { LINES } from '../src/games/reef-slalom/lines.ts';
+import { RACE_FROM } from '../src/games/reef-slalom/timing.ts';
 import { startServer, type Partybox } from '../src/server/server.ts';
 
 const G1 = 'a'.repeat(32), G2 = 'b'.repeat(32), G3 = 'c'.repeat(32);
@@ -38,9 +40,8 @@ test('Only known files, no path tricks', async () => {
 });
 
 test('Each line of Krakeel has a voice with the same words', () => {
-  const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), block = /const LINES = \{(.+)\};/.exec(read('src/games/reef-slalom/stage.ts'))![1]!, made = read('tools/voices.py');
-  const lines = [...block.matchAll(/(r\d+): '([^']+)'/g)]; assert.ok(lines.length >= 13);
-  for (const [, id, text] of lines) { assert.ok(made.includes(`'${id}': '${text}'`), `${id} is different in tools/voices.py`); assert.ok(statSync(new URL(`../src/games/reef-slalom/voices/${id}.mp3`, import.meta.url)).size > 5000); }
+  const made = readFileSync(new URL('../tools/voices.py', import.meta.url), 'utf8'), lines = Object.entries(LINES); assert.ok(lines.length >= 19);
+  for (const [id, text] of lines) { assert.ok(made.includes(`'${id}': '${text}'`), `${id} is different in tools/voices.py`); assert.ok(statSync(new URL(`../src/games/reef-slalom/voices/${id}.mp3`, import.meta.url)).size > 5000); }
 });
 
 test('Icons, link preview and search engines: all files are there, only the start page is for searching', async () => {
@@ -72,7 +73,7 @@ test('Two phones race, one drops out for a moment and gets its place back', asyn
   const room = box.rooms.get(r)!, forward = (s: number) => { for (let i = 0; i < s * 60; i++) room.advance(1 / 60); };
   forward(18); assert.equal(room.state, 'practice'); await tv.until(m => m.t === 'phase' && m.phase === 'practice' && m.waiting.length === 2);
   a.send({ t: 'steer', n: 1, x: 0, y: 0 }); a.send({ t: 'steer', n: 2, x: 1, y: 0 }); await tv.until(m => m.t === 'phase' && m.waiting.join() === wb.id); await a.until(m => m.t === 'state' && m.steered && m.phase === 'practice');
-  forward(4); assert.equal(room.state, 'practice', 'Ben has not steered yet'); await tv.until(m => m.t === 'world' && m.n[wa.id] === 2 && m.w.boats.find((q: M) => q.id === wa.id).v > 1);
+  forward(7); assert.equal(room.state, 'practice', 'Ben has not steered yet'); await tv.until(m => m.t === 'world' && m.n[wa.id] === 2 && m.w.boats.find((q: M) => q.id === wa.id).v > 1);
   tv.send({ t: 'seen', id: wa.id, n: 2 }); await a.until(m => m.t === 'seen' && m.n === 2);
   b.ws.terminate(); await tv.until(m => m.t === 'crew' && m.players.some((s: M) => s.id === wb.id && !s.here));
   forward(.1); assert.equal(room.state, 'race', 'nobody waits for a phone that is gone');
@@ -86,9 +87,9 @@ test('One chapter: film, practice, race, ending, and back to the lobby', () => {
   const phases: string[] = [], tv = { readyState: 1, send: (t: string) => { const m = JSON.parse(t); if (m.t === 'phase') phases.push(m.phase); if (m.t === 'world') last = m; }, close() { } } as unknown as WebSocket; let last: M = {}, result: M[] = [];
   room.onResult = (_, l) => { result = l; }; room.tvJoins(tv); room.go(null); assert.equal(room.state, 'lobby', 'nobody is on board');
   room.addBot(); room.go(null); assert.equal(room.state, 'film'); assert.equal(last.w?.boats?.length ?? 0, 0); forward(1); assert.equal(last.w.boats.length, 3, 'practice boats fill the places');
-  forward(60, 'race'); assert.ok(last.clock >= 15 && last.clock < 15.4, `race from ${last.clock}`); assert.ok(last.w.distance > 13);
+  forward(60, 'race'); assert.ok(last.clock >= RACE_FROM && last.clock < RACE_FROM + .3, `race from ${last.clock}`); assert.ok(last.w.distance > 13);
   forward(200, 'ending'); assert.equal(result.length, 3); assert.equal(result[0]!.place, 1); room.go(null); assert.equal(room.state, 'ending');
-  forward(8); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['lobby', 'lobby', 'film', 'practice', 'race', 'ending', 'lobby'].slice(1)); room.shutDown();
+  forward(11); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['lobby', 'lobby', 'film', 'practice', 'race', 'ending', 'lobby'].slice(1)); room.shutDown();
 });
 
 test('The race does not wait forever', () => {

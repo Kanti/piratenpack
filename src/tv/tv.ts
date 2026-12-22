@@ -1,12 +1,13 @@
 import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
-import type { ReefWorld } from '../games/reef-slalom/rules.ts';
-import { LINES, type ReefView } from '../games/reef-slalom/stage.ts';
+import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
+import { LINES } from '../games/reef-slalom/lines.ts';
+import type { ReefView } from '../games/reef-slalom/stage.ts';
 import { Ping } from '../shared/latency.ts';
 import { Sound } from '../stage/sound.ts';
 import { openPicture, type Picture } from './pictures.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null };
+const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null, reef: reefFor(3) };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
 let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'lobby', clock: 0, at: 0, boats: [], waiting: [], ranking: [] };
 let version = '', room = '', host = '';

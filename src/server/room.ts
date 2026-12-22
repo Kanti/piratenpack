@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { COLORS, type ToPhone, type ToTv, type Load, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
 import { ReefSlalom } from '../games/reef-slalom/rules.ts';
-import { ENDING, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM } from '../games/reef-slalom/timing.ts';
+import { ALONE, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '../games/reef-slalom/timing.ts';
 import { randomKey, shortCode, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
@@ -192,7 +192,7 @@ export class Room {
       this.game.step(dt);
       if (this.game.finished) { this.ranking = this.game.ranking(); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
       else if (this.countInRace() !== before) this.sendStates();
-    } else if (this.phase === 'ending' && this.time - this.phaseAt >= ENDING) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.switchTo('lobby'); }
+    } else if (this.phase === 'ending' && this.time - this.phaseAt >= (this.game.world().last?.lost === null ? THROUGH : ALONE).end) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.switchTo('lobby'); }
     if (this.tv) {
       const n: Record<string, number> = {};
       for (const s of this.players) if (s.ws) { n[s.id] = s.n; if (s.at) { s.hold = performance.now() - s.at; s.at = 0; } }

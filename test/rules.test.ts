@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ForwardTilt, slope, steerValue, tilt } from '../src/phone/tilt.ts';
-import { SIGHT, WIDTH, ReefSlalom } from '../src/games/reef-slalom/rules.ts';
+import { SIGHT, ReefSlalom, edgeAt, reefFor } from '../src/games/reef-slalom/rules.ts';
 
 const drive = (game: ReefSlalom, ids: string[], bot: boolean, max = 200) => { for (let t = 0; t < max * 60 && !game.finished; t++) { if (bot) for (const id of ids) { const { x, y } = game.botSteering(id); game.input(id, x, y); } game.step(1 / 60); } };
 
@@ -22,12 +22,12 @@ test('The last boat must still get through the last piece, then the reef ends', 
       drive(g, ids, true, 1 / 60); const w = g.world(), left = w.boats.filter(b => b.out === null).length;
       if (!w.last) { assert.ok(left > 1, 'one boat alone is always in the last piece'); continue; }
       if (!from) { from = w.time; assert.ok(w.last.exit > SIGHT + 10, 'nobody sees the end of the reef jump'); }
-      assert.ok(w.last.exit < before); before = w.last.exit; if (w.last.lost !== null && !crash) crash = w.time;
+      assert.ok(w.last.exit <= before); before = w.last.exit; if (w.last.lost !== null && !crash) crash = w.time;
       for (const h of w.obstacles) assert.ok(h.d < w.last.exit + 8, 'behind the exit is only water');
     }
-    const w = g.world(), all = g.ranking(), long = w.time - from; assert.ok(long > 3 && long < 9, `last piece ${long} s`); assert.equal(all.filter(p => p.place === 1).length, 1, `one winner, seed ${s}`);
+    const w = g.world(), all = g.ranking(), long = w.time - from; assert.ok(long > 3 && long < (w.last!.lost === null ? 9 : 17), `last piece ${long} s`); assert.equal(all.filter(p => p.place === 1).length, 1, `one winner, seed ${s}`);
     if (w.last!.lost === null) { through++; assert.ok(w.obstacles.every(h => h.d < 1), 'all rocks are behind the boat'); assert.equal(g.out(all[0]!.id), false); }
-    else { lost++; assert.equal(g.out(all[0]!.id), true); assert.ok(w.time - crash < 7, 'nobody waits long for the ship'); }
+    else { lost++; assert.equal(g.out(all[0]!.id), true); assert.ok(w.time - crash < 11, `nobody waits long for the ship: ${w.time - crash} s`); }
   }
   assert.ok(through > 15 && lost > 3, `${through} through, ${lost} lost`);
 });
@@ -39,7 +39,14 @@ test('Same seed, same race', () => {
 
 test('No boat leaves the water, also not with bad inputs', () => {
   const g = new ReefSlalom(); g.start(['a'], 3); g.begin(); g.input('a', NaN); g.input('a', 99); g.input('unknown', 1);
-  for (let i = 0; i < 90; i++) { g.step(1 / 60); for (const b of g.world().boats) assert.ok(Math.abs(b.x) <= WIDTH / 2); }
+  for (let i = 0; i < 90; i++) { g.step(1 / 60); for (const b of g.world().boats) assert.ok(Math.abs(b.x) <= reefFor(1).wide); }
+});
+
+test('The reef is wider for more players, and it gets narrower on the way', () => {
+  const three = reefFor(3), ten = reefFor(10); assert.ok(ten.wide > three.wide + 2 && ten.narrow > three.narrow + 1);
+  const L = [0, 200, 400, 600, 800, 1000].map(d => edgeAt({ ...three, origin: 0 }, d)); assert.equal(L[0], three.wide); assert.ok(Math.abs(L[5]! - three.narrow) < 1e-9); for (let i = 1; i < 5; i++) assert.ok(L[i]! < L[i - 1]!);
+  const g = new ReefSlalom(); g.start(['a', 'b', 'c'], 3); g.begin(); g.input('a', 1);
+  for (let i = 0; i < 60 * 60 && !g.finished; i++) { g.input('a', 1); for (const b of ['b', 'c']) { const q = g.botSteering(b); g.input(b, q.x, q.y); } g.step(1 / 60); const w = g.world(); for (const b of w.boats) if (b.out === null) assert.ok(Math.abs(b.x) <= edgeAt(w.reef, w.distance + b.d) + .01); }
 });
 
 test('Boats go forward and back between two limits, and nobody drives through another boat', () => {

@@ -4,7 +4,9 @@ import { SIGHT, random, type Boat, type Obstacle, type ReefWorld } from '../game
 import { sheet, shape, INK, swirl, curve, lerp, mix, oval, card, smooth, sat, trace, stamp, line, TAU, cloud, type Sprite, type G, type P } from '../paper/paper.ts';
 
 const HORIZON = 356, BOW = 868, DEPTH = .068, UNIT = 100, STRIP = 3.1;
-const s_ = (d: number) => 1 / (1 + Math.max(-9, d) * DEPTH), y_ = (d: number) => HORIZON + (BOW - HORIZON) * s_(d), x_ = (x: number, d: number) => x * UNIT * s_(d);
+const s_ = (d: number) => 1 / (1 + Math.max(-9, d) * DEPTH), y_ = (d: number) => HORIZON + (BOW - HORIZON) * s_(d), x_ = (x: number, d: number) => x * fit * UNIT * s_(d);
+/** Makes a wide reef fit into the picture */
+let fit = 1;
 const SKIN = ['#c47c50', '#fbd3ae', '#7e4732', '#eda878'];
 const HATS = ['bandana', 'tricorn', 'straw', 'cap', 'topHat'] as const;
 const SEA = ['#7cbcc4', '#5a9cb8', '#3f82a8', '#28508a', '#1c2f5c'];
@@ -82,7 +84,7 @@ export class Scene {
     const L: [number, () => void][] = [], first = Math.floor(distance / STRIP) - 2;
     for (let i = 0; i < 28; i++) { const no = first + i, d = no * STRIP - distance; if (d < -6) continue; L.push([d + STRIP * .5, () => this.drawWave(g, no, d, t)]); }
     if (w) {
-      for (const h of w.obstacles) L.push([h.d, () => this.drawObstacle(g, h, t)]);
+      fit = 7.4 / w.reef.wide; for (const h of w.obstacles) L.push([h.d, () => this.drawObstacle(g, h, t)]);
       const byId = new Map(crew.map(c => [c.id, c]));
       for (const b of w.boats) {
         const c = byId.get(b.id); if (!c) continue;
