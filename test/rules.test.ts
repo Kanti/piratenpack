@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ForwardTilt, slope, steerValue, tilt } from '../src/phone/tilt.ts';
-import { WIDTH, ReefSlalom } from '../src/games/reef-slalom/rules.ts';
+import { SIGHT, WIDTH, ReefSlalom } from '../src/games/reef-slalom/rules.ts';
 
 const drive = (game: ReefSlalom, ids: string[], bot: boolean, max = 200) => { for (let t = 0; t < max * 60 && !game.finished; t++) { if (bot) for (const id of ids) { const { x, y } = game.botSteering(id); game.input(id, x, y); } game.step(1 / 60); } };
 
@@ -12,6 +12,24 @@ test('Exactly one boat stays, and the places match the times', () => {
     for (let i = 1; i < L.length; i++) assert.ok(L[i]!.time <= L[i - 1]!.time, `seed ${s}`);
     assert.equal(L[0]!.place, 1);
   }
+});
+
+test('The last boat must still get through the last piece, then the reef ends', () => {
+  const ids = ['a', 'b', 'c']; let through = 0, lost = 0;
+  for (let s = 1; s <= 40; s++) {
+    const g = new ReefSlalom(); g.start(ids, s); g.begin(); let from = 0, crash = 0, before = Infinity;
+    while (!g.finished) {
+      drive(g, ids, true, 1 / 60); const w = g.world(), left = w.boats.filter(b => b.out === null).length;
+      if (!w.last) { assert.ok(left > 1, 'one boat alone is always in the last piece'); continue; }
+      if (!from) { from = w.time; assert.ok(w.last.exit > SIGHT + 10, 'nobody sees the end of the reef jump'); }
+      assert.ok(w.last.exit < before); before = w.last.exit; if (w.last.lost !== null && !crash) crash = w.time;
+      for (const h of w.obstacles) assert.ok(h.d < w.last.exit + 8, 'behind the exit is only water');
+    }
+    const w = g.world(), all = g.ranking(), long = w.time - from; assert.ok(long > 3 && long < 9, `last piece ${long} s`); assert.equal(all.filter(p => p.place === 1).length, 1, `one winner, seed ${s}`);
+    if (w.last!.lost === null) { through++; assert.ok(w.obstacles.every(h => h.d < 1), 'all rocks are behind the boat'); assert.equal(g.out(all[0]!.id), false); }
+    else { lost++; assert.equal(g.out(all[0]!.id), true); assert.ok(w.time - crash < 7, 'nobody waits long for the ship'); }
+  }
+  assert.ok(through > 15 && lost > 3, `${through} through, ${lost} lost`);
 });
 
 test('Same seed, same race', () => {

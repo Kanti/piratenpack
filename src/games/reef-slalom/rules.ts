@@ -1,5 +1,6 @@
 // Reef slalom: All boats race at the same time. Rocks and sharks come from the front.
-// A boat that crashes is out. The last one wins. This file draws nothing and knows no network.
+// A boat that crashes is out. The last one wins, but it must still get through the last piece of the reef and show the ship the way.
+// This file draws nothing and knows no network.
 import type { Game } from '../../shared/game.ts';
 import type { Placing } from '../../shared/protocol.ts';
 
@@ -8,12 +9,15 @@ export const SIGHT = 46;    // obstacles appear at this distance
 export const BEHIND = -5;   // from here on they are out of the picture
 const EDGE = WIDTH / 2 - .6, BOAT_R = .5, SIDE_SPEED = 10, SOFTNESS = 9, MAX_TIME = 150;
 const BACK = -1.2, FRONT = 7, AHEAD_SPEED = 7, LENGTH = 2.4;   // so far a boat can go back and forward, and a boat is longer than wide
+const LAST_PIECE = 7, CLEAR = SIGHT + 16, OPEN_WATER = 8;   // seconds to the open sea for the last boat. The end is always further away than the picture shows.
 export const WARM_UP = 3.2;   // seconds until the boats are at racing speed
 
 export interface Obstacle { id: number; kind: 'rock' | 'shark'; x: number; d: number; r: number; v: number }
 /** x, v: place and speed to the right. d, f: place and speed forward. */
 export interface Boat { id: string; x: number; d: number; v: number; f: number; out: number | null; place: number | null }
-export interface ReefWorld { time: number; distance: number; speed: number; boats: Boat[]; obstacles: Obstacle[] }
+/** The last piece of the reef. exit: so far away is the open sea. lost: seconds since the last boat crashed, or null while it is on its way. */
+export interface LastPiece { exit: number; lost: number | null }
+export interface ReefWorld { time: number; distance: number; speed: number; boats: Boat[]; obstacles: Obstacle[]; last: LastPiece | null }
 
 interface InnerBoat extends Boat { steer: number; thrust: number }
 
@@ -41,12 +45,15 @@ export class ReefSlalom implements Game<ReefWorld> {
   private nextRow = 0;   // distance mark of the next row
   private gap = 0;       // centre of the safe gap
   private nextId = 0;
+  private exit: number | null = null;     // distance mark where the reef ends
+  private lostAt: number | null = null;   // time when the last boat crashed
+  private safeUntil = 0;
   finished = false;
 
   /** Practice: The boats get up to speed on free water. Everybody can steer, nothing can go wrong. */
   start(players: string[], seed: number): void {
     this.r = random(seed); this.practice = true; this.warmUp = 0; this.origin = 0;
-    this.time = 0; this.distance = 0; this.nextRow = 0; this.gap = 0; this.nextId = 0; this.obs = []; this.finished = false;
+    this.time = 0; this.distance = 0; this.nextRow = 0; this.gap = 0; this.nextId = 0; this.obs = []; this.finished = false; this.exit = this.lostAt = null; this.safeUntil = 0;
     const n = players.length, spacing = Math.min(2.4, (WIDTH - 3) / Math.max(1, n - 1));
     this.boats = players.map((id, i) => ({
       id, x: (i - (n - 1) / 2) * spacing, d: i % 2 ? .9 : 0, v: 0, f: 0, steer: 0, thrust: 0, out: null, place: null,
@@ -70,7 +77,7 @@ export class ReefSlalom implements Game<ReefWorld> {
     if (this.practice) this.warmUp += dt; else this.time += dt;
     const ahead = this.speed * dt;
     this.distance += ahead;
-    while (!this.practice && this.distance + SIGHT > this.nextRow) this.spawnRow();
+    while (!this.practice && this.distance + SIGHT > this.nextRow && this.nextRow < (this.exit ?? Infinity)) this.spawnRow();
     for (const h of this.obs) {
       h.d -= ahead;
       if (h.kind === 'shark') { h.x += h.v * dt; if (Math.abs(h.x) > EDGE) { h.x = clamp(h.x, -EDGE, EDGE); h.v = -h.v; } }
@@ -104,17 +111,20 @@ export class ReefSlalom implements Game<ReefWorld> {
 
   private checkCrashes(): void {
     const inRace = this.boats.filter(b => b.out === null);
-    const crashed = inRace.filter(b => this.obs.some(h => Math.hypot(h.x - b.x, (h.d - b.d) * 1.1) < h.r * .86 + BOAT_R * .72));
-    if (crashed.length) {
-      const place = inRace.length - crashed.length + 1;
-      for (const b of crashed) { b.out = this.time; b.place = place; }
-    }
-    const left = this.boats.filter(b => b.out === null);
-    const lastOne = this.boats.length > 1 && left.length <= 1;
-    if (lastOne || left.length === 0 || this.time > MAX_TIME) {
-      for (const b of left) b.place = 1;
-      this.finished = true;
-    }
+    const space = (b: InnerBoat) => Math.min(...this.obs.map(h => Math.hypot(h.x - b.x, (h.d - b.d) * 1.1) - h.r * .86 - BOAT_R * .72));
+    let crashed = this.time < this.safeUntil ? [] : inRace.filter(b => space(b) < 0);
+    // The last boats hit the rocks at the same moment: The one with more space scrapes past. Somebody must show the way.
+    if (crashed.length > 1 && crashed.length === inRace.length) { const lucky = crashed.reduce((a, b) => space(b) > space(a) ? b : a); crashed = crashed.filter(b => b !== lucky); this.safeUntil = this.time + 1; }
+    for (const b of crashed) { b.out = this.time; b.place = inRace.length - crashed.length + 1; }
+    const left = inRace.length - crashed.length;
+    if (left === 0 && this.boats.length === 1) { this.finished = true; return; }
+    if (this.exit === null && (left <= 1 && this.boats.length > 1 || this.time > MAX_TIME)) this.exit = Math.max(this.nextRow, this.distance + Math.max(CLEAR, this.speed * LAST_PIECE));
+    if (this.exit === null) return;
+    // Nobody is left: The ship breaks through alone, and nobody wants to wait for that.
+    if (left === 0 && this.lostAt === null) { this.lostAt = this.time; this.exit = Math.min(this.exit, Math.max(this.nextRow, this.distance + CLEAR)); }
+    if (this.distance < this.exit + OPEN_WATER) return;
+    for (const b of this.boats) if (b.out === null) b.place = 1;
+    this.finished = true;
   }
 
   /** One row across the water. The gap moves only as far as a boat can go in that time. */
@@ -165,6 +175,7 @@ export class ReefSlalom implements Game<ReefWorld> {
     return {
       time: z(this.time), distance: z(this.distance), speed: z(this.speed),
       boats: this.boats.filter(b => b.d > BEHIND).map(b => ({ id: b.id, x: z(b.x), d: z(b.d), v: z(b.v), f: z(b.f), out: b.out, place: b.place })),
+      last: this.exit === null ? null : { exit: z(this.exit - this.distance), lost: this.lostAt === null ? null : z(this.time - this.lostAt) },
       obstacles: this.obs.map(h => ({ ...h, x: z(h.x), d: z(h.d), r: z(h.r), v: z(h.v) })),
     };
   }

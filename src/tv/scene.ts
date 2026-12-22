@@ -117,11 +117,11 @@ export class Scene {
     stamp(g, pirate, x + Math.sin(turn) * 26, y - 30 * s + bob, s, s, turn * 1.5); stamp(g, hull, x, y + bob, s, s, turn); stamp(g, this.foam[0]!, x, y + 14 * s, s * .72);
   }
 
-  /** Name signs are below all boats, the back row one line lower. Thus they cover no figure. */
+  /** Each name sign is below its boat. The signs of the near boats come last. */
   private drawSigns(g: G, boats: Boat[], crew: PlayerInfo[]): void {
-    for (const b of boats) {
+    for (const b of [...boats].sort((p, q) => q.d - p.d)) {
       const c = crew.find(q => q.id === b.id); if (!c || b.out !== null) continue;
-      const n = c.here ? c.name : `${c.name} …`, y = BOW + (b.d > .4 ? 74 : 36);
+      const n = c.here ? c.name : `${c.name} …`, y = y_(b.d) + 26 * s_(b.d);
       g.save(); g.translate(x_(b.x, b.d), y); g.font = '27px "Londrina Solid", sans-serif'; const w = g.measureText(n).width / 2 + 26;
       card(g, [[-w, 0], [w - 2, -2], [w, 32], [-w + 3, 34]], '#fbf0d6', undefined, .7); g.fillStyle = COLORS[c.color]!; g.strokeStyle = 'rgba(27,24,54,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(-w + 17, 16, 9, 0, TAU); g.fill(); g.stroke(); g.fillStyle = INK; g.textAlign = 'center'; g.fillText(n, 10, 26); g.restore();
     }

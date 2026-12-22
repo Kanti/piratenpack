@@ -7,7 +7,7 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Teil | Wo | Stand |
 |---|---|---|
 | Server, TV-Ansicht, Handy-Ansicht | `src/` | läuft |
-| Riff-Slalom | `src/games/reef-slalom/` | spielbar im 3D-Papierlook, von der Lobby an Deck bis in den Sturm. Auf echten Laptops noch nicht gemessen |
+| Riff-Slalom | `src/games/reef-slalom/` | spielbar im 3D-Papierlook, von der Lobby an Deck bis in den Sturm. Man fährt nach links, rechts, vor und zurück. Wer übrig bleibt, muss noch durch das letzte Stück Riff, dann kommt die offene See. Auf echten Laptops noch nicht gemessen |
 | Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | die Probeszene dazu, für einen Spieler ohne Handy |
 | Die Wende | `scenes/the-turn/` | Probeszene, 50 Sekunden Film |
 

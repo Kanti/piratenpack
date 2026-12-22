@@ -1,11 +1,11 @@
 import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
-import { LINES, type ReefView } from '../games/reef-slalom/stage.ts';
+import { RECORDED, type ReefView } from '../games/reef-slalom/stage.ts';
 import { Sound } from '../stage/sound.ts';
 import { openPicture, type Picture } from './pictures.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [] };
+const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
 let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'lobby', clock: 0, at: 0, boats: [], waiting: [], ranking: [] };
 let version = '', room = '', host = '';
@@ -25,14 +25,15 @@ function setClock(clock: number): void { const d = seconds() - clock; delay = Ma
 function worldNow(): ReefWorld {
   if (phase.phase !== 'practice' && phase.phase !== 'race') return world;
   const q = Math.max(-.05, Math.min(.12, serverClock() - worldClock)), v = world.speed * q;
-  return { ...world, distance: world.distance + v, boats: world.boats.map(b => b.out === null ? { ...b, x: b.x + b.v * q, d: b.d + b.f * q } : { ...b, d: b.d - v * .55 }), obstacles: world.obstacles.map(h => ({ ...h, d: h.d - v, x: h.x + h.v * q })) };
+  const last = world.last && { exit: world.last.exit - v, lost: world.last.lost === null ? null : world.last.lost + q };
+  return { ...world, last, distance: world.distance + v, boats: world.boats.map(b => b.out === null ? { ...b, x: b.x + b.v * q, d: b.d + b.f * q } : { ...b, d: b.d - v * .55 }), obstacles: world.obstacles.map(h => ({ ...h, d: h.d - v, x: h.x + h.v * q })) };
 }
 
 // ---------------------------------------------------------------- Sound: only from the TV, the phones stay silent
 const sound = new Sound(), soundOn = () => { sound.start(); setTimeout(updateButtons, 300); };
 addEventListener('pointerdown', soundOn); addEventListener('keydown', soundOn);
 document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
-void sound.load(Object.fromEntries(Object.keys(LINES).map(k => [k, async () => { const r = await fetch(`/voices/${k}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }])));
+void sound.load(Object.fromEntries(RECORDED.map(k => [k, async () => { const r = await fetch(`/voices/${k}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }])));
 
 // ---------------------------------------------------------------- User interface
 const el = (t: string, k = '', s = '') => { const e = document.createElement(t); if (k) e.className = k; if (s) e.textContent = s; return e; };

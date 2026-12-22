@@ -1,7 +1,7 @@
 // Sound: one song without a break that gets faster with the speed, noises, and the voice of Krakeel. The browser makes everything except the voice.
 import { lerp, sat } from './paintbox.js';
 
-export interface Mood { /** 9 is slow, 22 is fast */ speed: number; race: boolean; /** seconds since the end of the race, below 0 before it */ ending: number; film: boolean }
+export interface Mood { /** 9 is slow, 22 is fast */ speed: number; race: boolean; /** seconds since the end of the race, below 0 before it */ ending: number; /** from 0 (calm) to 1 (storm) */ storm: number; film: boolean }
 type Wave = OscillatorType;
 const FREQUENCY = (m: number) => 440 * 2 ** ((m - 69) / 12);
 // Four parts of melody and bass, in eighth notes. 0 is a pause. Calm before the race, with drums in the race, thin and dark at the end.
@@ -52,7 +52,7 @@ export class Sound {
 
   /** Writes the next notes. Call it in each frame. */
   music(m: Mood): void {
-    if (!this.on) return; const now = this.ac!.currentTime, u = m.ending, dark = sat((u - 5) / 3), a = 60 / (m.race ? lerp(132, 176, sat((m.speed - 9) / 11)) : u < 0 ? (m.film ? 116 : 104) : lerp(150, 84, sat(u / 5))) / 2; if (this.next < now - .3) this.next = now + .05;
+    if (!this.on) return; const now = this.ac!.currentTime, u = m.ending, dark = m.storm, a = 60 / (m.race ? lerp(132, 176, sat((m.speed - 9) / 11)) : u < 0 ? (m.film ? 116 : 104) : lerp(150, 84, sat(u / 5))) / 2; if (this.next < now - .3) this.next = now + .05;
     while (this.next < now + .16) { const i = this.beat++ % 32, s = this.next, l = 1 - dark * .75; this.next += a; if (TUNE[i]) this.pluck(s, TUNE[i]! - (dark > .4 ? 12 : 0), .12 * l, m.race ? .5 : .85); if (BASS[i]) this.pluck(s, BASS[i]!, .17, .55, 'sine'); if (m.race) { if (i % 4 === 0) this.drum(s, .26, 95); if (i % 4 === 2) this.burst(s, .07, 1900, .10, 1.2); if (i % 2) this.burst(s, .03, 5200, .035, 1.5); } }
     const w = sat((m.speed - 9) / 13) * (m.race ? 1 : 0); this.sea.frequency.setTargetAtTime(420 + 500 * w, now, .4); this.wind.gain.setTargetAtTime(dark * .16 + w * .03, now, .5);
   }

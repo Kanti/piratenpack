@@ -33,11 +33,11 @@ class Theatre implements Picture {
 }
 
 class Flat implements Picture {
-  caption = ''; readonly speakerX = .5; private scene: Scene; private t = 0; private calm = matchMedia('(prefers-reduced-motion: reduce)').matches; private wasLobby = true;
+  caption = ''; readonly speakerX = 0; private scene: Scene; private t = 0; private calm = matchMedia('(prefers-reduced-motion: reduce)').matches; private wasLobby = true;
   constructor(private view: HTMLCanvasElement, sound: Sound) { this.scene = new Scene(view); this.scene.onCrash = () => sound.crash(); }
   draw(v: ReefView, dt: number): void {
     const lobby = v.phase === 'lobby', name = (id: string | null | undefined) => v.crew.find((c: PlayerInfo) => c.id === id)?.name ?? ''; if (this.wasLobby && !lobby) this.scene.newRound(); this.wasLobby = lobby;
-    this.caption = v.phase === 'film' ? 'Anker runter! Alle in die Boote!' : v.phase === 'practice' ? (v.waiting.length && v.clock > PUSH_OFF + 6 ? `${name(v.waiting[0])}! Beweg dein Boot!` : 'Links! Rechts! Lenkt mit euren Handys!') : v.phase === 'ending' ? `${name(v.winner)} findet die Durchfahrt!` : '';
+    this.caption = v.phase === 'film' ? v.clock > 11 ? 'Wer mir den Weg hindurch zeigt, kriegt Dublonen!' : 'Anker runter! Alle in die Boote!' : v.phase === 'practice' ? (v.waiting.length && v.clock > PUSH_OFF + 6 ? `${name(v.waiting[0])}! Beweg dein Boot!` : 'Links! Rechts! Vor! Zurück! Lenkt mit euren Handys!') : !v.world.last ? '' : v.world.last.lost !== null ? 'Alle Boote kaputt! Keine Dublonen!' : v.phase === 'ending' ? `${name(v.winner)} hat den Weg gefunden. Dafür gibt es Dublonen!` : 'Nur noch einer! Zeig uns den Weg, dann gibt es Dublonen!';
     this.scene.draw(lobby ? null : v.world, [...v.crew], this.t += dt, Math.min(.05, dt), this.calm);
   }
   resize(): void { this.scene.resize(); }

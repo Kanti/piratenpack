@@ -58,14 +58,14 @@ setInterval(() => { const w = latency.values(); if (!w) return; $('ms').textCont
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
   const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, atSea = s.phase !== 'lobby' && s.racing;
-  // The boat comes only when the player steers it. Before that, the own pirate stands on the ship.
-  view.show(!atSea || s.phase === 'film' ? 'deck' : lost && !wins ? 'wreck' : 'boat', s.phase === 'ending' && wins); $('go').hidden = !(s.leader && s.phase === 'lobby');
+  // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
+  const ending = s.phase === 'ending'; view.show(!atSea || s.phase === 'film' || (ending && lost) ? 'deck' : lost ? 'wreck' : 'boat', ending && wins && !lost); $('go').hidden = !(s.leader && s.phase === 'lobby');
   $('move').toggleAttribute('hidden', !(s.phase === 'practice' && s.racing && !s.steered)); $('move').classList.toggle('finger', !sensor);
   const [big, small] = s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : !atSea ? ['Gleich bist du dran', 'Diese Fahrt läuft schon. Bei der nächsten bist du dabei.']
     : s.phase === 'film' ? ['Schau nach vorn!', '']
-    : s.phase === 'race' && lost ? ['Gekracht!', s.place ? `Platz ${s.place} von ${s.outOf}` : '']
-    : s.phase === 'ending' ? [wins ? 'Riffkönig!' : s.place === s.outOf ? 'Landratte!' : `Platz ${s.place}`, wins ? 'Als Letzter noch im Boot.' : s.place === s.outOf ? 'Als Erster gekracht.' : `von ${s.outOf} Booten`]
+    : s.phase === 'race' && lost ? ['Gekracht!', wins ? 'So kurz vor dem Ziel!' : s.place ? `Platz ${s.place} von ${s.outOf}` : '']
+    : s.phase === 'ending' ? [wins ? 'Riffkönig!' : s.place === s.outOf ? 'Landratte!' : `Platz ${s.place}`, wins ? (lost ? 'Als Letzter gekracht. Dublonen gibt es keine.' : 'Du hast den Weg gefunden. Dafür gibt es Dublonen.') : s.place === s.outOf ? 'Als Erster gekracht.' : `von ${s.outOf} Booten`]
     : ['', ''];
   for (const [id, text] of [['big', big], ['small', small]] as const) { $(id).textContent = text!; $(id).classList.toggle('empty', !text); }
 }
@@ -97,8 +97,9 @@ async function enlist(): Promise<void> {
 $('open').onclick = () => location.assign('/tv#new');
 // Full screen needs a tap, no page can start it alone. A question of the browser or the keyboard can end it, so each later tap brings it back.
 // iPhones cannot do it for a web page. There the page stays as it is.
+let asked = -9999;
 function fullScreen(): void {
-  if (!key || document.fullscreenElement) return;
+  if (!key || document.fullscreenElement || performance.now() - asked < 800) return; asked = performance.now();   // One tap gives only one try.
   (document.documentElement as { requestFullscreen?: (o: FullscreenOptions) => Promise<void> }).requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { /* It also works without full screen. */ });
 }
 document.addEventListener('click', () => { if (name) fullScreen(); });
