@@ -39,8 +39,8 @@ async function preview(): Promise<Buffer> {
   await p.evaluate(`for (const id of ['bot', 'bot', 'bot', 'bot', 'test', 'test', 'test']) document.getElementById(id).click()`);
   await p.waitForFunction((n: number) => document.querySelectorAll('#crew li').length === 7 && ((window as any).from_ ??= (window as any).frames_) + n < (window as any).frames_, 4, { timeout: 120_000, polling: 200 });
   await p.evaluate(`document.body.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style>body>:not(#stage,.note){display:none!important}.note{position:fixed;left:38px;line-height:1}</style>
-    <div class="note" style="top:28px;padding:14px 26px 22px;transform:rotate(-1.4deg)"><h1 style="font-size:82px">Piratenpack</h1><p style="font-size:30px;margin-top:10px">Das Partyspiel für euren<br>Fernseher und eure Handys</p></div>
-    <div class="note" style="bottom:44px;padding:14px 28px 20px;transform:rotate(1deg);background:#ffd670;font-size:52px">Komm an Bord!</div>`)})`);
+    <div class="paper note" style="top:28px;padding:14px 26px 22px;transform:rotate(-1.4deg)"><h1 style="font-size:82px">Piratenpack</h1><p style="font-size:30px;margin-top:10px">Das Partyspiel für euren<br>Fernseher und eure Handys</p></div>
+    <div class="paper note" style="bottom:44px;padding:14px 28px 20px;transform:rotate(1deg);--sheet:#ffd670;font-size:52px">Komm an Bord!</div>`)})`);
   const big = await p.screenshot(); await box.close();
   return picture(`<img src="data:image/png;base64,${big.toString('base64')}" width="1200" height="630" style="display:block">`, 1200, 630, { type: 'jpeg', quality: 84 });
 }

@@ -41,7 +41,7 @@ let fps = 0;
 
 function showCrew(): void {
   const measured = measuring ? crew.filter(c => c.here && !c.bot) : [];
-  $('crew').replaceChildren(...crew.map(c => { const l = el('li', c.here ? '' : 'gone'); l.append(dot(c.color), el('span', '', c.here ? c.name : `${c.name} (Handy weg)`)); if (measured.includes(c) && c.ms !== null) l.append(el('small', '', `${c.ms} ms`)); return l; }));
+  $('crew').replaceChildren(...crew.map(c => { const l = el('li', c.here ? 'paper' : 'paper gone'); l.append(dot(c.color), el('span', '', c.here ? c.name : `${c.name} (Handy weg)`)); if (measured.includes(c) && c.ms !== null) l.append(el('small', '', `${c.ms} ms`)); return l; }));
   const slowest = Math.max(0, ...measured.map(c => c.ms95 ?? 0)); $('latency').hidden = !slowest;
   $('latency').textContent = `Vom Neigen bis zum Bild, meist unter ${slowest} ms`;
   updateButtons();
