@@ -4,29 +4,32 @@ import type { Line } from './lines.ts';
 
 export const FILM_FROM = -5;      // somebody gives the command, and the ship turns to its course
 /** Lines of the film: [clock, line] */
-export const CUES: readonly (readonly [number, Line])[] = [[-3.2, 'r1'], [.2, 'r14'], [4.7, 'r2'], [8.0, 'r3'], [10.4, 'r9'], [14.7, 'r4']];
+export const CUES: readonly (readonly [number, Line])[] = [[-3.2, 'r1'], [.2, 'r14'], [4.7, 'r2'], [8.0, 'r3'], [10.4, 'r9'], [14.5, 'r21'], [16.9, 'r4']];
 export const ANCHOR_DOWN = 8.2;   // the anchor falls
-export const PUSH_OFF = 12.7;     // all boats are in the water and go: The practice starts
-export const LINE_UP = 15.9;      // the boats are side by side at racing speed
-export const RACE_FROM = 19.3;    // the race can start, when everybody has steered
-export const FIRST_CALL = 21;     // Krakeel calls the players who have not moved yet
+export const PUSH_OFF = 14.6;     // all boats are in the water and go: The practice starts
+export const ANCHOR_UP = 14.9;    // the ship pulls up the anchor and follows the boats
+export const LINE_UP = 19.0;      // the boats are side by side at racing speed
+export const RACE_FROM = 21.5;    // the race can start, when everybody has steered
+export const FIRST_CALL = 23.2;   // Krakeel calls the players who have not moved yet
 export const CALL_EVERY = 6;
-export const LATEST_START = 44;   // then it starts without them
+export const LATEST_START = 46;   // then it starts without them
 
-/** The film was drawn a little faster than Krakeel speaks. It waits for him between 1.5 and 8.9. */
-export const filmTime = (clock: number): number => clock < 1.5 ? clock : clock < 8.9 ? 1.5 + (clock - 1.5) * 6.7 / 7.4 : clock - .7;
+/** The film was drawn faster than Krakeel speaks. It waits for him at the wheel, and again while the ship pulls up the anchor. Between these points [clock, film] it goes evenly. */
+const FILM: readonly (readonly [number, number])[] = [[1.5, 1.5], [8.9, 8.2], [11.9, 11.2], [16.2, 12.4]];
+export const filmTime = (clock: number): number => {
+  for (let i = 0, from = [0, 0] as readonly [number, number]; i < FILM.length; from = FILM[i++]!) { const to = FILM[i]!; if (clock < to[0]) return i ? from[1] + (clock - from[0]) * (to[1] - from[1]) / (to[0] - from[0]) : clock; }
+  return clock - 3.8;
+};
 
 /**
- * The ending. A cut shows the ship at the entrance of the reef: It pulls up the anchor and follows the boats.
- * cutFrom, cutTo: seconds after the last boat is through, or after it has crashed. The other times count from the start of the ending.
+ * One boat has found the way. The ship was right behind the boats all the time, and now it comes into the picture.
+ * All times count from the start of the ending.
  */
-export interface Ending { say: number; cutFrom: number; cutTo: number; storm: number; end: number }
-/** One boat has found the way */
-export const THROUGH: Ending = { say: .5, cutFrom: 1.5, cutTo: 4.3, storm: 11.4, end: 18.8 };
-export const GOLD = 6.8;          // Krakeel pays the last boat
-export const BOARDING = 10.2;     // the last pirate jumps back on the ship
-/** All boats are broken, and the ship breaks through the rocks alone */
-export const ALONE: Ending = { say: .7, cutFrom: 2.4, cutTo: 5.2, storm: 4.8, end: 12.2 };
-export const DONE = 1;            // then Krakeel says that they got through
+export const THROUGH = { say: .5, gold: 4.4, boarding: 7.8, storm: 9.6, end: 17.0 };
+/**
+ * All boats are broken. First it is quiet and sad. Then the ship comes, takes everybody on board and must get through alone.
+ * say, ship, brave, sail: seconds after the last crash. The other times count from the start of the ending.
+ */
+export const ALONE = { say: 1.8, ship: 3.2, brave: 5.0, sail: 7.0, done: .7, gold: 3.6, storm: 8.2, end: 15.6 };
 export const DARK = 2.6;          // so long after the start of the storm Krakeel sees it
 export const LIGHTNING = [4.9, 5.35] as const;   // also after the start of the storm

@@ -13,8 +13,6 @@ interface Player { id: string; device: string; name: string; color: number; ws: 
 const TICK_MS = 1000 / 60, MAX_TEST_PHONES = 3;
 /** An input does not wait for the next tick. The TV gets it at once, but not more often than this. */
 const LEAST_MS = 7;
-/** A race with fewer boats is no fun. Practice boats fill the places. */
-const MIN_BOATS = 3;
 /** So much must an input change before it counts as steering. A phone in a quiet hand moves less. */
 const FIRST_MOVE = .4;
 const BOT_NAMES = ['Holzbein-Hein', 'Rum-Rosi', 'Einauge Ede', 'Kiel-Kalle'];
@@ -165,8 +163,7 @@ export class Room {
     if (this.phase !== 'lobby' || (id !== null && this.leader?.id !== id)) return;
     const ready = () => this.players.filter(s => s.bot || s.ws);
     if (!ready().length) return;
-    while (ready().length < MIN_BOATS) { const n = this.players.length; this.addBot(); if (this.players.length === n) break; }
-    const drivers = ready();
+    const drivers = ready();   // One player alone is enough. Practice boats come only when somebody asks for them.
     this.racing = new Set(drivers.map(s => s.id));
     this.game.start(drivers.map(s => s.id), randomInt(1 << 30));
     this.ranking = [];
@@ -188,11 +185,11 @@ export class Room {
       this.game.step(dt);
       if (this.time >= LATEST_START || (this.time >= RACE_FROM && !this.players.some(s => this.waitsFor(s)))) { this.game.begin(); this.switchTo('race'); }
     } else if (this.phase === 'race') {
-      const before = this.countInRace();
+      const before = this.planksLeft();
       for (const s of this.players) if (s.bot && this.racing.has(s.id)) { const { x, y } = this.game.botSteering(s.id); this.game.input(s.id, x, y); }
       this.game.step(dt);
       if (this.game.finished) { this.ranking = this.game.ranking(); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
-      else if (this.countInRace() !== before) this.sendStates();
+      else if (this.planksLeft() !== before) this.sendStates();
     } else if (this.phase === 'ending' && this.time - this.phaseAt >= (this.game.world().last?.lost === null ? THROUGH : ALONE).end) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.switchTo('lobby'); }
     const world = this.game.world(), now = performance.now();
     if (now - this.felt > 90) { this.felt = now; this.sendMoods(world, now / 1000); }
@@ -210,7 +207,7 @@ export class Room {
     for (const s of this.players) if (s.ws && s.feeling.set(moodOf(s.id, moment, this.game.outSince(s.id)), now)) send(s.ws, { t: 'mood', m: s.feeling.mood });
   }
 
-  private countInRace(): number { let k = 0; for (const id of this.racing) if (!this.game.out(id)) k++; return k; }
+  private planksLeft(): number { let k = 0; for (const id of this.racing) k += this.game.planks(id); return k; }
 
   // ---------------------------------------------------------------- Messages
   infos(): PlayerInfo[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
@@ -218,13 +215,13 @@ export class Room {
   private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking }); }
 
   private sendStates(): void {
-    const leader = this.leader, boats = this.game.world().boats;
+    const leader = this.leader;
     for (const s of this.players) {
       if (!s.ws) continue;
-      const racing = this.racing.has(s.id), place = this.ranking.find(p => p.id === s.id)?.place ?? boats.find(b => b.id === s.id)?.place ?? null;
+      const racing = this.racing.has(s.id), place = this.ranking.find(p => p.id === s.id)?.place ?? null;
       send(s.ws, {
         t: 'state', phase: this.phase, steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', racing,
-        out: racing && this.game.out(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length,
+        planks: this.game.planks(s.id), out: racing && this.game.out(s.id), way: this.game.way(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length,
       });
     }
   }

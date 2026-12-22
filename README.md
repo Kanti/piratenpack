@@ -20,7 +20,7 @@ Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server)
 3. Wer zuerst angeheuert hat, startet mit „Leinen los“. Am Laptop geht es auch mit der Eingabetaste.
 4. Alles Weitere sagt Krakeel. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach dem Sturm liegt die Crew wieder in der Lobby. „Party beenden“ bringt den Fernseher und alle Handys zurück auf die Startseite.
 
-Bei weniger als drei Booten fahren Übungsboote mit, „Übungsboot dazu“ holt weitere. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links. Zu jedem Handy stehen dort auch FPS und JavaScript-Zeit pro Bild. Die Prozentzahl sagt, wie viel der Zeit das Handy rechnet, sie ist ein Maß für den Akku.
+Allein geht es auch: Dann kommt nach einer Dreiviertelminute das offene Meer. Gegner ohne Handy gibt es nur auf Wunsch, mit „Übungsboot dazu“. Jedes Boot hat drei Planken, und jeder Treffer kostet eine. Wer am weitesten kommt, gewinnt. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links. Zu jedem Handy stehen dort auch FPS und JavaScript-Zeit pro Bild. Die Prozentzahl sagt, wie viel der Zeit das Handy rechnet, sie ist ein Maß für den Akku.
 
 Hat der Browser keine 3D-Grafik, zeigt der Fernseher das Rennen flach von oben. Ist der Laptop zu langsam, zeichnet er sofort von selbst mit weniger Auflösung: Flüssig ist wichtiger als scharf.
 
@@ -110,7 +110,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 ## Mit nur einem Handy testen
 
 - **Testhandy dazu:** Der Server spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, lenkt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
-- **Übungsboot dazu:** Ein Gegner ohne Netz. Er macht das Rennen voll, misst aber nichts.
+- **Übungsboot dazu:** Ein Gegner ohne Netz. Er misst nichts.
 - **Klick auf den QR-Code:** Öffnet ein Handy in einem kleinen Fenster. Du lenkst mit den Pfeiltasten, auch vor und zurück.
 - **Ganz ohne Handy:** `./start.sh self-test` oder `self-test.cmd` fährt zwei Rennen von allein.
 

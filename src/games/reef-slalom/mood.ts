@@ -1,7 +1,7 @@
 // How a pirate feels now. The TV and the phones use the same rule, so both always show the same face.
 import type { Phase } from '../../shared/protocol.ts';
 import type { Boat, ReefWorld } from './rules.ts';
-import { ALONE, BOARDING, CUES, DARK, DONE, GOLD, THROUGH } from './timing.ts';
+import { ALONE, CUES, DARK, THROUGH } from './timing.ts';
 import type { Line } from './lines.ts';
 
 /** grim: full attention. relief: that was close. */
@@ -24,7 +24,8 @@ export function moodOf(id: string, m: Moment, crashed: number | null): Mood {
   if (m.phase === 'film') return t > NARROW && t < NARROW + 2.2 ? 'fear' : t > JUMP && t < JUMP + 2.4 ? 'joy' : 'calm';
   if (m.phase === 'race') {
     const lost = w.last?.lost ?? null, someCrashed = w.boats.some(q => q.id !== id && q.out !== null && w.time - q.out < 1.1 && (!b || Math.abs(q.x - b.x) < 5));
-    if (lost !== null && lost > ALONE.cutFrom) return lost < ALONE.cutTo ? 'grim' : 'fear';   // the ship goes right through the rocks
+    if (lost !== null) return lost < 1 && crashed !== null && crashed < 1 ? 'fear' : lost < ALONE.brave + 1 ? 'sad' : lost < ALONE.sail ? 'grim' : 'fear';   // First all are sad. Then the ship goes between the rocks.
+    if (b && crashed === null && b.hit !== null && w.time - b.hit < 1) return 'fear';
     if (crashed !== null && crashed < SWIM) return crashed < .9 ? 'fear' : 'sad';
     if (crashed !== null || !b) return someCrashed ? 'relief' : 'calm';
     if (inDanger(b, w)) return 'fear';
@@ -33,10 +34,10 @@ export function moodOf(id: string, m: Moment, crashed: number | null): Mood {
     return w.obstacles.some(h => h.d > b.d && h.d - b.d < 15 && Math.abs(h.x - b.x) < h.r + 2.4) ? 'grim' : 'calm';
   }
   if (m.phase === 'ending') {
-    const through = w.last?.lost === null, E = through ? THROUGH : ALONE; if (since > E.storm + DARK) return 'fear';
-    if (!through) return since > DONE - .4 && since < DONE + 1 ? 'joy' : 'sad';
-    if (id === m.winner) return since < 2.2 || (since > GOLD && since < BOARDING + 2.4) ? 'joy' : 'calm';
-    return since < THROUGH.cutFrom ? 'sad' : since < THROUGH.cutTo + 1 ? 'joy' : since > GOLD && since < GOLD + 2.8 ? 'grim' : since > BOARDING && since < BOARDING + 2.4 ? 'joy' : 'calm';   // they do not like to see the gold of somebody else
+    const through = w.last?.lost === null, E = through ? THROUGH : ALONE, gold = since > E.gold && since < E.gold + 2.8; if (since > E.storm + DARK) return 'fear';
+    if (id === m.winner && gold) return 'joy'; if (gold) return 'grim';   // they do not like to see the gold of somebody else
+    if (!through) return since < ALONE.done ? 'fear' : since < ALONE.done + 2.4 ? 'relief' : 'calm';
+    return since > THROUGH.boarding && since < THROUGH.boarding + 2.2 ? 'joy' : since < THROUGH.say + 2.6 ? 'joy' : 'calm';
   }
   return 'calm';
 }

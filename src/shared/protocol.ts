@@ -44,7 +44,8 @@ export interface PlayerInfo {
 /** Who can use the QR code: everybody, phones in the same Wi-Fi, or only this computer. */
 export type Reach = 'internet' | 'wifi' | 'here';
 
-export interface Placing { id: string; place: number; time: number }
+/** way: so far this player got */
+export interface Placing { id: string; place: number; time: number; way: number }
 
 export type FromPhone =
   | { t: 'find'; short: string }   // the start page looks for the party with this short code
@@ -57,7 +58,7 @@ export type FromPhone =
 
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string }
-  | { t: 'state'; phase: Phase; steered: boolean; leader: boolean; leaderName: string; racing: boolean; out: boolean; place: number | null; outOf: number; players: number }
+  | { t: 'state'; phase: Phase; steered: boolean; leader: boolean; leaderName: string; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number }
   | { t: 'mood'; m: Mood }         // the face of the own pirate
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
   | { t: 'party'; room: string; key: string }   // the answer to find

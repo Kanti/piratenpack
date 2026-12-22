@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Feeling, moodOf, type Moment, type Mood } from '../src/games/reef-slalom/mood.ts';
 import { Oars } from '../src/games/reef-slalom/oars.ts';
 import { ReefSlalom } from '../src/games/reef-slalom/rules.ts';
-import { ALONE, DARK, GOLD, THROUGH } from '../src/games/reef-slalom/timing.ts';
+import { ALONE, DARK, THROUGH } from '../src/games/reef-slalom/timing.ts';
 
 test('Each pirate has the face that fits: fear before a rock, sad in the water, joy for the winner', () => {
   const seen = new Set<Mood>(), ids = ['a', 'b', 'c'], g = new ReefSlalom(); g.start(ids, 4); g.begin(); let changes = 0; const face = new Feeling();
@@ -15,7 +15,7 @@ test('Each pirate has the face that fits: fear before a rock, sad in the water, 
   for (const m of ['calm', 'grim', 'fear', 'relief', 'sad'] as const) assert.ok(seen.has(m), m);
   assert.ok(changes < g.world().time * 2.2, `the face flickers: ${changes} changes in ${g.world().time} s`);
   const through = g.world().last?.lost === null, E = through ? THROUGH : ALONE; assert.equal(moodOf('a', at('ending', E.storm + DARK + .5), null), 'fear', 'the sky gets dark');
-  if (through) { assert.equal(moodOf('a', at('ending', GOLD + 1), null), 'joy'); assert.equal(moodOf('b', at('ending', GOLD + 1), 9), 'grim'); }
+  assert.equal(moodOf('a', at('ending', E.gold + 1), null), 'joy'); assert.equal(moodOf('b', at('ending', E.gold + 1), 9), 'grim');
 });
 
 test('The oars do what the boat does', () => {

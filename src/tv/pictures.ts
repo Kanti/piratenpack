@@ -51,7 +51,7 @@ class Flat implements Picture {
   constructor(private view: HTMLCanvasElement, sound: Sound) { this.scene = new Scene(view); this.scene.onCrash = () => sound.crash(); }
   draw(v: ReefView, dt: number): void {
     const lobby = v.phase === 'lobby', name = (id: string | null | undefined) => v.crew.find((c: PlayerInfo) => c.id === id)?.name ?? ''; if (this.wasLobby && !lobby) this.scene.newRound(); this.wasLobby = lobby;
-    this.caption = v.phase === 'film' ? v.clock > 10 ? LINES.r9 : LINES.r3 : v.phase === 'practice' ? (v.waiting.length && v.clock > FIRST_CALL ? `${name(v.waiting[0])}! Beweg dein Boot!` : 'Links! Rechts! Vor! Zurück! Lenkt mit euren Handys!') : !v.world.last ? '' : v.world.last.lost !== null ? LINES.r12 : v.phase === 'ending' ? `${name(v.winner)} hat den Weg gefunden. Dafür gibt es Dublonen!` : LINES.r10;
+    this.caption = v.phase === 'film' ? v.clock > 14.4 ? LINES.r21 : v.clock > 10 ? LINES.r9 : LINES.r3 : v.phase === 'practice' ? (v.waiting.length && v.clock > FIRST_CALL ? `${name(v.waiting[0])}! Beweg dein Boot!` : 'Links! Rechts! Vor! Zurück! Lenkt mit euren Handys!') : !v.world.last ? '' : v.world.last.lost !== null ? LINES.r12 : v.phase === 'ending' ? `${name(v.winner)} ist am weitesten gekommen. Dafür gibt es Dublonen!` : v.boats.length > 1 ? LINES.r10 : LINES.r22;
     this.scene.draw(lobby ? null : v.world, [...v.crew], this.t += dt, Math.min(.05, dt), this.calm);
   }
   resize(): void { this.scene.resize(); }

@@ -72,13 +72,14 @@ function showTexts(): void {
   const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, atSea = s.phase !== 'lobby' && s.racing;
   // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
   // After a crash the pirate swims for a moment, and then the ship picks this one up.
-  const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins && !lost); $('go').hidden = !(s.leader && s.phase === 'lobby');
+  const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins); $('go').hidden = !(s.leader && s.phase === 'lobby');
   $('move').toggleAttribute('hidden', !(s.phase === 'practice' && s.racing && !s.steered)); $('move').classList.toggle('finger', !sensor);
   const [big, small] = s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : !atSea ? ['Gleich bist du dran', 'Diese Fahrt läuft schon. Bei der nächsten bist du dabei.']
     : s.phase === 'film' ? ['Schau nach vorn!', '']
-    : s.phase === 'race' && lost ? swims ? ['Gekracht!', wins ? 'So kurz vor dem Ziel!' : s.place ? `Platz ${s.place} von ${s.outOf}` : ''] : ['Wieder an Bord!', wins ? 'Die Möwe hat dich herausgefischt.' : 'Die Möwe hat dich herausgefischt. Feuere die anderen an!']
-    : s.phase === 'ending' ? [wins ? 'Riffkönig!' : s.place === s.outOf ? 'Landratte!' : `Platz ${s.place}`, wins ? (lost ? 'Als Letzter gekracht. Dublonen gibt es keine.' : 'Du hast den Weg gefunden. Dafür gibt es Dublonen.') : s.place === s.outOf ? 'Als Erster gekracht.' : `von ${s.outOf} Booten`]
+    : s.phase === 'race' && lost ? swims ? ['Gekracht!', `Du bist ${s.way} m weit gekommen.`] : ['Wieder an Bord!', s.outOf > 1 ? 'Die Möwe hat dich herausgefischt. Feuere die anderen an!' : 'Die Möwe hat dich herausgefischt.']
+    : s.phase === 'ending' ? s.outOf < 2 ? [lost ? 'Knapp vorbei!' : 'Riffkönig!', `${s.way} m weit gekommen.${lost ? '' : ' Dafür gibt es Dublonen.'}`]
+      : [wins ? 'Riffkönig!' : s.place === s.outOf ? 'Landratte!' : `Platz ${s.place}`, `${s.way} m weit gekommen.${wins ? ' Am weitesten von allen, dafür gibt es Dublonen.' : ` Platz ${s.place} von ${s.outOf}.`}`]
     : ['', ''];
   for (const [id, text] of [['big', big], ['small', small]] as const) { $(id).textContent = text!; $(id).classList.toggle('empty', !text); }
 }
@@ -87,7 +88,7 @@ function receive(m: ToPhone): void {
   if (m.t === 'mood') { view.mood = m.m; return; }
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
   if (m.t === 'welcome') { name = m.name; color = m.color; view.player(color, name); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; show('ride'); return; }
-  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
+  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; state = m; view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
   if (m.t === 'version') { if (version && version !== m.f) { put('again'); location.reload(); } version = m.f; return; }
   if (m.t === 'end') { over = true; put('ended'); history.replaceState(null, '', '/'); location.reload(); return; }
   if (m.t === 'refused') finish(m.reason);

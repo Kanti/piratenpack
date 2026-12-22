@@ -28,7 +28,7 @@ function setClock(clock: number): void { const d = seconds() - clock; delay = Ma
 function worldNow(): ReefWorld {
   if (phase.phase !== 'practice' && phase.phase !== 'race') return world;
   const q = Math.max(-.05, Math.min(.12, serverClock() - worldClock)), v = world.speed * q;
-  const last = world.last && { exit: world.last.exit - v, lost: world.last.lost === null ? null : world.last.lost + q };
+  const last = world.last && { exit: world.last.exit - v, lost: world.last.lost === null ? null : world.last.lost + q, gaps: world.last.gaps.map(([d, x]): [number, number] => [d - v, x]) };
   return { ...world, last, distance: world.distance + v, boats: world.boats.map(b => b.out === null ? { ...b, x: b.x + b.v * q, d: b.d + b.f * q } : { ...b, d: b.d - v * .55 }), obstacles: world.obstacles.map(h => ({ ...h, d: h.d - v, x: h.x + h.v * q })) };
 }
 
