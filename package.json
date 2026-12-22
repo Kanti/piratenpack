@@ -18,12 +18,14 @@
     "@fontsource/londrina-solid": "5.3.1",
     "esbuild": "0.28.2",
     "qrcode": "1.5.4",
+    "three": "0.170.0",
     "tsx": "4.23.16",
     "ws": "8.23.4"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/qrcode": "^1.5.5",
+    "@types/three": "0.170.0",
     "@types/ws": "^8.5.12",
     "typescript": "^5.6.0"
   }

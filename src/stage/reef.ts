@@ -1,0 +1,97 @@
+// The reef: endless sea, sky with the storm behind it, rocks that fold up, sharks, rowing boats.
+// Forward is -z. Q changes units of the game rules (1 unit = half a boat width × 2) to scene units.
+import * as THREE from 'three';
+import { BW, HZ, PALETTES, SEA, TAU, cloudsS, ell, form, lerp, mix, reseed, rng, rr, sat, skyS, smooth, sp, type FormOptions, type Palette, type Point, type Tones } from './paintbox.js';
+import { Card, EDGE_COLOR, cardboard, depthMaterial, drawing, flatColor, lambert, piece, textureOf, toColor } from './cardboard.ts';
+import { surface } from './ship.ts';
+
+export const Q = 1.7;
+const ROW_GAP = 2.2, ROWS = 56;
+/** Always the same "random" number for the same n */
+export const h1 = (n: number): number => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+export const spring = (k: number): number => k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.cos(k * 7.2) * Math.pow(1 - k, 2.2);
+export const REEF: Palette = { ...PALETTES[1]!.night!, sky: ['#3f82a8', '#5a94b4', '#7cbcc4', '#9ccfca', '#c4e2d6', '#e6ead2', '#fbf0d6'], orb: ['#fffdf2', '#fbf0d6', '#ffe9a8'], spot: '#fbf0d6', halo: '#fbf0d6', cl: [['#c4e2d6', '#7cbcc4', '#5a94b4'], ['#fbf0d6', '#c4e2d6', '#7cbcc4']], sea: SEA(['#9ccfca', '#5a94b4', '#3f82a8', '#28508a', '#1c2f5c'], ['#9ccfca', '#5a94b4', '#3f82a8', '#28508a', '#1c2f5c']), crest: '#fbf0d6', star: 0 };
+type Paint = THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+export class OpenSea extends THREE.Group { move: (t: number, cameraZ: number) => void = () => { }; }
+export function buildOpenSea(p: Palette): OpenSea {
+  const M = new OpenSea(), C = p.sea.map(a => toColor(a[0]!)), crestColor = toColor(p.crest), geo = (j: number) => { const V: number[] = [], I: number[] = [], n = 300, L = 170; for (let i = 0; i <= n; i++) { const x = (i / n - .5) * L, f = ((x / 7.4 + j * .37) % 1 + 1) % 1, y = .24 * (1 - Math.cos(Math.pow(f, 1.6) * TAU)) + .12 * Math.sin(x * .27 + j * 2); V.push(x, y, 0, x, -4.6, 0); if (i < n) { const a = i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } const g = surface(V, I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); return g; }, GEO = [0, 1, 2, 3].map(geo), Z: { G: THREE.Group; T: Paint[] }[] = [];
+  for (let i = 0; i < ROWS; i++) { const G = new THREE.Group(), T: Paint[] = []; for (const dy of [0, .13]) { const m = new THREE.Mesh(GEO[i % 4], lambert({ side: THREE.DoubleSide })); m.position.set(0, dy, dy ? -.06 : 0); m.receiveShadow = true; G.add(m); T.push(m); } G.rotation.x = -.92; M.add(G); Z.push({ G, T }); }
+  M.move = (t, cz) => { const j0 = Math.ceil((cz + 9) / ROW_GAP); for (let n = 0; n < ROWS; n++) { const j = j0 - n, { G, T } = Z[((j % ROWS) + ROWS) % ROWS]!, low = T[0]!.material.color, z = j * ROW_GAP, k = sat((cz + 9 - z) / (ROWS * ROW_GAP * .92)), q = Math.pow(1 - k, 1.25) * 3.99, a = Math.floor(q); G.position.set(Math.sin(t * .55 + j * 1.3) * 1.1, Math.sin(t * 1.15 + j * .8) * .13 - .16, z); low.copy(C[a]!).lerp(C[Math.min(4, a + 1)]!, q - a); T[1]!.material.color.copy(low).lerp(crestColor, .5); } }; return M;
+}
+type Flat = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+export class Sky extends THREE.Group {
+  clouds: Flat[] = []; lightning: Flat[] = [];
+  declare stormWall: Flat;
+  /** 0 is the grey morning, 1 is the storm. */
+  darken: (k: number) => void = () => { };
+}
+export function buildSky(p: Palette): Sky {
+  const H = new Sky(), s = .105, M: THREE.MeshBasicMaterial[] = [], flat = (c: HTMLCanvasElement, w: number, h: number, a?: 1): Flat => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: textureOf(c), transparent: !!a, alphaTest: a ? .02 : 0, fog: false, depthWrite: !a })); M.push(m.material); return m; }; const w = flat(skyS(p), BW * s, (HZ + 60) * s); w.position.set(0, (HZ - (HZ + 60) / 2) * s - 3.4, -118); H.add(w); const o = new THREE.Mesh(new THREE.PlaneGeometry(BW * s * 2, 90), new THREE.MeshBasicMaterial({ color: toColor(p.sky[0]!), fog: false })); M.push(o.material); o.position.set(0, HZ * s + 41, -118.4); H.add(o);
+  for (const x of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(120, 160), M[1]!); m.position.set(x * (BW * s / 2 + 59), 40, -118.6); H.add(m); }
+  H.clouds = cloudsS(p).map((c, i) => { const m = flat(c, BW * .092, 600 * .092, 1); m.position.set(i ? 24 : -18, 13 - i * 3, -108 + i * 5); H.add(m); return m; });
+  // Storm wall: moves into the picture from the top at the end
+  const g = drawing(1500, 520, q => { reseed(17); for (const [y, c, n] of [[250, ['#4a4468', '#2c2140', '#1b1836'], 9], [330, ['#2c2140', '#1b1836', '#141028'], 7]] as const) { const P: number[][] = [[-40, -40, 1], [1540, -40, 1], [1540, y - 60, 1]]; for (let i = n; i >= 0; i--) { const x = i / n * 1500; P.push([x + 60, y - 30 + rr(-26, 26)], [x, y + rr(20, 90)], [x - 60, y - 20 + rr(-20, 20)]); } P.push([-40, y - 60, 1]); form(q, sp(P), { c }); } }, .9); H.stormWall = flat(g, 330, 72, 1); H.stormWall.renderOrder = 1; H.stormWall.position.set(0, 90, -100); H.add(H.stormWall);
+  H.lightning = [0, 1].map(k => { const c = drawing(220, 520, q => { reseed(31 + k * 5); const L: [number, number][] = []; let x = 110, y = 6; while (y < 500) { L.push([x, y]); x = Math.max(34, Math.min(186, x + (L.length % 2 ? 1 : -1) * rr(14, 62))); y += rr(56, 92); } L.push([x, 512]); const n = L.length, b = (i: number) => 15 * (1 - i / n) + 1.5; form(q, sp([...L.map((p, i) => [p[0] - b(i), p[1], 1]), ...L.map((p, i) => [p[0] + b(i), p[1], 1]).reverse()]), { raw: 1, c: ['#fff5bc', '#fff5bc', '#ffd670'] }); }, 1), m = flat(c, 17, 42, 1); M.pop(); m.position.set(k ? -26 : 33, 19, -97 + k); m.visible = false; m.renderOrder = 2; H.add(m); return m; }); H.darken = k => { for (const m of M) if (m !== H.stormWall.material && m !== M[1]) m.color.setRGB(lerp(1, .17, k), lerp(1, .17, k), lerp(1, .33, k)); M[1]!.color.copy(toColor(p.sky[0]!)).lerp(toColor('#141028'), k * .85); H.stormWall.position.y = lerp(92, 27, k); }; return H;
+}
+// ---------------------------------------------------------------- Rocks
+const ROCK_COLORS: Tones[] = [['#8a7a9a', '#5a4a78', '#2c2140'], ['#6a6a88', '#4a4468', '#1b1836'], ['#7c5a8a', '#4a2648', '#2c2140']];
+function rockPicture(i: number) { return drawing(260, 330, g => { reseed(60 + i * 7); g.translate(130, 300); const n = 3 + i % 3, P: number[][] = [[-112, 6, 1]]; for (let k = 0; k < n; k++) { const x = lerp(-92, 92, (k + .5) / n), h = (150 + 110 * Math.sin((k + .6) / n * Math.PI)) * rr(.72, 1.08); P.push([x - 26, -h * .62 + rr(-10, 10), 1], [x + rr(-8, 8), -h, 1], [x + 20, -h * .70, 1]); if (k < n - 1) P.push([x + 92 / n, -h * .42, 1]); } P.push([112, 6, 1]); const c = ROCK_COLORS[i % 3]!; form(g, sp(P), { c, in: q => { for (let k = 0; k < 5; k++) { const x = rr(-80, 70), y = -rr(20, 170); form(q, sp([[x, y, 1], [x + rr(18, 40), y + rr(20, 46), 1], [x + rr(-6, 14), y + rr(50, 100), 1], [x - rr(8, 20), y + rr(16, 40), 1]]), { c: [c[0], mix(c[0], c[1], .5), c[1]] }); } } }); const S: number[][] = [[-124, 14, 1]]; for (let k = 0; k <= 8; k++) S.push([-118 + k * 29.5, k % 2 ? -4 : -24]); S.push([124, 14, 1]); form(g, sp(S), { raw: 1, c: ['#fbf0d6', '#fbf0d6', '#c4e2d6'] }); }, 1.1); }
+interface RockPaper { front: THREE.Material; edge: THREE.Material; depth: THREE.MeshDepthMaterial }
+let rockPapers: RockPaper[] | null = null;
+const rockPaper = (i: number): RockPaper => (rockPapers ??= Array.from({ length: 6 }, (_, k) => { const map = textureOf(rockPicture(k)); return { front: lambert({ map, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide }), edge: flatColor(map, EDGE_COLOR), depth: depthMaterial(map) }; }))[i % 6]!;
+// Cheap cardboard for rocks: one mesh holds all edge layers.
+const ROCK_W = 2.6, ROCK_H = 3.3, ROCK_D = .22, ROCK_LAYERS = 4;
+let rockShape: [THREE.BufferGeometry, THREE.BufferGeometry] | null = null;
+function rockGeometry(): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  if (rockShape) return rockShape; const w = ROCK_W, h = ROCK_H, front = new THREE.PlaneGeometry(w, h); front.translate(0, h / 2 - .3, 0);
+  const V: number[] = [], U: number[] = [], N: number[] = [], I: number[] = []; for (let k = 1; k <= ROCK_LAYERS; k++) { const z = -ROCK_D * k / ROCK_LAYERS, o = V.length / 3; V.push(-w / 2, -.3, z, w / 2, -.3, z, w / 2, h - .3, z, -w / 2, h - .3, z); U.push(0, 0, 1, 0, 1, 1, 0, 1); for (let q = 0; q < 4; q++) N.push(0, 0, 1); I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  const edge = surface(V, I, U); edge.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return rockShape = [front, edge];
+}
+function rockCard(i: number): THREE.Group { const f = rockPaper(i), [g, e] = rockGeometry(), G = new THREE.Group(), a = new THREE.Mesh(g, f.front), b = new THREE.Mesh(e, f.edge); a.castShadow = a.receiveShadow = b.receiveShadow = true; a.customDepthMaterial = f.depth; G.add(a, b); return G; }
+/** A rock made of two cards. */
+export class Rock extends THREE.Group {
+  private fold = new THREE.Group();
+  constructor(private i: number) { super(); this.add(this.fold); for (const [dz, s, dx, v] of [[-.42, 1.14, .16, i + 3], [0, 1, 0, i]] as const) { const m = rockCard(v); m.position.set(dx, 0, dz); m.scale.setScalar(s); this.fold.add(m); } }
+  /** fold 0 is flat on the water, fold 1 stands. */
+  pose(x: number, y: number, z: number, r: number, fold: number): void { this.position.set(x, y, z); this.scale.set(r / 1.12 * (this.i % 2 ? -1 : 1), r / 1.12 * lerp(.85, 1.15, h1(this.i)), Math.min(1.5, r / 1.12)); this.fold.rotation.x = (1 - fold) * -1.5; this.visible = fold > .01; }
+}
+export function buildShark(): Card { const c = drawing(230, 190, g => { g.translate(115, 160); form(g, sp([[-58, 8, 1], [-34, -60], [18, -118, 1], [26, -60], [54, 8, 1]]), { c: ['#8a93a8', '#5a6a88', '#2c3a5c'] }); g.strokeStyle = 'rgba(27,24,54,.45)'; g.lineWidth = 4; for (const y of [-34, -52]) { g.beginPath(); g.moveTo(-26, y); g.lineTo(-4, y - 4); g.stroke(); } const S = [[-92, 16, 1]]; for (let k = 0; k <= 6; k++) S.push([-86 + k * 29, k % 2 ? 0 : -18]); S.push([94, 16, 1]); form(g, sp(S), { raw: 1, c: ['#fbf0d6', '#fbf0d6', '#c4e2d6'] }); }, 1.2); return cardboard(c, 230, 190, 115, 160, { d: .1, n: 2 }); }
+// ---------------------------------------------------------------- Rowing boats: real hull, oars, cardboard pirate
+const PLANKS = ['#a8704a', '#b98258'], LENGTH = 3.3, BEAM = .86;
+interface Oar extends THREE.Group { side: number }
+export class Boat extends THREE.Group {
+  hull = new THREE.Group();
+  oars: Oar[] = [];
+  /** Pieces that fly away in a crash */
+  debris: Card[] = [];
+  flag: Card | null = null;
+}
+/** One colour stays exactly like on the phone. Three tones become paper like everything else. */
+export function buildBoat(color: string | Tones, seed: number): Boat {
+  const G = new Boat(), R3 = G.hull, L = LENGTH, B = BEAM, H: FormOptions = typeof color === 'string' ? { raw: 1, c: [color, color, color] } : { c: color }, st = textureOf(drawing(330, 100, g => { reseed(seed + 97); g.fillStyle = '#a8704a'; g.fillRect(0, 0, 330, 100); for (let y = 0; y < 3; y++) { const c = PLANKS[y % 2]!; form(g, sp([[-8, 34 + y * 24, 1], [340, 34 + y * 24, 1], [340, 60 + y * 24, 1], [-8, 60 + y * 24, 1]]), { raw: 1, c: [c, c, c] }); } form(g, sp([[-8, -4, 1], [340, -4, 1], [340, 34, 1], [-8, 34, 1]]), H); }, 1.4));
+  const br = (u: number) => B * (1 - Math.pow(sat((u - .45) / .55), 2.4)) * (.84 + .16 * smooth(0, .3, u)), oh = (u: number) => .74 + .34 * Math.pow(sat((u - .55) / .45), 2) + .06 * (1 - smooth(0, .25, u)), NX = 26, NY = 5;
+  for (const s of [1, -1]) { const V: number[] = [], U: number[] = [], I: number[] = []; for (let i = 0; i <= NX; i++) for (let j = 0; j <= NY; j++) { const u = i / NX, v = j / NY, w = br(u) * (.55 + .45 * Math.sin(v * Math.PI / 2)); V.push(s * w, lerp(-.25, oh(u), v), L * (.42 - u) - (v * .3) * Math.pow(u, 6)); U.push(u, v); } for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) { const a = i * (NY + 1) + j, b = a + NY + 1; I.push(a, b, a + 1, b, b + 1, a + 1); } const m = new THREE.Mesh(surface(V, I, U), lambert({ map: st, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; R3.add(m); const P: THREE.Vector3[] = []; for (let i = 0; i <= 24; i++) { const u = i / 24; P.push(new THREE.Vector3(s * br(u), oh(u) + .02, L * (.42 - u) - .3 * Math.pow(u, 6))); } const h = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 40, .055, 5), lambert({ color: 0xf3cda6 })); h.castShadow = true; R3.add(h); }
+  { const b = br(0) * 100, m = piece(b * 2 + 12, 120, b + 6, 106, g => { form(g, sp([[-b, -82, 1], [0, -92], [b, -82, 1], [b * .62, 12, 1], [-b * .62, 12, 1]]), H); form(g, sp([[-b * .7, -60, 1], [b * .7, -60, 1], [b * .6, -26, 1], [-b * .6, -26, 1]]), { c: ['#f3cda6', '#dcae80', '#b98258'] }); }, { d: .1 }); m.position.set(0, -.12, L * .42 + .02); R3.add(m); }
+  { const f = new THREE.Mesh(new THREE.BoxGeometry(1.36, .05, 2.3), lambert({ color: 0x7e4732 })); f.position.set(0, .12, .1); f.receiveShadow = true; R3.add(f); const q = new THREE.Mesh(new THREE.BoxGeometry(1.5, .07, .34), lambert({ color: 0xdcae80 })); q.position.set(0, .5, .55); q.castShadow = q.receiveShadow = true; R3.add(q); }
+  G.oars = [1, -1].map(s => { const O = Object.assign(new THREE.Group(), { side: s }), a = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 2.5, 6), lambert({ color: 0xdcae80 })); a.rotation.z = Math.PI / 2; a.position.x = s * .8; a.castShadow = true; const bl = new THREE.Mesh(new THREE.BoxGeometry(.62, .05, .26), lambert({ color: 0xf3cda6 })); bl.position.x = s * 2.1; bl.castShadow = true; O.add(a, bl); O.position.set(s * .82, .84, .1); R3.add(O); return O; });
+  G.add(R3);
+  G.debris = Array.from({ length: 6 }, (_, i) => { const m = piece(120, 40, 60, 20, g => { reseed(i + 4); form(g, sp([[-54, -11, 1], [40, -13, 1], [54, -4, 1], [46, 12, 1], [-48, 13, 1], [-56, 2, 1]]), i % 2 ? H : { c: ['#dcae80', '#b98258', '#7e4732'] }); }, { d: .07, n: 2 }); m.visible = false; G.add(m); return m; }); return G;
+}
+export const splashPicture = () => drawing(300, 260, g => { g.translate(150, 236); reseed(6); for (const [n, h, c] of [[7, 190, ['#c4e2d6', '#9ccfca', '#5a94b4']], [6, 130, ['#fffdf2', '#fbf0d6', '#c4e2d6']]] as const) { const P: number[][] = [[-130, 12, 1]]; for (let i = 0; i < n; i++) { const x = lerp(-104, 104, i / (n - 1)), q = h * (1 - Math.abs(x) / 180) * rr(.75, 1.1); P.push([x - 9, -q * .5], [x, -q], [x + 9, -q * .5]); if (i < n - 1) P.push([x + 104 / (n - 1), -q * .16]); } P.push([130, 12, 1]); form(g, sp(P), { raw: c[0] === '#fffdf2', c }); } }, 1.1);
+export const coinPicture = () => drawing(70, 70, g => { g.translate(35, 35); form(g, ell(0, 0, 28, 28, 0, 24), { c: ['#fff5bc', '#ffd670', '#f6a54e'] }); form(g, ell(0, 0, 19, 19, 0, 20), { c: ['#ffe28a', '#f6b84e', '#b07838'] }); }, 1.6);
+/** A flag on a pole at the stern */
+export function hoistFlag(boat: Boat, text: string): void {
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 2.8, 6), lambert({ color: 0xdcae80 })); p.position.set(.62, 1.95, LENGTH * .42 - .1); p.castShadow = true;
+  const f = piece(150, 92, 8, 46, g => { form(g, sp([[6, -36, 1], [140, -36, 1], [118, 0, 1], [140, 36, 1], [6, 36, 1]]), { c: ['#fffdf2', '#fbf0d6', '#dcae80'] }); g.fillStyle = '#1b1836'; g.font = '400 58px "Londrina Solid"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 60, 2); }, { d: .05, n: 2, k: 2 }); f.position.set(.64, 2.95, LENGTH * .42 - .1);
+  boat.hull.add(p, f); boat.flag = f;
+}
+/** Paper ribbon with the name of the player. It floats behind the stern, so it covers no figure. */
+export function buildRibbon(name: string, color: string, maxWidth: number): Card {
+  const H = 74, test = document.createElement('canvas').getContext('2d')!, font = (s: number) => `400 ${s}px "Londrina Solid"`; test.font = font(50);
+  const w = Math.min(maxWidth * 100, Math.max(120, test.measureText(name).width + 66)), size = Math.min(50, 50 * (w - 62) / Math.max(1, test.measureText(name).width));
+  return piece(w + 24, H + 24, w / 2 + 12, H / 2 + 12, g => {
+    const x = w / 2, y = H / 2; form(g, sp([[-x, -y, 1], [x, -y, 1], [x - 17, 0, 1], [x, y, 1], [-x, y, 1], [-x + 17, 0, 1]]), { raw: 1, c: [color, color, color] });
+    form(g, sp([[-x + 19, -y + 8, 1], [x - 19, -y + 8, 1], [x - 19, y - 8, 1], [-x + 19, y - 8, 1]]), { raw: 1, c: ['#fbf0d6', '#fbf0d6', '#fbf0d6'] });
+    g.fillStyle = '#1b1836'; g.font = font(size); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, 0, 3);
+  }, { d: .05, n: 2, k: 2 });
+}
