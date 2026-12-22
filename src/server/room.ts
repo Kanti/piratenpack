@@ -2,12 +2,13 @@
 import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { COLORS, type ToPhone, type ToTv, type Load, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
-import { ReefSlalom } from '../games/reef-slalom/rules.ts';
+import { ReefSlalom, type ReefWorld } from '../games/reef-slalom/rules.ts';
+import { Feeling, moodOf } from '../games/reef-slalom/mood.ts';
 import { ALONE, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '../games/reef-slalom/timing.ts';
 import { randomKey, shortCode, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
-interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; parts: PlayerInfo['parts']; load: PlayerInfo['load']; n: number; /** time when the last input came, or 0 when the TV has it */ at: number; /** so long the last input waited here, in ms */ hold: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number] }
+interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; parts: PlayerInfo['parts']; load: PlayerInfo['load']; n: number; /** time when the last input came, or 0 when the TV has it */ at: number; /** so long the last input waited here, in ms */ hold: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number]; feeling: Feeling }
 
 const TICK_MS = 1000 / 60, MAX_TEST_PHONES = 3;
 /** An input does not wait for the next tick. The TV gets it at once, but not more often than this. */
@@ -44,7 +45,7 @@ export class Room {
   tv: WebSocket | null = null;
   emptySince = Date.now();
   private players: Player[] = [];
-  private game = new ReefSlalom();
+  private game = new ReefSlalom(); private felt = 0;
   private phase: Phase = 'lobby';
   private time = 0;        // the clock of the chapter
   private phaseAt = 0;     // the clock when this phase started
@@ -110,14 +111,14 @@ export class Room {
 
   private create(device: string, name: string, ws: WebSocket | null, bot: boolean): Player {
     const color = COLORS.findIndex((_, i) => !this.players.some(s => s.color === i));
-    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0] };
+    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0], feeling: new Feeling() };
     this.players.push(s);
     this.greet(s);
     return s;
   }
 
   private greet(s: Player): void {
-    send(s.ws, { t: 'welcome', id: s.id, color: s.color, name: s.name });
+    send(s.ws, { t: 'welcome', id: s.id, color: s.color, name: s.name }); s.feeling = new Feeling();
     this.crew();
     if (this.phase === 'practice') this.sendPhase();
     this.sendStates();
@@ -193,12 +194,20 @@ export class Room {
       if (this.game.finished) { this.ranking = this.game.ranking(); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
       else if (this.countInRace() !== before) this.sendStates();
     } else if (this.phase === 'ending' && this.time - this.phaseAt >= (this.game.world().last?.lost === null ? THROUGH : ALONE).end) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.switchTo('lobby'); }
+    const world = this.game.world(), now = performance.now();
+    if (now - this.felt > 90) { this.felt = now; this.sendMoods(world, now / 1000); }
     if (this.tv) {
       const n: Record<string, number> = {};
       for (const s of this.players) if (s.ws) { n[s.id] = s.n; if (s.at) { s.hold = performance.now() - s.at; s.at = 0; } }
-      send(this.tv, { t: 'world', clock: Math.round(this.time * 1000) / 1000, w: this.game.world(), n });
+      send(this.tv, { t: 'world', clock: Math.round(this.time * 1000) / 1000, w: world, n });
       if (this.crewStale) this.crew();
     }
+  }
+
+  /** The phone shows the same face as the TV. */
+  private sendMoods(world: ReefWorld, now: number): void {
+    const moment = { phase: this.phase, clock: this.time, at: this.phaseAt, world, winner: this.ranking[0]?.id ?? null };
+    for (const s of this.players) if (s.ws && s.feeling.set(moodOf(s.id, moment, this.game.outSince(s.id)), now)) send(s.ws, { t: 'mood', m: s.feeling.mood });
   }
 
   private countInRace(): number { let k = 0; for (const id of this.racing) if (!this.game.out(id)) k++; return k; }

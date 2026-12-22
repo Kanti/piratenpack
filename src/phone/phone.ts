@@ -1,3 +1,4 @@
+import { SWIM } from '../games/reef-slalom/mood.ts';
 import { COLORS, type ToPhone, type FromPhone } from '../shared/protocol.ts';
 import { LatencyMeter } from '../shared/latency.ts';
 import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
@@ -64,7 +65,7 @@ setInterval(() => {
 }, 1000);
 
 // ---------------------------------------------------------------- View
-const SWIM_MS = 5000; let swimUntil = 0;
+const SWIM_MS = SWIM * 1000; let swimUntil = 0;
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
   const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, atSea = s.phase !== 'lobby' && s.racing;
@@ -82,6 +83,7 @@ function showTexts(): void {
 }
 function receive(m: ToPhone): void {
   if (m.t === 'seen') return latency.seen(m.n, performance.now(), m);
+  if (m.t === 'mood') { view.mood = m.m; return; }
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
   if (m.t === 'welcome') { name = m.name; color = m.color; view.player(color, name); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; show('ride'); return; }
   if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race'; state = m; if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }

@@ -88,7 +88,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 |---|---|
 | `src/server/` | Räume, Schlüssel, WLAN-Eingang, Auto-Update |
 | `src/tv/`, `src/phone/` | TV-Ansicht, Handy-Ansicht mit der Startseite |
-| `src/games/reef-slalom/` | `rules.ts` die Spielregeln ohne Grafik und ohne Netz, `timing.ts` der Ablauf, `lines.ts` Krakeels Sätze, `stage.ts` das Bild, `voices/` Krakeels Stimme |
+| `src/games/reef-slalom/` | `rules.ts` die Spielregeln ohne Grafik und ohne Netz, `timing.ts` der Ablauf, `lines.ts` Krakeels Sätze, `mood.ts` die Gesichter, `oars.ts` die Ruder, `stage.ts` das Bild, `voices/` Krakeels Stimme und die Ausrufe der Crew |
 | `src/shared/` | Protokoll, Messung und das, was jedes Spiel erfüllen muss |
 | `src/paper/` | der flache Papier-Malkasten, für Browser ohne 3D-Grafik |
 | `src/stage/` | der Malkasten: Pappe, Figuren, Schiff, Riff, Bildausgabe und Ton. TV, Handy und Probeszenen benutzen denselben |

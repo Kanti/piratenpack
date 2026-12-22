@@ -18,15 +18,26 @@ export class Cutout {
 export const blinkAt = (t: number, s: number): number => { const q = (t + s * 1.7) % (3.1 + s * .37); return q < .13 ? -.05 : 1; };
 
 // ---------------------------------------------------------------- Pirates
-export interface Pose { cheer?: boolean; look?: number; duck?: number }
-export const PIRATE_DRAWINGS = 15;
+/** mood: calm, grim, fear, sad, relief or joy. row: phase of the oar stroke, when the pirate sits in a boat. */
+export interface Pose { cheer?: boolean; look?: number; duck?: number; mood?: string; row?: number }
+export const PIRATE_DRAWINGS = 27;
 export const pirateCutout = (p: Puppet, k?: number): Cutout => new Cutout(330, 330, 165, 312, g => p.draw(g), { k });
-/** 0 to 8 stand (three directions to look, three steps of a breath), 9 blinks, 10 to 13 cheer, 14 ducks. */
+/**
+ * 0 to 8 stand (three directions to look, three steps of a breath), 9 blinks, 10 to 13 cheer, 14 ducks.
+ * 15 to 17 row, 18 rows and blinks, 19 to 21 row with full attention, 22 stands grim, 23 and 24 fear, 25 sad, 26 relief.
+ */
 export function setUpPirate(p: Puppet, n: number, i: number): void {
-  const cheer = n >= 10 && n < 14, stands = n < 9; Object.assign(p, { v: 0, ph: i * .3, op: 0, text: '', dir: 1, blink: n === 9 ? -.05 : 1, cheer: cheer ? 1 : 0, duck: n === 14 ? 1 : 0, look: stands ? Math.floor(n / 3) - 1 : 0, t: cheer ? (n - 10) / 4 * TAU / 17 : stands ? Math.asin((n % 3 - 1) * .8) / 2.3 : 0 });
+  const cheer = n >= 10 && n < 14, stands = n < 9, row = n >= 15 && n < 22;
+  Object.assign(p, {
+    v: 0, ph: i * .3, op: 0, text: '', dir: 1, blink: n === 9 || n === 18 ? -.05 : 1, cheer: cheer ? 1 : 0, duck: n === 14 ? 1 : 0, look: stands ? Math.floor(n / 3) - 1 : 0, row: row ? [.25, 0, -.25][n === 18 ? 1 : n < 18 ? n - 15 : n - 19] : null,
+    mood: n >= 19 && n < 23 ? 'grim' : n === 23 || n === 24 ? 'fear' : n === 25 ? 'sad' : n === 26 ? 'relief' : '', t: cheer ? (n - 10) / 4 * TAU / 17 : stands ? Math.asin((n % 3 - 1) * .8) / 2.3 : n === 24 ? .1 : 0,
+  });
 }
 export function pirateDrawing(t: number, i: number, o: Pose): number {
-  const u = t + i * 2.3; return o.duck ? 14 : o.cheer ? 10 + Math.floor(u * 17 / TAU * 4) % 4 : blinkAt(t, i) < 0 ? 9 : (Math.round((o.look ?? 0) * 1.2) + 1) * 3 + Math.round(Math.sin(u * 2.3) * 1.2) + 1;
+  const u = t + i * 2.3, m = o.mood; if (o.duck) return 14; if (o.cheer || m === 'joy') return 10 + Math.floor(u * 17 / TAU * 4) % 4;
+  if (m === 'fear') return 23 + Math.floor(u * 11) % 2; if (m === 'sad') return 25; if (m === 'relief') return 26;
+  if (o.row !== undefined) { const step = Math.round(Math.sin(o.row) * 1.2) + 1; return m === 'grim' ? 19 + step : blinkAt(t, i) < 0 ? 18 : 15 + step; }
+  return m === 'grim' ? 22 : blinkAt(t, i) < 0 ? 9 : (Math.round((o.look ?? 0) * 1.2) + 1) * 3 + Math.round(Math.sin(u * 2.3) * 1.2) + 1;
 }
 
 // ---------------------------------------------------------------- Captain Krakeel

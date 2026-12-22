@@ -1,4 +1,4 @@
-"""Speaks the lines of Krakeel with a local voice and makes a parrot of it.
+"""Speaks the lines of Krakeel with a local voice and makes a parrot of it. The shouts of the pirates (s1, s2, ...) stay a human voice.
 
 The voices are placeholders. You need Piper, NumPy, SciPy and ffmpeg, and the model
 de_DE-thorsten-low (CC0): https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE/thorsten/low
@@ -51,11 +51,21 @@ LINES = {
         'r12': 'Alle Boote kaputt! Keine Dublonen! Anker hoch, mitten durch!',
         'r13': 'Geschafft! Aber die Boote zahlt ihr mir.',
         'r8': 'Moment. Warum wird es so dunkel?',
+        's1': 'Ahoi, Leute!',
+        's2': 'Hilfe!',
+        's3': 'Vorsicht!',
+        's4': 'Noch mal gut gegangen!',
+        's5': 'Glück gehabt!',
+        's6': 'Oh nein, mein Boot!',
+        's7': 'Verflixt!',
+        's8': 'Ja! Geschafft!',
+        's9': 'Hurra, wir sind durch!',
     },
 }
 SLOW = {'k4', 'k6'}
 RATE = 44100
 PARROT = f'asetrate=16000*1.42,aresample={RATE},atempo=0.75,vibrato=f=9:d=0.18,tremolo=f=34:d=0.35'
+HUMAN = f'aresample={RATE},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse'
 HIGHPASS = butter(2, 280, 'hp', fs=RATE, output='sos')
 
 
@@ -75,8 +85,8 @@ def speak(voice: PiperVoice, name: str, line: str, target: Path) -> None:
     with tempfile.TemporaryDirectory() as folder:
         raw, high, done = (str(Path(folder) / f) for f in ('raw.wav', 'high.wav', 'done.wav'))
         with wave.open(raw, 'wb') as file:
-            voice.synthesize_wav(line, file, syn_config=SynthesisConfig(length_scale=1.12 if name in SLOW else 1.0, noise_scale=.8, noise_w_scale=.9))
-        ffmpeg('-i', raw, '-af', PARROT, '-ac', '1', '-c:a', 'pcm_s16le', high)
+            voice.synthesize_wav(line, file, syn_config=SynthesisConfig(length_scale=1.45 if name.startswith('s') else 1.12 if name in SLOW else 1.0, noise_scale=.8, noise_w_scale=.9))
+        ffmpeg('-i', raw, '-af', HUMAN if name.startswith('s') else PARROT, '-ac', '1', '-c:a', 'pcm_s16le', high)
         # High-pass and level are here, not in ffmpeg: Its highpass filter changed one line into noise.
         x = sosfilt(HIGHPASS, wavfile.read(high)[1].astype(np.float64) / 32768)
         x /= np.sqrt((x[abs(x) > .02] ** 2).mean())

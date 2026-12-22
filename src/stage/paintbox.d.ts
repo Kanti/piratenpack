@@ -70,7 +70,7 @@ export function placePictures(): typeof ART.places;
 export function parrotParts(): Record<'body' | 'wing' | 'head' | 'upper' | 'lower', Sheet>;
 export class Puppet {
   constructor(id: string, x: number, o?: Partial<Puppet>);
-  x: number; y: number; dir: number; S: number; t: number; v: number; ph: number; blink: number; cheer: number; duck: number; look: number; op: number; text: string; mode: string; p: Parts;
+  x: number; y: number; dir: number; S: number; t: number; v: number; ph: number; blink: number; cheer: number; duck: number; look: number; mood: string; row: number | null; op: number; text: string; mode: string; p: Parts;
   draw(g: G2): void;
   top(): number;
 }

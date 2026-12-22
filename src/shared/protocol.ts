@@ -1,4 +1,5 @@
 // Everything that goes over the wire. Server, TV and phone use the same types.
+import type { Mood } from '../games/reef-slalom/mood.ts';
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
 import type { Parts } from './latency.ts';
 
@@ -41,6 +42,7 @@ export type FromPhone =
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string }
   | { t: 'state'; phase: Phase; steered: boolean; leader: boolean; leaderName: string; racing: boolean; out: boolean; place: number | null; outOf: number; players: number }
+  | { t: 'mood'; m: Mood }         // the face of the own pirate
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
   | { t: 'party'; room: string; key: string }   // the answer to find
   | { t: 'end' }                  // the party is over, back to the start page

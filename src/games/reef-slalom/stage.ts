@@ -10,7 +10,9 @@ import type { Shot } from '../../stage/renderer.ts';
 import type { Sound } from '../../stage/sound.ts';
 import { COLORS, type Phase, type PlayerInfo } from '../../shared/protocol.ts';
 import { edgeAt, type ReefWorld } from './rules.ts';
-import { LINES, type Line } from './lines.ts';
+import { LINES, type Line, type Shout } from './lines.ts';
+import { Feeling, moodOf } from './mood.ts';
+import { Oars } from './oars.ts';
 import { ALONE, ANCHOR_DOWN, BOARDING, CALL_EVERY, CUES, DARK, DONE, FILM_FROM, FIRST_CALL, GOLD, LIGHTNING, LINE_UP, PUSH_OFF, THROUGH, filmTime, type Ending } from './timing.ts';
 
 /** clock: seconds of the chapter. at: the clock when the phase started. boats: the players in the race, from left to right. */
@@ -21,8 +23,8 @@ const ease = (k: number) => { k = sat(k); return k * k * (3 - 2 * k); }, easeMor
 const V0 = 9 * Q, B0 = -44, THRUST = .5 * V0 * (LINE_UP - PUSH_OFF), AX = 1.75, AZ = -6.9;
 
 /** The same moments in the time of the film */
-/** So close a rock must be, in units of the rules, that it was close */
-const NEAR = .3;
+/** How high the voice of each pirate is, by colour */
+const VOICES = [1.16, .84, 1.0, 1.34, .92, 1.24, .8, 1.08, 1.42, .88];
 const PUSHED = filmTime(PUSH_OFF), LINED = filmTime(LINE_UP), CUT_SHIP = .8;
 const WELCOME = [(n: string) => `Noch eine Landratte! Willkommen an Bord, ${n}!`, (n: string) => `${n}! Fass hier bloß nichts an.`, (n: string) => `Aha, ${n}. Kannst du wenigstens schwimmen?`, (n: string) => `${n} an Bord! Jetzt liegt die Möwe tiefer.`];
 const CALLS = [(n: string) => `${n}! Links, rechts! Wir warten!`, (n: string) => `${n}! Schläfst du? Beweg dein Boot!`, (n: string) => `Ohne ${n} fahren wir nicht. Noch nicht.`];
@@ -39,7 +41,7 @@ const LANDINGS: readonly V3[] = [[4.4, -6.8, 10.9], [-4.0, -.8, 10.7], [5.6, 2.2
 /** Places of the crew on the deck, in the ship: [x, z] */
 const SPOTS: readonly (readonly [number, number])[] = [4, 2, 6, 3, 5, 1, 7, 0, 8, 9].map(k => [-2.4 + k * .8, k % 2 ? .95 : .15]);
 
-interface Player { id: string; color: number; name: string; pirate: Pirate; boat: Boat; ribbon: Card | null; ribbonWidth: number; joined: number; spot: number; x: number }
+interface Player { id: string; color: number; name: string; pirate: Pirate; boat: Boat; ribbon: Card | null; ribbonWidth: number; joined: number; spot: number; x: number; feeling: Feeling; oars: Oars }
 interface Wreck { t: number; d: number; x: number; driftX: number }
 interface Splash { card: Card; t0: number; s: number }
 
@@ -52,7 +54,7 @@ export class ReefStage {
   private gull = new THREE.Group(); private ship; private sea; private sky; private anchor; private chain; private captain; private parrot = new Parrot(1.1); private bird = parrotState(); private rocks: Rock[]; private sideRocks: Rock[]; private sharks: Card[]; private splashes: Splash[]; private coins: Card[]; private amb; private sun;
   private players = new Map<string, Player>(); private wrecks = new Map<string, Wreck>(); private slots = new Map<number, { n: number; shark: boolean; w?: number }>(); private since = new Map<number, number>();
   private idle = 0; private lobbySince = 0; private t = FILM_FROM; private phase: Phase = 'lobby'; private cue = 0; private lightning = -9; private vE = 0; private winnerX = 0; private boatX = 0; private called = 0; private known = false; private lastSeen = -9; private rammed = new Map<number, number>();
-  private saying: Line | null = null; private sayingSince = -9; private sayingFor = 0; private crashLine = 0; private nearLine = 0; private lastNear = -9; private strongCurrent = false; private passed = new Set<string>();
+  private saying: Line | null = null; private sayingSince = -9; private sayingFor = 0; private crashLine = 0; private nearLine = 0; private lastNear = -9; private strongCurrent = false; private nearSeen = 0;
 
   /** Paints and folds everything. It takes some seconds. */
   constructor(private camera: THREE.PerspectiveCamera, private sound: Sound) {
@@ -70,13 +72,20 @@ export class ReefStage {
   // ---------------------------------------------------------------- What Krakeel says
   // One sentence after the other. Nothing breaks off a sentence: The next one waits, or it is left out when it comes too late.
   private queue: { line: Line | null; text: string; until: number }[] = [];
-  private get quiet(): boolean { return !this.caption && !this.queue.length; }
+  private get quiet(): boolean { return !this.caption && !this.queue.length && this.idle >= this.shoutEnd; }
+  private shoutEnd = 0; private lastShout = -9; private shouts = 0;
+  /** A pirate shouts something, but only when nobody else speaks. Krakeel waits until it is over. */
+  private shout(p: Player | undefined, words: readonly Shout[], pause = 0, inLobby = false): void {
+    if (!p || !(inLobby ? this.idle >= this.shoutEnd : this.quiet) || this.idle - this.lastShout < pause) return; const k = words[this.shouts++ % words.length]!, rate = VOICES[p.color % VOICES.length]!;
+    this.lastShout = this.idle; this.shoutEnd = this.idle + (this.sound.seconds(k) ?? .6) / rate + .15; this.sound.voice(k, rate);
+  }
   /** wait: so many seconds this line may come later */
   private say(line: Line, wait = 0): void { if (!this.queue.some(q => q.line === line)) this.queue.push({ line, text: LINES[line], until: this.idle + wait }); this.nextLine(); }
   /** A line with a name. No recording can know the name, so he screeches, and the text shows it. */
   private call(text: string, wait = 0): void { this.queue.push({ line: null, text, until: this.idle + wait }); this.nextLine(); }
   private nextLine(): void {
     if (this.caption) { if (this.idle - this.sayingSince <= this.sayingFor) return; this.caption = ''; this.saying = null; }
+    if (this.idle < this.shoutEnd) return;
     while (this.queue.length && this.queue[0]!.until < this.idle) this.queue.shift();
     const q = this.queue.shift(); if (!q) return; this.saying = q.line; this.caption = q.text; this.sayingSince = this.idle;
     if (q.line) { this.sayingFor = (this.sound.seconds(q.line) ?? .5 + q.text.length * .055) + .2; this.sound.voice(q.line); } else { this.sayingFor = 1.6 + q.text.length * .055; this.sound.squawk(); }
@@ -90,9 +99,9 @@ export class ReefStage {
       if (!p) {
         const look = `player${c.color}`; PART[look] ??= paintParts(playerLook(c.color));
         const used = new Set([...this.players.values()].map(q => q.spot)); let spot = 0; while (used.has(spot)) spot++;
-        p = { id: c.id, color: c.color, name: c.name, pirate: new Pirate(look, c.color + 1, 1.15), boat: buildBoat(COLORS[c.color] ?? COLORS[0], c.color), ribbon: null, ribbonWidth: 0, joined: this.known ? this.idle : -9, spot, x: 0 }; beforeSea(p.pirate.G);
+        p = { id: c.id, color: c.color, name: c.name, pirate: new Pirate(look, c.color + 1, 1.15), boat: buildBoat(COLORS[c.color] ?? COLORS[0], c.color), ribbon: null, ribbonWidth: 0, joined: this.known ? this.idle : -9, spot, x: 0, feeling: new Feeling(), oars: new Oars() }; beforeSea(p.pirate.G); if (this.known && v.phase === 'lobby') this.shout(p, ['s1'], 1.5, true);
         this.players.set(c.id, p); this.scene.add(p.pirate.G, p.boat); 
-        if (this.known && v.phase === 'lobby') this.call(WELCOME[(this.players.size + c.name.length) % WELCOME.length]!(c.name));
+        if (this.known && v.phase === 'lobby') this.call(WELCOME[(this.players.size + c.name.length) % WELCOME.length]!(c.name), 4);
       }
       const w = Math.min(2.7, Math.min(2.4, 13 / Math.max(1, v.boats.length - 1)) * Q * .98);
       if (!p.ribbon || p.name !== c.name || (v.boats.includes(c.id) && Math.abs(p.ribbonWidth - w) > .01)) { p.name = c.name; p.ribbonWidth = w; if (p.ribbon) this.drop(p.ribbon); p.ribbon = buildRibbon(c.name, COLORS[c.color] ?? COLORS[0], w); p.ribbon.position.set(0, .38, 2.5); p.ribbon.rotation.x = -.62; p.boat.hull.add(p.ribbon); }
@@ -104,7 +113,7 @@ export class ReefStage {
 
   // ---------------------------------------------------------------- Moments: things that happen once
   private splash(x: number, z: number, s = 1, loud = 1): void { const q = this.splashes.reduce((a, b) => a.t0 < b.t0 ? a : b); q.t0 = this.idle; q.card.position.set(x, -.2, z); q.s = s; if (loud) this.sound.splash(s * loud); }
-  private restart(): void { this.wrecks.clear(); this.slots.clear(); this.since.clear(); this.cue = 0; this.lightning = -9; this.called = 0; this.boatX = this.winnerX = 0; this.lastSeen = -9; this.rammed.clear(); this.passed.clear(); this.strongCurrent = false; this.queue = []; for (const s of this.splashes) s.t0 = -99; }
+  private restart(): void { this.wrecks.clear(); this.slots.clear(); this.since.clear(); this.cue = 0; this.lightning = -9; this.called = 0; this.boatX = this.winnerX = 0; this.lastSeen = -9; this.rammed.clear(); this.nearSeen = 0; this.strongCurrent = false; this.queue = []; for (const s of this.splashes) s.t0 = -99; }
 
   /** Goes to the clock of the server. After a break or a reload it jumps there, without the noises of the missed time. */
   private moments(v: ReefView, dt: number): void {
@@ -121,7 +130,7 @@ export class ReefStage {
     if (v.phase === 'race' || v.phase === 'ending') for (const b of v.world.boats) if (b.out !== null && !this.wrecks.has(b.id)) {
       const near = [...v.world.obstacles].sort((p, q) => Math.hypot(p.x - b.x, p.d - b.d) - Math.hypot(q.x - b.x, q.d - b.d))[0] ?? { x: b.x, r: .6 };
       this.wrecks.set(b.id, { t: this.idle, d: b.d, x: b.x * Q, driftX: near.x * Q + (b.x < near.x ? -1 : 1) * (near.r * Q * 1.2 + 1.5) }); this.splash(b.x * Q, this.line(v) - b.d * Q, 1.7); this.sound.crash();
-      if (!v.world.last) this.say((['r5', 'r19', 'r6'] as const)[this.crashLine++ % 3]!, 1.5);
+      this.shout(this.players.get(b.id), ['s6', 's7']); if (!v.world.last) this.say((['r5', 'r19', 'r6'] as const)[this.crashLine++ % 3]!, 2.2);
     }
     // The last piece: One boat is left, and Krakeel wants to get through. If it crashes too, the ship breaks through alone.
     const last = v.world.last, afloat = v.world.boats.filter(b => b.out === null); if (last && afloat.length) this.winnerX = (afloat.find(b => b.id === v.winner) ?? afloat[0]!).x * Q;
@@ -134,8 +143,11 @@ export class ReefStage {
     if (v.phase !== 'ending') { this.vE = v.world.speed * Q; return; }
     if (!this.vE) this.vE = 15; const soon = (m: number) => bE < m && uE >= m, through = E === THROUGH;
     if (through) { if (soon(GOLD)) this.say('r11', 2); for (let i = 0; i < 6; i++) if (soon(GOLD + .1 + i * .2)) this.sound.coin(i); if (soon(BOARDING + 1)) this.sound.splash(.4); } else if (soon(DONE)) this.say('r13', 2);
+    if (soon(E.storm - .9)) this.shout(this.someone(through ? v.winner : null), through ? ['s8', 's9'] : ['s4']); if (soon(E.storm + LIGHTNING[1] + .5)) this.shout(this.someone(null), ['s2']);
     if (soon(E.storm + DARK)) this.say('r8', 2); for (const m of LIGHTNING) if (soon(E.storm + m)) { this.lightning = this.idle; this.sound.thunder(); }
   }
+  /** Somebody else than this one */
+  private someone(not: string | null): Player | undefined { const L = [...this.players.values()].filter(p => p.id !== not); return L[this.shouts % Math.max(1, L.length)]; }
   private ending(v: ReefView): Ending { return v.world.last?.lost === null ? THROUGH : ALONE; }
   /** Seconds since the last boat is through or has crashed. Before that it is below 0. */
   private sinceTheLast(v: ReefView): number { const uE = v.phase === 'ending' ? this.t - v.at : -1, lost = v.world.last?.lost; return lost == null ? uE : lost + Math.max(0, uE); }
@@ -143,10 +155,8 @@ export class ReefStage {
   /** Now and then he says something about the race, but only when he has nothing else to say. */
   private comments(v: ReefView): void {
     if (!this.strongCurrent && v.world.time > 11 && this.quiet) { this.strongCurrent = true; this.say('r15'); }
-    for (const b of v.world.boats) if (b.out === null) for (const h of v.world.obstacles) {
-      const past = b.d - h.d; if (past < 0 || past > .8) continue; const pair = b.id + h.id; if (this.passed.has(pair)) continue; this.passed.add(pair);
-      if (Math.abs(h.x - b.x) - h.r * .86 - .36 > NEAR) continue;
-      if (this.quiet && this.idle - this.lastNear > 13) { this.lastNear = this.idle; this.say((['r16', 'r17', 'r18'] as const)[this.nearLine++ % 3]!); }
+    for (const b of v.world.boats) if (b.out === null && b.near !== null && b.near > this.nearSeen) {
+      this.nearSeen = v.world.time; if (this.quiet && this.idle - this.lastNear > 7) { this.lastNear = this.idle; if (this.nearLine++ % 2) this.shout(this.players.get(b.id), ['s5', 's4']); else this.say((['r16', 'r17', 'r18'] as const)[(this.nearLine >> 1) % 3]!); }
     }
   }
   private landings(n: number): V3[] { return LANDINGS.slice(0, n).sort((a, b) => a[0] - b[0]); }
@@ -178,8 +188,8 @@ export class ReefStage {
     const onShip = (x: number, y: number, z: number) => this.ship.localToWorld(new THREE.Vector3(x, y, z));
     { const a = cut >= 0 ? 1 - easeMore((cut - .4) / 1.7) : easeMore((t - 7.5) / 1.35) ** 1.5, y = lerp(3.3, -1.4, a), shown = cut >= 0 || (!behind && t < LINED + 2), top = 3.5; this.anchor.visible = cut >= 0 || (shown && t < 9.1); this.chain.visible = shown; this.anchor.position.set(-AZ, y, AX); this.anchor.rotation.set(0, -ry, Math.sin(w * 5) * .10 * (1 - a) * sat(t + 5)); this.chain.scale.y = Math.max(.05, top - y); this.chain.position.set(-AZ, (top + y) / 2, AX); }
     Figure.budget = 1;
-    { const C = this.captain, G = C.G, busy = t > 1.5 && t < 3.6; G.visible = this.gull.visible; if (G.visible) { C.act(w, { dir: t < 3.6 && !lobby ? (Math.sin(w * 3) > 0 ? 1 : -1) : 1, look: Math.sin(w * .8), cheer: cut > .3 || (uS > 3.4 && uS < 7) }); G.position.copy(onShip(-4.75, AFTERDECK - .02, -.92)); turn(G); G.rotation.z = busy ? Math.sin(w * 7) * .05 : 0; } }
-    this.poseCrew(v, w, t, uE, uS, cut, B, field, boats, turn, onShip);
+    { const C = this.captain, G = C.G, busy = t > 1.5 && t < 3.6; G.visible = this.gull.visible; if (G.visible) { C.act(w, { dir: t < 3.6 && !lobby ? (Math.sin(w * 3) > 0 ? 1 : -1) : 1, look: Math.sin(w * .8), cheer: cut > .3 || (uS > 3.4 && uS < 7), mood: uE > E.storm + DARK ? 'fear' : v.phase === 'film' && t > 4.8 && t < 7.5 ? 'grim' : 'calm' }); G.position.copy(onShip(-4.75, AFTERDECK - .02, -.92)); turn(G); G.rotation.z = busy ? Math.sin(w * 7) * .05 : 0; } }
+    this.poseCrew(v, w, dt, t, uE, uS, cut, B, field, boats, turn, onShip);
     this.poseParrot(w, t, uS, cut, D, A, turn, onShip);
     this.poseReef(v, w, t, uS, cz, field);
     this.parrot.prepare(); this.captain.prepare(); for (const p of this.players.values()) p.pirate.prepare();
@@ -190,14 +200,16 @@ export class ReefStage {
   }
 
   /** The players: first on the deck, then with a jump into the boats */
-  private poseCrew(v: ReefView, w: number, t: number, uE: number, uS: number, cut: number, B: number, field: number, boats: Map<string, ReefWorld['boats'][number]>, turn: (G: THREE.Object3D, m?: number) => void, onShip: (x: number, y: number, z: number) => THREE.Vector3): void {
+  private poseCrew(v: ReefView, w: number, dt: number, t: number, uE: number, uS: number, cut: number, B: number, field: number, boats: Map<string, ReefWorld['boats'][number]>, turn: (G: THREE.Object3D, m?: number) => void, onShip: (x: number, y: number, z: number) => THREE.Vector3): void {
     const L = this.landings(v.boats.length), n = v.boats.length, sx = this.winnerX, side = sx > 2.5 ? -1 : 1;
+    const moment = { phase: v.phase, clock: this.t, at: v.at, world: v.world, winner: v.winner };
     for (const p of this.players.values()) {
+      const hit = this.wrecks.get(p.id); if (p.feeling.set(moodOf(p.id, moment, hit ? w - hit.t : null), w) && p.feeling.mood === 'fear' && v.phase === 'race' && !hit && !v.world.last) this.shout(p, ['s3', 's2'], 9); const mood = p.feeling.mood;
       const G = p.boat, P = p.pirate, i = v.boats.indexOf(p.id), s = L[i], here = v.crew.find(c => c.id === p.id)?.here !== false, k = p.spot, crash = this.wrecks.get(p.id), aboard = (uS > 1.2 && (uE >= BOARDING + 1 || !boats.has(p.id) || (!!crash && w - crash.t > 2.6))) || (cut >= 0 && (!!crash || !boats.has(p.id)));
       if (!s || t < s[2] - 1.5 || aboard) {                    // on the deck. At the end the ship picks up everybody.
         const spot = aboard && p.id === v.winner && !crash ? [5.3, side * .95] as const : SPOTS[k % SPOTS.length]!, u = w - p.joined, drop = u < 1.4 ? 5.5 * Math.max(0, 1 - u / .5) ** 1.5 + Math.abs(Math.sin(sat((u - .5) / .9) * TAU)) * .28 * (1 - sat((u - .5) / .9)) : 0, home = onShip(spot[0], DECK, spot[1]), jump = s && !aboard ? sat((t - s[2] + 2.2) / .7) : 0;
         if (!aboard || uE < BOARDING || p.id !== v.winner || crash) G.visible = false; else this.tow(G, w, uE, B, sx, side); P.G.visible = this.gull.visible && (uS >= 0 || cut >= 0 || !!s || t < 8); if (!P.G.visible) continue;
-        P.act(w, { dir: k % 2 ? 1 : -1, look: Math.sin(w * .9 + k), cheer: u < 1.6 || jump > 0 || (aboard && cut > .3 + k * .1) || (aboard && uS > 4 + k * .13 && uS < 7.6 && Math.sin(w * 1.7 + k * 2) > -.2) || (uE > BOARDING && uE < BOARDING + 2.4) }); P.G.position.set(lerp(home.x, s?.[0] ?? 0, jump), lerp(home.y, 4.1, jump) + drop + Math.sin(jump * Math.PI) * 1.5, lerp(home.z, s?.[1] ?? 0, jump)); if (jump === 0 && (s === undefined || aboard)) P.G.position.copy(home).y += drop; turn(P.G); P.G.rotation.z = here ? 0 : .12; continue;
+        P.act(w, { dir: k % 2 ? 1 : -1, look: Math.sin(w * .9 + k), cheer: u < 1.6 || jump > 0 || (aboard && cut > .3 + k * .1), mood }); P.G.position.set(lerp(home.x, s?.[0] ?? 0, jump), lerp(home.y, 4.1, jump) + drop + Math.sin(jump * Math.PI) * 1.5, lerp(home.z, s?.[1] ?? 0, jump)); if (jump === 0 && (s === undefined || aboard)) P.G.position.copy(home).y += drop; turn(P.G); P.G.rotation.z = here ? 0 : .12; continue;
       }
       const b0 = boats.get(p.id), wreck = crash, wins = uE >= 0 && p.id === v.winner && !wreck, bob = Math.sin(w * 2.1 + i * 1.7) * .07; let x: number, y = bob, z: number, yaw = 0, roll = 0, shown = true, row = 1; const push = b0 && !wreck && uE < 0 ? b0.f / 7 : 0;
       const l = s[2], arrive = easeMore((t - l - .5) / (LINED - l - .7)), start = (b0?.x ?? 0) * Q;
@@ -209,9 +221,9 @@ export class ReefStage {
         if (wreck) { const u = w - wreck.t; x = lerp(wreck.x, wreck.driftX, ease(u / .55)); z = B - wreck.d * Q + ease(u / .3) * 1.3 + 2.2 * u + 3.2 * u * u; }
         if (uE > 0 && !wins && Math.abs(x - sx) < 5) x += (x < sx ? -1 : 1) * ease(uE / 3) * (5 - Math.abs(x - sx)); if (wins) { const e = ease((uE - BOARDING + 3) / 2.6); z = lerp(z - ease(uE / 4) * 5, B - 3.4, e); x = lerp(x, sx + side * 4.5, e); } if (wreck ? w - wreck.t > 2.6 : !b0) shown = false;
       }
-      G.visible = P.G.visible = shown; if (!shown) continue; const up = wins ? sat(uE - BOARDING) : 0; p.x = x; const kl = wreck ? w - wreck.t : -1; G.hull.visible = kl < 0; G.position.set(x, y, z); G.rotation.set(Math.sin(w * 2.1 + i) * .03 + push * .09, yaw, roll); const hu = w * 5.2 + i * .7; for (const o of G.oars) { o.rotation.y = o.side * Math.sin(hu) * .42 * row; o.rotation.z = o.side * (-.40 + Math.max(0, Math.cos(hu)) * .30 * row); o.scale.x = n > 6 ? .72 : 1; }
+      G.visible = P.G.visible = shown; if (!shown) continue; const up = wins ? sat(uE - BOARDING) : 0; p.x = x; const kl = wreck ? w - wreck.t : -1; G.hull.visible = kl < 0; G.position.set(x, y, z); G.rotation.set(Math.sin(w * 2.1 + i) * .03 + push * .09, yaw, roll); p.oars.row(dt, (b0 && !wreck ? b0.v : 0) / 10, push + (t < LINED ? .55 : wins ? .2 : 0)); for (const o of G.oars) { const q = o.side > 0 ? 1 : 0, hu = p.oars.phase[q], far = p.oars.reach(q) * row; o.rotation.y = o.side * Math.sin(hu) * far; o.rotation.z = o.side * (-.40 + Math.max(0, Math.cos(hu)) * .75 * far); o.scale.x = n > 6 ? .72 : 1; }
       G.debris.forEach((m, j) => { m.visible = kl >= 0; if (kl < 0) return; const a = j / 6 * TAU + i, r = (1 - Math.exp(-kl * 2.2)) * (1.2 + h1(j + i * 7) * 1.5), rise = Math.max(-.02, 3.4 * kl * (1 + h1(j)) - 8.5 * kl * kl); m.position.set(Math.cos(a) * r, rise + .1, Math.sin(a) * r * .8); m.rotation.set(rise > 0 ? kl * 7 + j : -1.35, 0, a + (rise > 0 ? kl * 6 : 0)); });
-      const hop = kl >= 0 ? Math.max(0, 5.4 * kl - 11 * kl * kl) : 0; P.act(w, { dir: yaw > .02 ? -1 : yaw < -.02 ? 1 : i % 2 ? 1 : -1, look: Math.sin(w * 1.3 + i), cheer: (wins && (uE < 2 || uE > GOLD)) || (t < l && t > l - 1.3), duck: kl >= 0 && kl < .8 ? .6 : 0 });
+      const hop = kl >= 0 ? Math.max(0, 5.4 * kl - 11 * kl * kl) : 0; P.act(w, { dir: yaw > .02 ? -1 : yaw < -.02 ? 1 : i % 2 ? 1 : -1, cheer: t < l && t > l - 1.3, row: wreck ? undefined : p.oars.body, mood });
       P.G.position.set(x, y + (kl >= 0 ? (hop > 0 ? hop : -1.15 + Math.sin(w * 3 + i) * .08) : -.30 + (wins ? Math.abs(Math.sin(w * 6)) * .25 : 0)), z + .12); if (up > 0) { P.G.position.lerp(onShip(5.3, DECK, side * .95), ease(up)).y += Math.sin(up * Math.PI) * 2.6; } turn(P.G, .6); P.G.rotation.z = roll * 1.6 + (kl >= 0 ? Math.sin(kl * 5) * .14 : 0);
     }
   }

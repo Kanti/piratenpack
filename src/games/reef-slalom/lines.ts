@@ -21,3 +21,7 @@ export const LINES = {
   r8: 'Moment. Warum wird es so dunkel?',
 };
 export type Line = keyof typeof LINES;
+
+// What the pirates shout, by mood. The TV plays it higher or lower, so each pirate has an own voice.
+export const SHOUTS = { s1: 'Ahoi, Leute!', s2: 'Hilfe!', s3: 'Vorsicht!', s4: 'Noch mal gut gegangen!', s5: 'Glück gehabt!', s6: 'Oh nein, mein Boot!', s7: 'Verflixt!', s8: 'Ja! Geschafft!', s9: 'Hurra, wir sind durch!' };
+export type Shout = keyof typeof SHOUTS;

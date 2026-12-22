@@ -20,13 +20,15 @@ export const edgeAt = (r: Reef, distance: number): number => { const k = clamp((
 export const WARM_UP = 3.2;   // seconds until the boats are at racing speed
 
 export interface Obstacle { id: number; kind: 'rock' | 'shark'; x: number; d: number; r: number; v: number }
-/** x, v: place and speed to the right. d, f: place and speed forward. */
-export interface Boat { id: string; x: number; d: number; v: number; f: number; out: number | null; place: number | null }
+/** x, v: place and speed to the right. d, f: place and speed forward. near: time when it last scraped past a rock or a shark. */
+export interface Boat { id: string; x: number; d: number; v: number; f: number; out: number | null; place: number | null; near: number | null }
 /** The last piece of the reef. exit: so far away is the open sea. lost: seconds since the last boat crashed, or null while it is on its way. */
 export interface LastPiece { exit: number; lost: number | null }
 export interface ReefWorld { time: number; distance: number; speed: number; boats: Boat[]; obstacles: Obstacle[]; last: LastPiece | null; reef: Reef }
 
 interface InnerBoat extends Boat { steer: number; thrust: number }
+/** So little water between a boat and a rock is close */
+const CLOSE = .3;
 
 export function random(seed: number): () => number {
   let s = seed | 0;
@@ -66,7 +68,7 @@ export class ReefSlalom implements Game<ReefWorld> {
     this.time = 0; this.distance = 0; this.nextRow = 0; this.gap = 0; this.nextId = 0; this.obs = []; this.finished = false; this.exit = this.lostAt = null; this.safeUntil = 0;
     const n = players.length; this.reef = reefFor(n); const spacing = Math.min(2.4, (this.reef.wide * 2 - 1.8) / Math.max(1, n - 1));
     this.boats = players.map((id, i) => ({
-      id, x: (i - (n - 1) / 2) * spacing, d: i % 2 ? .9 : 0, v: 0, f: 0, steer: 0, thrust: 0, out: null, place: null,
+      id, x: (i - (n - 1) / 2) * spacing, d: i % 2 ? .9 : 0, v: 0, f: 0, steer: 0, thrust: 0, out: null, place: null, near: null,
     }));
   }
 
@@ -95,7 +97,7 @@ export class ReefSlalom implements Game<ReefWorld> {
       h.d -= ahead;
       if (h.kind === 'shark') { const e = this.edge(h.d); h.x += h.v * dt; if (Math.abs(h.x) > e) { h.x = clamp(h.x, -e, e); h.v = -Math.sign(h.x) * Math.abs(h.v); } }
     }
-    this.obs = this.obs.filter(h => h.d > BEHIND);
+    const before = this.boats.map(b => b.d); this.obs = this.obs.filter(h => h.d > BEHIND);
 
     for (const b of this.boats) {
       if (b.out !== null) { b.d -= ahead * .55; continue; }
@@ -108,6 +110,7 @@ export class ReefSlalom implements Game<ReefWorld> {
     }
     this.pushApart();
     if (!this.practice) this.checkCrashes();
+    this.boats.forEach((b, i) => { if (b.out === null && this.obs.some(h => h.d <= b.d && h.d + ahead > before[i]! && Math.abs(h.x - b.x) - h.r * .86 - BOAT_R * .72 < CLOSE)) b.near = this.time; });
   }
 
   /** Boats push each other away, so that they do not overlap. */
@@ -181,13 +184,15 @@ export class ReefSlalom implements Game<ReefWorld> {
     return { x: clamp((best - b.x) * .9, -1, 1), y: clamp((place - b.d) * .6, -1, 1) };
   }
 
+  /** Seconds since this boat crashed, or null */
+  outSince(id: string): number | null { const b = this.boats.find(q => q.id === id); return b?.out == null ? null : this.time - b.out; }
   out(id: string): boolean { const b = this.boats.find(q => q.id === id); return !b || b.out !== null; }
 
   world(): ReefWorld {
     const z = (x: number) => Math.round(x * 1000) / 1000;
     return {
       time: z(this.time), reef: { wide: z(this.reef.wide), narrow: z(this.reef.narrow), origin: z(this.reef.origin) }, distance: z(this.distance), speed: z(this.speed),
-      boats: this.boats.filter(b => b.d > BEHIND).map(b => ({ id: b.id, x: z(b.x), d: z(b.d), v: z(b.v), f: z(b.f), out: b.out, place: b.place })),
+      boats: this.boats.filter(b => b.d > BEHIND).map(b => ({ id: b.id, x: z(b.x), d: z(b.d), v: z(b.v), f: z(b.f), out: b.out, place: b.place, near: b.near === null ? null : z(b.near) })),
       last: this.exit === null ? null : { exit: z(this.exit - this.distance), lost: this.lostAt === null ? null : z(this.time - this.lostAt) },
       obstacles: this.obs.map(h => ({ ...h, x: z(h.x), d: z(h.d), r: z(h.r), v: z(h.v) })),
     };

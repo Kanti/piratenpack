@@ -43,7 +43,8 @@ export class Sound {
   /** Length of a voice in seconds, or null when it is missing */
   seconds(k: string): number | null { return this.voices[k]?.duration ?? null; }
   /** Nothing stops a voice. Who calls this waits until the one before is over. */
-  voice(k: string): void { const s = this.now, b = this.voices[k]; if (s === null || !b) return; const q = this.ac!.createBufferSource(), g = this.ac!.createGain(); q.buffer = b; g.gain.value = 1.2; q.connect(g).connect(this.out!); q.start(s); }
+  /** rate: above 1 is higher and faster, so that each pirate sounds different */
+  voice(k: string, rate = 1): void { const s = this.now, b = this.voices[k]; if (s === null || !b) return; const q = this.ac!.createBufferSource(), g = this.ac!.createGain(); q.buffer = b; q.playbackRate.value = rate; g.gain.value = 1.2; q.connect(g).connect(this.out!); q.start(s); }
   /** Krakeel calls somebody. No voice track can know the name, so he only screeches. */
   squawk(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 3; i++) { this.burst(s + i * .17, .14, 1500 + i * 160, .5, 6, 'bandpass', 900); this.pluck(s + i * .17, 79 + i * 2, .10, .14, 'sawtooth', 2600); } }
   splash(v: number): void { const s = this.now; if (s === null) return; this.burst(s, .55, 1300, .34 * v, .5, 'lowpass', 260); this.drum(s, .22 * v, 130); }

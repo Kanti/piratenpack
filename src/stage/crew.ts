@@ -20,5 +20,5 @@ keepColor(...COLORS);
 /** The coat has exactly the colour of the player. */
 export function playerLook(color: number): Look {
   const c = COLORS[color] ?? COLORS[0], shape = CREW[SHAPES[color % 10]!]!, T: Tones = [c, c, mix(c, '#1b1836', .45)], dark = color === 4 || color === 1 ? '#bd3b3a' : '#fbf0d6';
-  return { ...shape, s: 20 + color, skin: SKINS[color % 4]!, coat: T, hat: HATS[color % 5]!(T), shirt: shape.stripes ? c : undefined, stripes: shape.stripes ? dark : undefined };
+  return { ...shape, mouth: Math.max(5, shape.mouth ?? 6), s: 20 + color, skin: SKINS[color % 4]!, coat: T, hat: HATS[color % 5]!(T), shirt: shape.stripes ? c : undefined, stripes: shape.stripes ? dark : undefined };
 }

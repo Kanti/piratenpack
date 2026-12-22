@@ -4,7 +4,7 @@ import test, { after, before } from 'node:test';
 import { WebSocket } from 'ws';
 import { readRooms, settings, writeRooms } from '../src/server/settings.ts';
 import { Room, clean } from '../src/server/room.ts';
-import { LINES } from '../src/games/reef-slalom/lines.ts';
+import { LINES, SHOUTS } from '../src/games/reef-slalom/lines.ts';
 import { RACE_FROM } from '../src/games/reef-slalom/timing.ts';
 import { startServer, type Partybox } from '../src/server/server.ts';
 
@@ -40,8 +40,8 @@ test('Only known files, no path tricks', async () => {
 });
 
 test('Each line of Krakeel has a voice with the same words', () => {
-  const made = readFileSync(new URL('../tools/voices.py', import.meta.url), 'utf8'), lines = Object.entries(LINES); assert.ok(lines.length >= 19);
-  for (const [id, text] of lines) { assert.ok(made.includes(`'${id}': '${text}'`), `${id} is different in tools/voices.py`); assert.ok(statSync(new URL(`../src/games/reef-slalom/voices/${id}.mp3`, import.meta.url)).size > 5000); }
+  const made = readFileSync(new URL('../tools/voices.py', import.meta.url), 'utf8'), lines = Object.entries({ ...LINES, ...SHOUTS }); assert.ok(lines.length >= 28);
+  for (const [id, text] of lines) { assert.ok(made.includes(`'${id}': '${text}'`), `${id} is different in tools/voices.py`); assert.ok(statSync(new URL(`../src/games/reef-slalom/voices/${id}.mp3`, import.meta.url)).size > 3000); }
 });
 
 test('Icons, link preview and search engines: all files are there, only the start page is for searching', async () => {
