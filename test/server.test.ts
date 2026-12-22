@@ -69,6 +69,27 @@ test('After the end of the party the QR code is dead', async () => {
   const h = new Wire(); h.send({ t: 'hello', room: r, key: k, device: G1, name: 'Anna' }); await h.until(m => m.t === 'refused'); await new Promise(ok => setTimeout(ok, 400)); assert.ok(called);
 });
 
+test('The start page opens a lobby: on the laptop without a password, on the server with it, and each time a new one', async () => {
+  const start = async (env: Record<string, string>, args: string[]) => {
+    const own = await startServer({ ...settings({ PARTYBOX_PASSWORD: HOST_KEY, ...env }, args), port: 0 });
+    const ask = async (m: M, host = `localhost:${own.port}`): Promise<M> => { const w = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://${host}`, headers: { host } }); w.on('open', () => w.send(JSON.stringify({ t: 'tv', ...m }))); const a = await new Promise<M>(ok => w.on('message', b => { const q = JSON.parse(String(b)); if (q.t === 'room' || q.t === 'refused') ok(q); })); w.close(); await new Promise(ok => setTimeout(ok, 50)); return a; };
+    return { own, ask };
+  };
+  const laptop = await start({}, ['--local']);
+  try {
+    assert.match(await (await fetch(`http://localhost:${laptop.own.port}/`)).text(), /Lobby starten/);
+    assert.equal((await laptop.ask({ key: '', fresh: true })).t, 'room');
+    assert.match((await laptop.ask({ key: '' }, 'evil.example')).reason, /Passwort/, 'Another name for this computer does not help');
+  } finally { await laptop.own.close(); }
+  const server = await start({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_MAX_ROOMS: '2' }, []);
+  try {
+    for (let i = 0; i < 12; i++) assert.match((await server.ask({ key: '', fresh: true })).reason, /Passwort/);
+    const one = await server.ask({ key: HOST_KEY, fresh: true }), two = await server.ask({ key: HOST_KEY, fresh: true }); assert.notEqual(one.code, two.code);
+    assert.equal((await server.ask({ key: HOST_KEY, room: two.code })).code, two.code, 'A reload continues the party');
+    assert.equal((await server.ask({ key: HOST_KEY, fresh: true })).code, one.code, 'With no space left it takes an empty lobby'); assert.equal(server.own.rooms.size, 2);
+  } finally { await server.own.close(); }
+});
+
 test('On the server a password and an HTTPS address are mandatory', () => {
   assert.throws(() => settings({ PARTYBOX_MODE: 'server' }, []), /PASSWORD/); assert.throws(() => settings({ PARTYBOX_MODE: 'server', PARTYBOX_PASSWORD: 'long-enough-1234' }, []), /ADDRESS/);
   assert.throws(() => settings({ PARTYBOX_MODE: 'server', PARTYBOX_PASSWORD: 'long-enough-1234', PARTYBOX_ADDRESS: 'http://x.de' }, []), /https/); assert.throws(() => settings({ PORT: 'abc' }, []), /PORT/);

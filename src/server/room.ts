@@ -185,10 +185,10 @@ export class Room {
 
   get empty(): boolean { return !this.tv && !this.players.some(s => s.ws); }
 
-  shutDown(reason: string): void {
+  shutDown(reason: string, again = false): void {
     clearInterval(this.clock);
     for (const close of this.stopTests) close();
-    send(this.tv, { t: 'end' });
+    send(this.tv, { t: 'end', again });
     this.tv?.close(4000);
     for (const s of this.players) { send(s.ws, { t: 'refused', reason }); s.ws?.close(4000); }
     this.players = []; this.tv = null;

@@ -139,7 +139,7 @@ Diese Grenzen sind eine Schätzung für den Anfang. Entscheidend ist, wie es sic
 - Der Server lauscht auf dem Laptop auf `127.0.0.1` für den Tunnel und auf der WLAN-Adresse für den linken QR-Code. Am Router ist nichts offen. Ohne WLAN-Eingang geht es mit `PARTYBOX_WIFI=off`.
 - Der Weg über das WLAN ist nicht verschlüsselt. Wer im selben WLAN mitliest, kann den Party-Schlüssel sehen und mitspielen. Mehr bekommt er damit nicht. Der Weg über Cloudflare ist verschlüsselt.
 - Der QR-Code enthält einen zufälligen Party-Schlüssel mit 128 Bit. Ohne ihn lehnt der Server jede Verbindung ab. Er steht hinter dem `#` in der Adresse und landet darum in keinem Zugriffsprotokoll.
-- Die TV-Ansicht braucht einen eigenen Gastgeber-Schlüssel, weil auch sie über die Tunnel-Adresse erreichbar ist.
+- Eine Lobby startet nur mit dem Gastgeber-Passwort. Der Laptop selbst braucht keines, dort genügt `http://localhost:8080`.
 - „Party beenden“ oder `Strg+C` schließt den Tunnel. Beim nächsten Start gibt es neue Schlüssel und eine neue Adresse.
 - Grenzen: 10 Spieler, 90 Nachrichten pro Sekunde und Handy, 2 KB pro Nachricht, eine Minute Sperre nach 8 falschen Passwörtern.
 
@@ -152,7 +152,7 @@ DOMAIN=party.example.de
 PARTYBOX_PASSWORD=mindestens-12-Zeichen
 ```
 
-Dann `docker compose up -d`. Der erste Start holt das Repo und die Pakete. Den Fernseher öffnest du unter `https://<DOMAIN>/tv` mit dem Passwort.
+Dann `docker compose up -d`. Der erste Start holt das Repo und die Pakete. Am Fernseher öffnest du `https://<DOMAIN>`, tippst auf „Lobby starten“ und gibst das Passwort ein. Jeder Klick darauf öffnet eine neue Lobby. `https://<DOMAIN>/tv` macht dagegen mit einer verlassenen Party weiter, wenn es noch eine gibt.
 
 Danach aktualisiert sich der Server selbst:
 

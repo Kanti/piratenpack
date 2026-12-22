@@ -70,8 +70,11 @@ export async function startServer(e: Settings): Promise<Partybox> {
     res.end(req.method === 'HEAD' ? undefined : f.content);
   });
 
+  // The laptop itself needs no password. The Host check stops a website that points its own name to this computer.
+  const local = (req: IncomingMessage) => e.mode === 'laptop' && fromLaptop(req) && !req.headers['cf-connecting-ip'] && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '');
   // Behind the tunnel Cloudflare sets the address, on the server the reverse proxy does. Anybody can fake other headers.
-  const fromLaptop = (req: IncomingMessage) => /^(::1|(::ffff:)?127\.0\.0\.1)$/.test(req.socket.remoteAddress ?? '');
+  // The entrance counts, not the sender: Only the laptop itself reaches 127.0.0.1, and in WSL the sender can look different.
+  const fromLaptop = (req: IncomingMessage) => /^(::1|(::ffff:)?127\.0\.0\.1)$/.test(req.socket.localAddress ?? '');
   const who = (req: IncomingMessage) => {
     // In the Wi-Fi there is no proxy. Only the real peer counts.
     if (e.mode === 'laptop' && !fromLaptop(req)) return req.socket.remoteAddress || '?';
@@ -125,9 +128,11 @@ export async function startServer(e: Settings): Promise<Partybox> {
       if (!room) {
         if (m.t === 'tv') {
           if (lockout.blocked(from)) return refuse('Zu viele falsche Versuche. Warte eine Minute.');
-          if (typeof m.key !== 'string' || !same(m.key, e.hostKey)) { lockout.wrong(from); return refuse('Das Gastgeber-Passwort stimmt nicht.'); }
-          // When the TV page reloads, its party continues. On the laptop there is exactly one party.
-          const free = (typeof m.room === 'string' ? rooms.get(m.room) : undefined) ?? [...rooms.values()].find(r => !r.tv) ?? (e.maxRooms === 1 ? [...rooms.values()][0] : undefined);
+          if (!m.key && !local(req)) return refuse('Hier startet die Lobby für den großen Bildschirm. Gib das Gastgeber-Passwort ein.');
+          if (m.key && (typeof m.key !== 'string' || !same(m.key, e.hostKey))) { lockout.wrong(from); return refuse('Das Gastgeber-Passwort stimmt nicht.'); }
+          // When the TV page reloads, its party continues. A new lobby takes an old one only when there is no more space. On the laptop there is exactly one party.
+          const own = typeof m.room === 'string' ? rooms.get(m.room) : undefined, fresh = m.fresh === true && rooms.size < e.maxRooms;
+          const free = own ?? (fresh ? undefined : [...rooms.values()].find(r => !r.tv)) ?? (e.maxRooms === 1 ? [...rooms.values()][0] : undefined);
           if (!free && rooms.size >= e.maxRooms) return refuse('Gerade laufen schon genug Partys.');
           room = free ?? newRoom();
           isTv = true;
@@ -154,7 +159,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'bot') room.addBot();
         else if (m.t === 'testPhone' && (address || box.wifi)) room.addTestPhone(address ?? box.wifi!.address);
         else if (m.t === 'seen' && 'id' in m) room.seen(String(m.id), Number(m.n));
-        else if (m.t === 'end') { room.shutDown('Die Party ist vorbei. Danke fürs Mitsegeln!'); rooms.delete(room.code); box.onRooms(); if (e.mode === 'laptop') setTimeout(() => box.onEnd(), 300); }
+        else if (m.t === 'end') { room.shutDown('Die Party ist vorbei. Danke fürs Mitsegeln!', e.mode === 'server'); rooms.delete(room.code); box.onRooms(); if (e.mode === 'laptop') setTimeout(() => box.onEnd(), 300); }
       } else if (id) {
         if (m.t === 'steer') room.steer(id, m.n, m.x);
         else if (m.t === 'ping') send(ws, { t: 'pong', z: Number(m.z) });

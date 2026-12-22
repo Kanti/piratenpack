@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#16264e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 18h26q-2 10-13 10T3 18z' fill='%23bd3b3a'/%3E%3Cpath d='M15 3v13h12z' fill='%23f6a54e'/%3E%3C/svg%3E">
-<title>Riff-Slalom</title>
+<title>Piratenpack</title>
 <style>
 @font-face{font-family:"Londrina Solid";src:url(/londrina.woff2) format("woff2");font-display:swap}
 :root{--ink:#1b1836;--cream:#fbf0d6;--gold:#ffd670;--color:#fbf0d6}
@@ -14,7 +14,7 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;backgrou
 [hidden]{display:none!important}
 main{position:fixed;inset:0;padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:grid;align-content:center;justify-items:center;gap:18px;text-align:center}
 h1{font-weight:400;font-size:clamp(40px,13vw,64px);line-height:.95;margin:0}
-p{margin:0;max-width:19em}
+p{margin:0;max-width:19em;text-wrap:balance}
 input{font:inherit;font-size:28px;text-align:center;width:min(100%,320px);padding:12px;border:0;background:var(--cream);color:var(--ink);box-shadow:-2px 5px 14px rgba(8,8,34,.5);user-select:text;-webkit-user-select:text;touch-action:auto}
 button{font:inherit;font-size:30px;min-height:64px;padding:8px 34px 12px;border:0;background:var(--gold);color:var(--ink);box-shadow:-2px 6px 14px rgba(8,8,34,.5),inset -1px 1px 0 #fff3c8;touch-action:manipulation}
 button:active{transform:translateY(2px)}input:focus-visible,button:focus-visible{outline:4px solid #7cbcc4;outline-offset:3px}
@@ -34,7 +34,13 @@ button:active{transform:translateY(2px)}input:focus-visible,button:focus-visible
 </style>
 </head>
 <body>
-<main id="start">
+<main id="home" hidden>
+  <h1>Piratenpack</h1>
+  <p>Ein Partyspiel für den Fernseher und eure Handys.</p>
+  <button id="open">Lobby starten</button>
+  <p>Tippe hier am Laptop, der am Fernseher hängt. Alle anderen scannen dann den QR-Code mit dem Handy.</p>
+</main>
+<main id="start" hidden>
   <h1>Riff-Slalom</h1>
   <p>Zu eng für die Möwe. Wie heißt du, Landratte?</p>
   <input id="name" maxlength="14" autocomplete="nickname" autocapitalize="words" enterkeyhint="go" aria-label="Dein Name" placeholder="Dein Name">

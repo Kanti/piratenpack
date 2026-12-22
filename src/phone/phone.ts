@@ -11,7 +11,7 @@ let device = store('device'); if (!/^[\w-]{16,64}$/.test(device)) device = store
 
 let ws: WebSocket | null = null, version = '', name = '', over = false, attempt = 0, x = 0, n = 0, sensor = false, finger: number | null = null, state: Extract<ToPhone, { t: 'state' }> | null = null, awake: { release(): Promise<void> } | null = null;
 const send = (m: FromPhone) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
-const show = (id: 'start' | 'ride' | 'over') => { for (const k of ['start', 'ride', 'over']) $(k).hidden = k !== id; };
+const show = (id: 'home' | 'start' | 'ride' | 'over') => { for (const k of ['home', 'start', 'ride', 'over']) $(k).hidden = k !== id; };
 const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; show('over'); };
 
 // ---------------------------------------------------------------- Tilt
@@ -82,14 +82,16 @@ async function enlist(): Promise<void> {
   const f = $<HTMLInputElement>('name'); name = f.value.trim(); if (!name) { $('hint').textContent = 'Ohne Namen kommst du nicht an Bord.'; f.focus(); return; }
   f.blur(); store('name', name); ($('enlist') as HTMLButtonElement).disabled = true; const on = enableSensor(); void stayAwake(); await on; connect();
 }
+$('open').onclick = () => location.assign('/tv#new');
 // Full screen on the first tap. If the player leaves it, the next button brings it back. If the browser cannot do it, the page stays as it is.
 // This listener is on the document, so it runs after the buttons: The sensor permission needs the same tap and must come first.
 let tapped = false;
 document.addEventListener('click', e => {
-  if (document.fullscreenElement || (tapped && !(e.target as Element).closest('button'))) return; tapped = true;
+  if (!key || document.fullscreenElement || (tapped && !(e.target as Element).closest('button'))) return; tapped = true;
   (document.documentElement as { requestFullscreen?: (o: FullscreenOptions) => Promise<void> }).requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { /* It also works without full screen. */ });
 });
 $('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.key === 'Enter') void enlist(); };
 $('go').onclick = () => send({ t: 'go' }); $('again').onclick = () => location.reload();
 addEventListener('contextmenu', e => e.preventDefault());
-if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.');
+addEventListener('hashchange', () => location.reload());   // Somebody opened a party link in the tab of the start page
+if (!room && !key) show('home'); else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else show('start');
