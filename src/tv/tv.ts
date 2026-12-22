@@ -10,7 +10,7 @@ import { openPicture, type Picture } from './pictures.ts';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null, reef: reefFor(3) };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
-let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'lobby', clock: 0, at: 0, boats: [], waiting: [], ranking: [] };
+let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [] };
 let version = '', room = '', host = '';
 // The party of this tab, or else the last party of this browser. From the start page always a new one.
 if (location.hash === '#new') history.replaceState(null, '', location.pathname);
@@ -55,27 +55,33 @@ function showSpeed(): void {
   $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS · ${picture?.lines ?? 0}p`;
 }
 function updateButtons(): void {
-  const lobby = phase.phase === 'lobby', full = crew.length >= 10; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
+  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
   $('bot').hidden = full || crew.filter(c => c.bot).length >= 4; $('test').hidden = full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
 }
+/** The party waits for the command: in the tavern, or later on the ship */
+const waits = () => phase.phase === 'tavern' || phase.phase === 'lobby';
 function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
 let text = '', place = '', across = 0;
 /** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
 function showCaption(p: Picture): void {
   const c = $('caption'); if (p.caption !== text) { text = p.caption; c.hidden = !text; if (text) c.textContent = text; } if (!text) return;
-  const lobby = phase.phase === 'lobby', x = Math.max(.12, Math.min(.88, p.speakerX)); c.classList.toggle('low', lobby);
+  const lobby = waits(), x = Math.max(.12, Math.min(.88, p.speakerX)); c.classList.toggle('low', phase.phase === 'lobby'); c.classList.toggle('inn', phase.phase === 'tavern');
   // It follows him only by a transform. A new left or right would make the browser paint the text again in each picture.
   const side = lobby ? 'low' : x < .5 ? 'left' : 'right'; if (side !== place) { place = side; c.style.left = side === 'left' ? '0' : ''; c.style.right = side === 'right' ? '0' : ''; }
   const to = lobby ? 0 : Math.round((side === 'left' ? x + .06 : x - 1.06) * innerWidth); if (to !== across) { across = to; c.style.translate = `${to}px 0`; }
 }
 
 $('go').onclick = () => send({ t: 'go' });
+$('skip').onclick = () => send({ t: 'skip' });
 $('bot').onclick = () => send({ t: 'bot' });
 $('test').onclick = () => send({ t: 'testPhone' });
 $('end').onclick = () => { if (confirm('Party beenden? Alle Handys gehen zurück zur Startseite.')) send({ t: 'end' }); };
 $('again').onclick = () => { location.hash = 'new'; location.reload(); };
 $('buttons').addEventListener('click', e => { if (e.detail) (document.activeElement as HTMLElement | null)?.blur(); });   // After a mouse click, Enter must give the command and not press this button again.
 addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) send({ t: 'go' }); if (e.key === 'm') { measuring = !measuring; showCrew(); showSpeed(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
+
+// The button for the impatient shows only when somebody moves the mouse.
+let awake = 0; addEventListener('pointermove', () => { document.body.classList.add('awake'); clearTimeout(awake); awake = window.setTimeout(() => document.body.classList.remove('awake'), 2500); });
 
 // ---------------------------------------------------------------- Connection
 const HOW = {
@@ -87,6 +93,7 @@ const HOW = {
 $('qr').onclick = e => { e.preventDefault(); open($<HTMLAnchorElement>('qr').href, '_blank', 'popup,noopener,width=420,height=800'); };
 const ping = new Ping(), arrived = new Map<string, number>();   // when the newest input of each player came here
 setInterval(() => send({ t: 'ping', z: performance.now() }), 700);
+let known: () => void; const firstPhase = new Promise<void>(ok => { known = ok; });
 function connect(): void {
   const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?r=${encodeURIComponent(room)}`);
   s.onopen = () => { attempt = 0; told = false; ping.clear(); s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
@@ -95,7 +102,7 @@ function connect(): void {
     if (m.t === 'world') { for (const id in m.n) if (inputs[id] !== m.n[id]) arrived.set(id, performance.now()); world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
     else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
-    else if (m.t === 'phase') { phase = m; setClock(m.clock); showCrew(); }
+    else if (m.t === 'phase') { phase = m; known(); setClock(m.clock); showCrew(); }
     else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; $('address').textContent = m.home; $('short').textContent = m.short; }
     else if (m.t === 'version') { if (version && version !== m.f) location.reload(); version = m.f; }
     else if (m.t === 'refused') showNotice(m.reason);
@@ -126,7 +133,8 @@ function report(p: Picture): void {
   const m = meter.take(); if (m && !document.hidden) send({ t: 'speed', phase: phase.phase, boats: phase.boats.length || crew.length, lines: p.lines, ...m, ...p.card });
 }
 // The invitation is on the screen at once. The paper theatre needs some seconds, then the light goes on behind it.
-void document.fonts.load('27px "Londrina Solid"').finally(() => setTimeout(() => {
-  const view = $<HTMLCanvasElement>('view'); picture = openPicture(view, sound); let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(() => picture?.resize(), 150); });
+// It builds the stage for the place where the party is now.
+void Promise.all([document.fonts.load('27px "Londrina Solid"').catch(() => []), Promise.race([firstPhase, new Promise(ok => setTimeout(ok, 5000))])]).then(() => setTimeout(() => {
+  const view = $<HTMLCanvasElement>('view'); picture = openPicture(view, sound, phase.phase); let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(() => picture?.resize(), 150); });
   sound.start(); setTimeout(updateButtons, 500); requestAnimationFrame(frame);
 }, 60));

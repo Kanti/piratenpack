@@ -7,9 +7,12 @@ import { boards, barrel, lampLight, lantern, mug, nightWindow, shelf } from '../
 import { Oars } from '../games/reef-slalom/oars.ts';
 import { Puppet, TAU, form, lerp, mix, reseed, rr, sat, setScale, sheet, sp, useStyle, type G2, type Point, type Sheet } from '../stage/paintbox.js';
 
-/** home: the ship at sea. counter: Berta in her tavern. wardrobe: the own pirate, big. inn: the own pirate waits in the tavern. start: Krakeel on the rail. deck: the own pirate at the rail. boat: in the own boat. wreck: in the water. */
-export type Place = 'home' | 'counter' | 'wardrobe' | 'inn' | 'start' | 'deck' | 'boat' | 'wreck';
-const SKY = ['#fbf0d6', '#e6ead2', '#c4e2d6', '#9ccfca', '#7cbcc4'], SEA = ['#9ccfca', '#5a94b4', '#3f82a8', '#28508a', '#1c2f5c'], CREST = '#fbf0d6', CREAM = '#fbf0d6';
+/** home: the ship at sea. counter: Berta in her tavern. wardrobe: the own pirate, big. inn: the own pirate waits in the tavern. quay: at the harbour at night. plank: the same with a plank in the hands. start: Krakeel on the rail. deck: the own pirate at the rail. boat: in the own boat. wreck: in the water. */
+export type Place = 'home' | 'counter' | 'wardrobe' | 'inn' | 'quay' | 'plank' | 'start' | 'deck' | 'boat' | 'wreck';
+/** The paper of the picture by day and by night. sky: rings from the middle to the outside, clouds: from the back to the front */
+const DAY = { sky: ['#fbf0d6', '#e6ead2', '#c4e2d6', '#9ccfca', '#7cbcc4'], sea: ['#9ccfca', '#5a94b4', '#3f82a8', '#28508a', '#1c2f5c'], crest: '#fbf0d6', clouds: ['#5a94b4', '#9ccfca', '#e6ead2', '#c4e2d6'] };
+const NIGHT: typeof DAY = { sky: ['#c4e2d6', '#7cbcc4', '#3f82a8', '#28508a', '#1c2f5c'], sea: ['#7cbcc4', '#3f82a8', '#28508a', '#1c2f5c', '#16264e'], crest: '#c4e2d6', clouds: ['#28508a', '#3f82a8', '#7cbcc4', '#3f82a8'] };
+const CREAM = '#fbf0d6';
 const PLANKS_LEFT = 3, GREEN = '#1f7f78', TRIM = '#f0c869', PLANKS = ['#a8704a', '#b98258'], ROWS = 10, PERIOD = 230;
 
 const flat = (g: G2, P: readonly Point[], c: string) => form(g, sp(P), { raw: 1, c: [c, c, c] });
@@ -63,6 +66,7 @@ function buildPirate(look: string, seed: number, k: number): Drawings { setScale
 
 export class PhoneView {
   private g: G2; private W = 0; private H = 0; private k = 1; private u = 1; private back!: HTMLCanvasElement; private rows: { c: HTMLCanvasElement; y: number; s: number; j: number }[] = []; private rail!: HTMLCanvasElement;
+  private night = false; private wharf: HTMLCanvasElement | null = null; private plank: Sheet | null = null; private name = '';
   private room: HTMLCanvasElement | null = null; private counter!: HTMLCanvasElement; private pirate: Drawings | null = null; private look = ''; private changed = -9; private berta: Drawings | null = null;
   private boat: Boat | null = null; private who = ''; private since = 0; private cheers = false; private slide = 0; private x = 0; private y = 0; private toX = 0; private toY = 0; private last = 0;
   private bird: Drawings | null = null; private talk = 0; private ship = new Image();
@@ -75,7 +79,7 @@ export class PhoneView {
 
   /** The own look. The same call again changes nothing. */
   player(color: number, name: string): void {
-    const who = `${color} ${name}`; if (this.who === who) return; this.who = who;
+    const who = `${color} ${name}`; if (this.who === who) return; this.who = who; this.name = name; this.plank = null;
     void document.fonts.load('34px "Londrina Solid"').catch(() => []).then(() => { if (this.who === who) this.boat = buildBoat(color, name, this.k * Math.min(1.25, this.u)); });
   }
   /** The clothes of the own pirate. In the wardrobe it hops when they change. */
@@ -96,12 +100,22 @@ export class PhoneView {
   private get wide(): boolean { return this.W > this.H * 1.15; }
   private resize(): void {
     const W = this.W = this.view.clientWidth || innerWidth, H = this.H = this.view.clientHeight || innerHeight, k = this.k = Math.min(2, devicePixelRatio || 1); this.view.width = Math.round(W * k); this.view.height = Math.round(H * k); if (!W || !H) return;
-    const u = this.u = this.wide ? Math.min(W * .5 / 330, H / 380) : Math.min(W / 330, H / 620), canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const g = c.getContext('2d')!; g.scale(k, k); return [c, g] as const; };
+    const u = this.u = this.wide ? Math.min(W * .5 / 330, H / 380) : Math.min(W / 330, H / 620); this.paintSea();
+    // The rail of the ship, for the time before the game
+    { const h = H * (this.wide ? .30 : .27), [c, g] = this.canvas(W, h); setScale(k); const bar = (y: number, t: number, col: string) => flat(g, [[-20, y, 1], [W + 20, y, 1], [W + 20, y + t, 1], [-20, y + t, 1]], col); reseed(9);
+      bar(22 * u, h, GREEN); for (let i = 0, y = 78 * u; y < h + 20; i++, y += 30 * u) { bar(y, 32 * u, PLANKS[i % 2]!); g.fillStyle = 'rgba(27,24,54,.22)'; for (let x = (i % 3) * 57 * u + 30 * u; x < W; x += 170 * u) g.fillRect(x, y + 1, 2, 30 * u); } bar(66 * u, 13 * u, TRIM); bar(6 * u, 20 * u, '#dcae80'); this.rail = c; }
+    this.room = this.wharf = this.plank = this.berta = this.bird = null; if (this.boat) { this.who = ''; this.boat = null; } if (this.look) { this.look = ''; this.pirate = null; } this.onResize();
+  }
+  private canvas(w: number, h: number): readonly [HTMLCanvasElement, G2] { const { k } = this, c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const g = c.getContext('2d')!; g.scale(k, k); return [c, g]; }
+  /** Sky and sea, by day or by night */
+  private paintSea(): void {
+    const { W, H, k, u } = this, canvas = (w: number, h: number) => this.canvas(w, h), { sky: SKY, sea: SEA, crest: CREST, clouds } = this.night ? NIGHT : DAY;
     // Sky: rings of paper around the sun, and two clouds
     const hy = H * (this.wide ? .38 : .40), [back, b] = canvas(W, hy + 40); b.fillStyle = SKY[4]!; b.fillRect(0, 0, W, hy + 40); reseed(3); const R = Math.max(W, hy) * .92;
     const paper = (P: number[][], c: string) => { b.save(); b.shadowColor = 'rgba(8,8,34,.30)'; b.shadowBlur = 12 * k; b.shadowOffsetX = -3 * k; b.shadowOffsetY = 5 * k; b.fillStyle = c; b.beginPath(); P.forEach((q, i) => i ? b.lineTo(q[0]!, q[1]!) : b.moveTo(q[0]!, q[1]!)); b.fill(); b.restore(); };
     for (let i = 3; i >= 0; i--) { const r = R * (.22 + i * .2); paper(sp(Array.from({ length: 11 }, (_, n) => { const a = n / 11 * TAU; return [W * .6 + Math.cos(a) * r * rr(.93, 1.05), hy * .5 + Math.sin(a) * r * rr(.93, 1.05)]; })), SKY[i]!); }
-    for (const [x, y, s, c] of [[.92, .60, 1.0, '#5a94b4'], [.06, .80, 1.1, '#9ccfca'], [.76, .98, 1.25, '#e6ead2'], [.22, 1.02, .9, '#c4e2d6']] as const) {
+    if (this.night) { const x = W * .6, y = hy * .5, r = R * .13; paper(sp(Array.from({ length: 16 }, (_, n) => [x + Math.cos(n / 16 * TAU) * r, y + Math.sin(n / 16 * TAU) * r])), '#ffe9a8'); b.fillStyle = '#f2c766'; for (const [a, c, q] of [[-.35, -.3, .22], [.3, .25, .3], [.42, -.42, .14]] as const) { b.beginPath(); b.ellipse(x + a * r, y + c * r, q * r, q * r * .9, .2, 0, TAU); b.fill(); } b.fillStyle = CREAM; for (let i = 0; i < 34; i++) { const X = rr(0, W), Y = rr(0, hy * .9); if (Math.hypot(X - x, Y - y) > R * .5) { b.beginPath(); b.arc(X, Y, rr(1, 2.4), 0, TAU); b.fill(); } } }
+    for (const [x, y, s, c] of [[.92, .60, 1.0, clouds[0]!], [.06, .80, 1.1, clouds[1]!], [.76, .98, 1.25, clouds[2]!], [.22, 1.02, .9, clouds[3]!]] as const) {
       const w = Math.min(150 * u, W * .3) * s, X = W * x, Y = hy * y; b.save(); b.shadowColor = 'rgba(8,8,34,.30)'; b.shadowBlur = 12 * k; b.shadowOffsetX = -3 * k; b.shadowOffsetY = 4 * k; b.fillStyle = c; b.beginPath();
       for (const [dx, q] of [[-.72, .24], [-.38, .38], [.06, .50], [.46, .34], [.78, .20]] as const) { b.moveTo(X + (dx + q) * w, Y - q * w * .5); b.arc(X + dx * w, Y - q * w * .5, q * w * rr(.92, 1.06), 0, TAU); } b.rect(X - w * .78, Y - w * .16, w * 1.6, w * .18); b.fill(); b.restore();
     }
@@ -112,10 +126,6 @@ export class PhoneView {
       const wave = (dy: number) => { g.beginPath(); g.moveTo(-4, h + 9); for (let x = -4; x <= w + 4; x += 4) { const f = (((x / s / PERIOD) + j * .37) % 1 + 1) % 1; g.lineTo(x, 26 * s + dy - 9 * s * (1 - Math.cos(Math.pow(f, 1.6) * TAU))); } g.lineTo(w + 4, h + 9); g.fill(); };
       g.save(); g.shadowColor = 'rgba(8,8,34,.38)'; g.shadowBlur = 9 * s * k; g.shadowOffsetY = -2 * s * k; g.fillStyle = mix(low, CREST, .55); wave(0); g.restore(); g.fillStyle = low; wave(Math.max(1.6, 5 * s)); return { c, y: top - 26 * s, s, j };
     });
-    // The rail of the ship, for the time before the game
-    { const h = H * (this.wide ? .30 : .27), [c, g] = canvas(W, h); setScale(k); const bar = (y: number, t: number, col: string) => flat(g, [[-20, y, 1], [W + 20, y, 1], [W + 20, y + t, 1], [-20, y + t, 1]], col); reseed(9);
-      bar(22 * u, h, GREEN); for (let i = 0, y = 78 * u; y < h + 20; i++, y += 30 * u) { bar(y, 32 * u, PLANKS[i % 2]!); g.fillStyle = 'rgba(27,24,54,.22)'; for (let x = (i % 3) * 57 * u + 30 * u; x < W; x += 170 * u) g.fillRect(x, y + 1, 2, 30 * u); } bar(66 * u, 13 * u, TRIM); bar(6 * u, 20 * u, '#dcae80'); this.rail = c; }
-    this.room = this.berta = this.bird = null; if (this.boat) { this.who = ''; this.boat = null; } if (this.look) { this.look = ''; this.pirate = null; } this.onResize();
   }
   /** The page calls player() again, because the drawings have another size now. */
   onResize: () => void = () => { };
@@ -147,12 +157,31 @@ export class PhoneView {
     g.drawImage(this.counter, 0, cy, W, this.counter.height / k); if (this.boat && this.place === 'inn') { g.save(); g.translate(cx, cy + 52 * u); g.scale(u, u); put(g, this.boat.ribbon); g.restore(); } setScale(k); g.save(); g.translate(cx + 112 * u, cy + 20 * u); g.scale(u * 1.1, u * 1.1); mug(g, 0, 0); g.restore();
   }
 
+  // ---------------------------------------------------------------- At the harbour
+  /** The boards of the quay, and a lamp */
+  private buildWharf(): HTMLCanvasElement {
+    const { W, H, k, u } = this, [, fy] = this.quayStand, [c, g] = this.canvas(W, H); setScale(k); reseed(6); for (let y = fy - 46 * u, i = 0; y < H + 10; i++) { const h = (24 + i * 8) * u; flat(g, [[-20, y, 1], [W + 20, y, 1], [W + 20, y + h + 2, 1], [-20, y + h + 2, 1]], mix(['#8a5a4c', '#7a4c4a', '#946355'][i % 3]!, '#28305a', .16 + i * .03)); g.fillStyle = 'rgba(27,24,54,.38)'; g.fillRect(-20, y, W + 40, 2.5); for (let x = (i * 83 % 170) * u; x < W; x += 190 * u) g.fillRect(x, y, 2.5, h); y += h; }
+    const x = this.wide ? W * .04 : W * .06, y = fy - 34 * u, bar = (x0: number, y0: number, x1: number, y1: number, w: number) => { const a = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2, dx = Math.cos(a) * w / 2, dy = Math.sin(a) * w / 2; flat(g, [[x0 + dx, y0 + dy, 1], [x1 + dx, y1 + dy, 1], [x1 - dx, y1 - dy, 1], [x0 - dx, y0 - dy, 1]], '#96603f'); }; bar(x, y, x, y - 262 * u, 13 * u); bar(x, y - 258 * u, x + 56 * u, y - 276 * u, 10 * u);
+    g.save(); g.translate(x + 50 * u, y - 274 * u); g.scale(u * .85, u * .85); lantern(g, 0, 0, 20); g.restore(); return c;
+  }
+  private get quayStand(): readonly [number, number] { return [this.W * (this.wide ? .27 : .5), this.H * (this.wide ? .90 : .86)]; }
+  private drawQuay(t: number): void {
+    const { g, W, u, k, pirate: P } = this, wharf = this.wharf ??= this.buildWharf(), [cx, fy] = this.quayStand, held = this.place === 'plank', u0 = t - this.since, top = this.wide ? 8 : held ? 236 : 190, s = Math.min(1.35 * u, (fy - top) / (held ? 392 : 325)); g.drawImage(wharf, 0, 0, W, this.H); if (!P) return;
+    // The plank comes from above, from the TV. The pirate catches it, and the knees give way for a moment.
+    const falls = held ? sat(u0 / .34) : 1, hit = u0 - .34, press = held && hit > 0 ? Math.exp(-hit * 5) * Math.cos(hit * 14) : 0, seed = this.boat?.seed ?? 1; g.fillStyle = 'rgba(10,10,34,.36)'; g.beginPath(); g.ellipse(cx, fy + 3, 78 * s, 12 * s, 0, 0, TAU); g.fill();
+    g.save(); g.translate(cx, fy); g.scale(s * (1 + press * .07), s * (1 - press * .10)); P.put(g, pirateDrawing(t, seed, { cheer: held && u0 > .2, look: Math.sin(t * .9), mood: this.mood })); g.restore(); if (!held) return;
+    const plank = this.plank ??= picture(330, 110, 165, 55, k * Math.min(1.35, u), q => { reseed(seed + 40); setScale(k); flat(q, [[-152, -30, 1], [-30, -36], [146, -29, 1], [156, 8], [142, 33, 1], [-20, 29], [-148, 34, 1], [-157, 0]], '#dcae80'); q.strokeStyle = 'rgba(126,71,50,.45)'; q.lineWidth = 3; for (const y of [-15, 14]) { q.beginPath(); q.moveTo(-126, y); q.quadraticCurveTo(-10, y - 7, 126, y + 2); q.stroke(); } q.fillStyle = '#1b1836'; for (const x of [-136, 134]) { q.beginPath(); q.arc(x, 0, 5.5, 0, TAU); q.fill(); } q.fillStyle = '#5a3324'; let z = 42; do q.font = `400 ${z}px "Londrina Solid"`; while (q.measureText(this.name).width > 226 && --z > 14); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(this.name, 0, 2); });
+    g.save(); g.translate(cx, lerp(-90, fy - 322 * s * (1 - press * .10), falls * falls)); g.rotate((1 - falls) * -1.1 + Math.sin(t * 2.3) * .03); g.scale(s * .96, s * .96); put(g, plank); g.restore();
+  }
+
   private draw(t: number, dt: number): void {
+    const night = this.place === 'quay' || this.place === 'plank'; if (night !== this.night && this.W) { this.night = night; this.paintSea(); }
     if (this.place === 'counter' || this.place === 'wardrobe' || this.place === 'inn') { this.drawRoom(t); if (this.pirate && this.place === 'inn' && this.last % 5 < 2) this.pirate.prepare(PIRATE_DRAWINGS); return; }
     const { g, W, H, u, k, boat: B, pirate: P } = this; if (!this.back) return; const quick = 1 - Math.exp(-dt * 22); this.x += (this.toX - this.x) * quick; this.y += (this.toY - this.y) * quick; const atSea = this.place === 'boat', x = atSea ? this.x : 0, y = atSea ? this.y : 0; this.slide += x * dt * 150 + dt * 6;
     const strip = (r: (typeof this.rows)[number]) => { const P = PERIOD * r.s, off = ((this.slide * r.s + Math.sin(t * .55 + r.j * 1.3) * 16 * r.s) % P + P) % P; g.drawImage(r.c, -off, r.y + Math.sin(t * 1.15 + r.j * .8) * 5 * r.s, r.c.width / k, r.c.height / k); };
     g.setTransform(k, 0, 0, k, 0, 0); g.drawImage(this.back, 0, 0, W, this.back.height / k); const front = ROWS - 3; for (const r of this.rows) if (r.j <= front) strip(r);
     const cx = W * (this.wide ? .27 : .5), u0 = t - this.since, fall = u0 < 1 ? (1 - sat(u0 / .42)) ** 1.5 * 260 + Math.abs(Math.sin(sat((u0 - .42) / .55) * Math.PI)) * 14 * (1 - u0) : 0, breeze = Math.sin(t * .9);
+    if (night) { this.drawQuay(t); if (P && this.last % 5 < 2) P.prepare(PIRATE_DRAWINGS); return; }
     if (this.place === 'start') { const ry = H - this.rail.height / k; this.krakeel(t, cx, ry + 12 * u); g.drawImage(this.rail, 0, ry, W, this.rail.height / k); }
     else if (this.place === 'home') { const p = this.ship, q = p.height / Math.max(1, p.width), w = this.wide ? Math.min(W * .56, H * .80 / Math.max(.1, q)) : Math.min(W * 1.02, H * .42 / Math.max(.1, q)), h = w * q, deep = this.wide ? 6 : 4; if (p.complete && h) { g.save(); g.translate(this.wide ? W * .70 : W * .5, this.rows[deep]!.y + 46 * this.rows[deep]!.s + Math.sin(t * 1.15) * 4 * u); g.rotate(Math.sin(t * .75) * .012); g.drawImage(p, -w / 2, -h, w, h); g.restore(); } for (const r of this.rows) if (r.j > deep && r.j <= front) strip(r); }
     else if (B && P && this.place === 'deck') {

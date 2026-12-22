@@ -71,15 +71,17 @@ setInterval(() => {
 const SWIM_MS = SWIM * 1000; let swimUntil = 0;
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
-  const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, atSea = s.phase !== 'lobby' && s.racing;
+  const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, waits = s.phase === 'lobby' || s.phase === 'tavern', atSea = !waits && s.racing;
   // Before the ship leaves, everybody can change the clothes.
-  const inPort = s.phase === 'lobby' || s.phase === 'tavern'; if (inPort && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
-  show('ride'); $('change').hidden = !inPort;
+  if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
+  show('ride'); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('skip').hidden = !(s.leader && s.phase === 'intro');
   // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
   // After a crash the pirate swims for a moment, and then the ship picks this one up.
-  const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins); $('go').hidden = !(s.leader && s.phase === 'lobby');
+  const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(s.phase === 'tavern' || s.phase === 'intro' ? s.spot : swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins);
   $('move').toggleAttribute('hidden', !(s.phase === 'practice' && s.racing && !s.steered)); $('move').classList.toggle('finger', !sensor);
-  const [big, small] = s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
+  const [big, small] = s.phase === 'tavern' ? ['Angeheuert!', s.leader ? 'Du warst zuerst da. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
+    : s.phase === 'intro' ? s.spot === 'inn' ? ['Schau nach vorn!', ''] : s.spot === 'quay' ? ['Rausgeflogen!', ''] : ['Deine Planke!', 'Halt sie gut fest. Die Möwe braucht sie.']
+    : s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : !atSea ? ['Gleich bist du dran', 'Diese Fahrt läuft schon. Bei der nächsten bist du dabei.']
     : s.phase === 'film' ? ['Schau nach vorn!', '']
     : s.phase === 'race' && lost ? swims ? ['Gekracht!', `Du bist ${s.way} m weit gekommen.`] : ['Wieder an Bord!', s.outOf > 1 ? 'Die Möwe hat dich herausgefischt. Feuere die anderen an!' : 'Die Möwe hat dich herausgefischt.']
@@ -93,7 +95,7 @@ function receive(m: ToPhone): void {
   if (m.t === 'mood') { view.mood = m.m; return; }
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
   if (m.t === 'welcome') { name = m.name; color = m.color; outfit = m.outfit; dressed = m.dressed; view.player(color, name); view.wear(color, outfit); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; return; }
-  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; state = m; view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
+  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; if (m.spot === 'plank' && state?.spot === 'quay') setTimeout(() => navigator.vibrate?.([70, 40, 130]), 330); state = m; view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
   if (m.t === 'version') { if (version && version !== m.f) { put('again'); location.reload(); } version = m.f; return; }
   if (m.t === 'end') { over = true; put('ended'); history.replaceState(null, '', '/'); location.reload(); return; }
   if (m.t === 'refused') finish(m.reason);
@@ -142,7 +144,7 @@ function fullScreen(): void {
 }
 document.addEventListener('click', () => { if (name) fullScreen(); });
 $('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.key === 'Enter') void enlist(); };
-$('go').onclick = () => send({ t: 'go' }); $('change').onclick = () => { dressed = false; showTexts(); }; $('again').onclick = () => location.reload();
+$('go').onclick = () => send({ t: 'go' }); $('skip').onclick = () => send({ t: 'skip' }); $('change').onclick = () => { dressed = false; showTexts(); }; $('again').onclick = () => location.reload();
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('hashchange', () => location.reload());   // Somebody opened a party link in the tab of the start page
 if (!room && !key) { show('home'); music(); } else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else { show('start'); view.speak(2.2); }

@@ -165,6 +165,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
       if (isTv) {
         if (room.tv !== ws) return;
         if (m.t === 'go') room.go(null);
+        else if (m.t === 'skip') room.skip(null);
         else if (m.t === 'bot') room.addBot();
         else if (m.t === 'testPhone') room.addTestPhone(box.address);
         else if (m.t === 'seen' && 'id' in m) room.seen(String(m.id), Number(m.n), Number(m.picture), Number(m.back));
@@ -180,6 +181,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'load') room.load(id, m);
         else if (m.t === 'outfit') room.dress(id, m.outfit, m.done === true);
         else if (m.t === 'go') room.go(id);
+        else if (m.t === 'skip') room.skip(id);
       }
     });
     ws.on('close', () => { clearTimeout(deadline); if (!room) return; if (isTv) room.tvLeaves(ws); else if (id) room.phoneLeaves(id, ws); if (room.empty) room.emptySince = Date.now(); });

@@ -6,6 +6,7 @@ import { Card, Figure, Parrot, Pirate, blinkAt, cardboard, lambert, mesh, parrot
 import type { Cast } from '../../stage/cast.ts';
 import { AFTERDECK, CATHEAD, DECK, buildShip } from '../../stage/ship.ts';
 import { COAST_STEP, COAST_W, Q, REEF, Rock, beforeSea, buildBoat, buildCoast, buildOpenSea, buildRibbon, buildShark, buildSky, coinPicture, h1, splashPicture, spring, type Boat } from '../../stage/reef.ts';
+import { ease, easeMore, pathAt, type Shots, type V3 } from '../../stage/path.ts';
 import { moveSun, type Shot } from '../../stage/renderer.ts';
 import type { Sound } from '../../stage/sound.ts';
 import { COLORS, type Phase, type PlayerInfo } from '../../shared/protocol.ts';
@@ -19,8 +20,6 @@ import { ALONE, ANCHOR_DOWN, ANCHOR_UP, CALL_EVERY, CUES, DARK, FILM_FROM, FIRST
 /** clock: seconds of the chapter. at: the clock when the phase started. boats: the players in the race, from left to right. */
 export interface ReefView { clock: number; phase: Phase; at: number; world: ReefWorld; boats: readonly string[]; waiting: readonly string[]; crew: readonly PlayerInfo[]; winner: string | null }
 
-type V3 = readonly [number, number, number];
-const ease = (k: number) => { k = sat(k); return k * k * (3 - 2 * k); }, easeMore = (k: number) => { k = sat(k); return k * k * k * (k * (k * 6 - 15) + 10); };
 const V0 = 9 * Q, B0 = -44, THRUST = .5 * V0 * (LINE_UP - PUSH_OFF), AX = CATHEAD.z, AZ = -CATHEAD.x;
 
 /** The same moments in the time of the film */
@@ -29,12 +28,8 @@ const WELCOME = [(n: string) => `Noch eine Landratte! Willkommen an Bord, ${n}!`
 const CALLS = [(n: string) => `${n}! Links, rechts! Wir warten!`, (n: string) => `${n}! Schläfst du? Beweg dein Boot!`, (n: string) => `Ohne ${n} fahren wir nicht. Noch nicht.`];
 
 // Camera path of the film: [time, position, look-at point]. The first entry is the lobby. Then the game camera takes over softly, without a cut.
-const CAMERA_PATH: readonly (readonly [number, V3, V3])[] = [[0, [3.5, 5.9, 9.6], [.1, 4.95, 4.7]], [3.4, [3.0, 5.7, 9.1], [.1, 4.95, 4.6]], [6.6, [6.4, 8.4, 9.6], [1.6, 4.4, -8]], [9.4, [9.6, 7.6, 5.6], [2.6, 2.4, -9]], [12.2, [9.9, 7.2, 2.0], [3.2, -.4, -11]], [13.8, [9.4, 7.8, -7.5], [2.4, .0, -24]], [15.4, [6.6, 8.2, -20], [1.0, .4, -46]], [18, [2, 8, -44], [0, .2, -74]]];
+const CAMERA_PATH: Shots = [[0, [3.5, 5.9, 9.6], [.1, 4.95, 4.7]], [3.4, [3.0, 5.7, 9.1], [.1, 4.95, 4.6]], [6.6, [6.4, 8.4, 9.6], [1.6, 4.4, -8]], [9.4, [9.6, 7.6, 5.6], [2.6, 2.4, -9]], [12.2, [9.9, 7.2, 2.0], [3.2, -.4, -11]], [13.8, [9.4, 7.8, -7.5], [2.4, .0, -24]], [15.4, [6.6, 8.2, -20], [1.0, .4, -46]], [18, [2, 8, -44], [0, .2, -74]]];
 const LOBBY: { p: V3; b: V3; fov: number; ry: number } = { p: [-2.7, 5.4, 22.6], b: [-2.7, 3.7, 0], fov: 38, ry: .16 };
-function pathAt(j: 1 | 2, t: number): number[] {
-  let i = 0; while (i < CAMERA_PATH.length - 2 && t > CAMERA_PATH[i + 1]![0]) i++; const P = (n: number) => CAMERA_PATH[Math.max(0, Math.min(CAMERA_PATH.length - 1, n))]!, a = P(i), b = P(i + 1), z = P(i - 1), c = P(i + 2), T = b[0] - a[0], u = sat((t - a[0]) / T), u2 = u * u, u3 = u2 * u;
-  return [0, 1, 2].map(k => { const q = k as 0 | 1 | 2, m0 = (b[j][q] - z[j][q]) / Math.max(.01, b[0] - z[0]) * T, m1 = (c[j][q] - a[j][q]) / Math.max(.01, c[0] - a[0]) * T; return (2 * u3 - 3 * u2 + 1) * a[j][q] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[j][q] + (u3 - u2) * m1; });
-}
 /** Where and when the boats hit the water: [x, z, time]. The first ones are the best places. */
 const LANDINGS: readonly V3[] = [[4.4, -6.8, 10.9], [-4.0, -.8, 10.7], [5.6, 2.2, 9.9], [-3.8, -5.4, 10.15], [5.0, -2.2, 10.4], [7.6, -4.6, 10.6], [-6.4, -3.2, 10.45], [7.4, -9.4, 11.0], [-6.2, -8.0, 10.95], [3.0, -11.4, 11.05]];
 const SUN = new THREE.Vector3(-16, 34, 24);
@@ -169,7 +164,7 @@ export class ReefStage {
     // Camera
     { const left = v.world.boats.filter(b => b.out === null), mean = inBoats && left.length ? left.reduce((s, b) => s + b.x, 0) / left.length * Q : 0; this.boatX = lerp(this.boatX, mean, 1 - Math.exp(-dt * 3)); }
     const game = [[this.boatX * .22, D * .42, B + D], [this.boatX * .16, 1.1, B - 17]] as const, start = easeMore((t - FILM_FROM) / 5.3), course = ease((t - FILM_FROM) / 4.8); let p: number[], b: number[], fov: number;
-    { const k = easeMore((t - 12.2) / 3.9), kx = easeMore((t - 13.1) / 3.5), fp = pathAt(1, Math.min(t, 18)), fb = pathAt(2, Math.min(t, 18)); p = fp.map((q, i) => lerp(lerp(LOBBY.p[i]!, q, start), game[0][i]!, i ? k : kx)); b = fb.map((q, i) => lerp(lerp(LOBBY.b[i]!, q, start), game[1][i]!, i ? k : kx)); fov = lerp(lerp(LOBBY.fov, narrow ? 54 : 40, start), f, k); if (narrow && k < 1) { const e = (1 - k) * .16; p = p.map((q, i) => q + (q - b[i]!) * e); } }
+    { const k = easeMore((t - 12.2) / 3.9), kx = easeMore((t - 13.1) / 3.5), fp = pathAt(CAMERA_PATH, 1, Math.min(t, 18)), fb = pathAt(CAMERA_PATH, 2, Math.min(t, 18)); p = fp.map((q, i) => lerp(lerp(LOBBY.p[i]!, q, start), game[0][i]!, i ? k : kx)); b = fb.map((q, i) => lerp(lerp(LOBBY.b[i]!, q, start), game[1][i]!, i ? k : kx)); fov = lerp(lerp(LOBBY.fov, narrow ? 54 : 40, start), f, k); if (narrow && k < 1) { const e = (1 - k) * .16; p = p.map((q, i) => q + (q - b[i]!) * e); } }
     if (alone && uS > 0) { const e = easeMore((uS - .6) / 5), x = this.shipX; p = p.map((q, i) => lerp(q, [x * .42, 14.5, B + 25][i]!, e)); b = b.map((q, i) => lerp(q, [x * .66, 1.6, B - 13][i]!, e)); }
     if (alone ? uE > 0 : uS > 0) { const u = alone ? uE + 1.4 : uS, e = easeMore((u - .8) / 5.2), s = sx > 2.5 ? -1 : 1, q = easeMore((u - 2.4) / 3.8) * (1 - easeMore((uE - E.storm + .4) / 4.6)) /* on the open sea it looks at the crew, in the storm ahead */, zp = [sx + s * lerp(10.5, 15.5, q), lerp(8.6, 7.9, q), B + lerp(21, 11.5, q)], zb = [sx + s * lerp(.6, -.8, q), lerp(4.6, 4.3, q), B - lerp(8, 3.4, q)]; p = p.map((q, i) => lerp(q, zp[i]!, e)); b = b.map((q, i) => lerp(q, zb[i]!, e)); }
     { const u = w - this.shake.at; if (u < .35) { const q = (1 - u / .35) * this.shake.s; p[1]! += Math.sin(w * 90) * .16 * q; p[0]! += Math.cos(w * 77) * .12 * q; } }

@@ -75,7 +75,7 @@ export class Figure {
     this.stopHelper = null; for (let n = 0; n < this.drawings && Figure.budget >= 1; n++) if (!this.ready[n]) this.paintReady(n);
   }
   /** Frees the memory of the ready drawings. */
-  dispose(): void { this.stopHelper?.(); for (const m of this.ready) m?.dispose(); this.ready = []; }
+  dispose(): void { this.stopHelper?.(); Figure.fresh = Figure.fresh.filter(m => !this.ready.includes(m)); for (const m of this.ready) m?.dispose(); this.ready = []; }
   redraw(): void { this.cut.redraw(); this.G.map.needsUpdate = true; }
 }
 

@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import type { Partybox } from './server.ts';
 import { readRooms, writeRooms } from './settings.ts';
 
-export const inRace = (box: Partybox) => [...box.rooms.values()].some(r => r.state !== 'lobby');
+export const inRace = (box: Partybox) => [...box.rooms.values()].some(r => !r.waiting);
 
 /** GET /racing: yes or no. GET /rooms: the keys of all parties. POST /rooms: takes over these parties. */
 export async function startControl(box: Partybox, port: number): Promise<{ port: number; close(): void }> {

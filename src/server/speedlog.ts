@@ -2,7 +2,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const MOST = 1000, PHASES = ['lobby', 'film', 'practice', 'race', 'ending'];
+const MOST = 1000, PHASES = ['tavern', 'intro', 'lobby', 'film', 'practice', 'race', 'ending'];
 const number = (x: unknown): number => { const v = Number(x); return v >= 0 && v < 1e8 ? Math.round(v * 100) / 100 : 0; };
 const words = (x: unknown): string => String(x ?? '').slice(0, 120).replace(/[^\x20-\x7e]/g, '');
 const numbers = <K extends string>(m: Record<string, unknown>, keys: readonly K[]) => Object.fromEntries(keys.map(k => [k, number(m[k])]));
