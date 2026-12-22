@@ -143,26 +143,33 @@ Diese Grenzen sind eine Schätzung für den Anfang. Entscheidend ist, wie es sic
 - „Party beenden“ oder `Strg+C` schließt den Tunnel. Beim nächsten Start gibt es neue Schlüssel und eine neue Adresse.
 - Grenzen: 10 Spieler, 90 Nachrichten pro Sekunde und Handy, 2 KB pro Nachricht, eine Minute Sperre nach 8 falschen Passwörtern.
 
-## Später als Docker-Container
+## Auf einem eigenen Server
 
-Dasselbe Programm, andere Einstellungen. Passwort und HTTPS-Adresse sind auf dem Server Pflicht, sonst startet es nicht.
+`compose.yaml` startet das Spiel hinter einem [nginx-proxy](https://github.com/nginx-proxy/nginx-proxy) im Docker-Netz `global`. Auf dem Server genügt diese eine Datei, bauen muss man nichts. Daneben gehört eine `.env`:
 
-```bash
-docker build -t piratenpack .
-docker run -d -p 127.0.0.1:8080:8080 \
-  -e PARTYBOX_ADDRESS=https://party.example.de \
-  -e PARTYBOX_PASSWORD='mindestens-12-Zeichen' \
-  piratenpack
+```ini
+DOMAIN=party.example.de
+PARTYBOX_PASSWORD=mindestens-12-Zeichen
 ```
 
-Davor gehört ein Reverse Proxy mit HTTPS, der WebSockets durchreicht, den `Host`-Kopf unverändert lässt und `X-Forwarded-For` setzt. Die TV-Ansicht liegt unter `/tv`.
+Dann `docker compose up -d`. Der erste Start holt das Repo und die Pakete. Den Fernseher öffnest du unter `https://<DOMAIN>/tv` mit dem Passwort.
+
+Danach aktualisiert sich der Server selbst:
+
+- Alle 5 Sekunden schaut er nach `main`. Ein Push ist nach wenigen Sekunden live.
+- Er wartet, bis kein Rennen läuft. Partys und QR-Codes bleiben, Fernseher und Handys verbinden sich von selbst wieder.
+- Startet eine Fassung nicht, läuft die letzte gute weiter.
+- Was auf `main` landet, läuft ohne Rückfrage auf dem Server.
+
+`docker compose logs -f` zeigt, welche Fassung läuft. Ein anderer Reverse Proxy geht auch. Er braucht HTTPS, muss WebSockets durchreichen, den `Host`-Kopf unverändert lassen und `X-Forwarded-For` setzen. Ohne Auto-Update geht es mit dem `Dockerfile`.
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `PARTYBOX_MODE` | `laptop` | `server` schaltet den Tunnel ab und verlangt Passwort und Adresse |
 | `PARTYBOX_ADDRESS` | leer | öffentliche HTTPS-Adresse |
 | `PARTYBOX_PASSWORD` | zufällig | Gastgeber-Passwort für `/tv` |
-| `PARTYBOX_MAX_ROOMS` | 1, im Container 5 | gleichzeitige Partys |
+| `PARTYBOX_LIVE_SECONDS` | 15, in `compose.yaml` 5 | so oft schaut der Live-Start ins Repo |
+| `PARTYBOX_MAX_ROOMS` | 1, auf dem Server 5 | gleichzeitige Partys |
 | `PARTYBOX_MAX_PLAYERS` | 10 | Spieler pro Party |
 | `PARTYBOX_MAX_MESSAGES` | 90 | pro Sekunde und Handy |
 | `PARTYBOX_MAX_WRONG` | 8 | falsche Passwörter pro Minute |

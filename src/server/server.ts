@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import QRCode from 'qrcode';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Placing, PlayerInfo, FromPhone, FromTv } from '../shared/protocol.ts';
-import type { Settings } from './settings.ts';
+import type { RoomKey, Settings } from './settings.ts';
 import { Room, send } from './room.ts';
 import { wifiNetwork, type Network } from './wifi.ts';
 
@@ -46,6 +46,8 @@ export interface Partybox {
   rooms: Map<string, Room>;
   close(): Promise<void>;
   onEnd: () => void;
+  /** A room is new or gone. */
+  onRooms: () => void;
   onResult: (players: PlayerInfo[], ranking: Placing[]) => void;
   readonly address: string | null;
   /** The entrance in the Wi-Fi, if there is one. */
@@ -86,21 +88,21 @@ export async function startServer(e: Settings): Promise<Partybox> {
   const sendRoom = async (r: Room) => {
     const link = (a: string) => `${a}/#r=${r.code}&k=${r.key}`, qr = (l: string) => QRCode.toString(l, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1b1836', light: '#fbf0d6' } });
     const network = address ? link(address) : null, near = box.wifi ? link(box.wifi.address) : null, h = hint;
-    send(r.tv, { t: 'room', address: network, qr: network ? await qr(network) : null, hint: h, wifi: near ? { address: near, qr: await qr(near) } : null });
+    send(r.tv, { t: 'room', code: r.code, address: network, qr: network ? await qr(network) : null, hint: h, wifi: near ? { address: near, qr: await qr(near) } : null });
   };
 
   let near: Server | null = null;
   const box: Partybox = {
-    server, port: e.port, rooms, wifi: null, onEnd: () => { }, onResult: () => { }, get address() { return address; },
+    server, port: e.port, rooms, wifi: null, onEnd: () => { }, onRooms: () => { }, onResult: () => { }, get address() { return address; },
     setAddress(a, h) { address = a; hint = h; for (const r of rooms.values()) void sendRoom(r); },
     async close() { clearInterval(sweep); for (const r of rooms.values()) r.shutDown('Die Party ist vorbei.'); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
   };
 
-  const newRoom = (): Room => {
-    const r = new Room(e.maxPlayers, e.room && !rooms.has(e.room.code) ? e.room : null);
-    r.onResult = (s, l) => box.onResult(s, l); rooms.set(r.code, r); return r;
+  const newRoom = (fixed?: RoomKey): Room => {
+    const r = new Room(e.maxPlayers, fixed);
+    r.onResult = (s, l) => box.onResult(s, l); rooms.set(r.code, r); box.onRooms(); return r;
   };
-  if (e.room) newRoom();   // It exists before the TV does, so that a fast phone finds it after a restart.
+  for (const r of e.rooms) newRoom(r);   // They exist before the TV does, so that a fast phone finds its room after a restart.
   /** Id of a view. When it changes, the open page reloads itself. */
   const version = (...names: string[]) => { const h = createHash('sha256'); for (const n of names) h.update(pages.get(n)!.content); return h.digest('base64url').slice(0, 12); };
 
@@ -124,8 +126,8 @@ export async function startServer(e: Settings): Promise<Partybox> {
         if (m.t === 'tv') {
           if (lockout.blocked(from)) return refuse('Zu viele falsche Versuche. Warte eine Minute.');
           if (typeof m.key !== 'string' || !same(m.key, e.hostKey)) { lockout.wrong(from); return refuse('Das Gastgeber-Passwort stimmt nicht.'); }
-          // On the laptop there is exactly one party. When the TV page reloads, the party continues.
-          const free = [...rooms.values()].find(r => !r.tv) ?? (e.maxRooms === 1 ? [...rooms.values()][0] : undefined);
+          // When the TV page reloads, its party continues. On the laptop there is exactly one party.
+          const free = (typeof m.room === 'string' ? rooms.get(m.room) : undefined) ?? [...rooms.values()].find(r => !r.tv) ?? (e.maxRooms === 1 ? [...rooms.values()][0] : undefined);
           if (!free && rooms.size >= e.maxRooms) return refuse('Gerade laufen schon genug Partys.');
           room = free ?? newRoom();
           isTv = true;
@@ -150,9 +152,9 @@ export async function startServer(e: Settings): Promise<Partybox> {
         if (room.tv !== ws) return;
         if (m.t === 'go') room.go(null);
         else if (m.t === 'bot') room.addBot();
-        else if (m.t === 'testPhone' && e.mode === 'laptop' && (address || box.wifi)) room.addTestPhone(address ?? box.wifi!.address);
+        else if (m.t === 'testPhone' && (address || box.wifi)) room.addTestPhone(address ?? box.wifi!.address);
         else if (m.t === 'seen' && 'id' in m) room.seen(String(m.id), Number(m.n));
-        else if (m.t === 'end') { room.shutDown('Die Party ist vorbei. Danke fürs Mitsegeln!'); rooms.delete(room.code); if (e.mode === 'laptop') setTimeout(() => box.onEnd(), 300); }
+        else if (m.t === 'end') { room.shutDown('Die Party ist vorbei. Danke fürs Mitsegeln!'); rooms.delete(room.code); box.onRooms(); if (e.mode === 'laptop') setTimeout(() => box.onEnd(), 300); }
       } else if (id) {
         if (m.t === 'steer') room.steer(id, m.n, m.x);
         else if (m.t === 'ping') send(ws, { t: 'pong', z: Number(m.z) });
@@ -164,7 +166,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   });
 
   // The server removes empty rooms.
-  const sweep = setInterval(() => { for (const [k, r] of rooms) if (r.empty && Date.now() - r.emptySince > e.idleMinutes * 60_000) { r.shutDown(''); rooms.delete(k); } }, 30_000);
+  const sweep = setInterval(() => { for (const [k, r] of rooms) if (r.empty && Date.now() - r.emptySince > e.idleMinutes * 60_000) { r.shutDown(''); rooms.delete(k); box.onRooms(); } }, 30_000);
   sweep.unref();
 
   wss.on('error', () => { /* The server reports the same error again. It is handled there. */ });

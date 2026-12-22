@@ -5,3 +5,4 @@ tools
 README.md
 .git
 measurements.txt
+compose.yaml

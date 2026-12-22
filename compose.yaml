@@ -1,0 +1,32 @@
+# Runs Piratenpack on a server behind nginx-proxy and keeps it up to date with the main branch.
+# It needs a file .env next to it with DOMAIN and PARTYBOX_PASSWORD, see README.md.
+services:
+  piratenpack:
+    image: node:22
+    init: true
+    restart: unless-stopped
+    user: node
+    working_dir: /home/node
+    command:
+      - bash
+      - -c
+      - |
+        [ -d app ] || { rm -rf new && git clone -q https://github.com/Kanti/piratenpack.git new && mv new app; }
+        cd app && { git fetch -q && git reset -q --hard @{u}; exec ./start.sh live; }
+    volumes:
+      - home:/home/node
+    environment:
+      VIRTUAL_HOST: ${DOMAIN:?}
+      VIRTUAL_PORT: 8080
+      PARTYBOX_MODE: server
+      PARTYBOX_ADDRESS: https://${DOMAIN:?}
+      PARTYBOX_PASSWORD: ${PARTYBOX_PASSWORD:?}
+      PARTYBOX_LIVE_SECONDS: 5
+
+volumes:
+  home:
+
+networks:
+  default:
+    name: global
+    external: true

@@ -33,7 +33,7 @@ export type ToPhone =
   | { t: 'refused'; reason: string };
 
 export type FromTv =
-  | { t: 'tv'; key: string }
+  | { t: 'tv'; key: string; room?: string }   // room: the party that this page showed before
   | { t: 'go' }
   | { t: 'bot' }
   | { t: 'testPhone' }
@@ -41,7 +41,7 @@ export type FromTv =
   | { t: 'end' };
 
 export type ToTv =
-  | { t: 'room'; address: string | null; qr: string | null; hint: string; wifi: { address: string; qr: string } | null }
+  | { t: 'room'; code: string; address: string | null; qr: string | null; hint: string; wifi: { address: string; qr: string } | null }
   | { t: 'crew'; players: PlayerInfo[] }
   | { t: 'phase'; phase: Phase; remaining: number; ranking: Placing[] }
   | { t: 'world'; w: ReefWorld; n: Record<string, number> }

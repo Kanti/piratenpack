@@ -6,8 +6,8 @@ import { Scene } from './scene.ts';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world: ReefWorld | null = null, worldT = 0, inputs: Record<string, number> = {}, phase: Phase = 'lobby', remaining = 0, remainingT = 0, over = false, measuring = true, attempt = 0, counting = -1, lineReady = false;
-let pass = '', version = '';
-try { pass = new URLSearchParams(location.hash.slice(1)).get('g') ?? sessionStorage.getItem('host') ?? ''; } catch { /* it also works without storage */ }
+let pass = '', version = '', room = '';
+try { pass = new URLSearchParams(location.hash.slice(1)).get('g') ?? sessionStorage.getItem('host') ?? ''; room = sessionStorage.getItem('room') ?? ''; } catch { /* it also works without storage */ }
 if (location.hash) history.replaceState(null, '', location.pathname);   // Do not keep the key in the address bar
 
 const send = (m: FromTv) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -64,13 +64,13 @@ function showCode(id: string, qr: string | null, link: string | null, hint: stri
 function connect(): void {
   if (!pass) return showNotice('Diese Ansicht gehört auf den großen Bildschirm. Gib das Gastgeber-Passwort ein.', true);
   const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  s.onopen = () => { attempt = 0; s.send(JSON.stringify({ t: 'tv', key: pass } satisfies FromTv)); };
+  s.onopen = () => { attempt = 0; s.send(JSON.stringify({ t: 'tv', key: pass, room } satisfies FromTv)); };
   s.onmessage = e => {
     const m = JSON.parse(e.data as string) as ToTv;
     if (m.t === 'world') { world = m.w; inputs = m.n; worldT = performance.now(); if (phase === 'race') showState(); }
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
     else if (m.t === 'phase') { phase = m.phase; remaining = m.remaining; remainingT = performance.now(); showPhase(m.ranking); }
-    else if (m.t === 'room') { try { sessionStorage.setItem('host', pass); } catch { /* no problem */ } $('notice').hidden = true; lineReady = !!(m.address || m.wifi); updateButtons(); showCode('qr', m.qr, m.address, m.hint); $('near').hidden = $('far').querySelector<HTMLElement>('figcaption')!.hidden = !m.wifi; if (m.wifi) showCode('qrNear', m.wifi.qr, m.wifi.address, ''); }
+    else if (m.t === 'room') { room = m.code; try { sessionStorage.setItem('host', pass); sessionStorage.setItem('room', room); } catch { /* no problem */ } $('notice').hidden = true; lineReady = !!(m.address || m.wifi); updateButtons(); showCode('qr', m.qr, m.address, m.hint); $('near').hidden = $('far').querySelector<HTMLElement>('figcaption')!.hidden = !m.wifi; if (m.wifi) showCode('qrNear', m.wifi.qr, m.wifi.address, ''); }
     else if (m.t === 'version') { if (version && version !== m.f) location.reload(); version = m.f; }
     else if (m.t === 'refused') { over = true; const wrong = m.reason.includes('Passwort'); if (wrong) { over = false; pass = ''; try { sessionStorage.removeItem('host'); } catch { /* no problem */ } } showNotice(m.reason, wrong); }
     else if (m.t === 'end') { over = true; showNotice('Die Party ist vorbei. Die Adresse ist jetzt tot.'); }

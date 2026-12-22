@@ -24,6 +24,8 @@ async function selfTest(box: Partybox): Promise<void> {
 
 /** In the live start the game is a child process. The parent holds the tunnel, gets new versions and then asks for a restart. */
 function asChild(box: Partybox): void {
+  // The parent keeps the room keys. Thus each party continues after a restart.
+  box.onRooms = () => process.send?.({ t: 'rooms', rooms: [...box.rooms.values()].map(r => `${r.code}.${r.key}`).join(',') });
   const inRace = () => [...box.rooms.values()].some(r => r.state === 'countdown' || r.state === 'race');
   process.on('message', (m: { t?: string; a?: string | null; h?: string }) => {
     if (m.t === 'address') box.setAddress(m.a ?? null, m.h ?? '');

@@ -1,6 +1,8 @@
 // Everything that is different between laptop and server is here and comes from the environment.
 import { randomBytes } from 'node:crypto';
 
+export interface RoomKey { code: string; key: string }
+
 export interface Settings {
   mode: 'laptop' | 'server';
   port: number;
@@ -12,8 +14,8 @@ export interface Settings {
   tunnel: 'quick' | 'named' | 'off';
   /** Opens the TV view. On the laptop it is random on each start. */
   hostKey: string;
-  /** Fixed room, so that the QR code stays valid when the live start restarts the game. */
-  room: { code: string; key: string } | null;
+  /** Rooms from before a restart, so that the QR codes stay valid. The live start sets this. */
+  rooms: RoomKey[];
   maxRooms: number;
   maxPlayers: number;
   maxMessages: number;         // per second and phone
@@ -51,7 +53,7 @@ export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = 
     address: local ? null : address,
     tunnel: mode === 'server' || local ? 'off' : env.TUNNEL_TOKEN ? 'named' : 'quick',
     hostKey: password || randomKey(),
-    room: mode === 'laptop' && /^[\w-]{4,}\.[\w-]{20,}$/.test(env.PARTYBOX_ROOM ?? '') ? { code: env.PARTYBOX_ROOM!.split('.')[0]!, key: env.PARTYBOX_ROOM!.split('.')[1]! } : null,
+    rooms: (env.PARTYBOX_ROOMS ?? '').split(',').filter(r => /^[\w-]{4,}\.[\w-]{20,}$/.test(r)).map(r => ({ code: r.split('.')[0]!, key: r.split('.')[1]! })),
     maxRooms: num('PARTYBOX_MAX_ROOMS', mode === 'server' ? 5 : 1),
     maxPlayers: Math.min(10, num('PARTYBOX_MAX_PLAYERS', 10)),
     maxMessages: num('PARTYBOX_MAX_MESSAGES', 90),
