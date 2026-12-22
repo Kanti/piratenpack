@@ -17,14 +17,14 @@ Als Nächstes kommt das Riff-Slalom im 3D-Papierlook mit den Handys zusammen.
 
 Du brauchst Node.js 20 oder neuer und Internet am Laptop.
 
-**Unter Windows:** Doppelklick auf `start.cmd`. Beim ersten Mal lädt das Skript die Pakete, danach startet es sofort.
+| | Linux, macOS, WSL | Windows |
+|---|---|---|
+| Spiel mit beiden QR-Codes | `./start.sh` | `start.cmd` |
+| dasselbe, hält sich selbst aktuell | `./start.sh live` | `live.cmd` |
+| ohne Handys, nur auf diesem Rechner | `./start.sh lokal` | `ohne-handys.cmd` |
+| Selbsttest durch den echten Tunnel | `./start.sh selbsttest` | `selbsttest.cmd` |
 
-**Unter macOS und Linux:**
-
-```bash
-npm install
-npm start
-```
+Beim ersten Mal lädt das Skript die Pakete, danach startet es sofort.
 
 1. Der Browser öffnet die TV-Ansicht. Schieb das Fenster auf den Fernseher und drück `F` für Vollbild.
 2. Auf dem Fernseher stehen zwei QR-Codes. Einen davon mit dem Handy scannen und auf „Anheuern“ tippen:
@@ -38,6 +38,40 @@ npm start
 3. Wer zuerst angeheuert hat, startet mit „Los geht’s“. Am Laptop geht es auch mit der Eingabetaste.
 
 „Übungsboot dazu“ setzt Computergegner ins Wasser. `M` blendet die Messung ein und aus.
+
+## Live: neue Commits kommen von selbst
+
+`./start.sh live` startest du einmal am Abend. Alle 15 Sekunden schaut es ins Repo. Gibt es einen neuen Commit auf dem Branch, holt es ihn und startet das Spiel neu, nie mitten in einem Rennen.
+
+- Der Tunnel bleibt offen. Adresse, QR-Codes und Schlüssel bleiben gleich, Fernseher und Handys verbinden sich von selbst wieder.
+- Hat sich die Handy-Seite geändert, lädt sie neu. Dann tippt jeder noch einmal auf „Anheuern“.
+- Startet eine Fassung nicht, wartet es auf die nächste.
+- Eigene Änderungen im Ordner fasst es nicht an. Passen sie nicht zu einem neuen Commit, meldet es das und holt nichts.
+- Alles, was auf dem Branch landet, läuft damit ohne Rückfrage auf deinem Rechner.
+
+`PARTYBOX_LIVE_SEKUNDEN` ändert den Takt.
+
+## WSL
+
+Leg den Ordner in die WSL selbst, z. B. nach `~/piratenpack`, nicht nach `/mnt/c`. Das ist viel schneller, und die Pakete für Windows und Linux kommen sich nicht in die Quere. Der Fernseher-Tab öffnet sich im Browser von Windows.
+
+Der QR-Code über Cloudflare geht sofort. **Der QR-Code fürs WLAN braucht eine Einstellung**, weil die WSL sonst hinter einer inneren Adresse steckt, die kein Handy sieht. Nötig ist Windows 11 ab 22H2:
+
+1. In der Datei `%UserProfile%\.wslconfig`:
+
+   ```ini
+   [wsl2]
+   networkingMode=mirrored
+   ```
+
+2. In einer PowerShell als Administrator den Port für das Spiel freigeben und die WSL neu starten. Das beendet alles, was gerade in der WSL läuft:
+
+   ```powershell
+   New-NetFirewallHyperVRule -Name Piratenpack -DisplayName Piratenpack -Direction Inbound -VMCreatorId '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -Protocol TCP -LocalPorts 8080
+   wsl --shutdown
+   ```
+
+Quelle: [Netzwerk in der WSL](https://learn.microsoft.com/en-us/windows/wsl/networking) bei Microsoft.
 
 ## Szenen ansehen
 
@@ -75,7 +109,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `szenen/aus/`. Einfach im Bro
 
 - **Testhandy dazu:** Der Laptop spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, also durch den Tunnel, lenkt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
 - **Übungsboot dazu:** Ein Gegner ohne Netz. Er macht das Rennen voll, misst aber nichts.
-- **Ganz ohne Handy:** `selbsttest.cmd` fährt zwei Rennen von allein, unter macOS und Linux `npm start -- --selbsttest`.
+- **Ganz ohne Handy:** `./start.sh selbsttest` oder `selbsttest.cmd` fährt zwei Rennen von allein.
 
 Nach jedem Rennen schreibt das Programm die Zeiten in `messwerte.txt`. Adressen, Schlüssel und Namen stehen nicht darin.
 
@@ -97,7 +131,7 @@ Diese Grenzen sind eine Schätzung für den Anfang. Entscheidend ist, wie es sic
 
 ## Ohne Handys ausprobieren
 
-`ohne-handys.cmd` oder `npm run lokal` startet ohne Tunnel und ohne WLAN-Eingang. Öffne den Link aus dem QR-Code im selben Browser und lenke mit den Pfeiltasten.
+`./start.sh lokal` oder `ohne-handys.cmd` startet ohne Tunnel und ohne WLAN-Eingang. Öffne den Link aus dem QR-Code im selben Browser und lenke mit den Pfeiltasten.
 
 ## Schutz
 

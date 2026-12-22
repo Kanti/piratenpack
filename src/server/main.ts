@@ -1,14 +1,9 @@
-import { spawn } from 'node:child_process';
+import { oeffne } from './browser.ts';
 import { einstellungen } from './einstellungen.ts';
 import { starteServer, type Partybox } from './server.ts';
 import { notiere } from './protokollbuch.ts';
-import { erreichbar, findeLeitung, hierBekannt } from './erreichbar.ts';
-import { starteTunnel, type Tunnel } from './tunnel.ts';
-
-function oeffne(url: string): void {
-  const [b, a] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url.replace(/&/g, '^&')]] : ['xdg-open', [url]];
-  spawn(b as string, a as string[], { stdio: 'ignore', detached: true }).on('error', () => { }).unref();
-}
+import { wslVersteckt } from './wlan.ts';
+import { bewacheTunnel } from './tunnelwache.ts';
 
 const pause = (ms: number) => new Promise(ok => setTimeout(ok, ms));
 
@@ -27,10 +22,23 @@ async function selbsttest(box: Partybox): Promise<void> {
   notiere('Selbsttest fertig.'); console.log('  Selbsttest fertig. Die Werte stehen in messwerte.txt.\n');
 }
 
+/** Im Live-Start läuft das Spiel als Kind. Der Vater hält den Tunnel, holt neue Fassungen und bittet dann um einen Neustart. */
+function alsKind(box: Partybox): void {
+  const faehrt = () => [...box.raeume.values()].some(r => r.stand === 'countdown' || r.stand === 'spiel');
+  process.on('message', (m: { t?: string; a?: string | null; h?: string }) => {
+    if (m.t === 'adresse') box.adresseSetzen(m.a ?? null, m.h ?? '');
+    // Ohne Abschied: Die Handys und der Fernseher halten das für eine kurze Störung und verbinden sich gleich wieder.
+    else if (m.t === 'geh') { const geh = () => { if (faehrt()) setTimeout(geh, 400); else process.exit(0); }; geh(); }
+  });
+  process.on('disconnect', () => process.exit(0));
+}
+
 async function main(): Promise<void> {
+  if (process.argv.includes('--live')) return (await import('./live.ts')).live();
   const e = einstellungen(), box = await starteServer(e);
-  let tunnel: Tunnel | null = null, amEnde = false;
-  const ende = async () => { if (amEnde) return; amEnde = true; tunnel?.zu(); await Promise.race([box.zu(), new Promise(ok => setTimeout(ok, 1500))]); process.exit(0); };
+  const vater = process.env.PARTYBOX_KIND === '1' && !!process.send;
+  let wache: { zu(): void } | null = null, amEnde = false;
+  const ende = async () => { if (amEnde) return; amEnde = true; wache?.zu(); await Promise.race([box.zu(), new Promise(ok => setTimeout(ok, 1500))]); process.exit(0); };
   process.on('SIGINT', ende); process.on('SIGTERM', ende); process.on('SIGHUP', ende); // SIGHUP kommt unter Windows, wenn jemand das Fenster schließt
   let rennen = 0;
   if (e.modus === 'laptop') {
@@ -38,55 +46,21 @@ async function main(): Promise<void> {
     box.beiErgebnis = (spieler, liste) => { rennen++; for (const s of spieler) if (!s.bot && s.ms !== null) notiere(`Rennen ${rennen}: ${s.test ? s.name : 'echtes Handy'}${s.weg ? ` über ${s.weg}` : ''}, Median ${s.ms} ms, 95 % unter ${s.ms95} ms, Platz ${liste.find(p => p.id === s.id)?.platz ?? '-'} von ${liste.length}`); };
     if (process.argv.includes('--selbsttest')) selbsttest(box).catch(f => { notiere((f as Error).message); console.error(`\n  ${(f as Error).message}\n`); });
   }
-  box.beimEnde = () => { console.log('\n  Party beendet. Der Tunnel ist zu, die Adresse ist tot.'); void ende(); };
+  box.beimEnde = () => { console.log('\n  Party beendet. Der Tunnel ist zu, die Adresse ist tot.'); process.send?.({ t: 'ende' }); void ende(); };
+  if (vater) alsKind(box);
 
+  if (vater) { process.send!({ t: 'bereit' }); return; }
   if (e.modus === 'server') { console.log(`Piratenpack läuft auf Port ${box.port}. TV-Ansicht: ${e.adresse}/tv`); return; }
 
-  const tv = `http://localhost:${box.port}/tv#g=${e.gastgeberSchluessel}`;
+  const tv = `http://localhost:${box.port}/tv#g=${encodeURIComponent(e.gastgeberSchluessel)}`;
   console.log(`\n  🏴‍☠️  Piratenpack: Riff-Slalom\n\n  TV-Ansicht (nur auf diesem Laptop öffnen, der Link enthält den Gastgeber-Schlüssel):\n  ${tv}\n`);
   if (box.wlan) console.log(`  Im WLAN geht es sofort: Der linke QR-Code führt zu ${box.wlan.adresse}\n  Fragt Windows nach der Firewall, dann erlaube den Zugriff. Sonst kommt kein Handy über das WLAN herein.\n`);
+  else if (e.wlan && wslVersteckt()) console.log('  Die WSL ist im WLAN nicht zu sehen, darum gibt es nur den QR-Code über Cloudflare. In der README steht unter „WSL“, wie du das änderst.\n');
   else if (e.wlan) console.log('  Kein WLAN gefunden. Es bleibt beim Weg über Cloudflare. Eine feste IP geht mit PARTYBOX_WLAN=192.168.x.y.\n');
   if (!process.env.PARTYBOX_KEIN_BROWSER) oeffne(tv);
   if (e.tunnel === 'aus') { console.log('  Ohne Tunnel: Handys kommen so nicht dazu. Öffne den Link vom QR-Code im selben Browser und lenke mit den Pfeiltasten.\n'); return; }
 
-  const aufbauen = async (versuch = 1): Promise<void> => {
-    try {
-      box.adresseSetzen(null, versuch > 1 ? 'Der Tunnel war weg und wird neu aufgebaut …' : 'Der Tunnel wird aufgebaut …');
-      const ab = performance.now(), fest = e.tunnel === 'fest'; let gemeldet = -1;
-      const fund = await findeLeitung<Tunnel>({
-        oeffne: async weg => {
-          const t: Tunnel = await starteTunnel({
-            port: box.port, feste: fest ? e.adresse : null, token: process.env.TUNNEL_TOKEN,
-            beiAbbruch: g => { weg(g); if (amEnde || tunnel !== t) return; tunnel = null; notiere(g); console.log(`  ${g} Neuer Versuch …`); void aufbauen(2); },
-          });
-          notiere(`Der Tunnel steht nach ${((performance.now() - ab) / 1000).toFixed(1)} s.`);
-          if (!fest) console.log('  Der Tunnel steht. Jetzt muss Cloudflare noch die Adresse freigeben …');
-          return t;
-        },
-        pruefe: a => fest ? Promise.resolve(true) : erreichbar(a), amEnde: () => amEnde,
-        melde: sek => {
-          const min = Math.floor(sek / 60); if (sek < 8 || min === gemeldet) return; gemeldet = min;
-          box.adresseSetzen(null, `Cloudflare gibt die Adresse noch nicht frei. Das dauert zurzeit oft einige Minuten. Lass das Fenster offen.${min ? ` (${min} min)` : ''}`);
-          if (min) console.log(`  Die Adresse ist nach ${min} min noch nicht erreichbar. Ich warte weiter. Bitte nicht neu starten, sonst beginnt das Warten von vorn.`);
-        },
-      });
-      if (!fund) return;
-      tunnel = fund.leitung; if (amEnde) return tunnel.zu();
-      if (!fest) {
-        notiere(`Die Adresse ist nach ${fund.sekunden.toFixed(0)} s erreichbar.`);
-        if (!await hierBekannt(tunnel.adresse)) { notiere('Das Netz dieses Laptops kennt die Adresse nicht.'); console.log('  Achtung: Das Netz dieses Laptops kennt die Adresse nicht. Vielleicht sperrt es trycloudflare.com. Nimm am Handy dann das Mobilfunknetz.'); }
-      }
-      console.log(`  Bereit: ${tunnel.adresse}\n  Die QR-Codes auf dem Fernseher enthalten den Party-Schlüssel. Beenden: Knopf im TV-Fenster oder Strg+C.\n`);
-      box.adresseSetzen(tunnel.adresse, '');
-    } catch (f) {
-      if (amEnde) return;
-      notiere(`Kein Tunnel, Versuch ${versuch}: ${(f as Error).message.split('\n')[0]}`);
-      console.error(`\n  ${(f as Error).message}\n`);
-      if (versuch < 4) { setTimeout(() => void aufbauen(versuch + 1), 3000 * versuch); box.adresseSetzen(null, `Der Tunnel klappt noch nicht. Versuch ${versuch + 1} von 4 startet gleich …`); }
-      else box.adresseSetzen(null, 'Kein Tunnel möglich. Prüfe das Internet am Laptop. Details stehen im Terminal.');
-    }
-  };
-  await aufbauen();
+  wache = bewacheTunnel(e, box.port, (a, h) => box.adresseSetzen(a, h));
 }
 
 main().catch(f => { console.error(`\n  ${(f as Error).message}\n`); process.exit(1); });

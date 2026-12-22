@@ -6,7 +6,7 @@ import { Szene } from './szene.ts';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const ruhe = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ws: WebSocket | null = null, crew: SpielerInfo[] = [], welt: RiffWelt | null = null, weltT = 0, nr: Record<string, number> = {}, phase: Phase = 'lobby', rest = 0, restT = 0, aus = false, messen = true, versuch = 0, zaehlt = -1, leitungFrei = false;
-let pass = '';
+let pass = '', fassung = '';
 try { pass = new URLSearchParams(location.hash.slice(1)).get('g') ?? sessionStorage.getItem('gastgeber') ?? ''; } catch { /* ohne Speicher geht es auch */ }
 if (location.hash) history.replaceState(null, '', location.pathname);   // Schlüssel nicht in der Adresszeile stehen lassen
 
@@ -71,6 +71,7 @@ function verbinde(): void {
     else if (m.t === 'crew') { crew = m.spieler; crewZeigen(); }
     else if (m.t === 'phase') { phase = m.phase; rest = m.rest; restT = performance.now(); phaseZeigen(m.rangliste); }
     else if (m.t === 'raum') { try { sessionStorage.setItem('gastgeber', pass); } catch { /* egal */ } $('meldung').hidden = true; leitungFrei = !!(m.adresse || m.wlan); knoepfe(); code('qr', m.qr, m.adresse, m.hinweis); $('nah').hidden = $('fern').querySelector<HTMLElement>('figcaption')!.hidden = !m.wlan; if (m.wlan) code('qrnah', m.wlan.qr, m.wlan.adresse, ''); }
+    else if (m.t === 'fassung') { if (fassung && fassung !== m.f) location.reload(); fassung = m.f; }
     else if (m.t === 'nein') { aus = true; const falsch = m.grund.includes('Passwort'); if (falsch) { aus = false; pass = ''; try { sessionStorage.removeItem('gastgeber'); } catch { /* egal */ } } melde(m.grund, falsch); }
     else if (m.t === 'ende') { aus = true; melde('Die Party ist vorbei. Die Adresse ist jetzt tot.'); }
   };

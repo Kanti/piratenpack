@@ -12,6 +12,8 @@ export interface Einstellungen {
   tunnel: 'schnell' | 'fest' | 'aus';
   /** Öffnet die TV-Ansicht. Auf dem Laptop wird er bei jedem Start neu gewürfelt. */
   gastgeberSchluessel: string;
+  /** Fester Raum, damit der QR-Code einen Neustart im Live-Start übersteht. */
+  raum: { code: string; schluessel: string } | null;
   maxRaeume: number;
   maxSpieler: number;
   maxNachrichten: number;      // pro Sekunde und Handy
@@ -49,6 +51,7 @@ export function einstellungen(env: NodeJS.ProcessEnv = process.env, args: string
     adresse: lokal ? null : adresse,
     tunnel: modus === 'server' || lokal ? 'aus' : env.TUNNEL_TOKEN ? 'fest' : 'schnell',
     gastgeberSchluessel: passwort || schluessel(),
+    raum: modus === 'laptop' && /^[\w-]{4,}\.[\w-]{20,}$/.test(env.PARTYBOX_RAUM ?? '') ? { code: env.PARTYBOX_RAUM!.split('.')[0]!, schluessel: env.PARTYBOX_RAUM!.split('.')[1]! } : null,
     maxRaeume: zahl('PARTYBOX_MAX_RAEUME', modus === 'server' ? 5 : 1),
     maxSpieler: Math.min(10, zahl('PARTYBOX_MAX_SPIELER', 10)),
     maxNachrichten: zahl('PARTYBOX_MAX_NACHRICHTEN', 90),

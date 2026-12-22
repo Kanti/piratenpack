@@ -23,8 +23,8 @@ export function sauber(name: unknown): string {
 }
 
 export class Raum {
-  readonly code = schluessel(4);
-  readonly schluessel = schluessel();
+  readonly code: string;
+  readonly schluessel: string;
   /** Wird am Ende jeder Runde gerufen. */
   beiErgebnis: (spieler: SpielerInfo[], rangliste: Platz[]) => void = () => { };
   private testgeraete = new Set<string>();
@@ -41,7 +41,8 @@ export class Raum {
   private letzte = performance.now();
   private crewAlt = false;
 
-  constructor(private maxSpieler: number) {
+  constructor(private maxSpieler: number, fest?: { code: string; schluessel: string } | null) {
+    this.code = fest?.code ?? schluessel(4); this.schluessel = fest?.schluessel ?? schluessel();
     this.uhr = setInterval(() => this.takt(), TAKT_MS);
   }
 

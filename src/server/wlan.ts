@@ -1,5 +1,7 @@
 // Sucht die Adresse dieses Laptops im WLAN. Virtuelle Adapter (WSL, Hyper-V, VPN, Docker) kennen die Handys nicht und zählen darum nicht.
+import { execFileSync } from 'node:child_process';
 import { createSocket } from 'node:dgram';
+import { readFileSync } from 'node:fs';
 import { networkInterfaces, type NetworkInterfaceInfo } from 'node:os';
 
 const PRIVAT = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
@@ -20,4 +22,12 @@ const ausgang = (): Promise<string | null> => new Promise(ok => {
   s.on('error', () => fertig(null)); s.connect(53, '1.1.1.1', () => fertig(s.address().address));
 });
 
-export const wlanNetz = async (): Promise<Netz | null> => waehle(networkInterfaces(), await ausgang());
+export function istWsl(): boolean { try { return process.platform === 'linux' && /microsoft/i.test(readFileSync('/proc/version', 'utf8')); } catch { return false; } }
+
+/** Von Haus aus steckt die WSL hinter einer eigenen, inneren Adresse. Die sieht kein Handy, erst der gespiegelte Netzmodus ändert das. */
+export function wslVersteckt(): boolean {
+  if (!istWsl()) return false;
+  try { return execFileSync('wslinfo', ['--networking-mode'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() !== 'mirrored'; } catch { return true; }
+}
+
+export const wlanNetz = async (): Promise<Netz | null> => wslVersteckt() ? null : waehle(networkInterfaces(), await ausgang());

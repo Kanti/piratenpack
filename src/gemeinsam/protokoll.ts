@@ -29,6 +29,7 @@ export type AnsHandy =
   | { t: 'stand'; phase: Phase; rest: number; chef: boolean; chefName: string; dabei: boolean; raus: boolean; platz: number | null; vonWievielen: number; spieler: number }
   | { t: 'gesehen'; n: number }                // der TV hat Eingabe n gezeichnet
   | { t: 'pong'; z: number }
+  | { t: 'fassung'; f: string }                // Kennung der Seite, bei einer neuen lädt sie sich selbst neu
   | { t: 'nein'; grund: string };
 
 export type VomTv =
@@ -45,6 +46,7 @@ export type AnsTv =
   | { t: 'phase'; phase: Phase; rest: number; rangliste: Platz[] }
   | { t: 'welt'; w: RiffWelt; n: Record<string, number> }
   | { t: 'ende' }
+  | { t: 'fassung'; f: string }                // Kennung der Seite, bei einer neuen lädt sie sich selbst neu
   | { t: 'nein'; grund: string };
 
 export const FARBEN = ['#e8693f', '#ffd670', '#1f9486', '#a694c8', '#fbf0d6', '#7cbcc4', '#bd3b3a', '#8fb84a', '#eda0b4', '#8c96b0'] as const;

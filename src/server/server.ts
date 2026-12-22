@@ -96,6 +96,14 @@ export async function starteServer(e: Einstellungen): Promise<Partybox> {
     async zu() { clearInterval(putzen); for (const r of raeume.values()) r.beenden('Die Party ist vorbei.'); raeume.clear(); for (const c of wss.clients) c.terminate(); wss.close(); nah?.closeAllConnections(); nah?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
   };
 
+  const neuerRaum = (): Raum => {
+    const r = new Raum(e.maxSpieler, e.raum && !raeume.has(e.raum.code) ? e.raum : null);
+    r.beiErgebnis = (s, l) => box.beiErgebnis(s, l); raeume.set(r.code, r); return r;
+  };
+  if (e.raum) neuerRaum();                                 // Schon vor dem Fernseher da, damit nach einem Neustart auch ein schnelles Handy hineinfindet.
+  /** Kennung einer Ansicht. Ändert sie sich, lädt sich die offene Seite selbst neu. */
+  const fassung = (...namen: string[]) => { const h = createHash('sha256'); for (const n of namen) h.update(seiten.get(n)!.inhalt); return h.digest('base64url').slice(0, 12); };
+
   wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
     const von = wer(req), weg = e.modus === 'server' ? null : !vomLaptop(req) ? 'WLAN' : req.headers['cf-connecting-ip'] ? 'Tunnel' : null;
     let raum: Raum | null = null, id: string | null = null, istTv = false, zahl = 0, fenster = Date.now();
@@ -119,10 +127,9 @@ export async function starteServer(e: Einstellungen): Promise<Partybox> {
           // Auf dem Laptop gibt es genau eine Party. Lädt man die TV-Seite neu, läuft sie weiter.
           const frei = [...raeume.values()].find(r => !r.tv) ?? (e.maxRaeume === 1 ? [...raeume.values()][0] : undefined);
           if (!frei && raeume.size >= e.maxRaeume) return nein('Gerade laufen schon genug Partys.');
-          raum = frei ?? new Raum(e.maxSpieler);
-          if (!frei) raum.beiErgebnis = (s, l) => box.beiErgebnis(s, l);
-          raeume.set(raum.code, raum);
+          raum = frei ?? neuerRaum();
           istTv = true;
+          sende(ws, { t: 'fassung', f: fassung('/tv', '/tv.js') });
           raum.tvDa(ws);
           void raumMelden(raum);
         } else if (m.t === 'hallo') {
@@ -132,6 +139,7 @@ export async function starteServer(e: Einstellungen): Promise<Partybox> {
           if (typeof m.geraet !== 'string' || !/^[\w-]{16,64}$/.test(m.geraet)) return nein('Dein Handy hat sich nicht richtig gemeldet. Lade die Seite neu.');
           id = r.handyDa(ws, m.geraet, String(m.name ?? ''), weg);
           if (!id) return nein('Das Boot ist voll. Mehr passen nicht an Bord.');
+          sende(ws, { t: 'fassung', f: fassung('/', '/handy.js') });
           raum = r;
         }
         if (raum) clearTimeout(frist);

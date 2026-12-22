@@ -9,7 +9,7 @@ const merke = (k: string, v?: string): string => { try { if (v !== undefined) lo
 const q = new URLSearchParams(location.hash.slice(1)), raum = q.get('r') ?? '', schluessel = q.get('k') ?? '';
 let geraet = merke('geraet'); if (!/^[\w-]{16,64}$/.test(geraet)) geraet = merke('geraet', Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
 
-let ws: WebSocket | null = null, name = '', aus = false, versuch = 0, x = 0, n = 0, sensor = false, finger: number | null = null, stand: Extract<AnsHandy, { t: 'stand' }> | null = null, wach: { release(): Promise<void> } | null = null;
+let ws: WebSocket | null = null, fassung = '', name = '', aus = false, versuch = 0, x = 0, n = 0, sensor = false, finger: number | null = null, stand: Extract<AnsHandy, { t: 'stand' }> | null = null, wach: { release(): Promise<void> } | null = null;
 const sende = (m: VomHandy) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 const zeige = (id: 'start' | 'fahrt' | 'aus') => { for (const k of ['start', 'fahrt', 'aus']) $(k).hidden = k !== id; };
 const schluss = (grund: string) => { aus = true; $('grund').textContent = grund; $('leitung').hidden = true; zeige('aus'); };
@@ -62,6 +62,7 @@ function empfang(m: AnsHandy): void {
   if (m.t === 'pong') return mess.pong(m.z, performance.now());
   if (m.t === 'willkommen') { name = m.name; document.documentElement.style.setProperty('--farbe', FARBEN[m.farbe] ?? '#fbf0d6'); document.querySelectorAll('.hut').forEach((h, i) => h.classList.toggle('an', i === m.farbe % 5)); $('kopf').setAttribute('fill', ['#c47c50', '#fbd3ae', '#7e4732', '#eda878'][m.farbe % 4]!); $('leitung').hidden = true; versuch = 0; zeige('fahrt'); return; }
   if (m.t === 'stand') { const krach = m.raus && stand && !stand.raus && m.phase === 'spiel'; stand = m; if (krach) navigator.vibrate?.([90, 40, 160]); if (m.phase === 'countdown') navigator.vibrate?.(40); texte(); return; }
+  if (m.t === 'fassung') { if (fassung && fassung !== m.f) { try { sessionStorage.setItem('neu', '1'); } catch { /* egal */ } location.reload(); } fassung = m.f; return; }
   if (m.t === 'nein') schluss(m.grund);
 }
 
@@ -76,6 +77,7 @@ async function wachBleiben(): Promise<void> { try { wach = await (navigator as u
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || !name || aus) return; void wachBleiben(); if (ws && ws.readyState > 1) { versuch = 0; verbinde(); } });
 
 ($('name') as HTMLInputElement).value = merke('name');
+try { if (sessionStorage.getItem('neu')) { sessionStorage.removeItem('neu'); $('hinweis').textContent = 'Das Spiel hat sich gerade erneuert. Tippe noch einmal auf „Anheuern“.'; } } catch { /* egal */ }
 async function anheuern(): Promise<void> {
   const f = $<HTMLInputElement>('name'); name = f.value.trim(); if (!name) { $('hinweis').textContent = 'Ohne Namen kommst du nicht an Bord.'; f.focus(); return; }
   f.blur(); merke('name', name); ($('anheuern') as HTMLButtonElement).disabled = true; const an = sensorAn(); void wachBleiben(); await an; verbinde();
