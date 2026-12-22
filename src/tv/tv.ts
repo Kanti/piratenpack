@@ -1,6 +1,6 @@
 import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
-import { RECORDED, type ReefView } from '../games/reef-slalom/stage.ts';
+import { LINES, type ReefView } from '../games/reef-slalom/stage.ts';
 import { Sound } from '../stage/sound.ts';
 import { openPicture, type Picture } from './pictures.ts';
 
@@ -33,7 +33,7 @@ function worldNow(): ReefWorld {
 const sound = new Sound(), soundOn = () => { sound.start(); setTimeout(updateButtons, 300); };
 addEventListener('pointerdown', soundOn); addEventListener('keydown', soundOn);
 document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
-void sound.load(Object.fromEntries(RECORDED.map(k => [k, async () => { const r = await fetch(`/voices/${k}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }])));
+void sound.load(Object.fromEntries(Object.keys(LINES).map(k => [k, async () => { const r = await fetch(`/voices/${k}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }])));
 
 // ---------------------------------------------------------------- User interface
 const el = (t: string, k = '', s = '') => { const e = document.createElement(t); if (k) e.className = k; if (s) e.textContent = s; return e; };

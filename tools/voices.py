@@ -35,11 +35,16 @@ LINES = {
         'r1': 'Kurs Süd! Festhalten, ihr Landratten!',
         'r2': 'Riffe voraus! Da passt die Möwe nie durch.',
         'r3': 'Anker runter! Alle in die Boote!',
-        'r4': 'Neigt eure Handys! Links! Rechts! Na also.',
+        'r4': 'Neigt eure Handys! Links! Rechts! Vor! Zurück! Na also.',
         'r5': 'Rums! Das war mal ein Boot.',
         'r6': 'Autsch! Das gibt Splitter.',
         'r7': 'Da geht es durch! Möwe, hinterher!',
         'r8': 'Moment. Warum wird es so dunkel?',
+        'r9': 'Wer mir den Weg hindurch zeigt, kriegt Dublonen!',
+        'r10': 'Nur noch einer! Zeig uns den Weg, dann gibt es Dublonen!',
+        'r11': 'Versprochen ist versprochen. Hier, deine Dublonen!',
+        'r12': 'Alle Boote kaputt! Keine Dublonen! Möwe, mitten durch!',
+        'r13': 'Geschafft! Aber die Boote zahlt ihr mir.',
     },
 }
 SLOW = {'k4', 'k6'}

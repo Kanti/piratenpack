@@ -19,10 +19,9 @@ type V3 = readonly [number, number, number];
 const ease = (k: number) => { k = sat(k); return k * k * (3 - 2 * k); }, easeMore = (k: number) => { k = sat(k); return k * k * k * (k * (k * 6 - 15) + 10); };
 const V0 = 9 * Q, B0 = -44, THRUST = .5 * V0 * (RACE_FROM - PUSH_OFF), AX = 1.75, AZ = -6.9;
 
-export const LINES = { r1: 'Kurs Süd! Festhalten, ihr Landratten!', r2: 'Riffe voraus! Da passt die Möwe nie durch.', r3: 'Anker runter! Alle in die Boote!', r4: 'Neigt eure Handys! Links! Rechts! Na also.', r5: 'Rums! Das war mal ein Boot.', r6: 'Autsch! Das gibt Splitter.', r7: 'Da geht es durch! Möwe, hinterher!', r8: 'Moment. Warum wird es so dunkel?', r9: 'Wer mir den Weg hindurch zeigt, kriegt Dublonen!', r10: 'Nur noch einer! Zeig uns den Weg, dann gibt es Dublonen!', r11: 'Versprochen ist versprochen. Hier, deine Dublonen!', r12: 'Alle Boote kaputt! Keine Dublonen! Möwe, mitten durch!', r13: 'Geschafft! Aber die Boote zahlt ihr mir.' };
+/** Each line has a voice in the folder voices/. tools/voices.py makes it from the same text. */
+export const LINES = { r1: 'Kurs Süd! Festhalten, ihr Landratten!', r2: 'Riffe voraus! Da passt die Möwe nie durch.', r3: 'Anker runter! Alle in die Boote!', r4: 'Neigt eure Handys! Links! Rechts! Vor! Zurück! Na also.', r5: 'Rums! Das war mal ein Boot.', r6: 'Autsch! Das gibt Splitter.', r7: 'Da geht es durch! Möwe, hinterher!', r8: 'Moment. Warum wird es so dunkel?', r9: 'Wer mir den Weg hindurch zeigt, kriegt Dublonen!', r10: 'Nur noch einer! Zeig uns den Weg, dann gibt es Dublonen!', r11: 'Versprochen ist versprochen. Hier, deine Dublonen!', r12: 'Alle Boote kaputt! Keine Dublonen! Möwe, mitten durch!', r13: 'Geschafft! Aber die Boote zahlt ihr mir.' };
 type Line = keyof typeof LINES;
-/** These lines have a voice in the folder voices/. For the others Krakeel only screeches, and the text shows what he says. */
-export const RECORDED: readonly Line[] = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8'];
 const CUES: readonly [number, Line][] = [[.9, 'r1'], [5.3, 'r2'], [8.9, 'r3'], [11.2, 'r9'], [14.4, 'r4']];
 const LIGHTNING = [STORM + 4.7, STORM + 5.15];
 const WELCOME = [(n: string) => `Noch eine Landratte! Willkommen an Bord, ${n}!`, (n: string) => `${n}! Fass hier bloß nichts an.`, (n: string) => `Aha, ${n}. Kannst du wenigstens schwimmen?`, (n: string) => `${n} an Bord! Jetzt liegt die Möwe tiefer.`];
@@ -69,7 +68,7 @@ export class ReefStage {
   }
 
   // ---------------------------------------------------------------- What Krakeel says
-  private speak(k: Line): void { this.saying = k; this.caption = LINES[k]; this.sayingSince = this.idle; this.sayingFor = 1.2 + LINES[k].length * .055; if (RECORDED.includes(k)) this.sound.voice(k); else { this.saying = null; this.sound.squawk(); } }
+  private speak(k: Line): void { this.saying = k; this.caption = LINES[k]; this.sayingSince = this.idle; this.sayingFor = 1.2 + LINES[k].length * .055; this.sound.voice(k); }
   /** A line with a name. No recording can know the name, so he screeches, and the text shows it. */
   private call(text: string): void { this.saying = null; this.caption = text; this.sayingSince = this.idle; this.sayingFor = 1.6 + text.length * .055; this.sound.squawk(); }
   private beak(): number { const u = this.idle - this.sayingSince, E = this.saying && this.sound.loudness[this.saying]; if (!this.caption) return 0; if (E) return u < E.length / 30 ? sat(E[Math.floor(u * 30)]! * 3.4) : 0; return u < Math.min(1.8, this.sayingFor) ? .5 + .5 * Math.sin(u * 19) : 0; }
@@ -120,7 +119,7 @@ export class ReefStage {
     if (last && v.phase === 'race') { const u = this.idle - this.lastSeen, lost = last.lost ?? -1; if (lost < 0 && afloat.length === 1 && u - dt < .5 && u >= .5) this.speak('r10'); if (lost - dt < .7 && lost >= .7) this.speak('r12'); }
     if (v.phase !== 'ending') { this.vE = v.world.speed * Q; return; }
     if (!this.vE) this.vE = 15; const soon = (m: number) => bE < m && uE >= m, through = last?.lost === null;
-    if (soon(.4)) this.speak(through ? 'r7' : 'r13'); if (through && soon(GOLD)) this.speak('r11'); if (through) for (let i = 0; i < 6; i++) if (soon(GOLD + .1 + i * .2)) this.sound.coin(i); if (through && soon(BOARDING + 1)) this.sound.splash(.4);
+    if (soon(through ? .4 : 1)) this.speak(through ? 'r7' : 'r13'); if (through && soon(GOLD)) this.speak('r11'); if (through) for (let i = 0; i < 6; i++) if (soon(GOLD + .1 + i * .2)) this.sound.coin(i); if (through && soon(BOARDING + 1)) this.sound.splash(.4);
     if (soon(STORM + 2.4)) this.speak('r8'); for (const m of LIGHTNING) if (soon(m)) { this.lightning = this.idle; this.sound.thunder(); }
   }
   private landings(n: number): V3[] { return LANDINGS.slice(0, n).sort((a, b) => a[0] - b[0]); }

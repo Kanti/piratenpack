@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import { WebSocket } from 'ws';
 import { settings } from '../src/server/settings.ts';
@@ -31,9 +32,15 @@ test('Nobody gets in without the correct party key', async () => {
 test('Other websites cannot connect', async () => { const h = new Wire('https://evil.example'); await new Promise(ok => setTimeout(ok, 200)); assert.equal(h.ws.readyState, 3); });
 
 test('Only known files, no path tricks', async () => {
-  for (const p of ['/../package.json', '/%2e%2e/package.json', '/src/server/main.ts', '/.env', '/voices/', '/voices/../rules.ts', '/voices/r9.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 404);
+  for (const p of ['/../package.json', '/%2e%2e/package.json', '/src/server/main.ts', '/.env', '/voices/', '/voices/../rules.ts', '/voices/r99.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 404);
   for (const p of ['/', '/tv', '/tv.js', '/phone.js', '/health', '/londrina.woff2', '/voices/r1.mp3', '/voices/r8.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
   const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(host)); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /Lobby starten/);
+});
+
+test('Each line of Krakeel has a voice with the same words', () => {
+  const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), block = /const LINES = \{(.+)\};/.exec(read('src/games/reef-slalom/stage.ts'))![1]!, made = read('tools/voices.py');
+  const lines = [...block.matchAll(/(r\d+): '([^']+)'/g)]; assert.ok(lines.length >= 13);
+  for (const [, id, text] of lines) { assert.ok(made.includes(`'${id}': '${text}'`), `${id} is different in tools/voices.py`); assert.ok(statSync(new URL(`../src/games/reef-slalom/voices/${id}.mp3`, import.meta.url)).size > 5000); }
 });
 
 test('Icons, link preview and search engines: all files are there, only the start page is for searching', async () => {
