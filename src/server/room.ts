@@ -6,7 +6,7 @@ import { ReefSlalom } from '../games/reef-slalom/rules.ts';
 import { randomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
-interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; via: PlayerInfo['via']; ms: number | null; ms95: number | null; n: number; since: number }
+interface Player { id: string; device: string; name: string; color: number; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; n: number; since: number }
 
 const COUNTDOWN = 4, TICK_MS = 1000 / 60;
 const MAX_TEST_PHONES = 3;
@@ -65,7 +65,7 @@ export class Room {
     this.create(`bot-${n}`, BOT_NAMES[n]!, null, true);
   }
 
-  /** Starts a simulated phone. It comes in through the network like all others: through the tunnel, or through the Wi-Fi while there is no tunnel. */
+  /** Starts a simulated phone. It comes in through the network like all others. */
   addTestPhone(address: string): void {
     if (this.phase === 'countdown' || this.phase === 'race' || this.testDevices.size >= MAX_TEST_PHONES || this.players.length >= this.maxPlayers) return;
     const device = randomKey(); this.testDevices.add(device);
@@ -76,11 +76,11 @@ export class Room {
 
   // ---------------------------------------------------------------- Phones
   /** Returns the player id, or null when the room is full. The same phone gets its old place back. */
-  phoneJoins(ws: WebSocket, device: string, name: string, via: PlayerInfo['via'] = null): string | null {
+  phoneJoins(ws: WebSocket, device: string, name: string): string | null {
     const old = this.players.find(s => !s.bot && s.device === device);
     if (old) {
       if (old.ws && old.ws !== ws) { send(old.ws, { t: 'refused', reason: 'Du spielst jetzt in einem anderen Fenster weiter.' }); old.ws.close(4001); }
-      old.ws = ws; old.name = clean(name); old.via = via; old.since = Date.now();
+      old.ws = ws; old.name = clean(name); old.since = Date.now();
       this.greet(old);
       return old.id;
     }
@@ -89,12 +89,12 @@ export class Room {
       if (bot < 0) return null;
       this.players.splice(bot, 1);
     }
-    return this.create(device, clean(name), ws, false, via).id;
+    return this.create(device, clean(name), ws, false).id;
   }
 
-  private create(device: string, name: string, ws: WebSocket | null, bot: boolean, via: PlayerInfo['via'] = null): Player {
+  private create(device: string, name: string, ws: WebSocket | null, bot: boolean): Player {
     const color = COLORS.findIndex((_, i) => !this.players.some(s => s.color === i));
-    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), via, ms: null, ms95: null, n: 0, since: Date.now() };
+    const s: Player = { id: randomKey(6), device, name, color: Math.max(0, color), ws, bot, test: this.testDevices.has(device), ms: null, ms95: null, n: 0, since: Date.now() };
     this.players.push(s);
     this.greet(s);
     return s;
@@ -167,7 +167,7 @@ export class Room {
   private countInRace(): number { let k = 0; for (const id of this.racing) if (!this.game.out(id)) k++; return k; }
 
   // ---------------------------------------------------------------- Messages
-  infos(): PlayerInfo[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, here: s.bot || !!s.ws, bot: s.bot, test: s.test, via: s.via, ms: s.ms, ms95: s.ms95 })); }
+  infos(): PlayerInfo[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95 })); }
   private crew(): void { this.crewStale = false; send(this.tv, { t: 'crew', players: this.infos() }); }
   private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, remaining: this.remaining, ranking: this.ranking }); }
 

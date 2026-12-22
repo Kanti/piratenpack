@@ -41,22 +41,20 @@ class Lockout {
 export interface Partybox {
   server: Server;
   port: number;
-  /** New public address, as soon as the tunnel is up. */
-  setAddress(a: string | null, hint: string): void;
   rooms: Map<string, Room>;
   close(): Promise<void>;
   onEnd: () => void;
   /** A room is new or gone. */
   onRooms: () => void;
   onResult: (players: PlayerInfo[], ranking: Placing[]) => void;
-  readonly address: string | null;
+  /** This address is in the QR code. */
+  address: string;
   /** The entrance in the Wi-Fi, if there is one. */
-  wifi: (Network & { address: string }) | null;
+  wifi: Network | null;
 }
 
 export async function startServer(e: Settings): Promise<Partybox> {
   const pages = await files(), rooms = new Map<string, Room>(), lockout = new Lockout(e.maxWrong);
-  let address = e.address ?? (e.tunnel === 'off' ? `http://localhost:${e.port}` : null), hint = e.tunnel === 'off' ? '' : 'Der Tunnel wird aufgebaut …';
 
   const server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0]!, f = req.method === 'GET' || req.method === 'HEAD' ? pages.get(path) : undefined;
@@ -71,16 +69,11 @@ export async function startServer(e: Settings): Promise<Partybox> {
   });
 
   // The laptop itself needs no password. The Host check stops a website that points its own name to this computer.
-  const local = (req: IncomingMessage) => e.mode === 'laptop' && fromLaptop(req) && !req.headers['cf-connecting-ip'] && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '');
-  // Behind the tunnel Cloudflare sets the address, on the server the reverse proxy does. Anybody can fake other headers.
+  const local = (req: IncomingMessage) => e.mode === 'laptop' && fromLaptop(req) && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '');
+  // On the server the reverse proxy adds the address of the phone at the end. Without a proxy only the real peer counts, because anybody can fake a header.
   // The entrance counts, not the sender: Only the laptop itself reaches 127.0.0.1, and in WSL the sender can look different.
   const fromLaptop = (req: IncomingMessage) => /^(::1|(::ffff:)?127\.0\.0\.1)$/.test(req.socket.localAddress ?? '');
-  const who = (req: IncomingMessage) => {
-    // In the Wi-Fi there is no proxy. Only the real peer counts.
-    if (e.mode === 'laptop' && !fromLaptop(req)) return req.socket.remoteAddress || '?';
-    const header = e.mode === 'server' ? req.headers['x-forwarded-for'] : e.tunnel !== 'off' ? req.headers['cf-connecting-ip'] : undefined;
-    return String(header ?? '').split(',').pop()!.trim() || req.socket.remoteAddress || '?';
-  };
+  const who = (req: IncomingMessage) => String((e.mode === 'server' && req.headers['x-forwarded-for']) || '').split(',').pop()!.trim() || req.socket.remoteAddress || '?';
 
   const wss = new WebSocketServer({
     server, path: '/ws', maxPayload: 2048, perMessageDeflate: false,
@@ -89,15 +82,13 @@ export async function startServer(e: Settings): Promise<Partybox> {
   });
 
   const sendRoom = async (r: Room) => {
-    const link = (a: string) => `${a}/#r=${r.code}&k=${r.key}`, qr = (l: string) => QRCode.toString(l, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1b1836', light: '#fbf0d6' } });
-    const network = address ? link(address) : null, near = box.wifi ? link(box.wifi.address) : null, h = hint;
-    send(r.tv, { t: 'room', code: r.code, address: network, qr: network ? await qr(network) : null, hint: h, wifi: near ? { address: near, qr: await qr(near) } : null });
+    const address = `${box.address}/#r=${r.code}&k=${r.key}`, reach = e.mode === 'server' ? 'internet' : box.wifi ? 'wifi' : 'here';
+    send(r.tv, { t: 'room', code: r.code, address, reach, qr: await QRCode.toString(address, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#1b1836', light: '#fbf0d6' } }) });
   };
 
   let near: Server | null = null;
   const box: Partybox = {
-    server, port: e.port, rooms, wifi: null, onEnd: () => { }, onRooms: () => { }, onResult: () => { }, get address() { return address; },
-    setAddress(a, h) { address = a; hint = h; for (const r of rooms.values()) void sendRoom(r); },
+    server, port: e.port, address: '', rooms, wifi: null, onEnd: () => { }, onRooms: () => { }, onResult: () => { },
     async close() { clearInterval(sweep); for (const r of rooms.values()) r.shutDown('Die Party ist vorbei.'); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
   };
 
@@ -110,7 +101,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   const version = (...names: string[]) => { const h = createHash('sha256'); for (const n of names) h.update(pages.get(n)!.content); return h.digest('base64url').slice(0, 12); };
 
   wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-    const from = who(req), via = e.mode === 'server' ? null : !fromLaptop(req) ? 'wifi' : req.headers['cf-connecting-ip'] ? 'tunnel' : null;
+    const from = who(req);
     let room: Room | null = null, id: string | null = null, isTv = false, count = 0, windowStart = Date.now();
     const refuse = (reason: string) => { send(ws, { t: 'refused', reason }); ws.close(4003); };
     const deadline = setTimeout(() => { if (!room) refuse('Zu lange nichts gesagt.'); }, 10_000);
@@ -144,7 +135,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
           // The party key has 128 bits, so nobody can guess it. Thus an old QR code does not block the full Wi-Fi.
           if (!r || typeof m.key !== 'string' || !same(m.key, r.key)) return refuse('Diese Party gibt es nicht mehr. Scanne den QR-Code auf dem Fernseher noch einmal.');
           if (typeof m.device !== 'string' || !/^[\w-]{16,64}$/.test(m.device)) return refuse('Dein Handy hat sich nicht richtig gemeldet. Lade die Seite neu.');
-          id = r.phoneJoins(ws, m.device, String(m.name ?? ''), via);
+          id = r.phoneJoins(ws, m.device, String(m.name ?? ''));
           if (!id) return refuse('Das Boot ist voll. Mehr passen nicht an Bord.');
           send(ws, { t: 'version', f: version('/', '/phone.js') });
           room = r;
@@ -157,7 +148,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         if (room.tv !== ws) return;
         if (m.t === 'go') room.go(null);
         else if (m.t === 'bot') room.addBot();
-        else if (m.t === 'testPhone' && (address || box.wifi)) room.addTestPhone(address ?? box.wifi!.address);
+        else if (m.t === 'testPhone') room.addTestPhone(box.address);
         else if (m.t === 'seen' && 'id' in m) room.seen(String(m.id), Number(m.n));
         else if (m.t === 'end') { room.shutDown('Die Party ist vorbei. Danke fürs Mitsegeln!', e.mode === 'server'); rooms.delete(room.code); box.onRooms(); if (e.mode === 'laptop') setTimeout(() => box.onEnd(), 300); }
       } else if (id) {
@@ -177,13 +168,14 @@ export async function startServer(e: Settings): Promise<Partybox> {
   wss.on('error', () => { /* The server reports the same error again. It is handled there. */ });
   await new Promise<void>((ok, fail) => { server.once('error', (f: NodeJS.ErrnoException) => fail(f.code === 'EADDRINUSE' ? new Error(`Port ${e.port} ist belegt. Läuft Piratenpack schon in einem anderen Fenster? Dann schließ es zuerst.`) : f)); server.listen(e.port, e.bindAddress, () => { server.removeAllListeners('error'); server.on('error', () => { }); ok(); }); });
   const a = server.address();
-  if (a && typeof a === 'object') { box.port = a.port; if (e.tunnel === 'off' && !e.address) address = `http://localhost:${a.port}`; }
-  // The entrance in the Wi-Fi is ready immediately, also without internet. It listens only on the one Wi-Fi address and uses the same rules and keys.
+  if (a && typeof a === 'object') box.port = a.port;
+  box.address = e.address ?? `http://localhost:${box.port}`;
+  // The entrance in the Wi-Fi works without internet. It listens only on the one Wi-Fi address and uses the same rules and keys.
   const network = e.wifi === 'find' ? await wifiNetwork() : e.wifi ? { name: 'feste IP', ip: e.wifi } : null;
   if (network) {
     const s = createServer((q, r) => { server.emit('request', q, r); }); s.on('upgrade', (q, k, h) => { server.emit('upgrade', q, k, h); });
     const works = await new Promise<boolean>(ok => { s.once('error', () => ok(false)); s.listen(box.port, network.ip, () => ok(true)); });
-    if (works) { near = s; box.wifi = { ...network, address: `http://${network.ip}:${box.port}` }; }
+    if (works) { near = s; box.wifi = network; box.address = `http://${network.ip}:${box.port}`; for (const r of rooms.values()) void sendRoom(r); }
   }
   return box;
 }

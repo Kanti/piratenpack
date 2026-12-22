@@ -19,13 +19,15 @@ const own = Object.values(networkInterfaces()).flat().find(q => q && q.family ==
 test('A phone with the key gets in through the Wi-Fi entrance, without it does not', { skip: !own }, async () => {
   const box = await startServer({ ...settings({ PARTYBOX_PASSWORD: 'secret-secret-123' }, []), port: 0, wifi: own! });
   try {
-    assert.ok(box.wifi); assert.equal(box.address, null);
+    assert.equal(box.address, `http://${own}:${box.port}`);
     const until = (w: WebSocket, t: string) => new Promise<any>(ok => w.on('message', b => { const m = JSON.parse(String(b)); if (m.t === t) ok(m); }));
-    const tv = new WebSocket(`ws://localhost:${box.port}/ws`, { origin: `http://localhost:${box.port}` }), room = until(tv, 'room'); tv.on('open', () => tv.send(JSON.stringify({ t: 'tv', key: 'secret-secret-123' })));
-    const m = await room; assert.equal(m.address, null); assert.ok(m.wifi.qr.includes('<svg')); const q = new URLSearchParams(m.wifi.address.split('#')[1]);
-    assert.equal((await fetch(box.wifi!.address + '/')).status, 200);
-    const phone = (k: string) => { const w = new WebSocket(`${box.wifi!.address.replace('http', 'ws')}/ws`, { origin: box.wifi!.address, headers: { 'cf-connecting-ip': '1.2.3.4' } }); w.on('open', () => w.send(JSON.stringify({ t: 'hello', room: q.get('r'), key: k, device: 'w'.repeat(20), name: 'Wanda' }))); return w; };
-    await until(phone('wrong'), 'refused'); const crew = new Promise<any>(ok => tv.on('message', b => { const c = JSON.parse(String(b)); if (c.t === 'crew' && c.players.length) ok(c); }));
-    await until(phone(q.get('k')!), 'welcome'); assert.equal((await crew).players[0].via, 'wifi');
+    const connect = (base: string, m: object) => { const w = new WebSocket(`${base.replace('http', 'ws')}/ws`, { origin: base }); w.on('open', () => w.send(JSON.stringify(m))); return w; };
+    const tv = connect(`http://localhost:${box.port}`, { t: 'tv', key: '' }), crew = new Promise<any>(ok => tv.on('message', b => { const c = JSON.parse(String(b)); if (c.t === 'crew' && c.players.length) ok(c); }));
+    const m = await until(tv, 'room'); assert.equal(m.reach, 'wifi'); assert.ok(m.qr.includes('<svg') && m.address.startsWith(box.address)); const q = new URLSearchParams(m.address.split('#')[1]);
+    assert.equal((await fetch(box.address + '/')).status, 200);
+    assert.match((await until(connect(box.address, { t: 'tv', key: '' }), 'refused')).reason, /Passwort/, 'Only the laptop itself starts a lobby without a password');
+    const hello = { t: 'hello', room: q.get('r'), device: 'w'.repeat(20), name: 'Wanda' };
+    await until(connect(box.address, { ...hello, key: 'wrong' }), 'refused');
+    await until(connect(box.address, { ...hello, key: q.get('k') }), 'welcome'); assert.equal((await crew).players[0].name, 'Wanda');
   } finally { await box.close(); }
 });

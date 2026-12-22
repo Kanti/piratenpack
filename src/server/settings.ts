@@ -7,12 +7,11 @@ export interface Settings {
   mode: 'laptop' | 'server';
   port: number;
   bindAddress: string;
-  /** Second entrance in the Wi-Fi: 'find' looks for the address, other values are a fixed IP. */
+  /** Entrance for the phones on the laptop: 'find' looks for the address in the Wi-Fi, other values are a fixed IP. */
   wifi: string | 'find' | null;
-  /** Public HTTPS address. Empty means: The tunnel gives it. */
+  /** Public HTTPS address of the server. */
   address: string | null;
-  tunnel: 'quick' | 'named' | 'off';
-  /** Opens the TV view. On the laptop it is random on each start. */
+  /** Starts a lobby. The laptop itself does not need it, there it is random. */
   hostKey: string;
   /** Rooms from before a restart, so that the QR codes stay valid. The live start sets this. */
   rooms: RoomKey[];
@@ -42,16 +41,14 @@ export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = 
     if (password.length < 12) throw new Error('Auf dem Server braucht PARTYBOX_PASSWORD mindestens 12 Zeichen.');
     if (!address?.startsWith('https://')) throw new Error('Auf dem Server muss PARTYBOX_ADDRESS gesetzt sein und mit https:// beginnen.');
   }
-  if (env.TUNNEL_TOKEN && !address) throw new Error('Mit TUNNEL_TOKEN muss auch PARTYBOX_ADDRESS gesetzt sein, z. B. https://party.example.de.');
 
   return {
     mode,
     port: num('PORT', 8080),
-    // The tunnel connects from the laptop itself. The Wi-Fi has its own entrance, see wifi.
+    // The laptop itself uses this address. The Wi-Fi has its own entrance, see wifi.
     bindAddress: mode === 'server' ? '0.0.0.0' : '127.0.0.1',
     wifi: mode === 'server' || local || env.PARTYBOX_WIFI === 'off' ? null : env.PARTYBOX_WIFI || 'find',
-    address: local ? null : address,
-    tunnel: mode === 'server' || local ? 'off' : env.TUNNEL_TOKEN ? 'named' : 'quick',
+    address: mode === 'server' ? address : null,
     hostKey: password || randomKey(),
     rooms: (env.PARTYBOX_ROOMS ?? '').split(',').filter(r => /^[\w-]{4,}\.[\w-]{20,}$/.test(r)).map(r => ({ code: r.split('.')[0]!, key: r.split('.')[1]! })),
     maxRooms: num('PARTYBOX_MAX_ROOMS', mode === 'server' ? 5 : 1),

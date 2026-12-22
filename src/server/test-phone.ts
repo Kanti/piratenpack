@@ -1,4 +1,4 @@
-// A phone without a phone: It uses the same address as a real one, thus the tunnel or the Wi-Fi, and it measures like a real one.
+// A phone without a phone: It uses the same address as a real one, and it measures like a real one.
 // Only the network of the phone and its sensor are missing.
 import { WebSocket } from 'ws';
 import type { ToPhone, FromPhone } from '../shared/protocol.ts';

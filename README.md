@@ -1,6 +1,6 @@
 # Piratenpack: Die Möwe legt ab
 
-Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Laptop zeigt das Spiel auf dem Fernseher und ist zugleich der Server. Die Handys kommen per QR-Code dazu und sind die Steuer. Statt einer Quizshow gibt es eine durchgehende Piratengeschichte im Look eines Papiertheaters.
+Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Laptop zeigt das Spiel auf dem Fernseher. Die Handys kommen per QR-Code dazu und sind die Steuer. Statt einer Quizshow gibt es eine durchgehende Piratengeschichte im Look eines Papiertheaters.
 
 ## Stand
 
@@ -13,37 +13,36 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 
 Als Nächstes kommt das Riff-Slalom im 3D-Papierlook mit den Handys zusammen.
 
-## Starten
+## Spielen
 
-Du brauchst Node.js 20 oder neuer und Internet am Laptop.
+Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server): Handys kommen aus jedem Netz herein und lenken durch Neigen.
 
-| | Linux, macOS, WSL | Windows |
-|---|---|---|
-| Spiel mit beiden QR-Codes | `./start.sh` | `start.cmd` |
-| dasselbe, hält sich selbst aktuell | `./start.sh live` | `live.cmd` |
-| ohne Handys, nur auf diesem Rechner | `./start.sh local` | `without-phones.cmd` |
-| Selbsttest durch den echten Tunnel | `./start.sh self-test` | `self-test.cmd` |
-
-Beim ersten Mal lädt das Skript die Pakete, danach startet es sofort.
-
-1. Der Browser öffnet die TV-Ansicht. Schieb das Fenster auf den Fernseher und drück `F` für Vollbild.
-2. Auf dem Fernseher stehen zwei QR-Codes. Einen davon mit dem Handy scannen und auf „Anheuern“ tippen:
-
-   | | Links: im WLAN | Rechts: übers Internet |
-   |---|---|---|
-   | Bereit | sofort | sobald Cloudflare die Adresse freigibt, zurzeit oft nach einigen Minuten |
-   | Netz | Handy im selben WLAN wie der Laptop | jedes Netz, auch mobil |
-   | Lenken | mit dem Finger | durch Neigen |
-
+1. Am Laptop, der am Fernseher hängt, die Adresse öffnen und auf „Lobby starten“ klicken. `F` schaltet auf Vollbild.
+2. Alle scannen den QR-Code auf dem Fernseher und tippen auf „Anheuern“.
 3. Wer zuerst angeheuert hat, startet mit „Los geht’s“. Am Laptop geht es auch mit der Eingabetaste.
 
 „Übungsboot dazu“ setzt Computergegner ins Wasser. `M` blendet die Messung ein und aus.
+
+## Auf dem Laptop starten
+
+Zum Entwickeln, oder für eine Party ohne Internet. Du brauchst Node.js 20 oder neuer.
+
+| | Linux, macOS, WSL | Windows |
+|---|---|---|
+| Spiel, Handys kommen über das WLAN | `./start.sh` | `start.cmd` |
+| dasselbe, hält sich selbst aktuell | `./start.sh live` | `live.cmd` |
+| ohne Handys, nur auf diesem Rechner | `./start.sh local` | `without-phones.cmd` |
+| Selbsttest mit simulierten Handys | `./start.sh self-test` | `self-test.cmd` |
+
+Beim ersten Mal lädt das Skript die Pakete, danach startet es sofort und der Browser öffnet die Lobby.
+
+Im WLAN lenkt man **mit dem Finger statt durch Neigen**. Browser geben den Sensor nur auf verschlüsselten Seiten frei, und die Adresse im WLAN ist nicht verschlüsselt.
 
 ## Live: neue Commits kommen von selbst
 
 `./start.sh live` startest du einmal am Abend. Alle 15 Sekunden schaut es ins Repo. Gibt es einen neuen Commit auf dem Branch, holt es ihn und startet das Spiel neu, nie mitten in einem Rennen.
 
-- Der Tunnel bleibt offen. Adresse, QR-Codes und Schlüssel bleiben gleich, Fernseher und Handys verbinden sich von selbst wieder.
+- Adresse, QR-Code und Schlüssel bleiben gleich, Fernseher und Handys verbinden sich von selbst wieder.
 - Hat sich die Handy-Seite geändert, lädt sie neu. Dann tippt jeder noch einmal auf „Anheuern“.
 - Startet eine Fassung nicht, wartet es auf die nächste.
 - Eigene Änderungen im Ordner fasst es nicht an. Passen sie nicht zu einem neuen Commit, meldet es das und holt nichts.
@@ -55,7 +54,7 @@ Beim ersten Mal lädt das Skript die Pakete, danach startet es sofort.
 
 Leg den Ordner in die WSL selbst, z. B. nach `~/piratenpack`, nicht nach `/mnt/c`. Das ist viel schneller, und die Pakete für Windows und Linux kommen sich nicht in die Quere. Der Fernseher-Tab öffnet sich im Browser von Windows.
 
-Der QR-Code über Cloudflare geht sofort. **Der QR-Code fürs WLAN braucht eine Einstellung**, weil die WSL sonst hinter einer inneren Adresse steckt, die kein Handy sieht. Nötig ist Windows 11 ab 22H2:
+**Damit Handys hereinkommen, braucht die WSL eine Einstellung.** Sonst steckt sie hinter einer inneren Adresse, die kein Handy sieht. Nötig ist Windows 11 ab 22H2:
 
 1. In der Datei `%UserProfile%\.wslconfig`:
 
@@ -86,8 +85,8 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 
 | Ordner | Inhalt |
 |---|---|
-| `src/server/` | Räume, Schlüssel, Tunnel, WLAN-Eingang |
-| `src/tv/`, `src/phone/` | die beiden Ansichten |
+| `src/server/` | Räume, Schlüssel, WLAN-Eingang, Auto-Update |
+| `src/tv/`, `src/phone/` | TV-Ansicht, Handy-Ansicht mit der Startseite |
 | `src/games/reef-slalom/rules.ts` | die Spielregeln, ohne Grafik und ohne Netz |
 | `src/shared/` | Protokoll, Messung und das, was jedes Spiel erfüllen muss |
 | `src/paper/` | der flache Papier-Malkasten der jetzigen TV-Ansicht |
@@ -95,7 +94,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
 | `tools/` | `voices.py` spricht Krakeels Sätze, `points.py` würfelt die Punkteverteilung durch |
 
-`npm test` prüft Regeln, Neigung, Schlüssel, Grenzen, Tunnel und WLAN. `npm run types` prüft die Typen.
+`npm test` prüft Regeln, Neigung, Schlüssel, Grenzen, WLAN und Auto-Update. `npm run types` prüft die Typen.
 
 ## Regeln für alles, was dazukommt
 
@@ -108,17 +107,16 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 
 ## Mit nur einem Handy testen
 
-- **Testhandy dazu:** Der Laptop spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, also durch den Tunnel, lenkt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
+- **Testhandy dazu:** Der Server spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, lenkt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
 - **Übungsboot dazu:** Ein Gegner ohne Netz. Er macht das Rennen voll, misst aber nichts.
+- **Klick auf den QR-Code:** Öffnet ein Handy in einem kleinen Fenster. Du lenkst mit den Pfeiltasten.
 - **Ganz ohne Handy:** `./start.sh self-test` oder `self-test.cmd` fährt zwei Rennen von allein.
 
-Nach jedem Rennen schreibt das Programm die Zeiten in `measurements.txt`. Adressen, Schlüssel und Namen stehen nicht darin.
-
-Beim ersten Start lädt das npm-Paket `cloudflared` das offizielle Tunnel-Programm von GitHub. Wer das nicht möchte, installiert es vorher selbst, z. B. mit `winget install Cloudflare.cloudflared` oder `brew install cloudflared`.
+Nach jedem Rennen auf dem Laptop schreibt das Programm die Zeiten in `measurements.txt`. Adressen, Schlüssel und Namen stehen nicht darin.
 
 ## Was die Messung bedeutet
 
-Unten links steht für jedes Handy die Zeit vom Senden der Neigung bis zum gezeichneten Bild. Die erste Zahl ist der Median, unter der zweiten liegen 95 Prozent der Eingaben.
+Unten rechts steht für jedes Handy die Zeit vom Senden der Neigung bis zum gezeichneten Bild. Die erste Zahl ist der Median, unter der zweiten liegen 95 Prozent der Eingaben.
 
 Nicht enthalten sind der Sensor im Handy und die Verzögerung des Fernsehers. Stell den Fernseher auf den **Spielmodus**, sonst kommen dort leicht spürbar Millisekunden dazu.
 
@@ -126,22 +124,18 @@ Nicht enthalten sind der Sensor im Handy und die Verzögerung des Fernsehers. St
 |---|---|
 | unter 80 ms | fühlt sich direkt an |
 | 80 bis 150 ms | spielbar, die Lenkung sollte etwas weicher werden |
-| über 150 ms | zu träge für Riff-Slalom, dann brauchen wir den direkten Weg im WLAN |
+| über 150 ms | zu träge für Riff-Slalom, dann ist der direkte Weg im WLAN besser |
 
 Diese Grenzen sind eine Schätzung für den Anfang. Entscheidend ist, wie es sich für euch anfühlt.
 
-## Ohne Handys ausprobieren
-
-`./start.sh local` oder `without-phones.cmd` startet ohne Tunnel und ohne WLAN-Eingang. Öffne den Link aus dem QR-Code im selben Browser und lenke mit den Pfeiltasten.
-
 ## Schutz
 
-- Der Server lauscht auf dem Laptop auf `127.0.0.1` für den Tunnel und auf der WLAN-Adresse für den linken QR-Code. Am Router ist nichts offen. Ohne WLAN-Eingang geht es mit `PARTYBOX_WIFI=off`.
-- Der Weg über das WLAN ist nicht verschlüsselt. Wer im selben WLAN mitliest, kann den Party-Schlüssel sehen und mitspielen. Mehr bekommt er damit nicht. Der Weg über Cloudflare ist verschlüsselt.
 - Der QR-Code enthält einen zufälligen Party-Schlüssel mit 128 Bit. Ohne ihn lehnt der Server jede Verbindung ab. Er steht hinter dem `#` in der Adresse und landet darum in keinem Zugriffsprotokoll.
 - Eine Lobby startet nur mit dem Gastgeber-Passwort. Der Laptop selbst braucht keines, dort genügt `http://localhost:8080`.
-- „Party beenden“ oder `Strg+C` schließt den Tunnel. Beim nächsten Start gibt es neue Schlüssel und eine neue Adresse.
+- „Party beenden“ macht den QR-Code ungültig.
 - Grenzen: 10 Spieler, 90 Nachrichten pro Sekunde und Handy, 2 KB pro Nachricht, eine Minute Sperre nach 8 falschen Passwörtern.
+- Auf dem Laptop lauscht das Spiel nur auf `127.0.0.1` und auf der WLAN-Adresse. Am Router ist nichts offen. Ohne WLAN-Eingang geht es mit `PARTYBOX_WIFI=off`.
+- Der Weg über das WLAN ist nicht verschlüsselt. Wer im selben WLAN mitliest, kann den Party-Schlüssel sehen und mitspielen. Mehr bekommt er damit nicht.
 
 ## Auf einem eigenen Server
 
@@ -171,26 +165,21 @@ docker run -d -p 8080:8080 -e PARTYBOX_ADDRESS=https://party.example.de -e PARTY
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `PARTYBOX_MODE` | `laptop` | `server` schaltet den Tunnel ab und verlangt Passwort und Adresse |
-| `PARTYBOX_ADDRESS` | leer | öffentliche HTTPS-Adresse |
-| `PARTYBOX_PASSWORD` | zufällig | Gastgeber-Passwort für `/tv` |
+| `PARTYBOX_MODE` | `laptop` | `server` öffnet das Spiel nach außen und verlangt Passwort und Adresse |
+| `PARTYBOX_ADDRESS` | leer | öffentliche HTTPS-Adresse des Servers |
+| `PARTYBOX_PASSWORD` | zufällig | Gastgeber-Passwort, startet eine Lobby |
 | `PARTYBOX_LIVE_SECONDS` | 15, in `compose.yaml` 5 | so oft schaut der Live-Start ins Repo |
 | `PARTYBOX_MAX_ROOMS` | 1, auf dem Server 5 | gleichzeitige Partys |
 | `PARTYBOX_MAX_PLAYERS` | 10 | Spieler pro Party |
 | `PARTYBOX_MAX_MESSAGES` | 90 | pro Sekunde und Handy |
 | `PARTYBOX_MAX_WRONG` | 8 | falsche Passwörter pro Minute |
 | `PARTYBOX_IDLE_MINUTES` | 30 | danach verschwindet ein verlassener Raum |
-| `TUNNEL_TOKEN` | leer | fester Cloudflare-Tunnel auf dem Laptop, dann auch `PARTYBOX_ADDRESS` setzen |
-| `PARTYBOX_WIFI` | `find` | Eingang im WLAN: `off` schaltet ihn ab, eine IP-Adresse legt ihn fest |
+| `PARTYBOX_WIFI` | `find` | Eingang im WLAN auf dem Laptop: `off` schaltet ihn ab, eine IP-Adresse legt ihn fest |
 | `PORT` | 8080 | Port |
 
 ## Wenn etwas klemmt
 
-- **Kein QR-Code:** Der Tunnel steht nicht. Die Meldung im Terminal sagt, warum. Eine vorhandene `config.yml` im Ordner `~/.cloudflared` verhindert Quick Tunnels, benenn sie dann um.
-- **„Cloudflare gibt die Adresse noch nicht frei“:** Warten und nicht neu starten, denn jeder Start bekommt eine neue Adresse. Seit Mitte Dezember 2026 trägt Cloudflare neue Gratis-Adressen oft erst nach Minuten ein ([Issue 1835](https://github.com/cloudflare/cloudflared/issues/1835)). Nach vier Minuten öffnet das Programm einen zweiten Tunnel, nach acht einen dritten, und der erste erreichbare gewinnt.
-- **Ohne Wartezeit:** Ein fester Tunnel mit eigener Domain hat das Problem nicht. Dafür `TUNNEL_TOKEN` und `PARTYBOX_ADDRESS` setzen.
-- **Der linke QR-Code lädt nicht:** Windows fragt beim ersten Start, ob Node.js ins Netz darf. Das muss erlaubt sein, auch für öffentliche Netzwerke, wenn Windows dein WLAN so führt. Hast du abgelehnt, ändere es unter „App durch die Windows-Firewall zulassen“. In Gast-WLANs sehen sich die Geräte oft nicht.
-- **Neigen geht über den linken Code nicht:** Browser geben den Sensor nur auf verschlüsselten Seiten frei. Der rechte Code ist verschlüsselt.
-- **Der rechte QR-Code lädt nicht:** Am Handy das WLAN ausschalten und noch einmal scannen. Manche Netze sperren `trycloudflare.com`.
+- **Der QR-Code vom Laptop lädt nicht:** Windows fragt beim ersten Start, ob Node.js ins Netz darf. Das muss erlaubt sein, auch für öffentliche Netzwerke, wenn Windows dein WLAN so führt. Hast du abgelehnt, ändere es unter „App durch die Windows-Firewall zulassen“. In Gast-WLANs sehen sich die Geräte oft nicht.
+- **Neigen geht am Laptop im WLAN nicht:** Das kann nur der Server mit HTTPS, siehe „Auf dem Laptop starten“.
 - **iPhone lenkt nicht:** Die Bewegung wurde abgelehnt. Seite neu laden und beim Nachfragen erlauben.
 - **Handy ohne Sensor:** Finger links oder rechts auf den Bildschirm halten.

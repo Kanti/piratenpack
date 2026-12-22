@@ -9,11 +9,13 @@ export interface PlayerInfo {
   color: number;
   here: boolean;                 // is the phone connected now?
   bot: boolean;
-  test: boolean;                 // a phone that the laptop simulates, it uses the same address as a real one
-  via: 'wifi' | 'tunnel' | null; // how the phone comes in
+  test: boolean;                 // a phone that the server simulates, it uses the same address as a real one
   ms: number | null;             // median: from the tilt to the picture
   ms95: number | null;           // 95 percent of the inputs are faster
 }
+
+/** Who can use the QR code: everybody, phones in the same Wi-Fi, or only this computer. */
+export type Reach = 'internet' | 'wifi' | 'here';
 
 export interface Placing { id: string; place: number; time: number }
 
@@ -41,7 +43,7 @@ export type FromTv =
   | { t: 'end' };
 
 export type ToTv =
-  | { t: 'room'; code: string; address: string | null; qr: string | null; hint: string; wifi: { address: string; qr: string } | null }
+  | { t: 'room'; code: string; address: string; qr: string; reach: Reach }
   | { t: 'crew'; players: PlayerInfo[] }
   | { t: 'phase'; phase: Phase; remaining: number; ranking: Placing[] }
   | { t: 'world'; w: ReefWorld; n: Record<string, number> }

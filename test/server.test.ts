@@ -93,7 +93,7 @@ test('The start page opens a lobby: on the laptop without a password, on the ser
 test('On the server a password and an HTTPS address are mandatory', () => {
   assert.throws(() => settings({ PARTYBOX_MODE: 'server' }, []), /PASSWORD/); assert.throws(() => settings({ PARTYBOX_MODE: 'server', PARTYBOX_PASSWORD: 'long-enough-1234' }, []), /ADDRESS/);
   assert.throws(() => settings({ PARTYBOX_MODE: 'server', PARTYBOX_PASSWORD: 'long-enough-1234', PARTYBOX_ADDRESS: 'http://x.de' }, []), /https/); assert.throws(() => settings({ PORT: 'abc' }, []), /PORT/);
-  const e = settings({ PARTYBOX_MODE: 'server', PARTYBOX_PASSWORD: 'long-enough-1234', PARTYBOX_ADDRESS: 'https://party.example.de/' }, []); assert.equal(e.bindAddress, '0.0.0.0'); assert.equal(e.tunnel, 'off'); assert.equal(e.address, 'https://party.example.de'); assert.equal(settings({}, []).bindAddress, '127.0.0.1');
+  const e = settings({ PARTYBOX_MODE: 'server', PARTYBOX_PASSWORD: 'long-enough-1234', PARTYBOX_ADDRESS: 'https://party.example.de/' }, []); assert.equal(e.bindAddress, '0.0.0.0'); assert.equal(e.address, 'https://party.example.de'); assert.equal(settings({}, []).bindAddress, '127.0.0.1');
 });
 
 test('Names are cleaned', () => { assert.equal(clean('\u202Eabc\n\tdef'), 'abc def'); assert.equal(clean(''), 'Landratte'); assert.equal(clean('🏴‍☠️'.repeat(20)), '🏴‍☠️'.repeat(14)); });

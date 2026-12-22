@@ -7,10 +7,10 @@ fail() { printf '\n  %s\n\n' "$@" >&2; exit 1; }
 usage() {
   cat <<'TEXT'
 
-  ./start.sh              Spiel mit beiden QR-Codes
+  ./start.sh              Spiel, Handys kommen über das WLAN dazu
   ./start.sh live         dasselbe, holt neue Commits von selbst und startet dann neu
   ./start.sh local        ohne Handys, nur auf diesem Rechner
-  ./start.sh self-test    zwei Rennen mit simulierten Handys durch den echten Tunnel
+  ./start.sh self-test    zwei Rennen mit simulierten Handys
 
 TEXT
   exit 1

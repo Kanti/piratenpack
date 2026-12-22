@@ -23,13 +23,9 @@ button.primary{background:var(--gold);font-size:1.35em}
 button:disabled{opacity:.55;cursor:default}
 #lobby{position:fixed;inset:calc(var(--e)*3) calc(var(--e)*3) auto;display:grid;grid-template-columns:auto 1fr;gap:calc(var(--e)*2.4);align-items:start}
 #invite{transform:rotate(-.6deg);width:max-content}
-#codes{display:flex;gap:calc(var(--e)*3);margin-top:calc(var(--e)*1.2)}
-#codes figure{margin:0;width:calc(var(--e)*19)}
-#codes h2{margin:0 0 .3em;font-weight:400;font-size:calc(var(--e)*2.5);line-height:1}
-.qr{width:calc(var(--e)*19);height:calc(var(--e)*19);display:grid;place-content:center;text-align:center}
-.qr svg{width:calc(var(--e)*19);height:calc(var(--e)*19);display:block}
-.qr.waiting{border:.18em dashed #dcae80;padding:1em}
-#codes figcaption{margin-top:.5em}
+#invite p{max-width:calc(var(--e)*24)}
+#qr,#qr svg{display:block;width:calc(var(--e)*24);height:calc(var(--e)*24)}
+#qr{margin-top:calc(var(--e)*1.2)}#qr:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 #crew{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:calc(var(--e)*.9);justify-content:flex-end}
 #crew li{display:flex;align-items:center;gap:.5em;padding:.35em .8em .4em .5em;background:var(--cream);box-shadow:-.1em .2em .45em rgba(8,8,34,.5)}
 #crew li:nth-child(odd){transform:rotate(1deg)}#crew li:nth-child(3n){transform:rotate(-1.2deg)}
@@ -42,7 +38,7 @@ button:disabled{opacity:.55;cursor:default}
 #result{position:fixed;left:50%;top:calc(var(--e)*3.4);transform:translateX(-50%) rotate(.4deg);min-width:calc(var(--e)*40)}
 #result ol{list-style:none;margin:.5em 0 0;padding:0}
 #result li{display:grid;grid-template-columns:1.6em 1.3em 1fr auto;align-items:center;gap:.3em;padding:.22em 0;font-size:calc(var(--e)*2);border-top:.08em dashed #dcae80}
-#latency{position:fixed;left:calc(var(--e)*1.2);bottom:calc(var(--e)*1.2);font-size:calc(var(--e)*1.35);padding:.6em .9em;max-width:calc(var(--e)*25)}
+#latency{position:fixed;right:calc(var(--e)*1.2);bottom:calc(var(--e)*8);font-size:calc(var(--e)*1.35);padding:.6em .9em;max-width:calc(var(--e)*25)}
 #latency table{border-collapse:collapse}#latency td{padding:.08em .7em .08em 0}#latency td+td{text-align:right;font-variant-numeric:tabular-nums}
 #notice{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:rgba(22,38,78,.86);gap:1em}
 #notice .note{max-width:calc(var(--e)*48);font-size:calc(var(--e)*2.4)}
@@ -56,11 +52,9 @@ button:disabled{opacity:.55;cursor:default}
 <section id="lobby">
   <div id="invite" class="note">
     <h1>Riff-Slalom</h1>
-    <p>Scanne einen Code mit der Handykamera und tippe auf „Anheuern“.</p>
-    <div id="codes">
-      <figure id="near" hidden><h2>Im WLAN</h2><div id="qrNear" class="qr"></div><figcaption>Geht sofort. Das Handy muss im selben WLAN sein. Du lenkst mit dem Finger.</figcaption></figure>
-      <figure id="far"><h2>Übers Internet</h2><div id="qr" class="qr waiting"></div><figcaption>Geht aus jedem Netz. Du lenkst durch Neigen.</figcaption></figure>
-    </div>
+    <p>Scanne den Code mit der Handykamera und tippe auf „Anheuern“.</p>
+    <a id="qr" target="_blank" rel="noopener" aria-label="Handy in einem Fenster öffnen"></a>
+    <p id="how"></p>
   </div>
   <ul id="crew"></ul>
 </section>
@@ -68,7 +62,7 @@ button:disabled{opacity:.55;cursor:default}
 <div id="state" class="note" hidden></div>
 <section id="result" class="note" hidden><h1></h1><ol></ol></section>
 <aside id="latency" class="note" hidden></aside>
-<div id="buttons"><button id="go" class="primary">Los geht’s</button><button id="bot">Übungsboot dazu</button><button id="test" hidden>Testhandy dazu</button><button id="end">Party beenden</button></div>
+<div id="buttons"><button id="go" class="primary">Los geht’s</button><button id="bot">Übungsboot dazu</button><button id="test">Testhandy dazu</button><button id="end">Party beenden</button></div>
 <div id="notice" hidden><div class="note"><div id="noticeText"></div><form id="hostForm" hidden><input id="hostPassword" type="password" autocomplete="current-password" aria-label="Gastgeber-Passwort"><p><button class="primary">Lobby starten</button></p></form><button id="again" class="primary" hidden>Neue Lobby starten</button></div></div>
 <script src="/tv.js"></script>
 </body>
