@@ -8,8 +8,8 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 |---|---|---|
 | Server, TV-Ansicht, Handy-Ansicht | `src/` | läuft, mit echtem Handy getestet |
 | Riff-Slalom | `src/games/reef-slalom/` | spielbar, wird noch überarbeitet |
-| Übergang vom Film ins Riff und in den Sturm | `szenen/riff-uebergang/` | spielbare Probeszene im 3D-Papierlook, noch ohne Handys |
-| Die Wende | `szenen/die-wende/` | Probeszene, 50 Sekunden Film |
+| Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | spielbare Probeszene im 3D-Papierlook, noch ohne Handys |
+| Die Wende | `scenes/the-turn/` | Probeszene, 50 Sekunden Film |
 
 Als Nächstes kommt das Riff-Slalom im 3D-Papierlook mit den Handys zusammen.
 
@@ -77,10 +77,10 @@ Quelle: [Netzwerk in der WSL](https://learn.microsoft.com/en-us/windows/wsl/netw
 
 ```bash
 npm install
-npm run szenen
+npm run scenes
 ```
 
-Danach liegt jede Szene als einzelne HTML-Datei in `szenen/aus/`. Einfach im Browser öffnen, Internet ist für three.js und die Schriften nötig.
+Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Browser öffnen, Internet ist für three.js und die Schriften nötig.
 
 ## Aufbau
 
@@ -91,8 +91,8 @@ Danach liegt jede Szene als einzelne HTML-Datei in `szenen/aus/`. Einfach im Bro
 | `src/games/reef-slalom/rules.ts` | die Spielregeln, ohne Grafik und ohne Netz |
 | `src/shared/` | Protokoll, Messung und das, was jedes Spiel erfüllen muss |
 | `src/paper/` | der flache Papier-Malkasten der jetzigen TV-Ansicht |
-| `szenen/gemeinsam/` | der 3D-Malkasten: Pappe, Figuren, das Schiff |
-| `szenen/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
+| `scenes/shared/` | der 3D-Malkasten: Pappe, Figuren, das Schiff |
+| `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
 | `tools/` | `voices.py` spricht Krakeels Sätze, `points.py` würfelt die Punkteverteilung durch |
 
 `npm test` prüft Regeln, Neigung, Schlüssel, Grenzen, Tunnel und WLAN. `npm run types` prüft die Typen.

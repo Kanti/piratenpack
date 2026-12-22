@@ -12,7 +12,7 @@
     "local": "tsx src/server/main.ts --local",
     "test": "tsx --test test/*.test.ts",
     "types": "tsc --noEmit",
-    "szenen": "node szenen/bauen.mjs"
+    "scenes": "node scenes/build.mjs"
   },
   "dependencies": {
     "@fontsource/londrina-solid": "5.3.1",

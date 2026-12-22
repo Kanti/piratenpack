@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Piratenpack: Übergang ins Riff</title>
+<meta name="description" content="Spielbare Probeszene für das Partyspiel Piratenpack: Ein Papiertheater-Film geht ohne Schnitt in das Rennen zwischen den Felsen über und am Ende wieder hinaus in den Sturm. Man lenkt das Boot mit Pfeiltasten, Finger oder durch Neigen.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Londrina+Solid&family=Caveat+Brush&display=swap">
+<style>
+:root{color-scheme:dark;--night:#101a3a;--cream:#fbf0d6;--ink:#1b1836;--gold:#ffd670}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--cream);font:19px/1.35 "Londrina Solid",system-ui,sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit}
+#stage{position:relative;display:grid;place-items:center;overflow:hidden;touch-action:none}
+canvas{display:block}
+#start{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;background:rgba(16,26,58,.5);padding:20px}
+#start h1{margin:0;font-weight:400;font-size:clamp(40px,8vw,92px);line-height:.95}
+#start p{margin:0;max-width:27em;font-size:clamp(18px,2.2vw,24px)}
+#go{background:var(--gold);color:var(--ink);border:0;padding:12px 38px 16px;font-size:32px;box-shadow:-2px 6px 14px rgba(8,8,34,.6),inset -1px 1px 0 #fff3c8;cursor:pointer}
+#panel{padding:8px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:8px}
+#caption{min-height:1.4em;text-align:center;font-size:clamp(20px,2.4vw,30px);line-height:1.3;color:var(--gold)}
+#controls{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+#controls button{min-height:44px;padding:4px 16px 7px;border:0;background:#28508a;color:var(--cream);cursor:pointer;white-space:nowrap}
+[aria-pressed=false]{opacity:.55}
+:focus-visible{outline:3px solid #7cbcc4;outline-offset:2px}
+[hidden]{display:none!important}
+@media(max-height:480px){body{font-size:16px}#caption{font-size:19px}#panel{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-block:4px 6px}#controls{flex-wrap:nowrap}#start{gap:10px}#go{font-size:24px;padding:6px 28px 9px}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="view"></canvas><div id="start"><h1 id="title">Die Möwe legt ab</h1><p id="status">Die Kulissen werden ausgeschnitten …</p><button id="go" hidden>Leinen los</button></div></div>
+<div id="panel"><div id="caption" aria-live="off"></div>
+<div id="controls"><button id="restart">Von vorn</button><button id="skip">Gleich ins Boot</button><button id="tilt" aria-pressed="false" hidden>Neigen</button><button id="sound" aria-pressed="true">Ton</button><button id="captions" aria-pressed="true">Text</button></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
