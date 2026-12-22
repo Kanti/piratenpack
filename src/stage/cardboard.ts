@@ -56,7 +56,7 @@ export class Figure {
   /** Sets the figure up for drawing n. */
   protected setUp(_n: number): void { }
   private paintReady(n: number): THREE.CanvasTexture {
-    Figure.budget--; this.setUp(n); this.redraw(); const c = document.createElement('canvas'); c.width = this.cut.canvas.width; c.height = this.cut.canvas.height; c.getContext('2d')!.drawImage(this.cut.canvas, 0, 0);
+    Figure.budget--; this.setUp(n); this.cut.redraw(); const c = document.createElement('canvas'); c.width = this.cut.canvas.width; c.height = this.cut.canvas.height; c.getContext('2d')!.drawImage(this.cut.canvas, 0, 0);
     const map = this.ready[n] = textureOf(c); map.onUpdate = () => { c.width = c.height = 0; }; Figure.fresh.push(map); return map;   // After the upload the canvas is not necessary any more.
   }
   /** Shows drawing n. Without budget the old one stays for this moment. */
