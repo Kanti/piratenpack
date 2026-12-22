@@ -7,7 +7,7 @@ import { LatencyMeter } from '../shared/latency.ts';
 export interface Target { address: string; room: string; key: string; device: string; name: string; steering: (id: string) => number }
 
 export function startTestPhone(z: Target): () => void {
-  const ws = new WebSocket(`${z.address.replace(/^http/, 'ws')}/ws`, { origin: z.address, perMessageDeflate: false }), latency = new LatencyMeter(), timers: NodeJS.Timeout[] = [];
+  const ws = new WebSocket(`${z.address.replace(/^http/, 'ws')}/ws?r=${z.room}`, { origin: z.address, perMessageDeflate: false }), latency = new LatencyMeter(), timers: NodeJS.Timeout[] = [];
   let id = '', n = 0, x = 0;
   const send = (m: FromPhone) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
   const close = () => { timers.forEach(clearInterval); timers.length = 0; ws.terminate(); };

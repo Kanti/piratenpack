@@ -14,6 +14,8 @@ export interface Settings {
   address: string | null;
   /** Rooms from before a restart, so that the QR codes stay valid. The live start sets this. */
   rooms: RoomKey[];
+  /** Only for an update with two containers, see control.ts. */
+  controlPort: number | null;
   maxRooms: number;
   maxRoomsEach: number;        // per address, so that one visitor cannot use all the space
   maxPlayers: number;
@@ -23,6 +25,9 @@ export interface Settings {
 }
 
 export const randomKey = (n = 16) => randomBytes(n).toString('base64url');
+
+export const writeRooms = (rooms: Iterable<RoomKey>) => [...rooms].map(r => `${r.code}.${r.key}.${r.host}`).join(',');
+export const readRooms = (text: string): RoomKey[] => text.split(',').filter(r => /^[\w-]{4,}\.[\w-]{20,}\.[\w-]{20,}$/.test(r)).map(r => { const [code, key, host] = r.split('.') as [string, string, string]; return { code, key, host }; });
 
 export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = process.argv.slice(2)): Settings {
   const num = (name: string, fallback: number) => {
@@ -45,7 +50,8 @@ export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = 
     bindAddress: mode === 'server' ? '0.0.0.0' : '127.0.0.1',
     wifi: mode === 'server' || local || env.PARTYBOX_WIFI === 'off' ? null : env.PARTYBOX_WIFI || 'find',
     address: mode === 'server' ? address : null,
-    rooms: (env.PARTYBOX_ROOMS ?? '').split(',').filter(r => /^[\w-]{4,}\.[\w-]{20,}\.[\w-]{20,}$/.test(r)).map(r => { const [code, key, host] = r.split('.') as [string, string, string]; return { code, key, host }; }),
+    rooms: readRooms(env.PARTYBOX_ROOMS ?? ''),
+    controlPort: env.PARTYBOX_CONTROL_PORT ? num('PARTYBOX_CONTROL_PORT', 0) : null,
     maxRooms: num('PARTYBOX_MAX_ROOMS', 50),
     maxRoomsEach: num('PARTYBOX_MAX_ROOMS_EACH', 10),
     maxPlayers: Math.min(10, num('PARTYBOX_MAX_PLAYERS', 10)),

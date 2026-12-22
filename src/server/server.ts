@@ -34,6 +34,8 @@ export interface Partybox {
   server: Server;
   port: number;
   rooms: Map<string, Room>;
+  /** Takes over the parties of another server. */
+  adopt(list: RoomKey[]): void;
   close(): Promise<void>;
   /** A room is new or gone. */
   onRooms: () => void;
@@ -69,8 +71,14 @@ export async function startServer(e: Settings): Promise<Partybox> {
 
   const wss = new WebSocketServer({
     server, path: '/ws', maxPayload: 2048, perMessageDeflate: false,
-    // Only our own pages can connect, not another website in the same browser.
-    verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) => { try { return !!origin && new URL(origin).host === req.headers.host; } catch { return false; } },
+    verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }, answer: (ok: boolean, status?: number) => void) => {
+      // Only our own pages can connect, not another website in the same browser.
+      let own = false; try { own = !!origin && new URL(origin).host === req.headers.host; } catch { /* not an address */ }
+      if (!own) return answer(false, 401);
+      // During an update the router asks the old server first. With 404 the router goes to the new server.
+      if (req.headers['x-old-server'] && !rooms.has(new URL(req.url ?? '/', 'http://x').searchParams.get('r') ?? '')) return answer(false, 404);
+      answer(true);
+    },
   });
 
   const sendRoom = async (r: Room) => {
@@ -81,6 +89,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   let near: Server | null = null;
   const box: Partybox = {
     server, port: e.port, address: '', rooms, wifi: null, onRooms: () => { }, onResult: () => { },
+    adopt(list) { for (const r of list) if (!rooms.has(r.code)) newRoom('', r); },
     async close() { clearInterval(sweep); for (const r of rooms.values()) r.shutDown('Die Party ist vorbei.'); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
   };
 

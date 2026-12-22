@@ -173,6 +173,7 @@ docker run -d -p 8080:8080 -e PARTYBOX_ADDRESS=https://party.example.de ghcr.io/
 | `PARTYBOX_MAX_MESSAGES` | 90 | pro Sekunde und Handy |
 | `PARTYBOX_IDLE_MINUTES` | 30 | danach verschwindet ein verlassener Raum |
 | `PARTYBOX_WIFI` | `find` | Eingang im WLAN auf dem Laptop: `off` schaltet ihn ab, eine IP-Adresse legt ihn fest |
+| `PARTYBOX_CONTROL_PORT` | leer, im Image 8081 | nur im Container erreichbar, für Updates mit zwei Containern: `GET /racing` sagt, ob ein Rennen läuft, `GET /rooms` und `POST /rooms` ziehen die Partys um |
 | `PORT` | 8080 | Port |
 
 ## Wenn etwas klemmt

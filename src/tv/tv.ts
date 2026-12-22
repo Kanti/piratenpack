@@ -70,7 +70,7 @@ const HOW = {
 /** A click on the QR code opens a phone in its own window. In a second tab the browser would stop the TV view. */
 $('qr').onclick = e => { e.preventDefault(); open($<HTMLAnchorElement>('qr').href, '_blank', 'popup,noopener,width=420,height=800'); };
 function connect(): void {
-  const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?r=${encodeURIComponent(room)}`);
   s.onopen = () => { attempt = 0; s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
   s.onmessage = e => {
     const m = JSON.parse(e.data as string) as ToTv;

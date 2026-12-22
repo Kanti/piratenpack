@@ -1,6 +1,6 @@
 FROM node:22-alpine
 WORKDIR /app
-ENV NODE_ENV=production PARTYBOX_MODE=server PORT=8080
+ENV NODE_ENV=production PARTYBOX_MODE=server PORT=8080 PARTYBOX_CONTROL_PORT=8081
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY tsconfig.json ./

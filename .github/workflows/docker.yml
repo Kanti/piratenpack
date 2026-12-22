@@ -1,4 +1,5 @@
 # Tests each push to main and publishes the game as ghcr.io/kanti/piratenpack.
+# Tests and image run at the same time. The tag latest comes only when both are good.
 name: Docker
 
 on:
@@ -24,7 +25,6 @@ jobs:
       - run: npm test
 
   image:
-    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,9 +40,22 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           push: true
-          tags: |
-            ghcr.io/kanti/piratenpack:latest
-            ghcr.io/kanti/piratenpack:${{ github.sha }}
-          labels: org.opencontainers.image.source=https://github.com/Kanti/piratenpack
+          tags: ghcr.io/kanti/piratenpack:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/Kanti/piratenpack
+            org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  latest:
+    needs: [test, image]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: docker buildx imagetools create -t ghcr.io/kanti/piratenpack:latest ghcr.io/kanti/piratenpack:${{ github.sha }}

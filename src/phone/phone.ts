@@ -68,7 +68,7 @@ function receive(m: ToPhone): void {
 
 // ---------------------------------------------------------------- Connection
 function connect(): void {
-  const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?r=${encodeURIComponent(room)}`);
   s.onopen = () => { latency.clear(); s.send(JSON.stringify({ t: 'hello', room, key, device, name } satisfies FromPhone)); s.send(JSON.stringify({ t: 'ping', z: performance.now() } satisfies FromPhone)); };
   s.onmessage = e => receive(JSON.parse(e.data as string) as ToPhone);
   s.onclose = () => { if (ws !== s || over) return; $('line').hidden = false; $('line').textContent = attempt < 6 ? 'Verbindung weg. Ich versuche es weiter …' : 'Diese Adresse antwortet nicht mehr. Scanne den QR-Code auf dem Fernseher neu.'; setTimeout(connect, Math.min(3000, 300 * ++attempt)); };
