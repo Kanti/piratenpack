@@ -13,6 +13,12 @@ export const LINES = {
   k411: 'Hart nach links! Wir fahren durch den Nebel. Ich sehe schon jetzt nichts mehr.',
   k412: 'Hart nach rechts! Wir fahren durch die Riffe. Zieht schon mal die Bäuche ein.',
   k413: 'Im Riff braucht keiner ein Fernrohr. Das kaufe ich zurück.',
+  k415: 'Kämpfen wir um das Steuer? Oder stimmen wir einfach ab?',
+  k416: 'Oder ganz weit außen herum. Das ist langweilig, aber da ist nichts im Weg.',
+  k417: 'Dann bleibt unser Kapitän auf Probe einfach Kapitän. Glückwunsch!',
+  k418: 'Und jetzt alle: Fahren wir durch den Nebel oder durch die Riffe?',
+  k419: 'Also außen herum. Da ist nur Wasser. Und da hinten, äh, eine schwarze Wolke.',
+  k420: 'Da draußen braucht keiner ein Fernrohr. Das kaufe ich zurück.',
   k414: 'Im Nebel braucht keiner Rum. Den kaufe ich zurück.',
 } as const;
 export type Line = keyof typeof LINES;

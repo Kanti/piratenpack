@@ -15,6 +15,10 @@ export const LINES = {
   k613: 'Das war knapp. Der Mast ist krumm, und in meinem Nest liegt ein Fisch.',
   k614: 'Wir sind voll wie eine Badewanne. Aber wir schwimmen noch.',
   k615: 'Jeder erledigte Befehl bringt Dublonen. Und lautes Rufen auch.',
+  k617: 'Umsegeln wir den Sturm? Oder fahren wir mitten durch?',
+  k618: 'Feiglinge! Aber schnelle Feiglinge.',
+  k619: 'Fahren wir trotzdem hin? Oder flicken wir das Schiff selbst?',
+  k620: 'Fertig! Das hält bestimmt bis morgen. Oder bis heute Abend.',
   k616: 'Da vorne ist ein Hafen, da gibt es Ersatzteile! Dumm nur, dass er der Marine gehört.',
 } as const;
 export type Line = keyof typeof LINES;

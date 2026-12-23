@@ -19,6 +19,7 @@ const WOOD: Tones = ['#b98258', '#a8704a', '#5a3450'], SKIN: Tones = ['#f4ead2',
 
 const LOOKS: Record<string, Pose> = {
   arrive: { p: [35.8, 5.4, 19.4], b: [38.4, 4.7, -4], push: .10 }, stranger: { p: [45.2, 3.7, 11.2], b: [45.7, 3.35, 0], move: 0, push: .06 }, chase: { p: [46.2, 4.0, 13.4], b: [47.4, 3.4, 0], move: 1.1 }, watch: { p: [46.6, 3.3, 8.6], b: [47.0, 2.9, 0], move: 1.4 }, ignore: { p: [42.6, 4.6, 15.2], b: [42.6, 4.2, 0], move: 1.4 },
+  quay: { p: [39.2, 5.2, 17.4], b: [39.6, 4.5, -1], move: 1.4 }, thirst: { p: [38.2, 5.0, 17.8], b: [37.8, 4.2, -1], move: 1.4 },
   stall: { p: [17.8, 5.0, 17.4], b: [17.8, 3.9, -.5], move: 2.4 }, shout: { p: [17.4, 4.7, 16.2], b: [17.4, 3.8, -.5], push: .05 }, shadow: { p: [14.2, 4.4, 14.6], b: [14.0, 4.0, -.5], move: 1.6 }, ironTooth: { p: [12.4, 2.5, 12.4], b: [11.7, 3.5, 0], move: 0, push: .05 },
   takes: { p: [13.0, 3.8, 13.6], b: [12.7, 3.6, -.5], move: .8 }, mocks: { p: [15.4, 4.2, 15.6], b: [15.4, 3.8, 0], move: .9 }, tooth: { p: [9.0, 3.9, 13.8], b: [8.9, 3.5, 0], move: .8 }, leave: { p: [12.4, 5.2, 18], b: [11.0, 4.2, 0], move: 2.2 },
 };
@@ -67,14 +68,14 @@ export class MarketStage extends ShowStage {
 
   protected camera(beat: string): Pose { const L = this.look(beat), n = this.v.crew.length, more = this.atShip || beat === 'leave' ? 0 : Math.max(0, (n > 6 ? Math.ceil(n / 2) + .5 : n) - 4) * .55; return more && L.p[2] > 15 ? { ...L, p: [L.p[0] + more, L.p[1] + more * .1, L.p[2] + more * 1.7], b: [L.b[0] + more, L.b[1], L.b[2]] } : L; }
   private look(beat: string): Pose { return LOOKS[{ scared: 'shout', offer: 'stall', sold: 'stall', dented: 'stall', laughs: 'tooth', trips: 'tooth', answers: 'tooth', gone: 'stall' }[beat] ?? beat] ?? LOOKS.stall!; }
-  private get atShip(): boolean { return this.is('', 'arrive', 'stranger', 'chase', 'watch', 'ignore'); }
+  private get atShip(): boolean { return this.is('', 'arrive', 'stranger', 'chase', 'watch', 'ignore', 'quay', 'thirst'); }
   protected place(i: number, n: number): Place {
-    if (this.atShip) { const q = rows(i, n, 39.4, 2.6, 11, 1.5); return { ...q, x: q.x + (this.is('chase') ? Math.min(9, this.t * 4.4) : 0), turn: 1, cheer: this.is('arrive') && Math.sin(this.w * 1.7 + i * 2) > .3 }; }
+    if (this.atShip) { const q = rows(i, n, 39.4, 2.6, 11, 1.5); return { ...q, x: q.x + (this.is('chase') ? Math.min(9, this.t * 4.4) : this.is('thirst') ? -Math.max(0, this.t - .8) * 3 : 0), turn: this.is('thirst') ? -1 : 1, cheer: this.is('arrive') && Math.sin(this.w * 1.7 + i * 2) > .3 }; }
     if (this.is('leave')) { const q = rows(i, n, 5, 2.4, 9); return { ...q, x: q.x - this.t * 2.2, turn: -1 }; }
     const m = n > 6 ? Math.ceil(n / 2) : n, q = rows(i, n, 18.6 + (m - 1) * .84, 2.2, 1.68 * m, 1.4); return { ...q, x: q.x + (this.is('ironTooth', 'takes') ? .5 : 0), turn: -1, cheer: this.is('trips') && this.t > 1 };
   }
   protected perch(): Perch {
-    if (this.atShip) { const S = this.shipModel, P = S.localToWorld(PERCH.set(-1.5, 2.72, 2.35)); return { at: [P.x, P.y, P.z], turn: this.is('arrive') ? -1 : 1, size: 1.5 }; }
+    if (this.atShip) { const S = this.shipModel, P = S.localToWorld(PERCH.set(-1.5, 2.72, 2.35)); return { at: [P.x, P.y, P.z], turn: this.is('arrive', 'quay', 'thirst') ? -1 : 1, size: 1.5 }; }
     if (this.is('leave')) return { at: [6 - this.t * 2, 5.4, 1.5], fly: true, turn: -1 }; if ((this.is('shadow') && this.t > .8) || this.is('ironTooth', 'takes', 'mocks', 'laughs', 'trips', 'answers')) return { at: [STALL.x + .3, .9, STALL.z - 2.3], size: 1.4 };   // The hero hides behind the stall.
     return { at: [STALL.x - 3.5, 1.26, STALL.z + .5], turn: this.is('shadow') ? -1 : 1, size: 1.4 };
   }

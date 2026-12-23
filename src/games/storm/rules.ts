@@ -17,6 +17,7 @@ interface Hand { things: number[]; n: number; ok: boolean; done: number; score: 
 export function* storm(s: Show, each = EACH): Script {
   const { night } = s, real = (id: string) => !id.startsWith('guest-');
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }); s.play('enter'); s.mood('all', 'fear'); yield 1.7; yield* s.say('k601'); if (night.teased && s.ids.includes(night.teased)) yield* s.call(`${s.name(night.teased)}, du bleibst weg vom Steuer! Wir wissen beide, warum.`);
+  if (night.asks.has('storm')) s.play('doubt'); if (yield* s.skip('storm', 'k617', 'Was machen wir mit dem Sturm?', { text: 'Mitten durch', small: 'Alle Mann an Deck' }, { text: 'Umsegeln', small: 'Das ist schneller' })) { night.choices.storm = 'done'; s.play('around', { success: 'done', lost: 0 }); s.mood('all', 'relief'); yield 1.4; yield* s.say('k618'); return yield* port(s); }
   s.invite(3);
 
   // Everybody gets two things with different movements. The second one comes later.
@@ -72,6 +73,12 @@ export function* storm(s: Show, each = EACH): Script {
   const crew = s.crew.filter(m => real(m.id)); s.start('k615'); yield* s.pay(together(crew.map(m => ({ id: m.id, score: .5 + of(m.id).score })), WEIGHT.middle, success), 5);
   if (crew.length > 1) { const L = crew.map(m => [m.id, of(m.id).done] as const); night.medal('storm', 'Sturmbezwinger', 'hat im Sturm die meisten Befehle ausgeführt', L); night.medal('storm', 'Nasse Socke', 'hat im Sturm die wenigsten Befehle ausgeführt', L.map(([id, n]) => [id, -n] as const)); }
   if (lost) night.remember('Was ist im Sturm zuerst über Bord gegangen?', CARGO[0], ['Der Anker', 'Das Steuerrad', ...CARGO.slice(1)]); const best = [...crew].sort((a, b) => of(b.id).done - of(a.id).done)[0]; if (best && crew.length > 2) night.remember('Wer hat im Sturm am meisten gearbeitet?', s.name(best.id), crew.map(m => s.name(m.id)));
-  s.play('port'); s.mood('all', 'calm'); yield 1; yield* s.say('k616'); yield* s.leave();
+  yield* port(s);
+}
+/** There is a harbour in front, but it belongs to the navy. */
+function* port(s: Show): Script {
+  s.play('port'); s.mood('all', 'calm'); yield 1; yield* s.say('k616');
+  if (yield* s.skip('customs', 'k619', 'Wer flickt unser Schiff?', { text: 'Die Marine', small: 'Da gibt es Ersatzteile' }, { text: 'Wir selbst', small: 'Mit Socken und Spucke' })) { s.play('patched'); s.patch(); s.mood('all', 'joy'); yield 3.4; yield* s.say('k620'); }
+  yield* s.leave();
 }
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;

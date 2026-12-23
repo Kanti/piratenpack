@@ -1,7 +1,7 @@
 // The chapters that the server directs. Each one runs with a clock of its own and with sailors that answer at random.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Evening } from '../src/games/evening.ts';
+import { Evening, HELPS, type Station } from '../src/games/evening.ts';
 import { LINES } from '../src/games/words.ts';
 import { answerOf, movesOf } from '../src/games/show/bots.ts';
 import { Show, type Mate } from '../src/games/show/engine.ts';
@@ -353,3 +353,27 @@ test('The evening is as long as the crew wants', () => {
   }
 });
 test('A jump into the evening does not give the crew too much time', () => { const e = new Evening('middle'), all = new Evening('middle'); e.jump('oracle'); all.jump('market'); assert.ok(e.clock > 30 * 60 && all.clock < 10 * 60); assert.ok(e.rounds('oracle') < NEEDS.oracle.most); });
+
+// ---------------------------------------------------------------- Short evenings
+const asking = (...L: Station[]) => (e: Evening) => { Object.defineProperty(e, 'asks', { get: () => new Set(L) }); };
+/** All phones say the same to this question. */
+const say = (key: string, v: number) => (s: Show) => { for (const id of s.ids) { const p = s.panel(id); if (p?.key === key) s.act(id, key, v); } };
+test('On a short evening the crew gets four questions, one of each pair, and the market sells nothing for these stations', () => {
+  const all = new Set<Station>(); for (let seed = 1; seed < 40; seed++) {
+    const e = new Evening('short', seeded(seed * 77)), L = [...e.asks]; assert.equal(L.length, 4); for (const pair of [['market', 'yarn'], ['wheel', 'reef'], ['storm', 'customs'], ['glitter', 'oracle']] as const) assert.equal(pair.filter(s => e.asks.has(s)).length, 1, pair.join()); for (const g of e.goods) assert.ok(!e.asks.has(HELPS[g]), g); assert.ok(e.goods.length >= 7); L.forEach(s => all.add(s)); e.length = 'long'; assert.equal(e.asks.size, 0);
+  } assert.equal(all.size, 8);
+});
+test('The crew can leave out each of these stations, and it can also stay', () => {
+  const quick: [GameId, Station, string, number][] = [['market', 'market', 'k217', 70], ['yarn', 'yarn', 'b342', 60], ['wheel', 'wheel', 'k417', 75], ['storm', 'storm', 'k618', 50], ['storm', 'customs', 'k620', 320], ['glitter', 'glitter', 'k811', 50], ['oracle', 'oracle', 'o1131', 60]];
+  for (const [game, station, line, most] of quick) for (const n of [1, 3, 10]) {
+    const spoken = (r: Run) => new Set(r.states.map(s => s.say?.line)), key = `skip-${station}`, out = run(game, n, n + 3, { real: true, before: asking(station), look: say(key, 1) }); checkLines(out); assert.ok(out.evening.night.dropped.has(station), station); assert.ok(spoken(out).has(line), line); assert.ok(out.seconds < most, `${station} ${out.seconds}`); assert.ok(out.states.some(s => s.closes !== null));
+    const stays = run(game, n, n + 3, { real: true, before: asking(station), look: say(key, 0) }); checkLines(stays); assert.ok(!stays.evening.night.dropped.has(station)); assert.ok(!spoken(stays).has(line)); if (station !== 'customs') assert.ok(stays.seconds > out.seconds + 15, `${station} ${stays.seconds} ${out.seconds}`);
+  }
+});
+test('Without the market Captain IronTooth comes to the tavern, and he remembers it later', () => {
+  for (const [v, line] of [[0, 'e203'], [1, 'e301'], [2, 'e205']] as const) { const r = run('yarn', 3, v + 2, { real: true, before: e => { e.night.dropped.add('market'); }, look: say('telescope', v) }); checkLines(r); assert.equal(r.evening.night.choices.telescope, (['shout', 'trip', 'ignore'] as const)[v]); assert.ok(r.states.some(s => s.say?.line === line)); assert.ok(r.states.some(s => s.beat === 'arrive' && s.data.golden === true)); }
+});
+test('Around the narrows: only the captain chooses it, and then there is neither fog nor reef', () => {
+  let around = 0; for (let seed = 1; seed < 12; seed++) { const e = new Evening(); asking('reef')(e); e.jump('wheel'); assert.equal(e.next(), 'wheel'); e.night.give('p1', 'telescope'); const r = run('wheel', 3, seed, { real: true, evening: e, look: say('route', 2) }); checkLines(r); assert.equal(e.night.choices.route, 'around'); assert.equal(e.night.owner('telescope'), null); assert.equal(e.next(), 'storm'); around++; } assert.equal(around, 11);
+});
+test('A crew that mends its ship itself goes on with patches', () => { const r = run('storm', 3, 5, { real: true, before: asking('customs'), look: say('skip-customs', 1) }); assert.equal(r.show.view().patched, true); assert.equal(new Show('glitter', r.evening.script('glitter'), r.evening.night, crew(3)).view().patched, true); });

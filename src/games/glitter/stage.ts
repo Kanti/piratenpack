@@ -104,7 +104,7 @@ export class GlitterStage extends ShowStage {
 
   protected play(dt: number): void {
     const w = this.w, t = this.t, S = this.sound, X = this.cam.position.x, opened = !this.is('', 'sail'), off = this.is('off'); this.sea.move(w, this.cam.position.z); this.skyModel.position.x = X * .9; this.skyModel.clouds.forEach((m, i) => { m.position.x = (i ? 24 : -18) + Math.sin(w * (i ? .012 : .009) + i) * 14; });
-    { const M = this.shipModel; M.wear(this.v.ship); M.wave(w); M.position.set(SHIP.x + (this.is('', 'sail') ? -7 + Math.min(7, t * 1.5) : off ? 2.5 - t * .9 : 0), SEA + .16 + Math.sin(w * 1.1) * .07, SHIP.z + (off ? 1.5 : 0)); M.rotation.set(0, .08, Math.sin(w * .75) * .014); M.updateMatrixWorld(true); }
+    { const M = this.shipModel; M.wear(this.v.ship, this.v.show.patched); M.wave(w); M.position.set(SHIP.x + (this.is('', 'sail') ? -7 + Math.min(7, t * 1.5) : off ? 2.5 - t * .9 : 0), SEA + .16 + Math.sin(w * 1.1) * .07, SHIP.z + (off ? 1.5 : 0)); M.rotation.set(0, .08, Math.sin(w * .75) * .014); M.updateMatrixWorld(true); }
     // A pop-up book: each part comes up, one after the other, and it swings a little.
     for (const [i, q] of this.pages.entries()) { const k = this.is('island') ? spring(sat((t - q.at) / 1.1)) : opened ? 1 : 0; q.m.rotation.x = -(1 - k) * (Math.PI / 2 - .02); q.m.visible = k > .001 || !opened; if (this.is('island') && this.once(q.at + .28)) { S.pop(); if (i % 3 === 0) S.crash(.25); } q.m.rotation.z = Math.sin(w * .7 + i * 1.3) * .008; }
 

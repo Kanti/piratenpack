@@ -3,7 +3,7 @@ import type { Length } from '../shared/show.ts';
 import type { Station } from './evening.ts';
 
 /** So many minutes the crew wants to play */
-export const MINUTES: Record<Length, number> = { short: 40, middle: 55, long: 75 };
+export const MINUTES: Record<Length, number> = { short: 35, middle: 55, long: 75 };
 /** around: seconds of a chapter without its rounds. each: seconds of one round. It never has fewer rounds than least, and never more than most. */
 export interface Need { around: number; each: number; least: number; most: number }
 const fixed = (around: number): Need => ({ around, each: 0, least: 1, most: 1 });
@@ -21,5 +21,3 @@ export function roundsOf(now: Station | 'yard', later: readonly Station[], left:
 const partOf = (way: readonly (Station | 'yard')[], left: number): number => { const L = way.map(s => NEEDS[s]), few = L.reduce((n, q) => n + shortest(q), 0), many = L.reduce((n, q) => n + longest(q), 0); return Math.max(0, Math.min(1, (left - few) / Math.max(1, many - few))); };
 /** So many seconds the rest of the way takes, when the whole way fits into the evening */
 export function planned(rest: readonly Station[], whole: readonly Station[], seconds: number): number { const part = partOf(['yard', ...whole], seconds); return rest.reduce((n, s) => n + shortest(NEEDS[s]) + (longest(NEEDS[s]) - shortest(NEEDS[s])) * part, 0); }
-/** So many seconds too long the evening gets, also with the smallest number of rounds */
-export const lateBy = (later: readonly Station[], left: number): number => later.reduce((n, s) => n + shortest(NEEDS[s]), 0) - left;

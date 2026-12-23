@@ -28,6 +28,9 @@ export const LINES = {
   k1126: 'Seht mal, das Auge weint Dublonen! Wer am meisten wusste, bekommt am meisten.',
   k1127: 'Doppelte Dublonen! Und wer am meisten wusste, bekommt am meisten.',
   o1128: 'Und jetzt raus aus meinem Auge. Ihr kitzelt!',
+  k1130: 'Antworten wir dem Auge? Oder schleichen wir ganz leise vorbei?',
+  o1131: 'Ich sehe euch. Das war überhaupt nicht leise.',
+  o1132: 'Aber ich habe gerade Mittagspause. Also geht schon weiter.',
   k1129: 'Der Felsen rollt zur Seite! Dahinter liegt die Schatzinsel!',
 
   // What has happened in the evening. The words are the same as in the other chapters.

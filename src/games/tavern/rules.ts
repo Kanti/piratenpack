@@ -23,7 +23,9 @@ interface Paper { text: string; /** who has written it. Nobody: it comes from th
 export function* yarns(s: Show, rounds = 3, last = false): Script {
   const { night } = s, tales = s.mix(YARNS).slice(0, rounds), fooled = new Map<string, number>(), naive = new Map<string, number>(); let first = true; s.invite(LEAST);
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' });
-  s.play('arrive', { round: 0 }); s.mood('all', 'joy'); yield 1.4; yield* s.say('b301'); s.mood('all', 'calm'); yield* s.say('k301'); s.play('guest'); yield .5; yield* s.say('p300');
+  s.play('arrive', { round: 0, golden: night.dropped.has('market') }); s.mood('all', 'joy'); yield 1.4; yield* s.say('b301'); s.mood('all', 'calm'); if (night.dropped.has('market')) yield* snatch(s);
+  if (yield* s.skip('yarn', 'k342', 'Wie lange bleiben wir?', { text: 'Auf einen Krug', small: 'Hier wird gelogen' }, { text: 'Sofort ablegen', small: 'Die Karte reicht' })) { night.dropped.add('guess'); s.dismiss(); yield* s.say('b342'); return yield* papers(s); }
+  yield* s.say('k301'); s.play('guest'); yield .5; yield* s.say('p300');
   for (const [i, Y] of tales.entries()) {
     if (i) { s.play('guest', { round: i }); yield .4; yield* s.say(i === rounds - 1 ? 'p302' : 'p301'); }
     s.play('story', { round: i }); s.board({ big: Y.text }); yield* s.say(Y.story); s.play('hiccup'); yield 1.1;
@@ -42,6 +44,13 @@ export function* yarns(s: Show, rounds = 3, last = false): Script {
     if (night.liar) night.remember('Wer hat in der Taverne am besten gelogen?', s.name(night.liar), crew.map(m => m.name));
   }
   const Y = s.one(tales); night.remember(`Was war in der Taverne wahr? ${Y.text}`, Y.truth, Y.lies.slice(0, 4)); s.play('laugh'); s.mood('all', 'joy'); yield .3; yield* s.say('k307'); s.dismiss(); if (last) yield* papers(s);
+}
+/** The crew was not at the market. So Captain IronTooth takes the golden telescope from the wall of the tavern. */
+function* snatch(s: Show): Script {
+  yield* s.say('b343'); s.play('ironTooth'); s.mood('all', 'fear'); yield 1.7; yield* s.say('k213'); s.play('takes'); yield .7; yield* s.say('e201');
+  const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit Bertas Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; s.night.choices.telescope = telescope;
+  s.play(telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers'); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? 1.6 : .7; yield* s.say(telescope === 'trip' ? 'e301' : telescope === 'shout' ? 'e203' : 'e205');
+  s.play('gone'); s.mood('all', 'calm'); yield .8; yield* s.say('k214');
 }
 /** Everybody writes a lie. Who hits the truth must write another one. */
 function* write(s: Show, Y: Yarn, i: number): Script<Map<string, string>> {

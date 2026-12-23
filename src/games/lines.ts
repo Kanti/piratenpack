@@ -10,7 +10,9 @@ export { LINES };
 export type Voice = Speaker<keyof typeof LINES, Shout>;
 export const newVoice = (sound: Sound): Voice => new Speaker(sound, LINES);
 /** The recordings of a show. Two shows play in the tavern. */
-export const recordingsOf = (game: GameId): string[] => Object.keys(SCENES[game === 'yarn' || game === 'guess' ? 'tavern' : game]);
+export const recordingsOf = (game: GameId): string[] => [...Object.keys(SCENES[game === 'yarn' || game === 'guess' ? 'tavern' : game]), ...game === 'yarn' ? FROM_MARKET : []];
+/** When the crew does not go to the market, Captain IronTooth comes to the tavern and says the same. */
+const FROM_MARKET = ['k213', 'k214', 'e201', 'e203', 'e205'];
 /** What the TV needs now, then what comes next. The pirates can shout everywhere. */
 export function recordingsFor(phase: Phase, game: GameId | null, next: GameId | null): string[] {
   const now = phase === 'show' ? game ? recordingsOf(game) : [] : phase === 'tavern' || phase === 'intro' || phase === 'yard' ? [...Object.keys(SCENES.harbor), ...Object.keys(SCENES.shipyard)] : Object.keys(SCENES['reef-slalom']); return [...new Set([...Object.keys(SHOUTS), ...now, ...next ? recordingsOf(next) : []])];

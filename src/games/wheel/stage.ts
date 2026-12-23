@@ -25,7 +25,7 @@ const LOOKS: Record<string, Pose> = {
   drift: { p: [0, 3.3, 10.4], b: [0, 2.5, 0], push: .10 }, fork: { p: [0, 6.2, 9.0], b: [0, 4.4, -20], move: 1.7, push: .05, focus: 34, range: 14 }, quarrel: { p: [0, 5.0, 15.6], b: [0, 3.7, 0], move: 1.7 },
   crank: { p: [0, 4.9, 14.6], b: [0, 3.9, 0], move: 1.2, push: .05 }, crown: { p: [0, 4.6, 10.6], b: [0, 4.0, 0], move: 1.1, push: .06 }, question: { p: [0, 5.3, 16.0], b: [0, 4.6, 0], move: 1.5, range: 40 }, turn: { p: [0, 5.6, 17.4], b: [0, 5.0, 0], move: 1.7, push: .04, range: 40 },
 };
-const VIEW: Record<string, string> = { grab: 'crank', stop: 'crank', north: 'turn', south: 'turn' };
+const VIEW: Record<string, string> = { grab: 'crank', stop: 'crank', north: 'turn', south: 'turn', around: 'turn' };
 
 /** A bank of fog, cut from paper */
 const puff = (g: G2, i: number): void => {
@@ -72,15 +72,15 @@ export class WheelStage extends ShowStage {
   private get live(): LiveWheel | null { return this.v.live as LiveWheel | null; }
   protected place(i: number, n: number, id: string): Place {
     const side = i % 2 ? 1 : -1, k = i >> 1; if (this.is('drift', 'fork', 'quarrel', '')) return { x: side * (3.5 + k * 1.55), z: 1.3 + (k % 2) * 1.2, turn: this.is('fork') ? undefined : -side, cheer: this.is('quarrel') && Math.sin(this.w * 3 + i * 2.2) > .5 };
-    const L = this.live, q = L ? L.order.indexOf(id) : i, race = this.is('grab', 'crank'), row = race ? (this.spun.get(id) ?? 0) * TAU : undefined; if (q <= 0) return { x: 0, y: HELM.step, z: HELM.z - .75, turn: 1, row: race ? row : this.is('north', 'south') ? this.turned : undefined, speed: 11, cheer: this.is('crown') && this.t > 1.2 && this.t < 3.4 };
+    const L = this.live, q = L ? L.order.indexOf(id) : i, race = this.is('grab', 'crank'), row = race ? (this.spun.get(id) ?? 0) * TAU : undefined; if (q <= 0) return { x: 0, y: HELM.step, z: HELM.z - .75, turn: 1, row: race ? row : this.is('north', 'south', 'around') ? this.turned : undefined, speed: 11, cheer: this.is('crown') && this.t > 1.2 && this.t < 3.4 };
     // The nearer to the wheel, the more circles
-    const s = q % 2 ? -1 : 1, j = (q - 1) >> 1, wide = n > 7 ? 1.42 : 1.62; return { x: s * (2.75 + j * wide), z: 2.1 - (j % 2) * 1.0, turn: -s, row, speed: 7.5, lean: race ? s * .07 : 0, cheer: this.is('north', 'south') || (this.is('question') && Math.sin(this.w * 2.6 + q * 1.7) > .35) };
+    const s = q % 2 ? -1 : 1, j = (q - 1) >> 1, wide = n > 7 ? 1.42 : 1.62; return { x: s * (2.75 + j * wide), z: 2.1 - (j % 2) * 1.0, turn: -s, row, speed: 7.5, lean: race ? s * .07 : 0, cheer: this.is('north', 'south', 'around') || (this.is('question') && Math.sin(this.w * 2.6 + q * 1.7) > .35) };
   }
   protected perch(): Perch { return this.is('drift') && this.t < 9 ? { at: [2.6, 1.32, -3.9], turn: -1, size: 1.45 } : { at: [-8.3, 4.0, -3.4], turn: 1, size: 1.5 }; }
   protected music(): Music { const left = this.left, race = this.is('crank'); return { speed: race ? lerp(13, 22, 1 - (left ?? 0)) : 9, race, ending: -1, storm: 0, film: true, wood: .55 }; }
 
   protected play(dt: number): void {
-    const w = this.w, t = this.t, S = this.sound, L = this.live, beat = this.beat, leaves = this.is('north', 'south'), dir = this.is('north') ? -1 : 1, after = this.is('stop', 'crown', 'question') || leaves, k = this.is('crank') ? 1 - (this.left ?? 0) : after ? 1 : 0;
+    const w = this.w, t = this.t, S = this.sound, L = this.live, beat = this.beat, leaves = this.is('north', 'south', 'around'), dir = this.is('north') ? -1 : 1, after = this.is('stop', 'crown', 'question') || leaves, k = this.is('crank') ? 1 - (this.left ?? 0) : after ? 1 : 0;
     for (const [id, n] of Object.entries(L?.turns ?? {})) { const a = this.spun.get(id) ?? 0; this.spun.set(id, a + (n - a) * (1 - Math.exp(-dt * 9))); }
 
     // The wheel: first the sea turns it, then the one who stands there
@@ -88,8 +88,8 @@ export class WheelStage extends ShowStage {
     { const c = Math.floor(this.turned / (TAU / 8)); if (c !== this.clicks) { this.clicks = c; if (this.is('crank', 'drift', 'fork') || leaves) S.step(this.is('crank') ? .5 : .28); } } if (this.is('stop') && this.once(.02)) { S.crash(.5); this.shake(.7); } if (this.is('grab') && this.once(.05)) S.whoosh();
 
     // The sea goes past. The fork comes nearer, and at the end it slides to the side.
-    const flow = beat === '' ? 0 : lerp(1.2, 3.4, k), away = leaves ? easeMore((t - .5) / 5.5) : 0; this.travel += (flow + away * 5) * dt; this.sea.position.z = this.travel; this.sea.move(w, this.cam.position.z - this.travel); this.fork.position.set(-dir * away * 46, SEA_Y, lerp(FAR, NEAR, lerp(ease(k), k, .6)) + away * 9); this.fork.rotation.y = dir * away * .25;
-    this.lean += ((leaves ? dir * .11 * Math.sin(sat((t - .4) / 6) * Math.PI) : 0) - this.lean) * (1 - Math.exp(-dt * 3)); this.outside.rotation.z = this.lean + Math.sin(w * .72) * .013; this.outside.position.y = Math.sin(w * .55) * .12; this.outside.position.x = 0; this.skyModel.position.x = -dir * away * 5; this.skyModel.clouds.forEach((m, i) => { m.position.x = (i ? 24 : -18) + Math.sin(w * .012 + i) * 12 - dir * away * 14; });
+    const flow = beat === '' ? 0 : lerp(1.2, 3.4, k), away = leaves ? easeMore((t - .5) / 5.5) : 0; this.travel += (flow + away * 5) * dt; this.sea.position.z = this.travel; this.sea.move(w, this.cam.position.z - this.travel); this.fork.position.set(-dir * away * (this.is('around') ? 120 : 46), SEA_Y, lerp(FAR, NEAR, lerp(ease(k), k, .6)) + away * 9); this.fork.rotation.y = dir * away * .25;
+    this.lean += ((leaves ? dir * .11 * Math.sin(sat((t - .4) / 6) * Math.PI) : 0) - this.lean) * (1 - Math.exp(-dt * 3)); this.outside.rotation.z = this.lean + Math.sin(w * .72) * .013; this.outside.position.y = Math.sin(w * .55) * .12; this.outside.position.x = 0; this.skyModel.position.x = -dir * away * 5; this.skyModel.clouds.forEach((m, i) => { m.position.x = (i ? 24 : -18) + Math.sin(w * .012 + i) * 12 - dir * away * (this.is('around') ? 30 : 14); });
     this.puffs.forEach((m, i) => { m.position.x = -15 - i * 3.6 - h1(i) * 4 + Math.sin(w * .22 + i * 1.7) * 1.4; }); this.lamps.forEach((m, i) => { m.rotation.z = Math.sin(w * 1.1 + i * 2) * .06 - this.lean * 1.4; });
 
     // The sail opens when the course is clear.

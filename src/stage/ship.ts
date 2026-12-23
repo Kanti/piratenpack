@@ -27,12 +27,15 @@ export class Ship extends THREE.Group {
   sides: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] = []; stern!: Card; paintStern!: (fill: string) => HTMLCanvasElement;
   /** What belongs to the wreck only. A new hull hides it. */
   damage: THREE.Object3D[] = [];
+  /** What the crew has nailed on when it mended the ship itself */
+  patches = new THREE.Group();
   private worn: ShipParts = {};
   /** The pennant and the flag fly in the wind. */
   wave(t: number): void { for (const f of [this.pennant, this.flag]) { if (!f.visible) continue; const W = f.geometry.attributes.position as THREE.BufferAttribute, half = f.geometry.parameters.width / 2; for (let i = 0; i < W.count; i++) { const u = W.getX(i) + half; W.setZ(i, Math.sin(u * 3.2 - t * 6) * .13 * u); } W.needsUpdate = true; } }
 
   /** Puts the parts on the ship that the crew has painted. It paints only what is new. */
-  wear(parts: ShipParts): void {
+  wear(parts: ShipParts, patched = false): void {
+    this.patches.visible = patched;
     const { hull, sail, flag, figure } = parts, was = this.worn; if (hull === was.hull && sail === was.sail && flag === was.flag && figure === was.figure) return; this.worn = { hull, sail, flag, figure };
     if (hull && hull !== was.hull) {
       const map = pictureOf(hull, () => paintPart('hull', hull, 1.6, true)); for (const m of this.sides) { m.material.map = map; const P = m.geometry.attributes.position!, U = m.geometry.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const [x, y] = onSheet(P.getX(i), P.getY(i)); U.setXY(i, x / 1000, 1 - y / HIGH.hull); } U.needsUpdate = true; }
@@ -106,7 +109,19 @@ export function buildShip(): Ship {
   const pennant = new THREE.PlaneGeometry(1.9, .8, 14, 1); { const c = drawing(190, 80, g => form(g, sp([[2, 4, 1], [186, 26], [160, 40, 1], [188, 58], [2, 76, 1]]), { c: ['#e8693f', '#bd3b3a', '#7c2c44'] })), m = new THREE.Mesh(pennant, lambert({ map: textureOf(c), alphaTest: .5, side: THREE.DoubleSide })); add(m, 2.3, DECK + 10.35, 0); S.pennant = m;
     const f = S.flag = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.8, 14, 3), lambert({ map: m.material.map, emissive: 0xffffff, emissiveMap: m.material.map, emissiveIntensity: .28, alphaTest: .5, side: THREE.DoubleSide })); f.castShadow = true; add(f, 2.72, DECK + 11.0, 0); S.pole = add(pole(.10, .06, 2.4), 1.3, DECK + 10.9, 0); f.visible = S.pole.visible = false; }
   for (const [x, z, w, h] of [[2.75, 1.15, 62, 78], [-1.9, -1.3, 60, 76], [6.2, .4, 54, 70]] as const) add(piece(w + 40, h + 40, w / 2 + 20, h + 24, g => { reseed(x * 7 + 9); barrel(g, 0, 0, w, h); }, { d: .16, n: 4 }), x, DECK, z); for (const [x, z, w, h] of [[-1.1, -1.4, 84, 74], [3.7, -1.2, 78, 70]] as const) add(piece(w + 40, h + 40, w / 2 + 20, h + 24, g => { reseed(x * 5 + 20); crate(g, -w / 2, 0, w, h); }, { d: .3, n: 5 }), x, DECK, z);
+  // Patches on both sides of the hull, on a sail and around the mast
+  { const P = S.patches; P.visible = false; S.add(P); for (const s of [1, -1]) for (const [x, y, kind, k] of [[-3.4, 1.9, 1, .52], [.6, 1.15, 2, .5], [4.2, 1.7, 3, .5], [6.6, 1.5, 1, .42]] as const) { const m = patchCard(kind); m.scale.setScalar(k); m.rotation.set(0, s > 0 ? 0 : Math.PI, (kind - 2) * .16); add(m, x, y, s * (halfWidth(x) * bulge(paintAt(x, y)) + .1), P); } for (const [x, y, z, kind] of [[1.95, DECK + 5.6, 1.15, 0], [5.4, DECK + 4.6, 1.0, 3]] as const) { const m = patchCard(kind); m.scale.setScalar(.6); m.rotation.y = .95 - Math.PI / 2 + .62; add(m, x, y, z, P); } }
   return S;
+}
+/** What a crew finds to close a hole. 0: cloth with a pattern, 1: two planks, 2: a sock, 3: a piece of a shirt */
+export function patchCard(kind: number): Card {
+  const cloth = (g: G2, c: Tones, w: number, h: number, inside: (g: G2) => void) => { form(g, sp([[-w, -h * .8, 1], [-w * .3, -h, 1], [w * .9, -h * .9, 1], [w, h * .7, 1], [w * .2, h, 1], [-w * .9, h * .85, 1]]), { c, ink: 6, in: inside }); g.strokeStyle = '#fffdf2'; g.lineWidth = 7; g.lineCap = 'round'; for (let i = -2; i <= 2; i++) { const x = i * w * .36; for (const y of [-h * .82, h * .82]) { g.beginPath(); g.moveTo(x - 5, y - 13); g.lineTo(x + 5, y + 13); g.stroke(); } } };
+  return piece(300, 300, 150, 150, g => {
+    if (kind === 0) cloth(g, ['#e8693f', '#d8503c', '#7c2c44'], 116, 104, q => { q.fillStyle = 'rgba(255,253,242,.8)'; for (let y = -90; y < 120; y += 46) for (let x = -110; x < 130; x += 46) { q.beginPath(); q.arc(x + (y / 46 & 1) * 22, y, 9, 0, TAU); q.fill(); } });
+    else if (kind === 3) cloth(g, ['#7fc0d8', '#5a9cc0', '#33588e'], 96, 84, q => { q.fillStyle = 'rgba(255,253,242,.75)'; for (let x = -100; x < 110; x += 40) q.fillRect(x, -100, 16, 200); });
+    else if (kind === 1) for (const a of [-.5, .42]) { g.save(); g.rotate(a); form(g, sp([[-130, -24, 1], [126, -28, 1], [132, 20, 1], [-124, 26, 1]]), { c: ['#f0c890', '#dcae80', '#8a5a4c'], ink: 6 }); g.fillStyle = '#4a4468'; for (const x of [-106, 106]) { g.beginPath(); g.arc(x, 0, 8, 0, TAU); g.fill(); } g.restore(); }
+    else { form(g, sp([[-46, -128, 1], [40, -128, 1], [44, 8], [112, 52], [118, 96], [70, 116], [-20, 96], [-50, 48]]), { c: ['#fffdf2', '#f0e4d0', '#a9a0c0'], ink: 6, in: q => { q.fillStyle = '#bd3b3a'; for (const y of [-112, -74, -36]) q.fillRect(-60, y, 120, 18); } }); g.fillStyle = '#4a4468'; for (const [x, y] of [[-28, -110], [24, -110], [80, 78]] as const) { g.beginPath(); g.arc(x, y, 8, 0, TAU); g.fill(); } }
+  }, { d: .07, k: 1.1, n: 2 });
 }
 // ---------------------------------------------------------------- Sea made of paper strips, sky, island
 class Strip extends THREE.Group { constructor(readonly i: number, readonly z0: number) { super(); } }

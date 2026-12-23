@@ -15,7 +15,9 @@ export function* oracle(s: Show, many = questionsFor(s.crew.length)): Script {
   s.set({ curses: curses(), step: null, victim: null, teller: null, offering: null });
 
   // The rock opens its eye.
-  s.play('rock'); s.mood('all', 'fear'); yield 1.6; yield* s.say('k1101'); s.play('opens'); yield 1.8; yield* s.say('o1102', 'k1103', 'o1104');
+  s.play('rock'); s.mood('all', 'fear'); yield 1.6; yield* s.say('k1101'); s.play('opens'); yield 1.8; yield* s.say('o1102', 'k1103');
+  if (night.asks.has('oracle')) s.play('offer'); if (yield* s.skip('oracle', 'k1130', 'Was machen wir mit dem Auge?', { text: 'Antworten', small: 'Es gibt Rätsel, Flüche und Dublonen' }, { text: 'Vorbeischleichen', small: 'Psst!' })) { s.play('sneak'); s.mood('all', 'fear'); yield 3.2; yield* s.say('o1131', 'o1132'); s.play('rolls'); s.mood('all', 'relief'); yield 1.6; yield* s.say('k1129'); yield .6; return yield* s.leave(); }
+  yield* s.say('o1104');
   s.play('offer'); const offering = (['loot', 'story', 'challenge'] as const)[yield* s.decide('offering', 'Was bekommt das Auge?', [{ text: 'Beute geben', small: `Jeder zahlt ${LOOT} Dublonen, die Fragen sind leicht`, icon: 'loot' }, { text: 'Geschichte erzählen', small: 'Einer erzählt laut etwas Peinliches', icon: 'tale' }, { text: 'Herausfordern', small: 'Schwere Fragen, doppelte Dublonen', icon: 'dare' }], 13)]!; night.choices.offering = offering; s.set({ offering });
   if (offering === 'loot') { s.play('loot'); yield* s.pay(new Map(real.map(id => [id, -LOOT])), 2); yield* s.say('o1105'); }
   else if (offering === 'story') {

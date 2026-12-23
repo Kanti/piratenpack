@@ -17,6 +17,7 @@ export function* glitter(s: Show, colors = colorsFor(s.crew.length)): Script {
   // All get the same colours, but nobody starts with the colour of the neighbour.
   const of = (id: string): Hunter => { let h = hunters.get(id); if (!h) { const first = palette[hunters.size % count]!; hunters.set(id, h = { list: [first, ...s.mix(palette.filter(t => t !== first))], k: 0, done: null, last: 0 }); } return h; };
   s.play('sail', { finds: [], count }); s.mood('all', 'calm'); yield 1.4; yield* s.say('k801'); s.play('island'); yield 1.2; s.mood('all', 'joy'); yield 2.2;
+  if (yield* s.skip('glitter', 'k810', 'Wie finden wir den Weg?', { text: 'An Land fragen', small: 'Da wohnt bestimmt jemand' }, { text: 'Einfach raten', small: 'Was soll schon passieren?' })) { s.play('off'); s.mood('all', 'calm'); yield .5; yield* s.say('k811', 'a810', 'k812'); return yield* s.leave(); }
   s.play('aunt'); yield .8; yield* s.say('a801'); s.play('shy'); yield* s.say('k802'); s.play('wish'); yield* s.say('a802'); const pretty = s.one(s.active).id; s.play('pretty', { who: pretty }); s.mood([pretty], 'fear'); yield .5; yield* s.say('a803'); s.mood('all', 'grim');
 
   let go = false, start = 0, end = Infinity, long = 1, hurry = false, spoke = 0, said = 0, alone = false; const finds: Find[] = [], left = () => Math.max(0, end - s.clock), size = () => s.active.length;

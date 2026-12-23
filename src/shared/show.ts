@@ -13,7 +13,7 @@ export interface Say { n: number; at: number; who: Who; line: string | null; tex
 /** How long the crew wants to play tonight */
 export const LENGTHS = ['short', 'middle', 'long'] as const;
 export type Length = typeof LENGTHS[number];
-export const LENGTH_NAMES: Record<Length, readonly [name: string, time: string]> = { short: ['Kurz', '40 Minuten'], middle: ['Mittel', '55 Minuten'], long: ['Lang', '75 Minuten'] };
+export const LENGTH_NAMES: Record<Length, readonly [name: string, time: string]> = { short: ['Kurz', '35 Minuten'], middle: ['Mittel', '55 Minuten'], long: ['Lang', '75 Minuten'] };
 export type Tone = 'gold' | 'good' | 'bad' | 'dim';
 /** One paper of a board. by: the players that belong to it */
 export interface Slip { text: string; small?: string; by?: readonly string[]; tone?: Tone; icon?: string }
@@ -33,6 +33,8 @@ export interface ShowState {
   /** They have not answered yet. */
   waiting: string[];
   gold: Gold | null; captain: string | null;
+  /** The ship has patches. */
+  patched: boolean;
   /** Faces of the crew. The ones who are not in the list are calm. */
   moods: Record<string, Mood>;
   /** Figures that only help in this chapter, because the crew is too small */

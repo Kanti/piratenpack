@@ -23,7 +23,8 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   s.play('stranger'); yield 1.2; yield* s.say('k203');
   const stranger = (['chase', 'watch', 'ignore'] as const)[yield* s.decide('stranger', 'Was machen wir mit dem Fremden?', [{ text: 'Verjagen' }, { text: 'Beobachten' }, { text: 'Ignorieren' }])]!; night.choices.stranger = stranger;
   s.play(stranger); if (stranger === 'chase') { s.mood('all', 'joy'); yield .6; yield* s.say('k204'); } else if (stranger === 'watch') { yield .8; yield* s.say('k205'); } else { yield .4; yield* s.say('k206'); yield* s.pay(new Map(s.ids.map(id => [id, FOUND])), 2); }
-  s.mood('all', 'calm');
+  s.mood('all', 'calm'); night.remember('Was habt ihr mit dem Fremden am Schiff gemacht?', { chase: 'Verjagt', watch: 'Beobachtet', ignore: 'Ignoriert' }[stranger], ['Verjagt', 'Beobachtet', 'Ignoriert', 'Zum Essen eingeladen']);
+  if (night.asks.has('market')) { s.play('quay'); yield .6; } if (yield* s.skip('market', 'k216', 'Wohin gehen wir?', { text: 'Auf den Markt', small: 'Da gibt es Ausrüstung' }, { text: 'In die Taverne', small: 'Da gibt es Rum' })) { s.play('thirst'); s.mood('all', 'joy'); yield .3; yield* s.say('k217'); return yield* s.leave(); }
 
   // The trader is afraid of everything that is loud.
   s.play('stall'); yield 1.6; yield* s.say('k207', 't201', 'k208'); s.play('shout', { loud: {} }); s.mood('all', 'grim');
@@ -52,7 +53,6 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   const left = new Map(s.crew.map(m => [m.id, rest(m.id)])); night.medal('market', 'Geizhals', 'hat am wenigsten ausgegeben', left);
   for (const q of s.mix(sales.filter(q => q.winner)).slice(0, 2)) night.remember(`Wer hat ${ARTICLE[q.good]} ${GOODS[q.good].name} gekauft?`, s.name(q.winner), s.crew.map(m => m.name));
   night.remember('Was hat Eisenzahn auf dem Markt mitgenommen?', 'Das goldene Fernrohr', ['Den Kompass', 'Das Mittagessen', 'Die Ratte', 'Schlotters Bart']);
-  night.remember('Was habt ihr mit dem Fremden am Schiff gemacht?', { chase: 'Verjagt', watch: 'Beobachtet', ignore: 'Ignoriert' }[stranger], ['Verjagt', 'Beobachtet', 'Ignoriert', 'Zum Essen eingeladen']);
   s.play('leave', { good: null }); s.mood('all', 'joy'); yield* s.say('k215'); yield* s.leave();
 }
 const ARTICLE: Record<Gear, string> = { compass: 'den', telescope: 'das', rum: 'die', oilskin: 'den', eyepatch: 'die', parrotFood: 'das', sabre: 'den', powder: 'das', amulet: 'das', lockpick: 'den', mapScrap: 'den' };

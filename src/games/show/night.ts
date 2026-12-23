@@ -9,7 +9,7 @@ export interface Moment { question: string; answer: string; wrong: string[] }
 export interface Medal { game: string; title: string; why: string; id: string }
 
 export interface Choices {
-  stranger?: 'chase' | 'watch' | 'ignore'; telescope?: 'shout' | 'trip' | 'ignore'; route?: 'north' | 'south';
+  stranger?: 'chase' | 'watch' | 'ignore'; telescope?: 'shout' | 'trip' | 'ignore'; route?: 'north' | 'south' | 'around';
   /** The state of the ship after the storm */
   storm?: 'done' | 'close' | 'failed';
   spies?: string[]; spyFound?: boolean; spyFate?: 'plank' | 'mercy' | 'double';
@@ -18,6 +18,8 @@ export interface Choices {
 
 export class Night {
   purse = new Purse(); captain: string | null = null; /** wears the hat, because of the fight for the wheel. Before that, the captain is only on trial. */ crowned: string | null = null; /** has lied best in the tavern */ liar: string | null = null; /** has drawn the worst course, or has crashed first. Krakeel makes fun of this one. */ teased: string | null = null; choices: Choices = {}; moments: Moment[] = []; medals: Medal[] = [];
+  /** On a short evening the crew can leave out these stations. dropped: it has done so, or there is no time for them */
+  asks: ReadonlySet<string> = new Set(); readonly dropped = new Set<string>(); /** The crew has mended the ship itself, and everybody can see that. */ patched = false;
   /** Everybody who ever was in the crew. A phone that is away keeps its name. */
   names = new Map<string, string>(); colors = new Map<string, number>();
   private gear = new Map<string, Set<Gear>>(); private curses = new Map<string, number>();

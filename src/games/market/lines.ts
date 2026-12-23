@@ -14,6 +14,8 @@ export const LINES = {
   k210: 'War das ein Schrei oder ein Schluckauf? Egal, es reicht.',
   k211: 'Je mehr Angst er vor euch hat, desto mehr könnt ihr bieten. Bietet geheim!',
   k212: 'Das goldene Fernrohr! Das beste Stück auf dem ganzen Markt!',
+  k216: 'Gehen wir einkaufen? Oder gehen wir gleich in die Taverne?',
+  k217: 'Gute Idee! Einkaufen macht nur arm. Und Rum macht warm.',
   k213: 'Kapitän Eisenzahn! Der schlimmste Pirat auf allen Meeren.',
   k214: 'Woher wusste er, dass wir hier sind?',
   k215: 'Ab in die Taverne! Dort kennt bestimmt jemand den Weg zum Gold.',

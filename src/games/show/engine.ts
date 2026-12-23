@@ -56,7 +56,7 @@ export class Show {
   crew: readonly Mate[] = [];
 
   constructor(game: GameId, chapter: Chapter, readonly night: Night, crew: readonly Mate[], readonly random: () => number = Math.random, private seconds: (line: string) => number = () => 2, private text: (line: string) => string = l => l) {
-    this.crew = crew; this.state = { game, beat: '', at: 0, say: null, board: null, tags: {}, time: null, waiting: [], gold: null, captain: night.captain, moods: {}, guests: [], closes: null, next: null, data: {} }; this.run = chapter(this);
+    this.crew = crew; this.state = { game, beat: '', at: 0, say: null, board: null, tags: {}, time: null, waiting: [], gold: null, captain: night.captain, patched: night.patched, moods: {}, guests: [], closes: null, next: null, data: {} }; this.run = chapter(this);
   }
 
   // ---------------------------------------------------------------- The clock
@@ -84,6 +84,9 @@ export class Show {
   waiting(ids: readonly string[]): void { this.state = { ...this.state, waiting: [...ids] }; this.news = true; }
   /** The hat goes on this head, and it stays there for the evening. */
   captain(id: string): void { this.night.captain = this.night.crowned = id; this.state = { ...this.state, captain: id }; this.news = true; }
+
+  /** The crew mends its ship with what it finds. */
+  patch(): void { this.night.patched = true; this.state = { ...this.state, patched: true }; this.news = true; }
 
   /** The end of the chapter: the picture closes, and behind it the stage changes. */
   *leave(): Script { this.state = { ...this.state, closes: this.clock, board: null, tags: {} }; this.news = true; yield CLOSES + .15; }
@@ -135,14 +138,17 @@ export class Show {
   }
   /** Who has voted for what in the last decision */
   votes: ReadonlyMap<string, number> = new Map();
-  /** The crew decides by majority. When all are equal, the captain decides, or else luck. */
+  /** The crew decides by majority, without the sailors who only help. When all are equal, the captain decides, or else luck. */
   *decide(key: string, title: string, options: readonly Option[], seconds = 11, more: { /** a secret for this one */ hint?: (id: string) => string | undefined; bot?: (id: string) => number } = {}): Script<number> {
     const show = (A: Map<string, number>, won?: number) => this.board({ big: title, slips: options.map((o, i) => ({ text: o.text, small: o.small, icon: o.icon, by: [...A].filter(([, v]) => v === i).map(([id]) => id), tone: won === undefined ? undefined : won === i ? 'gold' : 'dim' })), across: options.length });
     const A = new Map<string, number>(); show(A);
-    const answers = yield* this.ask<number>({ seconds, least: 2, panel: (id, a) => ({ kind: 'choice', key, title, options, chosen: a === undefined ? [] : [a], hint: more.hint?.(id) }), bot: more.bot, read: v => typeof v === 'number' && options[v] ? v : undefined, onAnswer: (id, v) => { A.set(id, v); show(A); } }); this.votes = answers;
+    const answers = yield* this.ask<number>({ seconds, least: 2, who: m => !m.id.startsWith('guest-'), panel: (id, a) => ({ kind: 'choice', key, title, options, chosen: a === undefined ? [] : [a], hint: more.hint?.(id) }), bot: more.bot, read: v => typeof v === 'number' && options[v] ? v : undefined, onAnswer: (id, v) => { A.set(id, v); show(A); } }); this.votes = answers;
     const n = options.map((_, i) => [...answers.values()].filter(v => v === i).length), most = Math.max(...n), best = n.flatMap((q, i) => q === most ? [i] : []), boss = answers.get(this.night.captain ?? ''), won = best.length === 1 ? best[0]! : boss !== undefined && best.includes(boss) ? boss : this.one(best);
     show(answers, won); yield 1.5; this.board(null); return won;
   }
+
+  /** On a short evening the crew can leave out a station, and it decides that itself. true: it leaves it out */
+  *skip(station: string, line: string, title: string, stays: Option, leaves: Option): Script<boolean> { if (!this.night.asks.has(station)) return false; yield* this.say(line); const out = (yield* this.decide(`skip-${station}`, title, [stays, leaves])) === 1; if (out) this.night.dropped.add(station); return out; }
 
   // ---------------------------------------------------------------- Games in real time
   /** Runs a game in real time, until the time is over or done says so. The phones send something again and again. live: what the TV gets many times in a second */

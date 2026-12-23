@@ -6,8 +6,8 @@ import { cutOut, paintPart } from '../../stage/drawing.ts';
 import { DAWN } from '../../stage/harbor.ts';
 import { lantern } from '../../stage/inn.ts';
 import { ease, easeMore } from '../../stage/path.ts';
-import { buildOpenSea, buildSky, h1 } from '../../stage/reef.ts';
-import { surface } from '../../stage/ship.ts';
+import { buildOpenSea, buildSky, h1, spring } from '../../stage/reef.ts';
+import { patchCard, surface } from '../../stage/ship.ts';
 import { ShowStage, rows, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
 import type { Mood as Music } from '../../stage/sound.ts';
 import type { ShipParts } from '../../shared/drawing.ts';
@@ -25,7 +25,7 @@ const line = (f: (x: number) => number, half: number, n = 26): Point[] => Array.
 const trace = (g: G2, P: readonly (readonly number[])[]) => { g.beginPath(); P.forEach((q, i) => i ? g.lineTo(q[0]!, q[1]!) : g.moveTo(q[0]!, q[1]!)); g.closePath(); };
 const OUT: Point[] = [[-1300, -DECK * 100 - 26, 1], [0, -DECK * 100 + 8], [1300, -DECK * 100 - 44, 1], ...line(below, HALF)], HOLE: Point[] = [[-1180, -DECK * 100 + 52, 1], [1150, -DECK * 100 + 52, 1], ...line(inside, 11.5)];
 
-const LOOKS: Record<string, Pose> = { enter: { p: [0, 4.8, 28.5], b: [0, 4.2, 0], push: .07, range: 30 }, storm: { p: [0, 5.6, 25.4], b: [0, 4.6, 0], move: 2, range: 26 }, calm: { p: [0, 5.2, 26.4], b: [0, 4.7, 0], move: 2.4, range: 40 }, port: { p: [1.6, 5.4, 27.5], b: [2.4, 5.0, 0], move: 3, range: 60 } };
+const LOOKS: Record<string, Pose> = { enter: { p: [0, 4.8, 28.5], b: [0, 4.2, 0], push: .07, range: 30 }, storm: { p: [0, 5.6, 25.4], b: [0, 4.6, 0], move: 2, range: 26 }, around: { p: [0, 5.2, 26.4], b: [0, 4.7, 0], move: 2.4, range: 40 }, patched: { p: [0, 5.3, 24.5], b: [0, 4.9, 0], move: 1.6, push: .06, range: 40 }, calm: { p: [0, 5.2, 26.4], b: [0, 4.7, 0], move: 2.4, range: 40 }, doubt: { p: [0, 5.8, 28.0], b: [0, 6.4, 0], move: 2, push: .04, range: 40 }, port: { p: [1.6, 5.9, 27.5], b: [2.4, 6.3, 0], move: 3, range: 60 } };
 /** What stands on the deck until a wave takes it: a piano, a coop with hens, the breakfast, a bathtub */
 const CARGO: readonly [x: number, w: number, h: number, paint: (g: G2) => void][] = [
   [5.2, 330, 260, g => { cut(g, box(-140, -210, 280, 210), ['#5a4a78', '#3a2c5a', '#1b1836']); cut(g, box(-156, -120, 312, 40), ['#4a3a68', '#2c2140', '#141028']); g.fillStyle = '#fffdf2'; g.fillRect(-140, -112, 280, 22); g.fillStyle = '#1b1836'; for (let i = 0; i < 14; i++) if (i % 7 !== 2 && i % 7 !== 6) g.fillRect(-124 + i * 20, -112, 9, 13); cut(g, box(-60, -192, 120, 50), PAPER, 3); }],
@@ -48,7 +48,7 @@ const port = (g: G2): void => {
 
 export class StormStage extends ShowStage {
   private outside = new THREE.Group(); private sea = buildOpenSea(DAWN); private skyModel = buildSky(DAWN); private hull = new THREE.Group(); private water: THREE.Mesh; private crest: THREE.Mesh; private rim: Card | null = null; private sail: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; private flag: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; private figure: Card | null = null; private mast = new THREE.Group(); private tear: Card;
-  private strips: { m: THREE.Group; z: number; y: number; high: number }[]; private breaker: Card; private rain: THREE.InstancedMesh; private cargo: Card[]; private falls: { at: number; dir: number }[] = []; private floats: Card[]; private lamps: Card[]; private port: Card; private murk: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private strips: { m: THREE.Group; z: number; y: number; high: number }[]; private breaker: Card; private rain: THREE.InstancedMesh; private cargo: Card[]; private falls: { at: number; dir: number }[] = []; private floats: Card[]; private lamps: Card[]; private port: Card; private patches: Card[]; private murk: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private roll = 0; private rough = 0; private level = -1; private flash = -9; private nextFlash = 5; private lean = 0; private leaned = 1; private leanAt = -99; private storm = 1; private did = new Map<string, { n: number; at: number }>(); private worn: ShipParts | null = null; private lift = 0;
   constructor(kit: Kit) {
     super(kit); const sc = this.scene, H = this.hull, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D = sc): T => { m.position.set(x, y, z); into.add(m); return m; }; sc.fog = new THREE.Fog(toColor('#2c3050'), 70, 220); this.sunFrom.set(-10, 26, 24);
@@ -69,6 +69,7 @@ export class StormStage extends ShowStage {
     put(this.mast, .4, DECK, -2.2, H); const pole = (r: number, R: number, h: number) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, R, h, 12), lambert({ color: toColor('#b98258') })); m.castShadow = true; return m; }; put(pole(.2, .34, 13), 0, 6.5, 0, this.mast); const yard = put(pole(.13, .13, 12), 0, 9.4, .2, this.mast); yard.rotation.z = Math.PI / 2;
     const cloth = (w: number, h: number, deep: number) => { const V: number[] = [], U: number[] = [], I: number[] = [], nx = 12, ny = 8; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - .5, v = j / ny; V.push(u * w, -v * h - .2 * Math.cos(u * Math.PI) * v, Math.sin(v * Math.PI) * Math.cos(u * 2.6) * deep); U.push(i / nx, 1 - v); if (i < nx && j < ny) { const a = j * (nx + 1) + i; I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); } } const m = new THREE.Mesh(surface(V, I, U), lambert({ side: THREE.DoubleSide, alphaTest: .5 })); m.castShadow = true; return m; }; this.sail = put(cloth(10.6, 4.4, .9), 0, 9.3, .4, this.mast); this.flag = put(cloth(2.6, 1.7, .2), -12.5 + 1.4, 9.4, -2.3, H); put(pole(.07, .09, 6), -12.5, DECK + 3, -2.4, H); this.sail.visible = this.flag.visible = false;
     this.tear = put(piece(260, 330, 130, 165, g => cut(g, [[-20, -150, 1], [30, -90, 1], [6, -50, 1], [54, 10, 1], [16, 40, 1], [40, 150, 1], [-30, 60, 1], [-6, 20, 1], [-50, -30, 1], [-14, -70, 1]], ['#3a4a80', '#2c3050', '#1b1836']), { d: .02, k: 1 }), 2.6, 7.4, 1.35, this.mast); this.tear.visible = false; const spar = put(pole(.1, .24, 6.4), 14.6, DECK + 1.5, -.6, H); spar.rotation.z = -1.1; put(pole(.2, .26, 3.4), -12, DECK + 1.6, -.4, H);
+    this.patches = ([[3.0, 7.4, 1.6, 0, this.mast], [-10.4, .9, 1.0, 1, H], [10.2, 1.0, 1.0, 2, H], [-5.2, -1.9, 1.0, 3, H], [5.4, -2.0, 1.0, 1, H]] as const).map(([x, y, z, kind, into]) => { const m = put(patchCard(kind), x, y, z, into); m.rotation.z = (kind - 1.5) * .12; m.visible = false; return m; });
     this.cargo = CARGO.map(([x, w, h, paint]) => put(piece(w, h, w / 2, h - 12, paint, { d: .5 }), x, DECK, -1.95, H));
     this.breaker = put(piece(1000, 900, 110, 852, breaker, { d: .4, k: 1 }), -30, -2, -3.6); this.breaker.visible = false; this.port = put(piece(1420, 780, 670, 740, port, { d: .4, k: .9 }), 60, -1.2, -24); this.port.scale.setScalar(1.5); this.port.visible = false;
     const drop = new THREE.BoxGeometry(.03, 1.5, .03); this.rain = put(new THREE.InstancedMesh(drop, new THREE.MeshBasicMaterial({ color: toColor('#b8cce8'), transparent: true, opacity: .55 }), 260), 0, 0, 0); this.rain.frustumCulled = false;
@@ -79,21 +80,21 @@ export class StormStage extends ShowStage {
   private onShip(x: number, y: number): [number, number] { const c = Math.cos(this.roll), s = Math.sin(this.roll); return [x * c - y * s, x * s + y * c + this.lift]; }
   protected place(i: number, n: number, id: string): Place {
     const r = rows(i, n, 0, .55, Math.min(21, n * (n > 4 ? 3.1 : 4.4)), 1.15, 3.5), slip = -Math.sin(this.roll) * (this.is('storm') ? 3.4 : 0), d = this.did.get(id), u = d ? this.w - d.at : 9, [x, y] = this.onShip(r.x + slip, DECK), works = this.is('storm') && u < .7;
-    return { x, y: y + (works ? Math.sin(u / .7 * Math.PI) * .5 : 0), z: r.z, turn: i % 2 ? -1 : 1, jump: true, size: n > 7 ? 1 : n > 4 ? 1.22 : 1.42, lean: this.roll * .35 + (this.is('storm') ? Math.sin(this.w * 2.1 + i) * .05 : 0), row: works ? u / .7 * TAU * 2 : undefined, cheer: this.is('calm', 'port') && this.data.success !== 'failed' && Math.sin(this.w * 2.4 + i * 1.7) > -.2 };
+    return { x, y: y + (works ? Math.sin(u / .7 * Math.PI) * .5 : 0), z: r.z, turn: i % 2 ? -1 : 1, jump: true, size: n > 7 ? 1 : n > 4 ? 1.22 : 1.42, lean: this.roll * .35 + (this.is('storm') ? Math.sin(this.w * 2.1 + i) * .05 : 0), row: works ? u / .7 * TAU * 2 : undefined, cheer: this.is('around', 'calm', 'port', 'patched') && this.data.success !== 'failed' && Math.sin(this.w * 2.4 + i * 1.7) > -.2 };
   }
   protected perch(): Perch { const [x, y] = this.onShip(-12, DECK + 3.4); return { at: [x, y, -.4], turn: 1, size: 1.6 }; }
   protected music(): Music { const s = this.is('storm'), l = this.live?.level ?? 0; return { speed: s ? 13 + l * 3 : 9, race: s, ending: -1, storm: this.storm, film: true, wood: .8 }; }
   protected override light(): number { return 1; }
 
   protected play(dt: number): void {
-    const w = this.w, t = this.t, S = this.sound, L = this.live, D = this.data, over = this.is('calm', 'port'), H = this.hull, soft = (from: number, to: number, k: number) => from + (to - from) * (1 - Math.exp(-dt * k)); this.dress(this.v.ship);
+    const w = this.w, t = this.t, S = this.sound, L = this.live, D = this.data, over = this.is('around', 'calm', 'port', 'patched'), H = this.hull, soft = (from: number, to: number, k: number) => from + (to - from) * (1 - Math.exp(-dt * k)); this.dress(this.v.ship);
     // The ship rocks more and more. A big wave lays it on its side.
     this.rough = soft(this.rough, over ? .25 : this.is('storm') ? .75 + (L?.level ?? 0) * .35 : .6, 1); const lean = this.is('storm') ? L?.lean ?? 0 : 0; if (lean !== this.lean) { if (lean) { this.leaned = lean; this.leanAt = w; S.roar(.6, .7); } this.lean = lean; }
     const rock = (Math.sin(w * 1.15) * .052 + Math.sin(w * .71 + 1) * .03) * this.rough; this.roll = soft(this.roll, lean ? -lean * .30 : rock, lean ? 2.4 : 3.4); this.lift = Math.sin(w * .9) * .16 * this.rough; H.rotation.z = this.roll; H.position.y = this.lift; if (Math.sin(w * 1.15) * Math.sin((w - dt) * 1.15) < 0) S.creak(.4, .8);
     this.outside.rotation.z = -this.roll * .16; this.sea.move(w * 1.6, this.cam.position.z); for (const [i, s] of this.strips.entries()) { const q = over ? .3 : 1; s.m.position.set(Math.sin(w * (.55 + i * .07) + i * 2) * 1.7, s.y + Math.sin(w * (1.0 + i * .13) + i * 1.9) * s.high * q * (.6 + this.rough * .4) - (over && i < 2 ? 1 : 0), s.z); s.m.rotation.z = Math.sin(w * .8 + i) * .02 * this.rough; }
 
     // The water in the hull stays level when the ship leans.
-    const want = this.is('enter', '') ? -1.75 : over ? lerp(-1.7, 1.6, D.success === 'failed' ? .9 : D.success === 'close' ? .45 : 0) : lerp(-1.65, 3.05, L?.water ?? .1); this.level = soft(this.level, want, 1.6); this.pour();
+    const want = this.is('enter', 'doubt', '') ? -1.75 : over ? lerp(-1.7, 1.6, D.success === 'failed' ? .9 : D.success === 'close' ? .45 : 0) : lerp(-1.65, 3.05, L?.water ?? .1); this.level = soft(this.level, want, 1.6); this.pour();
     this.floats.forEach((m, i) => { const x = [-6, 1.2, 7][i]! + Math.sin(w * .3 + i * 2) * 1.1, y = this.level - x * Math.tan(this.roll) + Math.sin(w * 1.7 + i) * .07; m.position.set(x, Math.min(DECK - 1.0, Math.max(inside(x) + .7, y)), .1); m.rotation.z = -this.roll + Math.sin(w * 1.4 + i * 2) * .14; }); this.lamps.forEach((m, i) => { m.rotation.z = -this.roll * 1.5 + Math.sin(w * 2 + i) * .07; });
 
     for (const [id, n] of Object.entries(L?.done ?? {})) { const d = this.did.get(id); if (!d) this.did.set(id, { n, at: -9 }); else if (d.n !== n) { this.did.set(id, { n, at: w }); if (n > d.n) { S.pop(); S.step(.6); } } }
@@ -107,9 +108,11 @@ export class StormStage extends ShowStage {
     if (this.is('enter') && this.once(.7)) this.strike(); if (!over && w > this.nextFlash) { this.strike(); this.nextFlash = w + 5 + h1(Math.floor(w)) * 6; } const age = w - this.flash, flash = age < .34 ? (age < .12 || age > .2 ? 1 : .25) * (1 - age / .5) : 0; this.skyModel.lightning.forEach((m, i) => { m.visible = age < .24 && i === (Math.floor(this.flash) % 2); });
     this.skyModel.darken(lerp(1, .04, G) * (1 - flash * .6)); this.murk.material.opacity = (1 - sat(G * 1.15)) * .8 * (1 - flash * .5); this.murk.visible = this.murk.material.opacity > .01; this.sky.set('#232844').lerp(BRIGHT, G).lerp(WHITE, flash * .35); (this.scene.fog as THREE.Fog).color.copy(this.sky); this.amb.color.copy(COLD).lerp(WARM, G); this.amb.groundColor.set('#4a4a78'); this.amb.intensity = lerp(1.25, 1.9, G) + flash * 1.5; this.sun.color.copy(COLD).lerp(WARM, G); this.sun.intensity = lerp(1.35, 2.1, G) + flash;
     // What the storm has done to the ship
-    const s = over ? String(D.success) : ''; this.mast.rotation.z = soft(this.mast.rotation.z, s === 'failed' ? -.2 : s === 'close' ? -.11 : Math.sin(w * 1.15) * .012 * this.rough, 1.4); this.tear.visible = over; if (this.is('calm') && this.once(.5)) { if (s !== 'failed') S.win(); for (const c of this.v.crew.slice(0, 3)) this.cry(c.id, ['s9'], false); }
-    this.port.visible = this.is('port'); if (this.port.visible) this.port.position.x = lerp(46, 17, easeMore(t / 4.4)); { const flap = Math.sin(w * 7) * .16; this.flag.rotation.set(0, flap, Math.sin(w * 5) * .05); this.sail.scale.z = 1 + Math.sin(w * 3.1) * .16 * this.rough; }
+    const s = over ? String(D.success) : ''; this.mast.rotation.z = soft(this.mast.rotation.z, s === 'failed' ? -.2 : s === 'close' ? -.11 : Math.sin(w * 1.15) * .012 * this.rough, 1.4); this.tear.visible = over && !(this.is('patched') && t > .4); this.patch(t); if (this.is('calm') && this.once(.5)) { if (s !== 'failed') S.win(); for (const c of this.v.crew.slice(0, 3)) this.cry(c.id, ['s9'], false); }
+    this.port.visible = this.is('port', 'patched'); if (this.port.visible) this.port.position.x = this.is('port') ? lerp(46, 17, easeMore(t / 4.4)) : lerp(17, 52, easeMore((t - 1.6) / 3.4)); { const flap = Math.sin(w * 7) * .16; this.flag.rotation.set(0, flap, Math.sin(w * 5) * .05); this.sail.scale.z = 1 + Math.sin(w * 3.1) * .16 * this.rough; }
   }
+  /** Socks, planks and spit: the crew nails on what it finds. */
+  private patch(t: number): void { const on = this.is('patched'); this.patches.forEach((m, i) => { const at = .4 + i * .42, k = on ? spring(sat((t - at) / .4)) : 0; m.visible = k > .01; m.scale.setScalar(Math.max(.01, k)); if (on && this.once(at)) { this.sound.step(1.4); this.sound.pop(); this.jump(this.v.crew[i % this.v.crew.length]?.id); } }); }
   private brokeAt = 0; private lastLean = false; private glow = 0;
   private strike(): void { this.flash = this.w; this.sound.thunder(); this.shake(.7); }
   /** Moves the points of the water. It ends at the hull below and at the level above. */
