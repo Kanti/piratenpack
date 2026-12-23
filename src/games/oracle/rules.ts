@@ -18,7 +18,7 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
   // The rock opens its eye.
   s.play('rock'); s.mood('all', 'fear'); yield 1.6; yield* s.say('k1101'); s.play('opens'); yield 1.8; yield* s.say('o1102', 'k1103');
   yield* s.say('o1104');
-  s.play('offer'); const offering = (['loot', 'story', 'challenge'] as const)[yield* s.decide('offering', 'Was bekommt das Auge?', [{ text: 'Beute geben', small: `Jeder zahlt ${LOOT} Dublonen, die Fragen sind leicht`, icon: 'loot' }, { text: 'Geschichte erzählen', small: 'Einer erzählt laut etwas Peinliches', icon: 'tale' }, { text: 'Herausfordern', small: 'Schwere Fragen, doppelte Dublonen', icon: 'dare' }], 13)]!; night.choices.offering = offering; s.set({ offering });
+  s.play('offer'); const offering = (['loot', 'story', 'challenge'] as const)[yield* s.decide('offering', 'Was bekommt das Auge?', [{ text: 'Beute geben', small: `Jeder zahlt ${LOOT} Dublonen, die Fragen sind leicht`, icon: 'loot' }, { text: 'Geschichte erzählen', small: 'Einer erzählt laut etwas Peinliches', icon: 'tale' }, { text: 'Herausfordern', small: 'Schwere Fragen, doppelte Dublonen', icon: 'dare' }])]!; night.choices.offering = offering; s.set({ offering });
   if (offering === 'loot') { s.play('loot'); yield* s.pay(new Map(real.map(id => [id, -LOOT])), 2); yield* s.say('o1105'); }
   else if (offering === 'story') {
     const L = s.active.filter(m => real.includes(m.id)), teller = (L.find(m => m.id === night.teased) ?? s.one(L.length ? L : s.crew)).id; s.play('story', { teller }); s.tags({ [teller]: { text: 'Du!', tone: 'gold' } }); s.mood([teller], 'fear'); yield* s.say('o1106');

@@ -28,7 +28,7 @@ export function* finale(s: Show): Script {
   s.play('typical'); yield* s.say('k1407'); s.panel = () => watch();
 
   // The ship
-  s.mood('all', 'calm'); s.play('future'); yield* s.say('k1408'); const fate = (['sail', 'sell', 'sink'] as const)[yield* s.decide('future', 'Was wird aus der Rostigen Möwe?', [{ text: 'Weitersegeln', small: 'Es gibt noch viele Schätze', icon: 'sail' }, { text: 'Verkaufen', small: 'Vielleicht zahlt jemand etwas', icon: 'sign' }, { text: 'Versenken', small: 'Mit einem großen Knall', icon: 'sinks' }], 14)]!; night.choices.future = fate;
+  s.mood('all', 'calm'); s.play('future'); yield* s.say('k1408'); const fate = (['sail', 'sell', 'sink'] as const)[yield* s.decide('future', 'Was wird aus der Rostigen Möwe?', [{ text: 'Weitersegeln', small: 'Es gibt noch viele Schätze', icon: 'sail' }, { text: 'Verkaufen', small: 'Vielleicht zahlt jemand etwas', icon: 'sign' }, { text: 'Versenken', small: 'Mit einem großen Knall', icon: 'sinks' }])]!; night.choices.future = fate;
   if (fate === 'sail') { s.play('sail'); s.mood('all', 'joy'); yield* s.say('k1409'); yield 1.6; }
   else if (fate === 'sell') { s.play('sell'); yield* s.say('k1410'); s.play('sold'); s.mood('all', 'grim'); yield 3.4; s.mood('all', 'relief'); yield* s.say('k1411'); }
   else { s.play('sink'); s.mood('all', 'fear'); yield 1; yield* s.say('k1412'); yield .5; s.play('float'); yield 1.7; s.mood('all', 'relief'); yield* s.say('k1413'); }

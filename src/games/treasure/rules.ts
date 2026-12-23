@@ -3,7 +3,7 @@ import type { Script, Show } from '../show/engine.ts';
 import type { Panel } from '../../shared/show.ts';
 
 /** Seconds: the coins fall, the chest stays open, to look through the keyhole, to guess, to choose the pledge, and to count */
-export const RAIN = 5, OPEN = 4, OPEN_SHORT = 1.4, PEEP = 14, GUESS = 26, PLEDGE = 16, COUNT = 11;
+export const RAIN = 5, OPEN = 4, OPEN_SHORT = 1.4, PEEP = 14, GUESS = 40, PLEDGE = 35, COUNT = 11;
 /** How many coins are possible, and what the slider can do */
 export const LEAST = 300, MOST = 880, FROM = 100, TO = 1000, MIDDLE = 550;
 const PEEK = 5, CURSED = 1.5, SCRAP = 5, HINT = 200;

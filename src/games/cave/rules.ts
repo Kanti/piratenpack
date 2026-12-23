@@ -5,7 +5,7 @@ import type { Panel, Tag } from '../../shared/show.ts';
 import { BONUS, DOOR, NEEDS, PLACES, SKILLS, WALK, hintOf, type Place, type Skill, type Way } from './places.ts';
 
 /** Seconds: for the first talk, for the next ones, and to throw the die. BOOTY: what everybody finds in the pockets of IronTooth */
-const TALK = 28, NEXT = 22, THROW = 10, BOOTY = 20, MOST_CURSES = 2, POINTS: Record<Way, number> = { good: 2, fair: 1, bad: 0 };
+const THROW = 10, BOOTY = 20, MOST_CURSES = 2, POINTS: Record<Way, number> = { good: 2, fair: 1, bad: 0 };
 export const placesFor = (n: number): number => n <= 4 ? 3 : 4;
 /** So good was the crew, when it has failed so many times */
 export const successOf = (fails: number, all: number): Success => fails <= 1 ? 'done' : fails <= all / 2 ? 'close' : 'failed';
@@ -20,7 +20,7 @@ export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
 
   // Through the jungle. Somebody was faster.
   s.play('jungle'); s.mood('all', 'joy'); yield 1.4; yield* s.say('k1201'); yield 1; s.play('stuck'); yield .9; yield* s.say('e1202'); s.mood('all', 'relief'); yield* s.say('k1203');
-  const fate = (['save', 'leave', 'rob'] as const)[yield* s.decide('ironTooth', 'Was machen wir mit Eisenzahn?', [{ text: 'Retten', small: 'Vielleicht hilft er euch später', icon: 'hands' }, { text: 'Liegen lassen', small: 'Er wollte es ja so', icon: 'stone' }, { text: 'Ausrauben', small: `Jeder bekommt ${BOOTY} Dublonen`, icon: 'loot' }], 13)]!; night.choices.ironTooth = fate; s.set({ ironTooth: fate });
+  const fate = (['save', 'leave', 'rob'] as const)[yield* s.decide('ironTooth', 'Was machen wir mit Eisenzahn?', [{ text: 'Retten', small: 'Vielleicht hilft er euch später', icon: 'hands' }, { text: 'Liegen lassen', small: 'Er wollte es ja so', icon: 'stone' }, { text: 'Ausrauben', small: `Jeder bekommt ${BOOTY} Dublonen`, icon: 'loot' }])]!; night.choices.ironTooth = fate; s.set({ ironTooth: fate });
   if (fate === 'save') { s.play('save'); s.mood('all', 'grim'); yield 1.5; s.mood('all', 'joy'); yield* s.say('e1204'); } else if (fate === 'leave') { s.play('left'); yield* s.say('e1205'); } else { s.play('rob'); s.mood('all', 'joy'); yield* s.pay(new Map(all.map(id => [id, BOOTY])), .6); yield* s.say('e1206', 'k1207'); }
 
   // Everybody takes a torch, and with it a skill.
@@ -32,7 +32,7 @@ export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
     const kinds = s.mix<Way>(['good', 'fair', 'bad']), picked = i === way.length - 1 && !!night.owner('lockpick'), hints = deal(s, kinds), told = (id: string) => (hints.get(id) ?? []).map(k => hintOf(skillOf(id), p.ways[k]!, kinds[k]!)).join(' ');
     s.play('tells'); s.panel = id => { const text = told(id); return text ? { kind: 'secret', key: `hint${i}`, title: 'Nur du weißt das:', text, more: SKILLS[skillOf(id)].name, icon: skillOf(id) } : watch(); }; yield* s.say(p.tells); if (picked) yield* s.say('k1213'); if (!i) yield* s.say('k1209'); else if (i === 1) yield* s.say('k1212'); else yield 1;
 
-    s.mood('all', 'fear'); s.play('vote'); const at = yield* s.decide(`way${i}`, p.title, p.ways.map(c => ({ text: c.text })), i ? NEXT : TALK, { hint: told, bot: id => { const H = hints.get(id) ?? [], good = H.find(k => kinds[k] === 'good'), free = [0, 1, 2].filter(k => !H.some(h => h === k && kinds[h] === 'bad')); return good ?? s.one(free); } }), kind = kinds[at]!; for (const [id, v] of s.votes) add(id, POINTS[kinds[v]!]);
+    s.mood('all', 'fear'); s.play('vote'); const at = yield* s.decide(`way${i}`, p.title, p.ways.map(c => ({ text: c.text })), { hint: told, bot: id => { const H = hints.get(id) ?? [], good = H.find(k => kinds[k] === 'good'), free = [0, 1, 2].filter(k => !H.some(h => h === k && kinds[h] === 'bad')); return good ?? s.one(free); } }), kind = kinds[at]!; for (const [id, v] of s.votes) add(id, POINTS[kinds[v]!]);
 
     // One of them throws the die. Who can do this well comes first, but nobody has to do everything.
     const skill = p.ways[at]!.skill, who = thrower(s, skill, skillOf, throws), can = skillOf(who) === skill, curse = bitten.has(who) ? 0 : Math.min(MOST_CURSES, night.cursed(who)), plus = (can ? BONUS : 0) - curse, need = NEEDS[kind], face = 1 + Math.floor(s.random() * 6), sum = face + plus, won = sum >= need; if (curse) bitten.add(who); throws.set(who, [...throws.get(who) ?? [], face]);

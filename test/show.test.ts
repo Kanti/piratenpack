@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { Evening, HELPS, type Station } from '../src/games/evening.ts';
 import { LINES } from '../src/games/words.ts';
 import { answerOf, movesOf } from '../src/games/show/bots.ts';
-import { Show, type Mate } from '../src/games/show/engine.ts';
+import { DEBATE, SETTLES, Show, type Mate } from '../src/games/show/engine.ts';
 import { GOAL, START, SHIP, costOf, makeBay, readCourse, touches } from '../src/games/fog/bay.ts';
 import { byPlace, together } from '../src/games/show/purse.ts';
 import { ENOUGH, PHOTO, TINTS, fits, isPhoto, shareOf, type TintName } from '../src/games/glitter/colors.ts';
@@ -57,7 +57,11 @@ test('The market works with one player, with a few and with ten', () => {
     for (const s of r.states) if (s.data.fear) for (const f of Object.values(s.data.fear as Record<string, number>)) assert.ok(f >= 100 && f <= 150);
   }
 });
-test('Phones that never answer do not stop the market', () => { const r = run('market', 3, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); });
+test('Before a decision is final, everybody can talk and think again', () => {
+  let first = -1, last = -1, end = -1; run('market', 2, 4, { real: true, silent: true, look: s => { const p = s.panel('p0'); if (p?.key !== 'stranger') { if (last > 0 && end < 0) end = s.clock; return; } assert.match(p.small ?? '', /Redet/); if (first < 0) { first = last = s.clock; for (const id of s.ids) s.act(id, 'stranger', 0); } else if (s.clock > first + SETTLES - 1 && last === first) { last = s.clock; s.act('p1', 'stranger', 1); } } });
+  assert.ok(end - last >= SETTLES && end - last < SETTLES + 3, `${first} ${last} ${end}`); assert.ok(DEBATE >= 40);
+});
+test('Phones that never answer do not stop the market', () => { const r = run('market', 3, 4, { real: true, silent: true }); assert.ok(r.seconds < 230 + 2 * DEBATE, `${r.seconds} s`); });
 test('Each bid is gone, also when somebody else wins', () => {
   const most: number[] = []; let broke = false; const r = run('market', 3, 9, { real: true, mine: 'p1', look: s => { const p = s.panel('p1'); if (p?.kind === 'number' && p.done === null) { most.push(p.max); s.act('p1', p.key, most.length < 3 ? 30 : p.max); } if (p?.key === 'broke') broke = true; } });
   assert.deepEqual(most.map(n => most[0]! - n), [0, 30, 60], 'He pays each time.'); assert.ok(broke, 'Who has nothing any more cannot bid.'); assert.ok(r.beats.filter(b => b === 'offer').length > 3);
@@ -120,7 +124,7 @@ test('Who turns most wins the wheel, but nobody turns faster than a hand can', (
   let most = 0; const r = run('wheel', 3, 2, { real: true, mine: 'p2', look: s => { const p = s.panel('p2'); if (p?.kind === 'spin') { s.act('p2', p.key, p.go ? 99 : 5); s.act('p2', p.key, -3); } const L = s.live?.() as { turns: Record<string, number> } | undefined; if (L) most = Math.max(most, L.turns.p2!); } });
   assert.ok(most > 60 && most <= 8 * 20 + 9, `${most}`); assert.equal(r.evening.night.crowned, 'p2');
 });
-test('Phones that never answer do not stop the fight for the wheel', () => { for (const n of [1, 3]) { const r = run('wheel', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 110, `${r.seconds} s`); assert.ok(r.evening.night.choices.route); } });
+test('Phones that never answer do not stop the fight for the wheel', () => { for (const n of [1, 3]) { const r = run('wheel', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 80 + DEBATE, `${r.seconds} s`); assert.ok(r.evening.night.choices.route); } });
 
 test('A bay always has a free way, but the straight one is never free', () => {
   for (let seed = 1; seed < 300; seed++) { const { rocks, free } = makeBay(seeded(seed * 31)); assert.ok(rocks.length >= 9, `${rocks.length}`); assert.equal(touches(free, rocks).length, 0); assert.ok(touches([START, GOAL], rocks).length > 0, `${seed}`); for (const r of rocks) { assert.ok(Math.hypot(r.x - START[0], r.y - START[1]) > r.r + SHIP); assert.ok(Math.hypot(r.x - GOAL[0], r.y - GOAL[1]) > r.r + SHIP); } assert.ok(costOf(free, rocks) < costOf([START, GOAL], rocks)); }
@@ -288,7 +292,7 @@ test('Every question about the evening has a recording, and every riddle has one
 
 test('The cave works with one player, with a few and with ten', () => {
   for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 7; seed++) {
-    const r = run('cave', n, seed, { real: seed % 2 === 0, silent: seed === 6, before: e => { for (let k = 0; k < seed % 4; k++) e.night.curse('p0'); } }), { night } = r.evening, v = r.states.at(-1)!; checkLines(r); assert.ok(r.seconds < 400, `${r.seconds} s`);
+    const r = run('cave', n, seed, { real: seed % 2 === 0, silent: seed === 6, before: e => { for (let k = 0; k < seed % 4; k++) e.night.curse('p0'); } }), { night } = r.evening, v = r.states.at(-1)!; checkLines(r); assert.ok(r.seconds < 400 + (seed === 6 ? 4 * DEBATE : 0), `${r.seconds} s`);
     assert.equal(v.beat, 'smoke'); assert.ok(night.choices.ironTooth); assert.equal(r.beats.filter(b => b === 'win' || b === 'lose').length, placesFor(n) + 1); for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) >= 30, `${night.purse.of(`p${i}`)}`);
   }
 });

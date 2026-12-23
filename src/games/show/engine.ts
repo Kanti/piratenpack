@@ -29,6 +29,8 @@ export interface Ask<T> {
   bot?: (id: string) => T;
   /** It does not end before this time, also when all have answered. */
   least?: number;
+  /** When all have answered, it waits so many seconds more. Who changes the answer in that time starts it again. */
+  settle?: number;
   /** The first answer counts. */
   once?: boolean;
   onAnswer?: (id: string, v: T) => void;
@@ -45,6 +47,8 @@ const NAP = 9, LONG_NAP = 25;
 const BREATH = .35;
 /** So many seconds between two answers to the crew, so that the story goes on */
 const CALM = 45;
+/** So many seconds the crew can talk about a decision. When all have chosen, there is a short time to think again. */
+export const DEBATE = 50, SETTLES = 3.5;
 
 export class Show {
   clock = 0; finished = false;
@@ -155,24 +159,24 @@ export class Show {
   // ---------------------------------------------------------------- Questions
   /** Shows a panel on the phones and collects the answers. It ends when all have answered, or when the time is over. */
   *ask<T>(q: Ask<T>): Script<Map<string, T>> {
-    const answers = new Map<string, T>(), plans = new Map<string, number>(), start = this.clock, asked = (m: Mate) => q.who?.(m) ?? true, open = () => this.active.filter(m => asked(m) && !answers.has(m.id)).map(m => m.id);
-    const before = this.panel, left = () => Math.max(0, start + q.seconds - this.clock), news = () => this.waiting(open()), take = (id: string, v: T) => { answers.set(id, v); q.onAnswer?.(id, v); news(); };
+    const answers = new Map<string, T>(), plans = new Map<string, number>(), start = this.clock; let changed = start; const asked = (m: Mate) => q.who?.(m) ?? true, open = () => this.active.filter(m => asked(m) && !answers.has(m.id)).map(m => m.id);
+    const before = this.panel, left = () => Math.max(0, start + q.seconds - this.clock), news = () => this.waiting(open()), take = (id: string, v: T) => { if (answers.get(id) !== v) changed = this.clock; answers.set(id, v); q.onAnswer?.(id, v); news(); };
     this.panel = id => { const m = this.crew.find(c => c.id === id); return m && asked(m) ? { left: left(), long: q.seconds, ...q.panel(id, answers.get(id)) } : q.others?.(id) ?? before(id); };
     this.onAct = (id, key, v) => { const m = this.crew.find(c => c.id === id); if (!m || !asked(m) || (q.once && answers.has(id)) || q.panel(id, answers.get(id)).key !== key) return; const a = q.read(v, id); if (a !== undefined) take(id, a); };
     this.time(q.seconds); news();
     yield () => {
       for (const m of this.crew) if (m.bot && asked(m) && !answers.has(m.id)) { let p = plans.get(m.id); if (p === undefined) plans.set(m.id, p = Math.min(q.seconds * .8, 1.5 + this.random() * Math.min(9, q.seconds * .55))); if (this.clock - start >= p) { const v = q.bot ? q.bot(m.id) : q.read(answerOf(q.panel(m.id, undefined), this.random), m.id); if (v !== undefined) take(m.id, v); else plans.set(m.id, p + 1); } }
-      return this.clock - start >= q.seconds || (this.clock - start >= (q.least ?? .5) && !open().length);
+      return this.clock - start >= q.seconds || (this.clock - start >= (q.least ?? .5) && this.clock - changed >= (q.settle ?? 0) && !open().length);
     };
     yield .5; this.time(null); this.onAct = () => { }; this.panel = before; this.waiting([]); return answers;
   }
   /** Who has voted for what in the last decision */
   votes: ReadonlyMap<string, number> = new Map();
   /** The crew decides by majority, without the sailors who only help. When all are equal, the captain decides, or else luck. */
-  *decide(key: string, title: string, options: readonly Option[], seconds = 11, more: { /** a secret for this one */ hint?: (id: string) => string | undefined; bot?: (id: string) => number } = {}): Script<number> {
+  *decide(key: string, title: string, options: readonly Option[], more: { /** a secret for this one */ hint?: (id: string) => string | undefined; bot?: (id: string) => number } = {}): Script<number> {
     const show = (A: Map<string, number>, won?: number) => this.board({ big: title, slips: options.map((o, i) => ({ text: o.text, small: o.small, icon: o.icon, by: [...A].filter(([, v]) => v === i).map(([id]) => id), tone: won === undefined ? undefined : won === i ? 'gold' : 'dim' })), across: options.length });
     const A = new Map<string, number>(); show(A);
-    const answers = yield* this.ask<number>({ seconds, least: 2, who: m => !m.id.startsWith('guest-'), panel: (id, a) => ({ kind: 'choice', key, title, options, chosen: a === undefined ? [] : [a], hint: more.hint?.(id) }), bot: more.bot, read: v => typeof v === 'number' && options[v] ? v : undefined, onAnswer: (id, v) => { A.set(id, v); show(A); } }); this.votes = answers;
+    const answers = yield* this.ask<number>({ seconds: DEBATE, least: 2, settle: SETTLES, who: m => !m.id.startsWith('guest-'), panel: (id, a) => ({ kind: 'choice', key, title, small: 'Redet darüber! Ihr habt Zeit.', options, chosen: a === undefined ? [] : [a], hint: more.hint?.(id) }), bot: more.bot, read: v => typeof v === 'number' && options[v] ? v : undefined, onAnswer: (id, v) => { A.set(id, v); show(A); } }); this.votes = answers;
     const n = options.map((_, i) => [...answers.values()].filter(v => v === i).length), most = Math.max(...n), best = n.flatMap((q, i) => q === most ? [i] : []), boss = answers.get(this.night.captain ?? ''), won = best.length === 1 ? best[0]! : boss !== undefined && best.includes(boss) ? boss : this.one(best);
     show(answers, won); yield 1.5; this.board(null); return won;
   }

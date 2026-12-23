@@ -8,7 +8,7 @@ export const TURNS = 20, HEAD_START = 6;
 /** Nobody can turn faster than this, in circles per second. */
 export const FASTEST = 8;
 /** The captain has this long to choose the way. */
-export const CHOOSES = 25;
+export const CHOOSES = 50;
 /** What the TV gets many times in a second. order: from the first to the last one */
 export interface LiveWheel { turns: Record<string, number>; order: string[] }
 

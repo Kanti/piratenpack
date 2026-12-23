@@ -8,7 +8,7 @@ export interface Crate { packers: string[] | null; fish: number }
 export const spiesFor = (n: number): number => n >= 8 ? 2 : 1, packersFor = (n: number): number => n <= 4 ? 2 : n <= 7 ? 3 : 4, roundsFor = (n: number): number => n <= 7 ? 3 : 4;
 /** From eight players on, the crew sees how many fish there are. */
 export const counts = (n: number): boolean => n >= 8;
-const PLANK = 20, PACKS = 18, TALKS = (n: number): number => n <= 4 ? 45 : n <= 7 ? 60 : 75;
+const PLANK = 20, PACKS = 32, TALKS = (n: number): number => n <= 4 ? 45 : n <= 7 ? 60 : 75;
 
 /** Who packs in which round. All pack about the same number of times, and each spy packs often enough to do something. */
 export function drawPackers(ids: readonly string[], spies: readonly string[], random: () => number, rounds = roundsFor(ids.length)): string[][] {
@@ -75,7 +75,7 @@ export function* spy(s: Show, least = 3): Script {
 
   if (found) {
     s.mood(spies, 'sad'); s.mood(innocent, 'joy'); yield* s.say(many > 1 ? 'k920' : 'k919'); s.play('debt'); yield .4; s.mood(innocent, 'calm'); yield* s.say(many > 1 ? 'k922' : 'k921'); s.play('torn'); s.mood(spies, 'relief'); yield 1.5;
-    s.play('judge'); s.start(many > 1 ? 'k924' : 'k923'); const fate = (['plank', 'mercy', 'double'] as const)[yield* s.decide('fate', many > 1 ? 'Was passiert mit den beiden?' : 'Was passiert mit dem Spitzel?', [{ text: 'Über die Planke', small: `Kostet ${PLANK} Dublonen` }, { text: 'Verzeihen', small: 'Alles ist vergessen' }, { text: 'Doppelagent', small: 'Spioniert jetzt für uns' }], 14)]!; night.choices.spyFate = fate; s.set({ fate });
+    s.play('judge'); s.start(many > 1 ? 'k924' : 'k923'); const fate = (['plank', 'mercy', 'double'] as const)[yield* s.decide('fate', many > 1 ? 'Was passiert mit den beiden?' : 'Was passiert mit dem Spitzel?', [{ text: 'Über die Planke', small: `Kostet ${PLANK} Dublonen` }, { text: 'Verzeihen', small: 'Alles ist vergessen' }, { text: 'Doppelagent', small: 'Spioniert jetzt für uns' }])]!; night.choices.spyFate = fate; s.set({ fate });
     if (fate === 'plank') { yield* dive(spies); s.play('back'); } else { s.play(fate); s.mood(spies, 'joy'); if (fate === 'mercy') s.mood(innocent, 'calm'); yield .5; yield* s.say(fate === 'mercy' ? 'k927' : 'k928'); s.play('back'); }
     // The crew shares the pot. Whoever has known it gets more.
     const points = innocent.map(id => ({ id, k: 1 + (chosen.get(id) ?? []).filter(isSpy).length / many })), all = points.reduce((a, q) => a + q.k, 0), rest = pot - base * n, most = MOST * pot / n; const says = s.start('k933'); s.mood('all', 'relief');
