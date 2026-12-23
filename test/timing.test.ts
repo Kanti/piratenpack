@@ -29,7 +29,7 @@ test('In the intro Berta and Krakeel finish each sentence before the next thing 
   const fits = (k: HarborLine, to: number, what: string) => assert.ok(at(k) + takes(k) + .1 <= to, `${k} takes ${takes(k).toFixed(2)} s, but ${what} comes at ${to}`);
   for (let i = 1; i < CUES.length; i++) fits(CUES[i - 1]![1], CUES[i]![0], CUES[i]![1]);
   fits('b7', H.DOOR, 'the door'); fits('h4', H.TO_THE_SHIP, 'the way to the ship'); fits('h5', H.CRACK, 'the crack'); fits('h7', H.PLANKS, 'the planks'); assert.ok(H.PLASH < at('h6') && H.LANDS < at('h1') && H.AT_THE_SHIP < at('h5'));
-  assert.ok(H.RUN + 9 * H.RUN_GAP + H.RUN_FOR <= H.SLAM + .1, 'all ten are outside before the door closes'); assert.ok(H.ON_THE_PHONES + 2 < H.CURTAIN, 'time to read the phone');
+  assert.ok(H.RUN + 9 * H.RUN_GAP + H.RUN_FOR <= H.SLAM + .1, 'all ten are outside before the door closes'); assert.ok(H.ON_THE_PHONES + 2 < H.END, 'time to read the phone');
 });
 
 test('The film never stops and never jumps', () => {

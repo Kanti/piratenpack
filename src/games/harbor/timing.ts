@@ -22,9 +22,11 @@ export const PLANKS = 43.7;       // the planks fly from the pile to the crew
 export const CATCH = 44.8;        // everybody holds one
 export const THROW = 45.8;        // and they fly out of the picture
 export const ON_THE_PHONES = 46.5;   // each plank lands on the phone of its player
-export const CURTAIN = 49.0;      // paper clouds close the picture
+export const END = 48.8;          // the planks become sheets, and the shipyard starts without a cut
+/** Somebody ends the intro early: The clock jumps to this value, and paper clouds close the picture. */
+export const CURTAIN = 60;
 export const CLOSED = 1.5;        // so long the clouds need
-export const END = CURTAIN + CLOSED + .2;
+export const CURTAIN_END = CURTAIN + CLOSED + .2;
 /** The clouds open again after the start of the next chapter. */
 export const OPEN_AFTER = .35, OPENS = 1.6;
 

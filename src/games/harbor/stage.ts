@@ -12,7 +12,8 @@ import type { Sound } from '../../stage/sound.ts';
 import type { PlayerInfo } from '../../shared/protocol.ts';
 import type { ReefView } from '../reef-slalom/stage.ts';
 import { VOICES, type Voice } from '../lines.ts';
-import { AT_THE_SHIP, BANG, CATCH, CRACK, CUES, CURTAIN, DOOR, DROP, KRAKEEL, LANDS, PLANKS, PLASH, RUN, RUN_FOR, RUN_GAP, SLAM, THROW, TO_THE_SHIP, moodAt } from './timing.ts';
+import { YardStage, type Mate } from '../shipyard/stage.ts';
+import { AT_THE_SHIP, BANG, CATCH, CRACK, CUES, CURTAIN, DOOR, END, DROP, KRAKEEL, LANDS, PLANKS, PLASH, RUN, RUN_FOR, RUN_GAP, SLAM, THROW, TO_THE_SHIP, moodAt } from './timing.ts';
 
 type Spot = readonly [x: number, z: number];
 /** Places in the tavern. The first ones are near the counter, and nobody hides Berta. */
@@ -25,7 +26,7 @@ const COMES_IN = 1.9, TADA = CUES.find(c => c[1] === 'h5')![0], GOLD = CUES.find
 const TAVERN = { p: [-1.5, 4.45, 14.2], b: [-1.5, 3.0, 0] } as const;
 const CAMERA: Shots = [
   [0, TAVERN.p, TAVERN.b], [1.5, [.6, 4.3, 10.6], [1.0, 3.3, -1]], [5.6, [1.2, 4.1, 8.8], [1.45, 3.35, -1.4]], [9.2, [1.8, 4.2, 9.6], [2.2, 3.2, -1]], [11.0, [5.6, 5.0, 16.4], [6.2, 3.4, 0]], [13.0, [10.4, 6.6, 25.6], [9.6, 5.1, 0]], [14.0, [11.2, 6.4, 25.2], [10.2, 5.0, 0]],
-  [16.4, [16.0, 4.7, 14.4], [15.7, 3.8, -1]], [22.4, [16.8, 4.6, 12.0], [16.2, 3.8, -1]], [28.6, [17.0, 4.6, 12.4], [16.4, 3.7, -1]], [31.6, [37.6, 5.6, 19.6], [38.6, 4.9, -4]], [35.0, [38.6, 5.3, 18.0], [39.2, 4.6, -4]], [37.8, [39.4, 4.4, 13.8], [39.2, 2.9, -4]], [40.2, [39.0, 4.4, 14.4], [38.8, 3.0, -3]], [44.4, [38.6, 4.6, 16.6], [38.6, 3.0, -2]], [CURTAIN + 2, [38.6, 4.9, 17.4], [38.6, 3.6, -2]]];
+  [16.4, [16.0, 4.7, 14.4], [15.7, 3.8, -1]], [22.4, [16.8, 4.6, 12.0], [16.2, 3.8, -1]], [28.6, [17.0, 4.6, 12.4], [16.4, 3.7, -1]], [31.6, [37.6, 5.6, 19.6], [38.6, 4.9, -4]], [35.0, [38.6, 5.3, 18.0], [39.2, 4.6, -4]], [37.8, [39.4, 4.4, 13.8], [39.2, 2.9, -4]], [40.2, [39.0, 4.4, 14.4], [38.8, 3.0, -3]], [44.4, [38.6, 4.6, 16.6], [38.6, 3.0, -2]], [51, [38.6, 4.9, 17.4], [38.6, 3.6, -2]]];
 
 interface Guest { id: string; color: number; pirate: Pirate; table: number; joined: number; changed: number; outfit: string }
 
@@ -34,6 +35,8 @@ export class HarborStage {
   /** Place of the speaker on the screen, from 0 (left) to 1 (right) */
   speakerX = .6;
   private tavern = buildTavern(); private quay = buildQuay(); private shore = buildShore(); private wreck = buildWreck(); private sea = buildOpenSea(NIGHT); private sky = buildSky(NIGHT); private berta = new Innkeeper(1.8); private planks = buildPlanks(10); private splash: Card; private coins: Card[];
+  /** After the intro, everything that moves at the quay belongs to the shipyard. */
+  private yard: YardStage;
   private amb; private sun; private fire; private lamp; private bird = parrotState(); private guests = new Map<string, Guest>(); private known = false; private greeted = 0; private lastGreeting = -99; private lastToast = 0;
   private idle = 0; private t = -1; private phase = ''; private cue = 0; private skipped = false; private shake = -9; private shakeSize = 1; private doorOpen = 0; private splashed = -9; private began = 0;
 
@@ -44,6 +47,7 @@ export class HarborStage {
     for (const m of this.planks) m.visible = false; sc.add(this.tavern, this.quay.all, this.shore.all, this.wreck.ship, this.sea, this.sky, this.berta.G, this.splash, ...this.planks, ...this.coins);
     this.amb = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); const S = this.sun = new THREE.DirectionalLight(0xffffff, 2); S.castShadow = true; Object.assign(S.shadow.camera, { left: -24, right: 24, top: 22, bottom: -24, near: 1, far: 90 }); S.shadow.mapSize.set(1536, 1536); S.shadow.bias = -.001; S.shadow.normalBias = .1;
     this.fire = new THREE.PointLight(0xffb060, 9, 15, 1.1); this.fire.position.set(1.4, 4.9, 1.9); this.lamp = new THREE.PointLight(0xffb868, 9, 13, 1.2); this.lamp.position.set(LAMPS[0]! + 1, 4.2, -.4); sc.add(this.amb, S, S.target, this.fire, this.lamp);
+    this.yard = new YardStage(sc, camera, sound, voice, this.wreck, parrot, this.coins, this.fire, SHIP);
   }
   /** Frees the memory. The figures of the players and the parrot go on in the next scene. */
   dispose(): void {
@@ -82,20 +86,26 @@ export class HarborStage {
   // ---------------------------------------------------------------- One picture
   /** dt: real seconds since the last picture */
   update(v: ReefView, dt: number): Shot {
-    this.idle += dt; const w = this.idle, tavern = v.phase === 'tavern'; if (this.parrot.G.parent !== this.scene) this.scene.add(this.parrot.G); this.updateGuests(v.crew, tavern); this.moments(v, dt); const t = Math.max(0, this.t), cam = this.camera;
+    this.idle += dt; const w = this.idle, tavern = v.phase === 'tavern', yard = v.phase === 'yard' && !!v.yard; if (this.parrot.G.parent !== this.scene) this.scene.add(this.parrot.G); this.updateGuests(v.crew, tavern); this.moments(v, dt); const t = yard ? END + 9 : Math.max(0, this.t), cam = this.camera, turn = (G: THREE.Object3D, m = .5) => { G.rotation.y = Math.max(-m, Math.min(m, Math.atan2(cam.position.x - G.position.x, cam.position.z - G.position.z))) * .8; };
     // Camera
     const narrow = cam.aspect < 1.25, drift = tavern ? 1 : 1 - ease(t / 2), p = pathAt(CAMERA, 1, t), b = pathAt(CAMERA, 2, t); p[0]! += Math.sin(w * .16) * .5 * drift; b[0]! += Math.sin(w * .16) * .2 * drift; if (narrow) for (const i of [0, 1, 2]) p[i]! += (p[i]! - b[i]!) * .35;
     { const u = w - this.shake; if (u < .4) { const q = (1 - u / .4) * this.shakeSize; p[1]! += Math.sin(w * 90) * .14 * q; p[0]! += Math.cos(w * 77) * .10 * q; } }
-    const aim = new THREE.Vector3(b[0], b[1], b[2]); cam.fov = 38; cam.position.set(p[0]!, p[1]!, p[2]!); cam.lookAt(aim); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const X = p[0]!, turn = (G: THREE.Object3D, m = .5) => { G.rotation.y = Math.max(-m, Math.min(m, Math.atan2(cam.position.x - G.position.x, cam.position.z - G.position.z))) * .8; };
+    const aim = new THREE.Vector3(b[0], b[1], b[2]); cam.fov = 38; cam.position.set(p[0]!, p[1]!, p[2]!); cam.lookAt(aim); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); Figure.budget = 1;
+    const work = yard ? this.yard.update(v, w, dt, this.mates(v), turn) : null, X = cam.position.x; if (!yard) this.yard.hide();
     // Light: warm in the tavern, moonlight outside
     const out = smooth(5, 11, X), flicker = 1 + Math.sin(w * 9.1) * .03 + Math.sin(w * 5.3 + 1) * .05; this.amb.color.copy(toColor('#ffdcb0')).lerp(toColor('#a8c4f4'), out); this.amb.groundColor.copy(toColor('#6a3a44')).lerp(toColor('#3a4676'), out); this.amb.intensity = lerp(1.35, 1.95, out);
-    this.sun.color.copy(toColor('#ffd6a0')).lerp(toColor('#cfe0ff'), out); this.sun.intensity = lerp(1.7, 1.75, out); this.sun.target.position.set(X * .92 + 1, 0, 0); moveSun(this.sun, SUN.set(lerp(-6, -15, out), lerp(17, 26, out), 26)); this.fire.intensity = lerp(9, 15, out) * flicker; this.lamp.position.x = (X > 28 ? LAMPS[2]! - 2 : LAMPS[0]!) + 1; this.lamp.intensity = 10 * flicker;
-    const outside = t > DOOR - .5; this.sea.visible = this.sky.visible = this.shore.all.visible = outside; this.wreck.ship.visible = X > 17; if (outside) { this.sea.move(w, cam.position.z); this.sky.position.set(X * .92 + lerp(2.5, -1.5, smooth(18, 36, X)), SEA_LEVEL - 5.5, cam.position.z); this.sky.clouds.forEach((m, i) => { m.position.x = (i ? 24 : -18) + Math.sin(w * (i ? .012 : .009) + i) * 14; }); this.shore.all.position.x = X * .62; const a = w * .55; this.shore.beam.scale.set(Math.cos(a), 1, 1); this.shore.beam.visible = Math.abs(Math.cos(a)) > .06; }
-    this.poseTavern(v, w, dt, t, tavern); this.poseWreck(w, t); Figure.budget = 1; this.poseGuests(w, t, tavern, turn); this.poseParrot(w, t, turn); this.posePlanks(w, t); this.parrot.prepare(); for (const g of this.guests.values()) g.pirate.prepare();
+    this.sun.color.copy(toColor('#ffd6a0')).lerp(toColor('#cfe0ff'), out); this.sun.intensity = lerp(1.7, 1.75, out); this.sun.target.position.set(X * .92 + 1, 0, 0); moveSun(this.sun, SUN.set(lerp(-6, -15, out), lerp(17, 26, out), 26)); if (!yard) { this.fire.position.set(1.4, 4.9, 1.9); this.fire.intensity = lerp(9, 15, out) * flicker; } this.lamp.position.x = (X > 28 ? LAMPS[2]! - 2 : LAMPS[0]!) + 1; this.lamp.intensity = 10 * flicker;
+    const outside = t > DOOR - .5; this.sea.visible = this.sky.visible = this.shore.all.visible = outside; this.wreck.ship.visible = X > 17; if (outside) { this.sea.move(w, cam.position.z); this.sky.position.set(X * .92 + lerp(2.5, -1.5, smooth(18, 36, X)), SEA_LEVEL - 5.5 + (v.phase === 'yard' ? Math.max(0, (cam.position.y - 7.4) * 5.6, -cam.matrixWorld.elements[9]! * 130) : 0), cam.position.z); this.sky.clouds.forEach((m, i) => { m.position.x = (i ? 24 : -18) + Math.sin(w * (i ? .012 : .009) + i) * 14; }); this.shore.all.position.x = X * .62; const a = w * .55; this.shore.beam.scale.set(Math.cos(a), 1, 1); this.shore.beam.visible = Math.abs(Math.cos(a)) > .06; }
+    this.poseTavern(v, w, dt, t, tavern); if (!yard) { this.poseWreck(w, t); this.poseGuests(w, t, tavern, turn); this.poseParrot(w, t, turn); } this.posePlanks(w, t); this.parrot.prepare(); for (const g of this.guests.values()) g.pirate.prepare();
     { const u = (w - this.splashed) / .9, m = this.splash; m.visible = u >= 0 && u < 1; if (m.visible) { m.position.set(SHIP.x + 1.6, -.7, -3.1); m.scale.set(1.2 + u * .6, 1.7 * Math.max(.02, Math.sin(Math.min(1, u * 1.15) * Math.PI)), 1); } }
-    this.sound.music({ speed: 9, race: false, ending: -1, storm: 0, film: false, scene: tavern || t < BANG ? 'tavern' : t < SLAM + .5 ? 'quiet' : 'night', wood: t > TO_THE_SHIP ? 1 : 0 });
-    const d = cam.position.distanceTo(aim); return { focus: d, range: lerp(1.5, 3.2, out), sky: toColor('#16264e'), light: ease((w - this.began) / 1.2) * (tavern ? 1 : 0) + (tavern ? 0 : 1) };
+    if (work) this.speakerX = this.yard.speakerX; const y = v.yard;
+    if (yard) this.sound.music({ speed: 9, race: false, ending: -1, storm: 0, film: false, scene: 'work', hurry: y!.step === 'draw' && y!.out !== null ? sat(1 - (y!.out - v.clock) / 15) : y!.step === 'launch' ? .4 : 0, wood: .6 });
+    else this.sound.music({ speed: 9, race: false, ending: -1, storm: 0, film: false, scene: tavern || t < BANG ? 'tavern' : t < SLAM + .5 ? 'quiet' : 'night', wood: t > TO_THE_SHIP ? 1 : 0 });
+    const d = cam.position.distanceTo(aim); return { focus: work?.focus ?? d, range: work?.range ?? lerp(1.5, 3.2, out), sky: toColor('#16264e'), light: ease((w - this.began) / 1.2) * (tavern ? 1 : 0) + (tavern ? 0 : 1) };
   }
+
+  /** The crew at the quay. The names are for Krakeel. */
+  private mates(v: ReefView): Mate[] { return [...this.guests.values()].map(g => ({ id: g.id, color: g.color, name: v.crew.find(c => c.id === g.id)?.name ?? '', pirate: g.pirate, home: AT_THE_WRECK[g.table % 10]! })); }
 
   private poseTavern(v: ReefView, w: number, dt: number, t: number, tavern: boolean): void {
     // The door opens for each new guest. In the intro it flies open, and Berta slams it.

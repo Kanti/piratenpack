@@ -113,12 +113,12 @@ export function buildWreck(): Wreck {
   const ship = buildShip(); reseed(77);
   // Holes in the sails: The pictures are not on the graphics card yet, so they can still change.
   ship.sails.forEach((s, i) => {
-    const c = s.map.image as HTMLCanvasElement, g = c.getContext('2d')!; g.save(); g.globalCompositeOperation = 'destination-out'; g.setTransform(1, 0, 0, 1, 0, 0);
+    const c = s.map.image as HTMLCanvasElement, whole = ship.cloths[i] = document.createElement('canvas'); whole.width = c.width; whole.height = c.height; whole.getContext('2d')!.drawImage(c, 0, 0); const g = c.getContext('2d')!; g.save(); g.globalCompositeOperation = 'destination-out'; g.setTransform(1, 0, 0, 1, 0, 0);
     const rip = (x: number, y: number, r: number) => { g.beginPath(); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU, q = r * (k % 2 ? .55 : 1) * rr(.8, 1.2); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * 1.3); } g.fill(); };
     for (let k = 0; k < 4; k++) rip(rr(.15, .85) * c.width, rr(.25, .8) * c.height, rr(.05, .13) * c.width); g.beginPath(); g.moveTo(0, c.height + 5); for (let k = 0; k <= 9; k++) g.lineTo(k / 9 * c.width, c.height * (k % 2 ? .97 : rr(.5, .82))); g.lineTo(c.width, c.height + 5); g.fill(); g.restore();
     if (i === 0 || i === 5) { s.rotation.z = i ? -.12 : .16; s.scale.y = .8; } if (i === 2) s.visible = false;
   });
-  const side = (m: Card, x: number, y: number, z: number, r = 0): Card => { m.position.set(x, y, z); m.rotation.set(-.10, 0, r); ship.add(m); return m; };
+  const side = (m: Card, x: number, y: number, z: number, r = 0): Card => { m.position.set(x, y, z); m.rotation.set(-.10, 0, r); ship.add(m); ship.damage.push(m); return m; };
   for (const [x, y, s] of [[-.6, .75, 1.15], [3.7, 1.25, .8]] as const) side(piece(260, 220, 130, 110, g => { reseed(x * 10 + 50); const P: Point[] = []; for (let k = 0; k < 13; k++) { const a = k / 13 * TAU, r = (k % 2 ? 58 : 92) * rr(.85, 1.15); P.push([Math.cos(a) * r * 1.15, Math.sin(a) * r * .8, 1]); } cut(g, P, ['#dcae80', '#b98258', '#7e4732']); cut(g, P.map(q => [q[0]! * .74, q[1]! * .72, 1]), ['#2c2140', '#1b1836', '#0d0b20']); }, { d: .05, n: 1 }), x, y, 2.37 - (x > 2 ? .18 : 0)).scale.setScalar(s);
   for (const [x, y, r, l] of [[-3.6, 1.0, .16, 170], [-3.5, 1.35, -.22, 150], [1.7, 1.5, .1, 190], [5.0, 1.75, -.18, 130]] as const) side(piece(l + 30, 60, l / 2 + 15, 30, g => { reseed(l); cut(g, box(-l / 2, -16, l, 32), ['#e6bb8e', '#c89468', '#7e4732']); g.fillStyle = INK; for (const q of [-l / 2 + 12, l / 2 - 12]) { g.beginPath(); g.arc(q, 0, 4, 0, TAU); g.fill(); } }, { d: .07, n: 1 }), x, y, x > 4 ? 1.95 : 2.42, r);
   const loose = side(piece(260, 60, 20, 30, g => { reseed(4); cut(g, box(-8, -19, 226, 38), ['#dcae80', '#b98258', '#7e4732']); g.fillStyle = INK; for (const q of [6, 204]) { g.beginPath(); g.arc(q, 0, 4.5, 0, TAU); g.fill(); } }, { d: .08, n: 2 }), .75, 2.15, 2.46); loose.rotation.x = 0;

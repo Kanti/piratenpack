@@ -52,13 +52,28 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
 @media (prefers-reduced-motion:reduce){#move *{animation:none!important}}
 #small{font-size:21px;padding:.35em .9em .5em;transform:rotate(.5deg)}
 #hint:empty{display:none}
-#go{grid-row:4}#change,#skip{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(9px,env(safe-area-inset-top));--sheet:var(--cream);font-size:18px;min-height:34px;padding:2px 13px 5px}
+#go{grid-row:4}#change,#skip,#more{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(9px,env(safe-area-inset-top));--sheet:var(--cream);font-size:18px;min-height:34px;padding:2px 13px 5px}
 /* The wardrobe: the figure stands in the free space, everything else is under it */
 #dress{align-content:end;gap:min(14px,1.8vh);padding-left:10px;padding-right:10px}#piece{font-size:30px;line-height:1;padding:.16em .8em .32em;transform:rotate(-1deg)}
 .arrow{position:fixed;top:34vh;width:56px;min-height:72px;padding:0;display:grid;place-items:center}.arrow svg{width:26px}#before{left:14px}#after{right:14px}
 #dots{display:flex;gap:10px;height:42px;align-items:center}#dots button{width:36px;min-height:36px;padding:0;border:4px solid #fffdf2;border-radius:50%;box-shadow:-1px 3px 4px rgba(8,8,34,.45)}#dots button[aria-pressed=true]{outline:4px solid var(--gold);outline-offset:1px}
 #drawers{display:flex;gap:7px;justify-content:center;width:100%}#drawers button{--sheet:var(--cream);font-size:clamp(17px,5.1vw,22px);min-height:48px;padding:4px clamp(7px,2.6vw,14px) 8px}#drawers button[aria-pressed=true]{--sheet:var(--color);translate:0 -5px}
 #last{display:flex;gap:16px;align-items:center}#dice{--sheet:var(--cream);width:68px;padding:0;display:grid;place-items:center}#dice svg{width:36px}
+/* The shipyard: a sheet, and under it the colours and the pens */
+#draw,#vote{align-content:stretch;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+#draw{grid-template:"title candle" auto "paper paper" 1fr "paints paints" auto "pens pens" auto "ready ready" auto/1fr auto}
+#title{grid-area:title;align-self:center;justify-self:start;font-size:clamp(23px,6.6vw,32px);line-height:1;padding:.22em .7em .38em;transform:rotate(-1deg)}
+#paper{grid-area:paper;align-self:stretch;justify-self:stretch;position:relative;display:grid;place-items:center;min-height:0;min-width:0;touch-action:none}#sheet{filter:drop-shadow(-2px 6px 5px rgba(8,8,34,.5))}
+#paper.comes #sheet{animation:comes .55s cubic-bezier(.2,.9,.3,1.15)}@keyframes comes{0%{transform:translateY(-60vh) rotate(-14deg) scale(.5)}100%{transform:none}}
+#aside{position:absolute;bottom:4px;font-size:17px;opacity:.85;text-shadow:0 1px 4px rgba(8,8,34,.9);display:none}#draw[data-part=hull] #aside{display:block}#full{position:absolute;top:4px;font-size:19px;padding:4px 16px 8px}
+#paints{grid-area:paints;display:flex;justify-content:space-between;width:min(100%,430px)}#paints button{width:clamp(34px,10vw,44px);height:clamp(34px,10vw,44px);min-height:0;padding:0;border:4px solid #fffdf2;border-radius:50%;box-shadow:-1px 3px 4px rgba(8,8,34,.45)}#paints button[aria-pressed=true]{outline:4px solid var(--gold);outline-offset:2px}
+#pens{grid-area:pens;display:flex;justify-content:space-between;width:min(100%,430px);gap:6px}#pens button{--sheet:var(--cream);flex:1;min-height:52px;padding:0;display:grid;place-items:center}#pens svg{width:36px;height:36px}#pens .ink{fill:var(--paint);stroke:#1b1836;stroke-width:2}#pens button[aria-pressed=true]{--sheet:var(--gold);translate:0 -4px}
+#ready{grid-area:ready;min-height:56px;font-size:28px;padding:2px 44px 8px}#ready:disabled{--sheet:#cdbfa6;color:#6d6072}
+#candle{grid-area:candle;width:34px;height:64px;overflow:visible;--wax:1}#candle .wax{transform:scaleY(max(.06,var(--wax)));transform-origin:50% 60px}#candle .top{transform:translateY(calc((1 - max(.06,var(--wax)))*36px))}#candle .fire{opacity:0;transform-origin:17px 20px}#candle.lit .fire{opacity:1;animation:fire .5s ease-in-out infinite alternate}#candle.late{animation:late .5s ease-in-out infinite alternate}
+@keyframes fire{0%{transform:scale(.94,1) rotate(-3deg)}100%{transform:scale(1.04,1.12) rotate(3deg)}}@keyframes late{100%{transform:scale(1.14) rotate(4deg)}}
+#vote{grid-template-rows:auto 1fr;padding-top:max(6vh,env(safe-area-inset-top))}#vote h2{font-weight:400;margin:0;font-size:clamp(32px,9vw,48px);line-height:1;padding:.14em .6em .26em;transform:rotate(-1deg);--sheet:var(--color)}
+#cards{align-self:center;display:grid;grid-template-columns:repeat(var(--across,3),1fr);gap:18px 16px;width:min(100%,440px)}#cards button{--sheet:var(--cream);min-height:0;height:clamp(70px,14vh,118px);padding:0 0 6px;font-size:clamp(40px,12vw,62px);line-height:1}#cards button:nth-child(odd){rotate:-1.6deg}#cards button:nth-child(even){rotate:1.3deg}#cards button:disabled{--sheet:#cdbfa6;color:#6d6072;font-size:24px}
+#cards svg{position:absolute;left:9%;top:-12px;width:44px;overflow:visible;display:none}#cards button[aria-pressed=true]{--sheet:var(--gold)}#cards button[aria-pressed=true] svg{display:block;animation:knock .28s ease-in}#cards svg circle{fill:var(--color);stroke:#1b1836;stroke-width:4}@keyframes knock{0%{transform:translateY(-90px)}100%{transform:none}}
 #ms{position:fixed;text-shadow:0 1px 4px rgba(8,8,34,.9);right:max(12px,env(safe-area-inset-right));bottom:max(3px,calc(env(safe-area-inset-bottom) - 18px));font-size:14px;line-height:1.2;opacity:.8;font-variant-numeric:tabular-nums}
 #line{position:fixed;left:0;right:0;top:0;padding:max(8px,env(safe-area-inset-top)) 12px 8px;text-align:center;background:#bd3b3a;color:var(--cream);font-size:19px}
 @media (min-aspect-ratio:115/100){
@@ -70,6 +85,8 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
 @media (orientation:landscape) and (max-height:520px){
   main{gap:12px}#home{gap:12px;padding-top:12px;padding-bottom:12px}#home h1{font-size:36px}#home p{font-size:18px}#home .note{padding:7px 18px 10px;gap:2px}#home button{font-size:27px;min-height:52px;padding:4px 26px 8px}#short{font-size:27px;padding:0 0 3px .22em}#start{align-content:center;padding-top:12px;padding-left:46vw}h1{font-size:48px}
   #dress{align-content:center;padding-left:50vw;gap:9px}#piece{font-size:26px}#drawers button{font-size:18px;min-height:42px;padding:2px 9px 6px}#dots{height:36px}#last button{min-height:52px;font-size:27px}.arrow{top:36vh}#before{left:3vw}#after{right:52vw}
+  #draw{grid-template:"paper title candle" auto "paper paints paints" auto "paper pens pens" auto "paper ready ready" 1fr/1fr 226px 40px;gap:8px 14px}#title{font-size:21px}#candle{height:46px;width:24px}#paints{flex-wrap:wrap;justify-content:center;gap:9px 14px}#paints button{width:36px;height:36px}#pens{flex-wrap:wrap}#pens button{flex:1 0 28%;min-height:44px}#pens svg{width:30px;height:30px}#ready{align-self:end;min-height:46px;font-size:25px}#draw[data-part=hull] #aside{display:none}
+  #vote{padding-top:12px}#vote h2{font-size:32px}#cards{width:min(100%,640px)}#cards button{height:min(27vh,96px)}
   #ride{grid-template-rows:1fr auto auto 1fr;padding-left:50vw;padding-top:18px}#big{grid-row:2;font-size:38px}#small{grid-row:3}#go{grid-row:4;align-self:start}#move{left:75%;top:22vh;height:52vh}
 }
 </style>
@@ -101,6 +118,15 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
   <div id="drawers"><button class="paper" data-part="body">Körper</button><button class="paper" data-part="face">Gesicht</button><button class="paper" data-part="hair">Haare</button><button class="paper" data-part="hat">Hut</button><button class="paper" data-part="extra">Extra</button></div>
   <div id="last"><button id="dice" class="paper" aria-label="Würfeln"><svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="#bd3b3a" stroke="#1b1836" stroke-width="3" transform="rotate(-8 20 20)"/><g fill="#fffdf2"><circle cx="12" cy="13.500" r="3.200"/><circle cx="20" cy="20" r="3.200"/><circle cx="28" cy="26.500" r="3.200"/><circle cx="26" cy="11.500" r="3.200"/><circle cx="14" cy="28.500" r="3.200"/></g></svg></button><button id="done" class="paper">Fertig</button></div>
 </main>
+<main id="draw" hidden>
+  <div id="title" class="paper"></div>
+  <svg id="candle" viewBox="0 0 34 64" aria-hidden="true"><path d="M4 58H30L27 64H7Z" fill="#a8704a" stroke="#1b1836" stroke-width="2"/><g class="wax"><rect x="9" y="24" width="16" height="36" rx="3" fill="#fbf0d6" stroke="#1b1836" stroke-width="2"/></g><g class="top"><path d="M17 24V18" stroke="#1b1836" stroke-width="2.500"/><path class="fire" d="M17 2C23 10 24 13 22.500 17A6 6 0 0 1 11.500 17C10 13 13 10 17 2Z" fill="#ffd670" stroke="#e8693f" stroke-width="2.500"/></g></svg>
+  <div id="paper"><canvas id="sheet"></canvas><p id="aside">Dreh dein Handy quer, dann wird er größer.</p><div id="full" class="paper" hidden>Das Blatt ist voll.</div></div>
+  <div id="paints"></div>
+  <div id="pens"><button class="paper" data-tool="a" aria-label="Dünner Stift"><svg viewBox="0 0 40 40"><circle class="ink" cx="20" cy="20" r="4"/></svg></button><button class="paper" data-tool="b" aria-label="Mittlerer Stift"><svg viewBox="0 0 40 40"><circle class="ink" cx="20" cy="20" r="8"/></svg></button><button class="paper" data-tool="c" aria-label="Dicker Stift"><svg viewBox="0 0 40 40"><circle class="ink" cx="20" cy="20" r="14"/></svg></button><button class="paper" data-tool="f" aria-label="Alles in einer Farbe"><svg viewBox="0 0 40 40" stroke="#1b1836" stroke-width="2.500" stroke-linejoin="round"><path d="M8 15L24 7L32 25L16 34Z" fill="#8390b8"/><path class="ink" d="M8 15Q15 17 24 7Q27 14 20 17Q10 20 8 15Z"/><path class="ink" d="M34 26Q38 33 34 35Q30 33 34 26Z"/></svg></button><button class="paper" data-tool="y" aria-label="Radierer"><svg viewBox="0 0 40 40" stroke="#1b1836" stroke-width="2.500" stroke-linejoin="round"><path d="M6 26L22 8L34 18L18 35H11Z" fill="#eda0b4"/><path d="M13 18L26 28L18 35H11L6 26Z" fill="#fffdf2"/></svg></button><button class="paper" data-tool="undo" aria-label="Zurück"><svg viewBox="0 0 40 40" fill="none" stroke="#1b1836" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7L6 15L14 23M7 15H23A9 9 0 0 1 23 33H13"/></svg></button></div>
+  <button id="ready" class="paper">Fertig</button>
+</main>
+<main id="vote" hidden><h2 class="paper">Nagel ins beste Teil!</h2><div id="cards"></div></main>
 <main id="ride" hidden>
   <div id="big" class="paper empty"></div>
   <svg id="move" viewBox="-92 -96 184 192" aria-label="Neige dein Handy" hidden>
@@ -110,6 +136,7 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
   </svg>
   <div id="small" class="paper empty"></div>
   <button id="change" class="paper" hidden>Umziehen</button>
+  <button id="more" class="paper" hidden>Weiter malen</button>
   <button id="skip" class="paper" hidden>Überspringen</button>
   <button id="go" class="paper" hidden>Leinen los</button>
   <div id="ms"></div>

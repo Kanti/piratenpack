@@ -10,6 +10,7 @@ import { openPicture, type Picture } from './pictures.ts';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null, reef: reefFor(3) };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
+let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {};
 let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [] };
 let version = '', room = '', host = '';
 // The party of this tab, or else the last party of this browser. From the start page always a new one.
@@ -55,7 +56,7 @@ function showSpeed(): void {
   $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS · ${picture?.lines ?? 0}p`;
 }
 function updateButtons(): void {
-  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
+  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
   $('bot').hidden = full || crew.filter(c => c.bot).length >= 4; $('test').hidden = full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
 }
 /** The party waits for the command: in the tavern, or later on the ship */
@@ -103,6 +104,9 @@ function connect(): void {
     else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
     else if (m.t === 'phase') { phase = m; known(); setClock(m.clock); showCrew(); }
+    else if (m.t === 'yard') yard = m.yard;
+    else if (m.t === 'drafts') drafts = m.drafts;
+    else if (m.t === 'ship') ship = m.parts;
     else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; $('address').textContent = m.home; $('short').textContent = m.short; }
     else if (m.t === 'version') { if (version && version !== m.f) location.reload(); version = m.f; }
     else if (m.t === 'refused') showNotice(m.reason);
@@ -121,7 +125,7 @@ function frame(now: number): void {
   const start = performance.now(), dt = before ? (now - before) / 1000 : .016; before = now; count++;
   if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
   if (now - speedSince > 5000) { speedSince = now; report(picture); }
-  const view: ReefView = { clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew, winner: phase.ranking[0]?.id ?? null };
+  const view: ReefView = { clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew, winner: phase.ranking[0]?.id ?? null, yard, drafts, ship };
   picture.draw(view, dt); showCaption(picture);
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n, arrived.get(id) ?? now]); } }
   const { stage, draw } = picture.times; meter.frame(dt * 1000, stage, draw, performance.now() - start - stage - draw);

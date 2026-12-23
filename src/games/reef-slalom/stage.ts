@@ -9,7 +9,9 @@ import { COAST_STEP, COAST_W, Q, REEF, Rock, beforeSea, buildBoat, buildCoast, b
 import { ease, easeMore, pathAt, type Shots, type V3 } from '../../stage/path.ts';
 import { moveSun, type Shot } from '../../stage/renderer.ts';
 import type { Sound } from '../../stage/sound.ts';
+import type { Drawing, ShipParts } from '../../shared/drawing.ts';
 import { COLORS, type Phase, type PlayerInfo } from '../../shared/protocol.ts';
+import type { YardState } from '../shipyard/rules.ts';
 import { PLANKS, edgeAt, type ReefWorld } from './rules.ts';
 import { VOICES, type Voice } from '../lines.ts';
 import type { Shout } from './lines.ts';
@@ -18,7 +20,7 @@ import { Oars } from './oars.ts';
 import { ALONE, ANCHOR_DOWN, ANCHOR_UP, CALL_EVERY, CUES, DARK, FILM_FROM, FIRST_CALL, LIGHTNING, LINE_UP, PUSH_OFF, THROUGH, filmTime } from './timing.ts';
 
 /** clock: seconds of the chapter. at: the clock when the phase started. boats: the players in the race, from left to right. */
-export interface ReefView { clock: number; phase: Phase; at: number; world: ReefWorld; boats: readonly string[]; waiting: readonly string[]; crew: readonly PlayerInfo[]; winner: string | null }
+export interface ReefView { clock: number; phase: Phase; at: number; world: ReefWorld; boats: readonly string[]; waiting: readonly string[]; crew: readonly PlayerInfo[]; winner: string | null; /** The shipyard: its state, the drafts on the line, and what the crew has put on the ship */ yard: YardState | null; drafts: readonly Drawing[]; ship: ShipParts }
 
 const V0 = 9 * Q, B0 = -44, THRUST = .5 * V0 * (LINE_UP - PUSH_OFF), AX = CATHEAD.z, AZ = -CATHEAD.x;
 
@@ -34,7 +36,7 @@ const LOBBY: { p: V3; b: V3; fov: number; ry: number } = { p: [-2.7, 5.4, 22.6],
 const LANDINGS: readonly V3[] = [[4.4, -6.8, 10.9], [-4.0, -.8, 10.7], [5.6, 2.2, 9.9], [-3.8, -5.4, 10.15], [5.0, -2.2, 10.4], [7.6, -4.6, 10.6], [-6.4, -3.2, 10.45], [7.4, -9.4, 11.0], [-6.2, -8.0, 10.95], [3.0, -11.4, 11.05]];
 const SUN = new THREE.Vector3(-16, 34, 24);
 /** Places of the crew on the deck, in the ship: [x, z] */
-const SPOTS: readonly (readonly [number, number])[] = [4, 2, 6, 3, 5, 1, 7, 0, 8, 9].map(k => [-2.4 + k * .8, k % 2 ? .95 : .15]);
+export const SPOTS: readonly (readonly [number, number])[] = [4, 2, 6, 3, 5, 1, 7, 0, 8, 9].map(k => [-2.4 + k * .8, k % 2 ? .95 : .15]);
 
 interface Player { id: string; color: number; name: string; pirate: Pirate; boat: Boat; ribbon: Card | null; ribbonWidth: number; joined: number; spot: number; x: number; feeling: Feeling; oars: Oars }
 interface Wreck { t: number; d: number; x: number; driftX: number }
@@ -49,6 +51,8 @@ export class ReefStage {
   private idle = 0; private lobbySince = 0; private t = FILM_FROM; private phase: Phase = 'lobby'; private cue = 0; private lightning = -9; private vE = 0; private winnerX = 0; private boatX = 0; private called = 0; private known = false; private lastSeen = -9; private hits = new Map<string, { hit: number; at: number }>(); private hitSaid = false; private passed = -Infinity; private shipX = 0; private shipTurn = 0; private shake = { at: -9, s: 0 };
   private crashLine = 0; private nearLine = 0; private lastNear = -9; private strongCurrent = false; private nearSeen = 0;
 
+  /** Puts the painted parts on the ship. */
+  wear(parts: ShipParts): void { this.ship.wear(parts); }
   /** Paints and folds everything. It takes some seconds. */
   constructor(private camera: THREE.PerspectiveCamera, private sound: Sound, private voice: Voice, private cast: Cast, private parrot: Parrot) {
     const sc = this.scene, p = REEF; sc.fog = new THREE.Fog(toColor('#c4e2d6'), 58, 132);

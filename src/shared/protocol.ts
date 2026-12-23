@@ -2,15 +2,17 @@
 import type { Spot } from '../games/harbor/timing.ts';
 import type { Mood } from '../games/reef-slalom/mood.ts';
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
+import type { PhoneYard, YardState } from '../games/shipyard/rules.ts';
+import type { Drawing, ShipParts } from './drawing.ts';
 import type { Parts } from './latency.ts';
 import type { GpuTimes } from '../stage/gpu-clock.ts';
 
 /**
- * A party starts in the tavern, where everybody enlists and chooses a figure. The intro leads from there to the ship.
- * Then comes one chapter without a break: film, practice, race, ending, and after it the lobby on the ship.
+ * A party starts in the tavern, where everybody enlists and chooses a figure. The intro leads from there to the ship, which is a wreck.
+ * In the shipyard (yard) the crew paints its parts. Then comes one chapter without a break: film, practice, race, ending, and after it the lobby on the ship.
  * In the practice all can steer, but nothing counts. The race starts when everybody has steered once. No screen shows this moment.
  */
-export type Phase = 'tavern' | 'intro' | 'lobby' | 'film' | 'practice' | 'race' | 'ending';
+export type Phase = 'tavern' | 'intro' | 'yard' | 'lobby' | 'film' | 'practice' | 'race' | 'ending';
 
 /** Work of a phone. fps: pictures per second, js: milliseconds of code for each picture, busy: percent of the time that code runs, worst: the longest pause between two pictures in ms, lines: height of the picture in real pixels */
 export interface Load { fps: number; js: number; busy: number; worst: number; lines: number }
@@ -58,13 +60,19 @@ export type FromPhone =
   | { t: 'steer'; n: number; x: number; y: number }   // x from -1 (left) to 1 (right), y from -1 (back) to 1 (forward)
   | { t: 'go' }
   | { t: 'skip' }   // ends the intro
+  // In the shipyard. round: the part that this player means. A late message for the part before does nothing.
+  | { t: 'stroke'; round: number; s: string }
+  | { t: 'undo'; round: number }
+  | { t: 'ready'; round: number; done: boolean }
+  | { t: 'vote'; round: number; on: number }
   | { t: 'ping'; z: number }
   | { t: 'latency'; ms: number; ms95: number; server: number; picture: number }
   | ({ t: 'load' } & Load);
 
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string; outfit: string; dressed: boolean }
-  | { t: 'state'; phase: Phase; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number }
+  | { t: 'state'; phase: Phase; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null }
+  | { t: 'sheet'; round: number; strokes: Drawing }   // what this phone has painted so far, after it was away
   | { t: 'mood'; m: Mood }         // the face of the own pirate
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
   | { t: 'party'; room: string; key: string }   // the answer to find
@@ -92,6 +100,9 @@ export type ToTv =
   | { t: 'crew'; players: PlayerInfo[] }
   /** clock: seconds of the chapter. at: the clock when this phase started. boats: the players in it. waiting: they have not steered yet. */
   | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[] }
+  | { t: 'yard'; yard: YardState }
+  | { t: 'drafts'; drafts: Drawing[] }
+  | { t: 'ship'; parts: ShipParts }   // what the crew has painted, for the whole evening
   | { t: 'world'; clock: number; w: ReefWorld; n: Record<string, number> }
   | { t: 'pong'; z: number }
   | { t: 'end' }

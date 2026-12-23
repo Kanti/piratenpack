@@ -10,7 +10,7 @@ import { Oars } from '../games/reef-slalom/oars.ts';
 import { TAU, form, lerp, mix, reseed, rr, sat, setScale, sheet, sp, useStyle, type G2, type Point, type Sheet } from '../stage/paintbox.js';
 
 /** home: the ship at sea. counter: Berta in her tavern. wardrobe: the own pirate, big. inn: the own pirate waits in the tavern. quay: at the harbour at night. plank: the same with a plank in the hands. start: Krakeel on the rail. deck: the own pirate at the rail. boat: in the own boat. wreck: in the water. */
-export type Place = 'home' | 'counter' | 'wardrobe' | 'inn' | 'quay' | 'plank' | 'start' | 'deck' | 'boat' | 'wreck';
+export type Place = 'home' | 'counter' | 'wardrobe' | 'inn' | 'quay' | 'plank' | 'bench' | 'start' | 'deck' | 'boat' | 'wreck';
 /** The paper of the picture by day and by night. sky: rings from the middle to the outside, clouds: from the back to the front */
 const DAY = { sky: ['#fbf0d6', '#e6ead2', '#c4e2d6', '#9ccfca', '#7cbcc4'], sea: ['#9ccfca', '#5a94b4', '#3f82a8', '#28508a', '#1c2f5c'], crest: '#fbf0d6', clouds: ['#5a94b4', '#9ccfca', '#e6ead2', '#c4e2d6'] };
 const NIGHT: typeof DAY = { sky: ['#c4e2d6', '#7cbcc4', '#3f82a8', '#28508a', '#1c2f5c'], sea: ['#7cbcc4', '#3f82a8', '#28508a', '#1c2f5c', '#16264e'], crest: '#c4e2d6', clouds: ['#28508a', '#3f82a8', '#7cbcc4', '#3f82a8'] };
@@ -78,7 +78,7 @@ interface Strip { c: HTMLCanvasElement; y: number; s: number; j: number }
 interface Sea { back: HTMLCanvasElement; rows: Strip[] }
 export class PhoneView {
   private g: G2; private W = 0; private H = 0; private k = 1; private u = 1; private seas: { day: Sea | null; night: Sea | null } = { day: null, night: null }; private back!: HTMLCanvasElement; private rows: Strip[] = []; private rail: HTMLCanvasElement | null = null;
-  private night: boolean | null = null; private plan: Iterator<unknown> | null = null; private planned = 0; private wharf: HTMLCanvasElement | null = null; private plank: Sheet | null = null; private name = '';
+  private night: boolean | null = null; private plan: Iterator<unknown> | null = null; private planned = 0; private wharf: HTMLCanvasElement | null = null; private bench: HTMLCanvasElement | null = null; private plank: Sheet | null = null; private name = '';
   private room: HTMLCanvasElement | null = null; private counter!: HTMLCanvasElement; private mug: Sheet | null = null; private pirate: Drawings | null = null; private next: Drawings | null = null; private look = ''; private changed = -9; private berta: Drawings | null = null;
   private boat: Boat | null = null; private who = ''; private since = 0; private cheers = false; private slide = 0; private x = 0; private y = 0; private toX = 0; private toY = 0; private last = 0;
   private bird: Drawings | null = null; private talk = 0; private ship = new Image();
@@ -118,7 +118,7 @@ export class PhoneView {
   private get size(): number { return this.k * Math.min(1.25, this.u); }
   private resize(): void {
     const old = this.size, W = this.W = this.view.clientWidth || innerWidth, H = this.H = this.view.clientHeight || innerHeight, k = this.k = Math.min(2, devicePixelRatio || 1); this.sharpen(); if (!W || !H) return;
-    this.u = this.wide ? Math.min(W * .5 / 330, H / 380) : Math.min(W / 330, H / 620); this.seas = { day: null, night: null }; this.night = this.plan = this.rail = this.room = this.wharf = this.plank = this.mug = null; if (this.size === old) return;
+    this.u = this.wide ? Math.min(W * .5 / 330, H / 380) : Math.min(W / 330, H / 620); this.seas = { day: null, night: null }; this.night = this.plan = this.rail = this.room = this.wharf = this.bench = this.plank = this.mug = null; if (this.size === old) return;
     // The figures and the boat too, but only when they have another size now
     for (const d of [this.berta, this.bird, this.next, this.pirate]) d?.dispose(); this.berta = this.bird = this.next = this.pirate = null; this.who = this.look = ''; this.boat = null; this.onResize();
   }
@@ -154,7 +154,7 @@ export class PhoneView {
   }
   /** Paints what the next places need, one small part after the other, while the player looks at something else. */
   private *paintAhead(): Generator<undefined, void> {
-    this.seas.night ??= yield* this.paintSea(true); yield; this.wharf ??= this.buildWharf(); yield; this.seas.day ??= yield* this.paintSea(false); yield; this.rail ??= this.buildRail();
+    this.seas.night ??= yield* this.paintSea(true); yield; this.wharf ??= this.buildWharf(); yield; this.bench ??= this.buildBench(); yield; this.seas.day ??= yield* this.paintSea(false); yield; this.rail ??= this.buildRail();
   }
   /** The page calls player() again, because the drawings have another size now. */
   onResize: () => void = () => { };
@@ -187,6 +187,13 @@ export class PhoneView {
   }
 
   // ---------------------------------------------------------------- At the harbour
+  /** The top of the workbench in the shipyard, in the light of a candle, with some shavings */
+  private buildBench(): HTMLCanvasElement {
+    const { W, H, k, u } = this, [c, g] = this.canvas(W, H); setScale(k); reseed(14); const wide = 74 * u; for (let y = -10, i = 0; y < H; i++, y += wide) { flat(g, [[-20, y, 1], [W + 20, y, 1], [W + 20, y + wide + 2, 1], [-20, y + wide + 2, 1]], mix(PLANKS[i % 2]!, '#3a2348', .50)); g.fillStyle = 'rgba(27,24,54,.40)'; g.fillRect(-20, y, W + 40, 3); for (let x = (i * 131 % 260) * u; x < W; x += 340 * u) g.fillRect(x, y, 3, wide); g.strokeStyle = 'rgba(27,24,54,.13)'; g.lineWidth = 2; for (let q = 0; q < 2; q++) { const v = y + rr(.25, .8) * wide; g.beginPath(); g.moveTo(0, v); g.bezierCurveTo(W * .3, v - 9, W * .6, v + 9, W, v - 3); g.stroke(); } }
+    const light = g.createRadialGradient(W * .5, H * .36, 0, W * .5, H * .36, Math.max(W, H) * .72); light.addColorStop(0, 'rgba(255,196,110,.26)'); light.addColorStop(.6, 'rgba(255,170,90,.05)'); light.addColorStop(1, 'rgba(16,10,40,.46)'); g.fillStyle = light; g.fillRect(0, 0, W, H);
+    g.lineCap = 'round'; for (let i = 0; i < 7; i++) { const x = i % 2 ? rr(.80, .97) * W : rr(.03, .2) * W, y = rr(.1, .94) * H, r = rr(7, 13) * u, a = rr(0, 6); for (const [q, w, dy] of [['rgba(8,8,34,.35)', 5, 3], ['#dcae80', 4.4, 0]] as const) { g.strokeStyle = q; g.lineWidth = w * u; g.beginPath(); for (let s = 0; s < 9; s++) { const b = a + s * .62, R = r * (1 - s * .07); g.lineTo(x + Math.cos(b) * R, y + Math.sin(b) * R + dy * u); } g.stroke(); } }
+    return c;
+  }
   /** The boards of the quay, and a lamp */
   private buildWharf(): HTMLCanvasElement {
     const { W, H, k, u } = this, [, fy] = this.quayStand, [c, g] = this.canvas(W, H); setScale(k); reseed(6); for (let y = fy - 46 * u, i = 0; y < H + 10; i++) { const h = (24 + i * 8) * u; flat(g, [[-20, y, 1], [W + 20, y, 1], [W + 20, y + h + 2, 1], [-20, y + h + 2, 1]], mix(['#8a5a4c', '#7a4c4a', '#946355'][i % 3]!, '#28305a', .16 + i * .03)); g.fillStyle = 'rgba(27,24,54,.38)'; g.fillRect(-20, y, W + 40, 2.5); for (let x = (i * 83 % 170) * u; x < W; x += 190 * u) g.fillRect(x, y, 2.5, h); y += h; }
@@ -206,6 +213,7 @@ export class PhoneView {
   private draw(t: number, dt: number): void {
     if (!this.W || !this.H) return; if (this.next?.painted) { const old = this.pirate; old?.dispose(); this.pirate = this.next; this.next = null; if (old) this.changed = t; }
     if (this.pirate && t - this.planned > .09) { this.planned = t; this.plan ??= this.paintAhead(); this.plan.next(); }
+    if (this.place === 'bench') { const { g } = this; g.setTransform(this.sharp, 0, 0, this.sharp, 0, 0); g.drawImage(this.bench ??= this.buildBench(), 0, 0, this.W, this.H); return; }
     if (this.place === 'counter' || this.place === 'wardrobe' || this.place === 'inn') return this.drawRoom(t);
     const night = this.place === 'quay' || this.place === 'plank'; if (night !== this.night) { this.night = night; ({ back: this.back, rows: this.rows } = this.sea(night)); }
     const { g, W, H, u, k, boat: B, pirate: P } = this; const quick = 1 - Math.exp(-dt * 22); this.x += (this.toX - this.x) * quick; this.y += (this.toY - this.y) * quick; const atSea = this.place === 'boat', x = atSea ? this.x : 0, y = atSea ? this.y : 0; this.slide += x * dt * 150 + dt * 6;

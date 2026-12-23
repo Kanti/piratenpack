@@ -1,9 +1,11 @@
 import { SWIM } from '../games/reef-slalom/mood.ts';
 import { COLORS, type ToPhone, type FromPhone } from '../shared/protocol.ts';
+import type { PhoneYard } from '../games/shipyard/rules.ts';
 import { LatencyMeter } from '../shared/latency.ts';
 import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
 import { load, work } from './load.ts';
 import { PhoneView } from './view.ts';
+import { PaintSheet } from './sheet.ts';
 import { Wardrobe } from './wardrobe.ts';
 import { Sound } from '../stage/sound.ts';
 
@@ -22,7 +24,8 @@ let ws: WebSocket | null = null, version = '', name = '', over = false, attempt 
 const send = (m: FromPhone) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'counter' : 'home'); let color = 0, outfit = '', dressed = false;
 view.onResize = () => { if (state) { view.player(color, name); view.wear(color, outfit); } };
-const show = (id: 'home' | 'start' | 'dress' | 'ride' | 'over') => { for (const k of ['home', 'start', 'dress', 'ride', 'over']) $(k).hidden = k !== id; };
+const show = (id: 'home' | 'start' | 'dress' | 'draw' | 'vote' | 'ride' | 'over') => { for (const k of ['home', 'start', 'dress', 'draw', 'vote', 'ride', 'over']) $(k).hidden = k !== id; sheet.visible = id === 'draw'; };
+const sheet = new PaintSheet(m => send(m));
 const wardrobe = new Wardrobe(word => view.wear(color, outfit = word), (word, done) => { outfit = store('outfit', word); dressed = done; send({ t: 'outfit', outfit, done }); if (done) showTexts(); });
 const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; view.show('start'); show('over'); };
 
@@ -71,7 +74,7 @@ setInterval(() => {
 const SWIM_MS = SWIM * 1000; let swimUntil = 0;
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
-  const s = state; if (!s) return; const lost = s.racing && s.out, wins = s.place === 1, waits = s.phase === 'lobby' || s.phase === 'tavern', atSea = !waits && s.racing;
+  const s = state; if (!s) return; if (s.phase === 'yard' && s.yard) return showYard(s.yard); $('more').hidden = true; const lost = s.racing && s.out, wins = s.place === 1, waits = s.phase === 'lobby' || s.phase === 'tavern', atSea = !waits && s.racing;
   // Before the ship leaves, everybody can change the clothes.
   if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
   show('ride'); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('skip').hidden = !(s.leader && s.phase === 'intro');
@@ -88,14 +91,30 @@ function showTexts(): void {
     : s.phase === 'ending' ? s.outOf < 2 ? [lost ? 'Knapp vorbei!' : 'Riffkönig!', `${s.way} m weit gekommen.${lost ? '' : ' Dafür gibt es Dublonen.'}`]
       : [wins ? 'Riffkönig!' : s.place === s.outOf ? 'Landratte!' : `Platz ${s.place}`, `${s.way} m weit gekommen.${wins ? ' Am weitesten von allen, dafür gibt es Dublonen.' : ` Platz ${s.place} von ${s.outOf}.`}`]
     : ['', ''];
-  for (const [id, text] of [['big', big], ['small', small]] as const) { $(id).textContent = text!; $(id).classList.toggle('empty', !text); }
+  words(big!, small!);
 }
+/** In the shipyard: paint, choose, and look at the TV for everything else */
+let told = 0, wonAt = -1;
+function showYard(y: PhoneYard): void {
+  sheet.update(y); if (y.step === 'draw' && !y.done) { view.show('bench'); show('draw'); return; }
+  if (y.step === 'vote' && Array.from({ length: y.drafts }).some((_, i) => i !== y.own)) {
+    const cards = $('cards'); if (cards.childElementCount !== y.drafts) cards.replaceChildren(...Array.from({ length: y.drafts }, (_, i) => { const b = document.createElement('button'); b.className = 'paper'; b.innerHTML = '<svg viewBox="0 0 44 44"><path d="M19 20H25L23 44H21Z" fill="#6a6a88" stroke="#1b1836" stroke-width="3"/><circle cx="22" cy="14" r="12"/></svg><span></span>'; b.onclick = () => { navigator.vibrate?.(20); for (const q of cards.children) q.setAttribute('aria-pressed', String(q === b)); send({ t: 'vote', round: state?.yard?.round ?? 0, on: i }); }; return b; }));
+    cards.style.setProperty('--across', String(innerWidth > innerHeight ? y.drafts <= 4 ? y.drafts : Math.ceil(y.drafts / 2) : y.drafts <= 4 ? 2 : 3)); [...cards.children].forEach((q, i) => { const b = q as HTMLButtonElement; b.disabled = i === y.own; b.lastElementChild!.textContent = i === y.own ? 'Deins' : String(i + 1); b.setAttribute('aria-pressed', String(i === y.vote)); }); view.show('bench'); show('vote'); return;
+  }
+  // The TV shows first who has won.
+  clearTimeout(told); const secret = y.tells > 0; if (secret) told = window.setTimeout(() => { if (state?.yard === y) { y.tells = 0; showTexts(); } }, y.tells * 1000 + 100);
+  const known = !secret && (y.step === 'nails' || y.step === 'build'), won = known && y.winner !== null && y.winner === y.own, captain = y.step === 'launch' && !secret && y.captain; if (won && wonAt !== y.round) { wonAt = y.round; navigator.vibrate?.([60, 40, 60, 40, 140]); }
+  show('ride'); for (const k of ['change', 'go', 'skip']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); $('more').hidden = y.step !== 'draw'; view.show('quay', won || captain);
+  words(...(y.step === 'draw' ? ['Abgegeben!', 'Gleich hängt dein Teil an der Leine.'] : won ? ['Dein Teil gewinnt!', 'Es kommt ans Schiff. Dafür gibt es Dublonen.'] : captain ? ['Kapitän auf Probe!', 'Du hast die meisten Teile gebaut.'] : known && y.own !== null && y.drafts > 1 ? [y.nails === 0 ? 'Kein Nagel für dich' : y.nails === 1 ? 'Ein Nagel für dich' : `${y.nails} Nägel für dich`, y.round < 3 ? 'Das nächste Teil wird deins!' : ''] : ['Schau nach vorn!', '']) as [string, string]);
+}
+function words(big: string, small: string): void { for (const [id, text] of [['big', big], ['small', small]] as const) { $(id).textContent = text; $(id).classList.toggle('empty', !text); } }
 function receive(m: ToPhone): void {
   if (m.t === 'seen') return latency.seen(m.n, performance.now(), m);
   if (m.t === 'mood') { view.mood = m.m; return; }
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
   if (m.t === 'welcome') { name = m.name; color = m.color; outfit = m.outfit; dressed = m.dressed; view.player(color, name); view.wear(color, outfit); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; return; }
   if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; if (m.spot === 'plank' && state?.spot === 'quay') setTimeout(() => navigator.vibrate?.([70, 40, 130]), 330); state = m; view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
+  if (m.t === 'sheet') { sheet.restore(m.round, m.strokes); return; }
   if (m.t === 'version') { if (version && version !== m.f) { put('again'); location.reload(); } version = m.f; return; }
   if (m.t === 'end') { over = true; put('ended'); history.replaceState(null, '', '/'); location.reload(); return; }
   if (m.t === 'refused') finish(m.reason);
@@ -144,7 +163,7 @@ function fullScreen(): void {
 }
 document.addEventListener('click', () => { if (name) fullScreen(); });
 $('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.key === 'Enter') void enlist(); };
-$('go').onclick = () => send({ t: 'go' }); $('skip').onclick = () => send({ t: 'skip' }); $('change').onclick = () => { dressed = false; showTexts(); }; $('again').onclick = () => location.reload();
+$('go').onclick = () => send({ t: 'go' }); $('skip').onclick = () => send({ t: 'skip' }); $('more').onclick = () => { if (state?.yard) send({ t: 'ready', round: state.yard.round, done: false }); }; $('change').onclick = () => { dressed = false; showTexts(); }; $('again').onclick = () => location.reload();
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('hashchange', () => location.reload());   // Somebody opened a party link in the tab of the start page
 if (!room && !key) { show('home'); music(); } else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else { show('start'); view.speak(2.2); }

@@ -27,7 +27,7 @@ export class Card extends THREE.Group {
   /** Inside the card. Its scale changes the size around the pivot. */
   inner = new THREE.Group();
   /** Another drawing on the same card */
-  show(map: THREE.Texture): void { if (map === this.map) return; this.map = map; for (const m of this.inner.children) if (m instanceof THREE.Mesh) { m.material.map = map; if (m.customDepthMaterial) (m.customDepthMaterial as THREE.MeshDepthMaterial).map = map; } }
+  show(map: THREE.Texture): void { if (map === this.map) return; this.map = map; for (const m of this.inner.children) if (m instanceof THREE.Mesh) { m.material.map = map; if (m.material.emissiveMap) m.material.emissiveMap = map; if (m.customDepthMaterial) (m.customDepthMaterial as THREE.MeshDepthMaterial).map = map; } }
 }
 /** Cardboard part from a canvas. (ax, ay) is the pivot in drawing points. */
 export function cardboard(c: HTMLCanvasElement, w: number, h: number, ax: number, ay: number, o: CardOptions = {}): Card {

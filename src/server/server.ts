@@ -33,7 +33,7 @@ async function files(address: string | null): Promise<Map<string, FileEntry>> {
   m.set('/', { type: html, content: Buffer.from(withAddress(await readFile(fromHere('../phone/index.html'), 'utf8'), address)) });
   m.set('/tv', { type: html, content: await readFile(fromHere('../tv/index.html')) });
   m.set('/londrina.woff2', { type: 'font/woff2', content: await readFile(fileURLToPath(import.meta.resolve('@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2'))) });
-  for (const scene of ['harbor', 'reef-slalom']) { const voices = fromHere(`../games/${scene}/voices/`); for (const f of await readdir(voices)) m.set(`/voices/${f}`, { type: 'audio/mpeg', content: await readFile(voices + f) }); }
+  for (const scene of ['harbor', 'shipyard', 'reef-slalom']) { const voices = fromHere(`../games/${scene}/voices/`); for (const f of await readdir(voices)) m.set(`/voices/${f}`, { type: 'audio/mpeg', content: await readFile(voices + f) }); }
   const site = fromHere('../site/'); for (const f of await readdir(site)) { const type = SITE_TYPES[extname(f)]; if (type) m.set(`/${f}`, { type, content: await readFile(site + f) }); }
   m.set('/health', { type: 'text/plain; charset=utf-8', content: Buffer.from('ahoi') });
   return m;
@@ -180,6 +180,10 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'latency') room.latency(id, m);
         else if (m.t === 'load') { room.load(id, m); if (t - measured > 5000) { measured = t; speed.add(nr, phoneLine({ ...m, phase: room.state })); } }
         else if (m.t === 'outfit') room.dress(id, m.outfit, m.done === true);
+        else if (m.t === 'stroke') room.stroke(id, m.round, m.s);
+        else if (m.t === 'undo') room.undo(id, m.round);
+        else if (m.t === 'ready') room.handIn(id, m.round, m.done === true);
+        else if (m.t === 'vote') room.vote(id, m.round, m.on);
         else if (m.t === 'go') room.go(id);
         else if (m.t === 'skip') room.skip(id);
       }

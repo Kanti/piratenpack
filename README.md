@@ -7,7 +7,8 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Teil | Wo | Stand |
 |---|---|---|
 | Server, TV-Ansicht, Handy-Ansicht | `src/` | läuft |
-| Start in der Taverne | `src/games/harbor/` | anheuern, die eigene Figur anziehen, dann der Weg zum Schiff. Er führt vorerst direkt ins Riff |
+| Start in der Taverne | `src/games/harbor/` | anheuern, die eigene Figur anziehen, dann der Weg zum Schiff |
+| Werft-Kritzelei | `src/games/shipyard/` | spielbar: Alle malen auf dem Handy dasselbe Teil des Schiffs, die Crew schlägt Nägel in den besten Entwurf, und der kommt ans Schiff. Vier Teile, dann der Stapellauf. Das Schiff bleibt den ganzen Abend so. Danach geht es vorerst direkt ins Riff |
 | Riff-Slalom | `src/games/reef-slalom/` | spielbar im 3D-Papierlook, von der Abfahrt bis in den Sturm. Man fährt nach links, rechts, vor und zurück. Wer übrig bleibt, muss noch durch das letzte Stück Riff, dann kommt die offene See. Auf echten Laptops noch nicht gemessen |
 | Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | die Probeszene dazu, für einen Spieler ohne Handy |
 | Die Wende | `scenes/the-turn/` | Probeszene, 50 Sekunden Film |
@@ -19,7 +20,8 @@ Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server)
 1. Am Laptop, der am Fernseher hängt, die Adresse öffnen und auf „Lobby starten“ klicken. `F` schaltet auf Vollbild.
 2. Alle scannen den QR-Code auf dem Fernseher und tippen auf „Anheuern“. Dann zieht jeder auf dem Handy seinen Piraten an. Ohne Kamera geht es auch: auf der Startseite die vier Buchstaben eintippen, die unter dem QR-Code stehen.
 3. Wer zuerst angeheuert hat, startet mit „Alle da? Los!“. Am Laptop geht es auch mit der Eingabetaste. Der Film am Anfang dauert knapp eine Minute. Wer ihn schon kennt, tippt auf „Überspringen“, am Laptop erscheint der Knopf, sobald sich die Maus bewegt.
-4. Alles Weitere sagt Krakeel. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach dem Sturm wartet die Crew an Deck, und „Leinen los“ startet das nächste Rennen. „Party beenden“ bringt den Fernseher und alle Handys zurück auf die Startseite.
+4. In der Werft malt jeder auf dem Handy: erst den Rumpf, dann Segel, Flagge und Galionsfigur. Eine Runde dauert so lange, wie die Kerze brennt, oder bis alle auf „Fertig“ tippen. Danach hängen die Entwürfe am Fernseher, und jeder schlägt auf dem Handy einen Nagel in das beste fremde Teil. Bei gleich vielen Nägeln zählt der des Kapitäns doppelt. Die ganze Werft überspringt nur der Laptop.
+5. Alles Weitere sagt Krakeel. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach dem Sturm wartet die Crew an Deck, und „Leinen los“ startet das nächste Rennen. „Party beenden“ bringt den Fernseher und alle Handys zurück auf die Startseite.
 
 Allein geht es auch: Dann kommt nach einer Dreiviertelminute das offene Meer. Gegner ohne Handy gibt es nur auf Wunsch, mit „Übungspirat dazu“. Jedes Boot hat drei Planken, und jeder Treffer kostet eine. Wer am weitesten kommt, gewinnt. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links. Zu jedem Handy stehen dort auch FPS und JavaScript-Zeit pro Bild. Die Prozentzahl sagt, wie viel der Zeit das Handy rechnet, sie ist ein Maß für den Akku.
 
@@ -90,10 +92,11 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/server/` | Räume, Schlüssel, WLAN-Eingang, Auto-Update |
 | `src/tv/`, `src/phone/` | TV-Ansicht, Handy-Ansicht mit der Startseite |
 | `src/games/reef-slalom/` | `rules.ts` die Spielregeln ohne Grafik und ohne Netz, `timing.ts` der Ablauf, `lines.ts` Krakeels Sätze, `mood.ts` die Gesichter, `oars.ts` die Ruder, `stage.ts` das Bild, `voices/` Krakeels Stimme und die Ausrufe der Crew |
+| `src/games/shipyard/` | die Werft: `rules.ts` Runden, Nägel und Kapitän, `timing.ts` der Ablauf, `doodles.ts` was die Übungspiraten malen, `lines.ts`, `stage.ts`, `voices/` wie im Riff |
 | `src/games/harbor/` | der Start am Hafen: `timing.ts` der Ablauf, `lines.ts` die Sätze, `stage.ts` das Bild, `voices/` die Stimmen |
-| `src/shared/` | Protokoll, Kleiderschrank, Messung und das, was jedes Spiel erfüllen muss |
+| `src/shared/` | Protokoll, Kleiderschrank, die Zeichnungen als kurzer Text, Messung und das, was jedes Spiel erfüllen muss |
 | `src/paper/` | der flache Papier-Malkasten, für Browser ohne 3D-Grafik |
-| `src/stage/` | der Malkasten: Pappe, Figuren, Schiff, Hafen, Riff, Bildausgabe und Ton. `pace.ts` regelt die Auflösung, `painter.ts` malt die Figuren von TV und Handy in einem zweiten Thread. TV, Handy und Probeszenen benutzen denselben |
+| `src/stage/` | der Malkasten: Pappe, Figuren, Schiff, Hafen, Riff, Bildausgabe und Ton. `pace.ts` regelt die Auflösung, `painter.ts` malt die Figuren von TV und Handy in einem zweiten Thread, `drawing.ts` malt, was die Spieler gezeichnet haben. TV, Handy und Probeszenen benutzen denselben |
 | `src/site/` | Icons, das Schiff der Startseite, das Vorschaubild für verschickte Links und `robots.txt` |
 | `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
 | `tools/` | `voices.py` spricht Krakeels Sätze, `points.py` würfelt die Punkteverteilung durch, `images.ts` macht Icons und Vorschaubild neu |
@@ -111,7 +114,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 
 ## Mit nur einem Handy testen
 
-- **Testhandy dazu:** Der Server spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, lenkt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
+- **Testhandy dazu:** Der Server spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, lenkt und malt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
 - **Übungspirat dazu:** Ein Gegner ohne Netz. Er misst nichts.
 - **Klick auf den QR-Code:** Öffnet ein Handy in einem kleinen Fenster. Du lenkst mit den Pfeiltasten, auch vor und zurück.
 - **Ganz ohne Handy:** `./start.sh self-test` oder `self-test.cmd` fährt zwei Rennen von allein.
