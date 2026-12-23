@@ -5,7 +5,7 @@ import type { Mood } from '../reef-slalom/mood.ts';
 
 export const BANG = 1.3;          // Berta hits her counter with both hands, and the music stops
 /** Lines of the intro: [clock, line] */
-export const CUES: readonly (readonly [number, Line])[] = [[1.7, 'b6'], [6.0, 'b7'], [15.6, 'h1'], [19.1, 'h2'], [22.5, 'h3'], [25.8, 'h4'], [31.6, 'h5'], [38.3, 'h6'], [40.6, 'h7']];
+export const CUES: readonly (readonly [number, Line])[] = [[1.7, 'b6'], [6.0, 'b7'], [15.6, 'h1'], [18.95, 'h2'], [22.6, 'h3'], [25.8, 'h4'], [31.6, 'h5'], [38.3, 'h6'], [40.6, 'h7']];
 export const DOOR = 9.5;          // the door flies open
 export const RUN = 9.7;           // the first guest runs. Each one after that comes RUN_GAP later.
 export const RUN_GAP = .16;

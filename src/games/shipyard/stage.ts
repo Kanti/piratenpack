@@ -16,7 +16,7 @@ import { VOICES, type Voice } from '../lines.ts';
 import { SPOTS, type ReefView } from '../reef-slalom/stage.ts';
 import { COMMANDS } from './lines.ts';
 import { yardMood, type YardState } from './rules.ts';
-import { ASKS, BUILD, BURNS, CALLS, COMMAND, HANG, LAUNCH, NAIL, WARNING, revealAt, tieAt } from './timing.ts';
+import { ASKS, BUILD, BURNS, CALLS, COIN, COMMAND, HANG, LAUNCH, NAIL, WARNING, revealAt, tieAt } from './timing.ts';
 
 /** One of the crew at work. home: the place on the quay, [x, z] */
 export interface Mate { id: string; color: number; name: string; pirate: Pirate; home: readonly [number, number] }
@@ -57,7 +57,7 @@ export class YardStage {
     } else if (y.step === 'vote') { if (now(ASKS)) V.say((['w5', 'w6', 'w7', 'w6'] as const)[y.round]!, 3); for (let i = 0; i < y.drafts; i++) if (now(HANG.from + i * HANG.gap)) S.pop(); }
     else if (y.step === 'nails') {
       const R = revealAt(y.nails.length, !!y.tie), author = y.authors[y.winner ?? 0]; if (now(.2) && author === null) V.say('w11', 3); y.nails.forEach((_, i) => { if (now(NAIL.from + i * NAIL.gap)) { S.crash(.42); hit(.16); } });
-      if (y.tie && now(tieAt(y.nails.length))) V.say(y.tie === 'captain' ? 'w10' : 'w9', 3); if (now(R)) { if (author) { S.win(); shout(author, ['s8']); } else S.squawk(); } if (now(R + .25) && author && crew.length > 1) V.call(`Das ist von ${name(author)}!`, 2);
+      if (y.tie && now(tieAt(y.nails.length))) V.say(y.tie === 'captain' ? 'w10' : 'w9', 3); if (y.tie === 'coin') { const T = tieAt(y.nails.length); if (now(T + COIN.from)) S.whoosh(); if (now(T + COIN.lands)) { S.coin(2); hit(.1); } } if (now(R)) { if (author) { S.win(); shout(author, ['s8']); } else S.squawk(); } if (now(R + .25) && author && crew.length > 1) V.call(`Das ist von ${name(author)}!`, 2);
     } else if (y.step === 'build') {
       const author = y.authors[y.winner ?? 0]; if (now(BUILD.fly)) S.whoosh(); for (const [d, s] of [[0, 1], [.32, .7], [.62, .7]] as const) if (now(BUILD.there + d)) { S.crash(s); hit(s * .7); if (!d) { const q = this.world(NAILS_AT[y.part]); this.burst = { at: w, x: q.x, y: q.y, z: q.z + .6 }; } }
       if (now(BUILD.say) && author) V.say((['w12', 'w13', 'w14', 'w13'] as const)[y.round]!, 3); if (author) for (let i = 0; i < this.coins.length; i++) if (now(BUILD.gold + .55 + i * .12)) S.coin(i);
@@ -127,8 +127,13 @@ export class YardStage {
       const u = y.step === 'nails' ? t - NAIL.from - i * NAIL.gap : 9, same = y.nails.filter((m, j) => m.on === q.on && j < i).length, all = y.nails.filter(m => m.on === q.on).length, s = Math.min(1.5, size * .75) / size, k = u < 0 ? (u + .22) / .22 : 1; N.G.visible = k > 0 && fly < .4; const gap = Math.min(.235 * s, .8 / Math.max(1, all)), boss = y.tie === 'captain' && q.by === y.captain && t > tieAt(y.nails.length) && out < .5 ? 1 + Math.abs(Math.sin((t - tieAt(y.nails.length)) * 5)) * .7 : 1;
       N.G.position.set((same - (all - 1) / 2) * gap, -tall + .11 * s + (h1(i + 3) - .5) * .03, .02 + (1 - k * k) * 1.6); N.G.rotation.set((1 - k) * -.5, 0, 0); N.G.scale.setScalar(s * boss);
     });
+    // The same number of nails: A coin flies up, turns over and over, and lands on the part that it chooses.
+    if (y.step === 'nails') {
+      const m = this.coins[0]!, d = y.winner === null ? undefined : this.drafts[y.winner], u = t - tieAt(y.nails.length) - COIN.from, long = COIN.lands - COIN.from, q = sat(u / long); m.visible = y.tie === 'coin' && !!d && u > 0 && out < .25;
+      if (m.visible && d) { const s = Math.min(1.5, Math.max(.55, size * .4)), on = new THREE.Vector3(d.position.x, d.position.y - size * tall / 2, .5), from = new THREE.Vector3(0, -Y * 1.1, 1.1); from.lerp(on, ease(q)); from.y += Math.sin(q * Math.PI) * Y * .75; m.position.copy(L.localToWorld(from)); m.quaternion.copy(L.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((1 - q) * long * 13, 0, 0))); m.scale.setScalar(s / .7 * (out > 0 ? 1 - out * 4 : 1 + Math.sin(sat((u - long) / .3) * Math.PI) * .2)); }
+    }
     // The name of the painter
-    const author = y.winner === null ? undefined : y.authors[y.winner], who = author === null ? { name: 'Kap’tn Krakeel', color: '#1f9486' } : (() => { const c = crew.find(q => q.id === author); return c && { name: c.name, color: COLORS[c.color] ?? '#fff' }; })();
+    const author = y.winner === null ? undefined : y.authors[y.winner], who = author === null ? { name: 'Krakeel', color: '#1f9486' } : (() => { const c = crew.find(q => q.id === author); return c && { name: c.name, color: COLORS[c.color] ?? '#fff' }; })();
     if (who && out > .35 && fly < .15) { if (this.ribbonName !== who.name + who.color) { this.ribbon?.removeFromParent(); this.ribbonName = who.name + who.color; this.ribbon = buildRibbon(who.name, who.color, 6); L.add(this.ribbon); } const big = Math.min(X * 1.15, Y * 1.18 / tall); this.ribbon!.visible = true; this.ribbon!.position.set(0, -big * tall / 2 - Y * .15, .5); this.ribbon!.scale.setScalar(Math.max(.01, spring((out - .35) / .7)) * .85); this.ribbon!.rotation.z = Math.sin(w * 1.5) * .015; } else if (this.ribbon) this.ribbon.visible = false;
   }
 
@@ -150,13 +155,13 @@ export class YardStage {
       const scribble = 1 - lift; m.position.set(P.position.x + dir * .52 * scribble, P.position.y + lerp(1.02, 3.35, lift) + Math.sin(w * 2 + i) * .03, z + lerp(.34, .2, lift)); m.rotation.set(-.42 * scribble, P.rotation.y, Math.sin(w * 13 + i * 2) * .035 * scribble + Math.sin(w * 2.1 + i) * .05 * lift - dir * .12 * scribble); m.scale.setScalar(lerp(.62, .92, lift));
     });
     // The gold for the winner
-    const winner = y.step === 'build' ? crew.find(c => c.id === y.authors[y.winner ?? 0]) : undefined; this.coins.forEach((m, i) => { const u = t - BUILD.gold - i * .12, H = 6.4; m.visible = !!winner && u > 0 && u < .75; if (!m.visible || !winner) return; m.position.set(winner.home[0] + (h1(i + 3) - .5) * 1.1, H - u * u * 8.4, winner.home[1] + .55); m.rotation.set(0, u * 11 + i, 0); m.scale.setScalar(1.15); });
+    const winner = y.step === 'build' ? crew.find(c => c.id === y.authors[y.winner ?? 0]) : undefined; if (y.step !== 'nails') this.coins.forEach((m, i) => { const u = t - BUILD.gold - i * .12, H = 6.4; m.visible = !!winner && u > 0 && u < .75; if (!m.visible || !winner) return; m.position.set(winner.home[0] + (h1(i + 3) - .5) * 1.1, H - u * u * 8.4, winner.home[1] + .55); m.rotation.set(0, u * 11 + i, 0); m.scale.setScalar(1.15); });
     { const m = this.bottle, boss = crew.find(c => c.id === y.captain), k = sat((launch - LAUNCH.throws) / (LAUNCH.smash - LAUNCH.throws)), from = boss ? boss.pirate.G.position : this.seat; m.visible = launch > LAUNCH.name + (boss ? 2.6 : .6) && k < 1; if (m.visible) { const hold = new THREE.Vector3(from.x + (boss ? .55 : .3), from.y + (boss ? 2.55 : .9), from.z + .3); m.position.copy(hold).lerp(this.world([8.3, 2.2, 1.0]), k); m.position.y += Math.sin(k * Math.PI) * 1.3; m.rotation.z = -.2 + Math.sin(w * 3) * .12 * (1 - k) - k * 9; m.scale.setScalar(.95); } }
   }
   private lifted = new Map<string, number>();
   private paperOf(c: Mate): Card { let m = this.papers.get(c.id); if (!m) { this.papers.set(c.id, m = buildPaper(COLORS[c.color] ?? '#fff')); this.scene.add(m); } return m; }
 
-  // ---------------------------------------------------------------- Captain Krakeel
+  // ---------------------------------------------------------------- Krakeel, the parrot
   /** He sits on the rail, on the line with the drafts, or at the part that he nails on. He flies from place to place. */
   private poseParrot(y: YardState, t: number, w: number, dt: number, turn: (G: THREE.Object3D, m?: number) => void): void {
     const S = this.bird, G = this.parrot.G, speaks = this.voice.line?.startsWith('w') || (!!this.voice.caption && !this.voice.line), shows = y.step === 'vote' || y.step === 'nails', cam = this.camera; let to: THREE.Vector3, size = 1.55;

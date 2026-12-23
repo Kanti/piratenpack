@@ -21,9 +21,11 @@ export const hungAt = (drafts: number): number => HANG.from + drafts * HANG.gap 
 /** So long the players can choose, and so long at least the picture stays, because Krakeel speaks */
 export const ASKS = .2, CHOOSE = 24, LEAST_VOTE = 4.6;
 
-/** The nails come one after the other. When all nails are equal, Krakeel tells how it goes on. */
+/** The nails come one after the other. When all nails are equal, the nail of the captain counts double, or a coin decides. It is not Krakeel who decides, he is only the parrot. */
 export const NAIL = { from: .9, gap: .55 };
 export const tieAt = (nails: number): number => NAIL.from + nails * NAIL.gap + .3;
+/** The coin starts and lands so long after the start of the tie. */
+export const COIN = { from: 1.1, lands: 3.1 };
 export const revealAt = (nails: number, tie: boolean): number => tieAt(nails) + (tie ? 3.6 : .4);
 export const nailsEnd = (nails: number, tie: boolean): number => revealAt(nails, tie) + NAMES_FOR;
 /** So long the best part hangs alone in the picture, and Krakeel says the name. */

@@ -8,7 +8,7 @@ export const LINES = {
   b6: 'So, ihr Piratenpack! Könnt ihr nicht rausgehen mit eurem Krach?',
   b7: 'Bezahlt hat hier auch noch keiner! Raus mit euch!',
   h1: 'Na, ihr Landratten? Hat Berta euch rausgeworfen?',
-  h2: 'Ich bin Käpt’n Krakeel. Und ich kenne ein Geheimnis.',
+  h2: 'Ich bin Krakeel, der Papagei. Und ich kenne ein Geheimnis.',
   h3: 'Das Gold der Roten Margarete! Ich weiß, wo es liegt.',
   h4: 'Ihr braucht nur noch ein Schiff. Und ich habe zufällig eins!',
   h5: 'Tada! Die Rostige Möwe! Das beste Schiff im ganzen Hafen!',

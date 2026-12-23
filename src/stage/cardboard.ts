@@ -97,7 +97,7 @@ export class Pirate extends Figure {
     this.G.position.set(lerp(a[1], b[1], e), lerp(a[2], b[2], e), lerp(a[3], b[3], e)); if (!extra.still) this.redraw();
   }
 }
-/** Captain Krakeel. The loudness of the voice track opens the beak (op). */
+/** Krakeel, the parrot. The loudness of the voice track opens the beak (op). */
 export class Parrot extends Figure {
   readonly s: ParrotState;
   protected override drawings = PARROT_DRAWINGS;

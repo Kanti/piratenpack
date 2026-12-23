@@ -10,7 +10,7 @@ export const LINES = {
   w6: 'Und? Welches nageln wir an?',
   w7: 'Schön ist anders. Aber eins davon müssen wir nehmen.',
   w8: 'Die Kerze ist fast aus! Beeilung!',
-  w9: 'Gleich viele Nägel! Dann entscheide ich.',
+  w9: 'Gleich viele Nägel! Dann entscheidet die Münze.',
   w10: 'Gleich viele Nägel! Der Nagel vom Kapitän zählt doppelt.',
   w11: 'Keiner malt? Dann mache ich das eben selbst!',
   w12: 'Hält! Und die Dublonen hast du dir verdient.',
@@ -18,7 +18,7 @@ export const LINES = {
   w14: 'Angenagelt! Dafür gibt es Dublonen.',
   w15: 'Tada! Die Rostige Möwe! Jetzt ist sie wirklich ein Schiff!',
   w16: 'Kapitän wird man nicht durch Malen. Kapitän ist, wer das Ruder hält.',
-  w17: 'Und der Kapitän bin natürlich ich!',
+  w17: 'Dann taufe ich sie eben selbst!',
   w18: 'Alle an Bord! Und dann ab ins Wasser!',
 };
 export type Line = keyof typeof LINES;

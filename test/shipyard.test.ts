@@ -51,7 +51,7 @@ test('One nail for each player, never for the own part, and the most nails win',
 });
 
 test('With equal nails the captain decides, and before there is one, Krakeel does', () => {
-  const a = new Yard('ab').paint('ab').wait(9, 'vote'), { y } = a; y.vote('a', 0, a.of('b')); y.vote('b', 0, a.of('a')); a.wait(30, 'nails'); assert.equal(y.state().tie, 'krakeel'); a.wait(30, 'build'); const captain = y.captain!, other = captain === 'a' ? 'b' : 'a';
+  const a = new Yard('ab').paint('ab').wait(9, 'vote'), { y } = a; y.vote('a', 0, a.of('b')); y.vote('b', 0, a.of('a')); a.wait(30, 'nails'); assert.equal(y.state().tie, 'coin'); a.wait(30, 'build'); const captain = y.captain!, other = captain === 'a' ? 'b' : 'a';
   a.wait(9, 'draw').paint('ab').wait(9, 'vote'); y.vote('a', 1, a.of('b')); y.vote('b', 1, a.of('a')); a.wait(30, 'nails'); const s = y.state(); assert.equal(s.tie, 'captain'); assert.equal(s.authors[s.winner!], other, 'the captain cannot choose the own part');
 });
 

@@ -57,7 +57,7 @@ export function pirateDrawing(t: number, i: number, o: Pose): number {
   return m === 'grim' ? 22 : blinkAt(t, i) < 0 ? 9 : (Math.round((o.look ?? 0) * 1.2) + 1) * 3 + Math.round(Math.sin(u * 2.3) * 1.2) + 1;
 }
 
-// ---------------------------------------------------------------- Captain Krakeel
+// ---------------------------------------------------------------- Krakeel, the parrot
 export const parrotState = () => ({ t: 0, op: 0, flight: 0, turn: 0, blink: 1, dir: 1, head: 0 });
 export type ParrotState = ReturnType<typeof parrotState>;
 export const PARROT_DRAWINGS = 24;

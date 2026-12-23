@@ -18,7 +18,7 @@ export interface YardState {
   drafts: number;
   /** Who has chosen. Nobody sees what, before all nails come. */
   voted: string[];
-  nails: Nail[]; tie: 'captain' | 'krakeel' | null; winner: number | null;
+  nails: Nail[]; tie: 'captain' | 'coin' | null; winner: number | null;
   /** Who made the drafts. Empty before the nails, null is Krakeel. */
   authors: (string | null)[];
   captain: string | null;
@@ -74,7 +74,7 @@ export class Shipyard {
   }
   private count(): void {
     this.nails = this.mix([...this.votes].map(([by, on]) => ({ by, on }))); const n = this.drafts.map((_, i) => this.nails.filter(q => q.on === i).length), most = Math.max(...n), best = n.flatMap((q, i) => q === most ? [i] : []), captains = this.captain === null ? undefined : this.votes.get(this.captain);
-    if (best.length === 1) this.winner = best[0]!; else if (captains !== undefined && best.includes(captains)) { this.tie = 'captain'; this.winner = captains; } else { this.tie = 'krakeel'; this.winner = this.one(best); }
+    if (best.length === 1) this.winner = best[0]!; else if (captains !== undefined && best.includes(captains)) { this.tie = 'captain'; this.winner = captains; } else { this.tie = 'coin'; this.winner = this.one(best); }
     this.drafts.forEach((d, i) => { if (d.id) this.praise.set(d.id, (this.praise.get(d.id) ?? 0) + n[i]!); }); this.go('nails');
   }
   private build(): void {
