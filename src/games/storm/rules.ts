@@ -8,6 +8,8 @@ import type { Tag } from '../../shared/show.ts';
 export const EACH = 9, LONGEST = 150;
 /** The storm gets worse in three steps. open: seconds for one order, gap: seconds until the next one, from: this part of the orders, or this second */
 const LEVELS = [{ open: 14, gap: 1.4, from: 0, at: 0 }, { open: 11, gap: 1, from: .22, at: 26 }, { open: 9.5, gap: .8, from: .5, at: 54 }] as const;
+/** What the rum was worth for each one */
+const RUM = 15;
 const WAVE = 4.4, WAVES_EVERY = 11, HELD = .7, NEEDED = .6;
 /** The hull has so many places for a leak. SEEP: water in one second without a leak, POUR: from each leak. PUMPED: what one round of orders takes out */
 export const LEAKS = 5;
@@ -21,6 +23,10 @@ interface Hand { things: number[]; n: number; ok: boolean; tell: string; done: n
 export function* storm(s: Show, each = EACH): Script {
   const { night } = s, real = (id: string) => !id.startsWith('guest-');
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }); s.play('enter'); s.mood('all', 'fear'); yield 1.7; yield* s.say('k601'); if (night.teased && s.ids.includes(night.teased)) yield* s.call(`${s.name(night.teased)}, du bleibst weg vom Steuer! Wir wissen beide, warum.`);
+  // The ship is too heavy. What the crew throws away now, somebody will miss later.
+  yield* s.say('k624', 'k625'); const over = (['rum', 'balls', 'box'] as const)[yield* s.decide('overboard', 'Was werfen wir über Bord?', [{ text: 'Das Fass Rum', small: `Jeder verliert ${RUM} Dublonen` }, { text: 'Die Kanonenkugeln', small: 'Vielleicht fehlen sie euch später' }, { text: 'Krakeels Kiste', small: 'Angeblich ist nur Wäsche drin' }], { hint: s.secrets('Nachts redet Krakeel mit seiner Kiste. Er sagt immer: Es tut mir leid.', 'Du hast die Kugeln gezählt. Es sind nicht besonders viele.', 'Den Rum wolltest du im nächsten Hafen teuer verkaufen.') })]!; night.choices.overboard = over;
+  s.play('throws', { over }); yield 1.5; if (over === 'rum') { s.start('k626'); yield* s.pay(new Map(s.ids.map(id => [id, -RUM])), 3); } else if (over === 'balls') yield* s.say('k627'); else { s.trust(-2); yield* s.say('k628'); s.clue('box'); }
+  { const D = { rum: 'Das Fass Rum', balls: 'Die Kanonenkugeln', box: 'Krakeels Kiste' }; night.remember('Was habt ihr vor dem Sturm über Bord geworfen?', D[over], [...Object.values(D), 'Den Anker']); }
   s.invite(3);
 
   // Everybody gets two things with different movements. The second one comes later.

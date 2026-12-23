@@ -3,7 +3,7 @@
 import { CRY } from '../../shared/keepsake.ts';
 import type { Mood } from '../reef-slalom/mood.ts';
 import type { PlayerInfo } from '../../shared/protocol.ts';
-import { CLOSES, type Board, type GameId, type Option, type Panel, type Reaction, type ShowState, type Tag, type Who } from '../../shared/show.ts';
+import { CLOSES, type Board, type GameId, type Note, type Option, type Panel, type Reaction, type ShowState, type Tag, type Who } from '../../shared/show.ts';
 import { ANSWERS } from './lines.ts';
 import type { Night } from './night.ts';
 import { answerOf } from './bots.ts';
@@ -104,6 +104,17 @@ export class Show {
 
   /** The end of the chapter: the picture closes, and behind it the stage changes. */
   *leave(): Script { this.state = { ...this.state, closes: this.clock, board: null, tags: {} }; this.news = true; yield CLOSES + .15; }
+
+  // ---------------------------------------------------------------- What the figures remember
+  /** The TV tells that this decision counts later. */
+  note(text: string, tone: Note['tone'] = 'gold'): void { this.state = { ...this.state, note: { n: ++this.notes, at: this.clock, text, tone } }; this.news = true; }
+  private notes = 0;
+  /** Krakeel trusts the crew more, or less. */
+  trust(n: number): void { this.night.trust += n; this.note(n > 0 ? 'Krakeel vertraut euch mehr.' : 'Krakeel merkt sich das.', n > 0 ? 'good' : 'bad'); }
+  /** The crew has found a clue. */
+  clue(id: string): void { if (!this.night.clues.has(id)) { this.night.clues.add(id); this.note('Neue Spur: die Nacht vor der Insel', 'gold'); } }
+  /** Each secret goes to another player, so that all have something to say. One or two players get all of them. */
+  secrets(...L: readonly string[]): (id: string) => string | undefined { const ids = this.mix(this.ids.filter(id => !id.startsWith('guest-'))), M = this.mix(L); return ids.length <= 2 ? id => M.filter((_, i) => ids[i % ids.length] === id).slice(0, 2).join(' ') || undefined : id => M[ids.indexOf(id)]; }
 
   // ---------------------------------------------------------------- Photos
   /** Photos of this chapter, and the ones that the TV does not have yet. They are too large for the state. */

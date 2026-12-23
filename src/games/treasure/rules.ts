@@ -26,11 +26,11 @@ export function backFor(place: number, n: number, off: number): 0 | 1 | 2 { if (
 export const counted = (count: number, k: number): number => k >= 1 ? count : Math.floor(count * (Math.exp(2.6 * Math.max(0, k)) - 1) / (Math.exp(2.6) - 1));
 
 export function* treasure(s: Show): Script {
-  const { night } = s, { purse } = night, watch = (title = 'Schau nach vorn!', small?: string, glad?: boolean): Panel => ({ kind: 'look', key: `watch-${title}`, title, small, glad }), count = LEAST + Math.floor(s.random() * (MOST - LEAST + 1)), seed = 1 + Math.floor(s.random() * 9000), robbed = night.choices.ironTooth === 'rob', open = robbed ? OPEN_SHORT : OPEN; s.panel = () => watch();
+  const { night } = s, { purse } = night, watch = (title = 'Schau nach vorn!', small?: string, glad?: boolean): Panel => ({ kind: 'look', key: `watch-${title}`, title, small, glad }), count = LEAST + Math.floor(s.random() * (MOST - LEAST + 1)), seed = 1 + Math.floor(s.random() * 9000), robbed = night.choices.ironTooth === 'rob', open = (robbed ? OPEN_SHORT : OPEN) + (night.choices.asked === 'gold' ? 2 : 0) + (night.choices.berta === 'promise' ? 1.5 : 0); s.panel = () => watch();
   const worth = worthOf(count, s.crew.reduce((a, m) => a + purse.of(m.id), 0)); s.set({ count, seed, worth, rain: RAIN, long: COUNT, tips: {}, places: {}, robbed });
 
   // The smoke gets a face.
-  s.play('smoke'); s.mood('all', 'fear'); yield 2.6; s.play('ghost'); yield* s.say('k1301', 'g1302'); s.play('friends'); yield* s.say('g1303', 'k1304', 'k1327'); s.mood('all', 'calm'); s.play('demand'); yield* s.say('g1305'); if (robbed) { s.mood('all', 'sad'); yield* s.say('g1306'); }
+  s.play('smoke'); s.mood('all', 'fear'); yield 2.6; s.play('ghost'); yield* s.say('k1301', 'g1302'); s.play('friends'); yield* s.say('g1303', 'k1304', 'k1327'); s.mood('all', 'calm'); const more = yield* truth(s); s.play('demand'); yield* s.say('g1305'); if (robbed) { s.mood('all', 'sad'); yield* s.say('g1306'); }
 
   // Look into the chest
   s.mood('all', 'joy'); s.play('lid'); s.start('g1307'); yield 1.9; s.play('rain'); yield RAIN + open; s.play('shut'); yield .7; yield* s.say('g1308');
@@ -57,8 +57,19 @@ export function* treasure(s: Show): Script {
   if (n > 1) { night.medal('treasure', 'Goldnase', 'hat die Münzen am besten geschätzt', first.map(id => [id, 1] as const)); night.medal('treasure', 'Margaretes Liebling', 'hat ihr das größte Pfand geschenkt', all.map(id => [id, back.get(id) ? 0 : pledge.get(id)!] as const), 0); night.remember('Wer hat die Münzen am besten geschätzt?', s.name(first[0]), all.map(id => s.name(id))); }
 
   // She opens her hand, and the treasure rains on everybody.
-  s.panel = () => watch(); s.mood('all', 'calm'); s.play('share'); yield* s.say('g1323'); const part = Math.floor(count * worth / n); s.mood('all', 'joy'); s.board({ big: `${count} Münzen, jede ${worth} Dublonen wert!`, small: `Das sind ${dots(count * worth)} Dublonen.` }); yield* s.say('g1325'); yield 1.2; if (n > 1) { s.board({ big: `${dots(part)} Dublonen für jeden!` }); yield* s.say('g1326'); }
-  s.play('gold'); s.panel = id => tips.has(id) ? watch(`${dots(part)} Dublonen!`, 'Dein Anteil am Schatz', true) : watch(); yield* s.pay(new Map(all.map(id => [id, part])), 3.4); s.board(null); s.panel = () => watch(); s.play('bye'); yield* s.say('g1324'); yield 1.4; yield* s.leave();
+  s.panel = () => watch(); s.mood('all', 'calm'); s.play('share'); yield* s.say('g1323'); const part = Math.floor(count * worth / n * more); s.mood('all', 'joy'); s.board({ big: `${count} Münzen, jede ${worth} Dublonen wert!`, small: `Das sind ${dots(count * worth)} Dublonen.` }); yield* s.say('g1325'); yield 1.2; if (more !== 1) { s.board({ big: more > 1 ? 'Und ein Viertel mehr für die Wahrheit!' : 'Ein Fünftel bleibt hier.', small: `${count} Münzen, jede ${worth} Dublonen wert` }); s.mood('all', more > 1 ? 'joy' : 'sad'); yield* s.say(more > 1 ? 'g1350' : 'g1351'); s.mood('all', 'joy'); } if (n > 1) { s.board({ big: `${dots(part)} Dublonen für jeden!` }); yield* s.say('g1326'); }
+  s.play('gold'); s.panel = id => tips.has(id) ? watch(`${dots(part)} Dublonen!`, 'Dein Anteil am Schatz', true) : watch(); yield* s.pay(new Map(all.map(id => [id, part])), 3.4); s.board(null); s.panel = () => watch(); s.play('bye'); yield* s.say(night.choices.berta === 'promise' ? 'g1352' : 'g1324'); yield 1.4; yield* s.leave();
+}
+/** The last question. What Krakeel does then depends on how much he trusts the crew. It gives back the factor for the gold. */
+function* truth(s: Show): Script<number> {
+  const { night } = s, C = night.choices, sure = night.clues.size > 0; if (C.berta === 'promise') yield* s.say('g1330', 'g1331'); if (C.overboard && C.overboard !== 'box') { yield* s.say('k1332', 'g1333', 'k1334'); night.trust += 1; }
+  s.mood('all', 'fear'); yield* s.say('g1335', 'k1336', 'g1337');
+  const said = (['tell', 'cover', 'self'] as const)[yield* s.decide('truth', 'Wer hat damals geschrien?', [{ text: 'Es war Krakeel', small: sure ? 'Ihr habt die Spuren gesehen' : 'Ihr habt da so einen Verdacht' }, { text: 'Das wissen wir nicht', small: 'Ihr beschützt ihn' }, { text: 'Krakeel, sag es ihr', small: 'Er muss es selbst tun' }], { hint: s.secrets(night.trust > 0 ? 'Krakeel sieht euch an. Er holt tief Luft.' : 'Krakeel sieht euch nicht an. Er sieht zum Ausgang.', 'Margarete sieht nicht wütend aus. Sie sieht müde aus.', night.trust > 0 ? 'Ihr wart heute oft auf seiner Seite. Das hat er gemerkt.' : 'Ihr wart heute nicht oft auf seiner Seite. Das hat er gemerkt.') })]!; C.truth = said;
+  const brave = said === 'self' ? night.trust > 0 : said === 'cover' && night.trust > 1; s.mood('all', 'calm');
+  if (brave) { yield* s.say(said === 'self' ? 'k1347' : 'k1342', 'k1340', 'g1341', 'k1343', 'k1344'); s.mood('all', 'relief'); yield* s.say('g1344'); C.krakeel = 'forgiven'; s.note('Margarete verzeiht Krakeel.', 'good'); return 1.25; }
+  if (said === 'tell') { yield* s.say('k1338', 'k1340', 'g1341', 'g1339'); C.krakeel = 'exposed'; s.note('Margarete kennt jetzt die Wahrheit.'); return 1; }
+  if (said === 'cover') { yield* s.say('g1345', 'g1346'); C.krakeel = 'silent'; s.note('Margarete glaubt euch nicht.', 'bad'); return .8; }
+  yield* s.say('k1348', 'g1349'); C.krakeel = 'silent'; s.note('Krakeel vertraut euch nicht genug.', 'bad'); return 1;
 }
 const inside = (min: number, max: number) => (v: unknown): number | undefined => typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : undefined;
 const dots = (n: number): string => n.toLocaleString('de-DE');

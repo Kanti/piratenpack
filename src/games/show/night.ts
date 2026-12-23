@@ -14,10 +14,18 @@ export interface Choices {
   storm?: 'done' | 'close' | 'failed';
   spies?: string[]; spyFound?: boolean; spyFate?: 'plank' | 'mercy' | 'double';
   duel?: 'won' | 'lost'; offering?: 'loot' | 'story' | 'challenge'; ironTooth?: 'save' | 'leave' | 'rob'; future?: 'sail' | 'sell' | 'sink';
+  /** What the crew has told the figures, and what it has asked them. Later chapters come back to it. */
+  berta?: 'promise' | 'gold' | 'silent'; overboard?: 'rum' | 'balls' | 'box'; master?: 'truth' | 'invite' | 'circle'; aunt?: 'hero' | 'ours' | 'liar'; parley?: 'never' | 'why' | 'take'; asked?: 'krakeel' | 'ironTooth' | 'gold'; truth?: 'tell' | 'cover' | 'self';
+  /** The result of the last decision */
+  krakeel?: 'forgiven' | 'exposed' | 'silent';
 }
 
 export class Night {
   purse = new Purse(); captain: string | null = null; /** wears the hat, because of the fight for the wheel. Before that, the captain is only on trial. */ crowned: string | null = null; /** has lied best in the tavern */ liar: string | null = null; /** has drawn the worst course, or has crashed first. Krakeel makes fun of this one. */ teased: string | null = null; choices: Choices = {}; moments: Moment[] = []; medals: Medal[] = [];
+  /** How much Krakeel trusts the crew. It starts at 0. The last decision uses it. */
+  trust = 0;
+  /** The clues that the crew has found */
+  readonly clues = new Set<string>();
   /** What the figures have answered to the crew tonight. Each answer comes only once. */
   readonly answered = new Set<string>();
   /** There is no time for these stations. */

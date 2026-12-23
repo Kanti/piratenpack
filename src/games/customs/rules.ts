@@ -74,9 +74,16 @@ export function* customs(s: Show, least = 2): Script {
     s.tags(null); if (many > 1) { sorted = [...officers].sort((a, b) => caught.get(b)! - caught.get(a)!); if (caught.get(sorted[0]!)! > caught.get(sorted[1]!)!) { plus(gold, sorted[0]!, W.catch); yield* s.say('m713'); } } for (const [id, g] of gold) { const now = Math.min(g, limit - (earned.get(id) ?? 0)); gold.set(id, now); plus(earned, id, now); } yield* s.pay(gold, 3);
   }
 
-  s.play('stamp', { officers: [], lines: [], crates: {}, seized: [], who: null }); s.mood('all', 'relief'); s.dismiss(); yield 1; yield* s.say('m714');
+  s.play('stamp', { officers: [], lines: [], crates: {}, seized: [], who: null }); s.mood('all', 'relief'); s.dismiss(); yield 1; yield* form(s); yield* s.say('m714');
   const crew = s.crew.map(m => m.name); if (s.crew.length > 1) { night.medal('customs', 'Meisterschmuggler', 'hat die wertvollste Ladung durch den Zoll gebracht', through, 0); night.medal('customs', 'Unschuldslamm', 'war beim Zoll ehrlich und wurde trotzdem durchsucht', innocent, 0); }
   const [top] = [...through].filter(([id, v]) => v > 0 && real.includes(id)).sort((a, b) => b[1] - a[1]); if (top) night.remember('Wer hat am meisten am Zoll vorbei geschmuggelt?', s.name(top[0]), crew); if (first) night.remember('Wer wurde beim Zoll zuerst erwischt?', first, crew); if (taken) night.remember('Was hat der Zoll zuerst beschlagnahmt?', nameOf(taken), [...Object.values(FORBIDDEN), HARMLESS.soap]); if (many === 1 && real.includes(been[0]!)) night.remember('Wer hat beim Zoll zuerst die Mütze getragen?', s.name(been[0]!), crew);
   s.play('sail'); s.mood('all', 'joy'); yield .8; yield* s.say('k710'); yield* s.leave();
+}
+/** One question is left on the form. */
+function* form(s: Show): Script {
+  const { night } = s; yield* s.say('m715', 'k711', 'm716');
+  const master = (['truth', 'invite', 'circle'] as const)[yield* s.decide('master', 'Was sagen wir dem Hafenmeister?', [{ text: 'Die Wahrheit', small: 'Wir suchen das Gold der Roten Margarete' }, { text: 'Komm doch mit!', small: 'Er sieht so einsam aus' }, { text: 'Wir fahren im Kreis', small: 'Genau wie Krakeel gesagt hat' }], { hint: s.secrets('In seinem Schrank steht ein dicker Ordner. Auf dem Rücken steht: Margarete.', 'An seiner Wand hängt ein Bild von einem Schiff. Er hat es selbst gemalt.', 'Krakeel tritt dir auf den Fuß. Er will unbedingt, dass ihr lügt.') })]!; night.choices.master = master;
+  if (master === 'truth') { s.mood('all', 'fear'); yield* s.say('m717', 'm718'); s.clue('file'); yield* s.say('k712'); } else if (master === 'invite') { s.mood('all', 'joy'); yield* s.say('m719', 'm720'); s.note('Der Hafenmeister ist auf eurer Seite.', 'good'); } else { yield* s.say('m721'); s.trust(1); yield* s.say('k713'); }
+  s.mood('all', 'calm'); const D = { truth: 'Die Wahrheit', invite: 'Dass er mitkommen soll', circle: 'Dass wir im Kreis fahren' }; night.remember('Was habt ihr dem Hafenmeister über eure Reise gesagt?', D[master], [...Object.values(D), 'Dass wir Fische zählen']);
 }
 export type { Line };

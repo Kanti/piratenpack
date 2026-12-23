@@ -18,6 +18,8 @@ export type Gun = 'empty' | 'ready' | 'out';
 export interface LiveDuel { x: number; hp: number; hull: number; level: number; aims: Record<string, number>; guns: Record<string, Gun>; ducks: string[]; warned: string[]; balls: Ball[] }
 interface Hand { aim: number; gun: Gun; fired: number; loaded: boolean; out: number; duck: boolean; shots: number; balls: number; hits: number; middles: number; got: number; last: 0 | 1 | 2 | 3; /** he has loaded it again, and has gone down, at least once */ loads: number; low: boolean; /** The finger was faster than the powder: it fires as soon as it can. */ wants: boolean; /** a practice pirate */ off: number; next: number; ducks: number }
 
+/** So much of his ship the one ball of the harbour master breaks */
+const NAVY = .14;
 /** each: so many hits for each cannon until his mast breaks */
 export function* duel(s: Show, each = EACH): Script {
   const { night } = s, C = night.choices, real = (id: string) => !id.startsWith('guest-'), watch = (): Panel => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }); s.panel = watch; s.invite(3);
@@ -26,8 +28,13 @@ export function* duel(s: Show, each = EACH): Script {
   s.play('dark'); s.mood('all', 'calm'); yield 1.5; s.play('hole'); s.mood('all', 'fear'); yield .7; yield* s.say('k1001');
   s.play('tooth'); yield .6; yield* s.say(known ? 'e1003' : 'e1002'); if (C.telescope) yield* s.say(C.telescope === 'trip' ? 'e1004' : C.telescope === 'shout' ? 'e1005' : 'e1006');
 
+  // The fight comes with each answer. The answer changes the trust and the targets.
+  s.mood('all', 'calm'); yield* s.say('e1032', 'k1033'); const parley = (['never', 'why', 'take'] as const)[yield* s.decide('parley', 'Eisenzahn will Krakeel haben!', [{ text: 'Niemals!', small: 'Krakeel gehört zu uns' }, { text: 'Was willst du von ihm?', small: 'Erst reden, dann schießen' }, { text: 'Nimm ihn!', small: 'Vielleicht lässt er uns dann fahren' }], { hint: s.secrets('Eisenzahn sieht gar nicht auf euer Gold. Er sieht nur Krakeel an.', 'Krakeel sitzt zum ersten Mal heute ganz still.', 'Auf der Zahnfee sind alle Kanonen schon geladen. Er schießt sowieso.') })]!; C.parley = parley;
+  if (parley === 'never') { s.mood('all', 'grim'); yield* s.say('e1034', 'k1035'); s.trust(2); } else if (parley === 'why') { yield* s.say('e1036', 'e1037'); s.clue('helm'); yield* s.say('k1038'); } else { yield* s.say('e1039'); s.trust(-2); yield* s.say('k1040'); }
+  { const D = { never: 'Niemals', why: 'Was willst du von ihm?', take: 'Nimm ihn!' }; night.remember('Was habt ihr geantwortet, als Eisenzahn Krakeel haben wollte?', D[parley], [...Object.values(D), 'Erst nach dem Essen']); }
+
   const hands = new Map<string, Hand>(), of = (id: string): Hand => { let h = hands.get(id); if (!h) hands.set(id, h = { aim: 0, gun: 'ready', fired: -9, loaded: true, out: 0, duck: false, shots: 0, balls: 0, hits: 0, middles: 0, got: 0, last: 0, loads: 0, low: false, wants: false, off: (s.random() - .5) * .5, next: 3 + s.random() * 2, ducks: -9 }); return h; }; for (const id of s.ids) of(id);
-  const size = () => Math.max(1, s.active.length), goal = each * s.crew.length, mood = C.telescope === 'trip' ? .86 : C.telescope === 'ignore' ? 1.18 : 1, balls: Ball[] = []; let clock = 0, x = 0, v = 0, to = .7, wait = 0, hp = goal, hull = 1, level = 0, n = 0, shot = 0, spoke = 0, targets: string[] = [], fires = Infinity, hitsOnUs = 0, final = '', told = { duck: false, wall: false, hit: false }, drills = true, warmUp = 0;
+  const size = () => Math.max(1, s.active.length), goal = each * s.crew.length * (C.overboard === 'balls' ? 1.15 : 1), mood = C.telescope === 'trip' ? .86 : C.telescope === 'ignore' ? 1.18 : 1, balls: Ball[] = []; let clock = 0, x = 0, v = 0, to = .7, wait = 0, hp = goal, hull = 1, level = 0, n = 0, shot = 0, spoke = 0, targets: string[] = [], fires = Infinity, hitsOnUs = 0, final = '', told = { duck: false, wall: false, hit: false, navy: C.master !== 'invite' }, drills = true, warmUp = 0;
   const speak = (line: string, quiet = 4) => { if (clock - spoke < quiet) return false; spoke = clock + s.start(line); return true; };
   /** He looks for cannons that he did not hit a moment ago. */
   const choose = (part: number): string[] => { const L = s.mix(s.active.map(m => m.id)).sort((a, b) => (of(a).gun === 'out' ? 1 : 0) - (of(b).gun === 'out' ? 1 : 0) || of(a).got - of(b).got + (s.random() - .5) * 2.4); return L.slice(0, Math.max(1, Math.round(size() * part + (C.telescope === 'trip' && size() > 3 ? .3 : 0)))); };
@@ -57,7 +64,7 @@ export function* duel(s: Show, each = EACH): Script {
   if (warmUp) yield* s.say('e1029'); drills = false; balls.length = 0; for (const id of s.ids) { const h = of(id); Object.assign(h, { shots: 0, balls: 0, last: 0, wants: false, duck: false, ducks: -9, gun: 'ready', loaded: true, next: clock + 1 + s.random() * 2 }); } clock = 0; for (const h of hands.values()) { h.next = 1 + s.random() * 2; h.fired = -9; }
 
   s.play('fight'); s.mood('all', 'grim'); s.live = live; if (known) { yield 1.5; salvo(choose(.5)); yield .2; const from = s.clock; yield () => { const t = s.clock - from; for (const b of balls) b.t = t; return t >= BACK; }; for (const b of balls.splice(0)) { b.how = 2; breaks(b.at, 1.3); } yield* s.say('k1011'); } else if (C.spyFound) yield* s.say('k1012');
-  spoke = s.start('k1030'); fires = known ? 6 : C.spyFound ? 11 : 8;
+  if (C.overboard === 'balls') yield* s.say('k1042'); spoke = s.start('k1030'); fires = (known ? 6 : C.spyFound ? 11 : 8) + (parley === 'take' ? 5 : 0);
   yield* s.action({
     seconds: LONGEST * Math.max(1, each / EACH), clock: false, live, done: () => hp <= 0 || hull <= 0,
     panel: id => {
@@ -68,6 +75,8 @@ export function* duel(s: Show, each = EACH): Script {
     onAct,
     onTick: dt => {
       guns(dt); const L = LEVELS[level]!; if (hp / goal < [.66, .33, -1][level]!) { level++; s.news = true; if (level === 1) speak('k1014', 1); }
+      // The harbour master helps with one ball.
+      if (!told.navy && hp / goal < .55) { told.navy = true; balls.push({ n: ++n, by: 'navy', to: x + v * FLIGHT, at: '', t: 0, how: 0 }); }
       // His ship goes from side to side. It slows down before it turns.
       if (wait > 0) wait -= dt; else { const d = to - x, want = Math.sign(d) * L.speed * Math.min(1, .25 + Math.abs(d) * 2.4); v += (want - v) * (1 - Math.exp(-dt * 2.2)); if (Math.abs(d) < .05) { to = -Math.sign(x || 1) * (.25 + s.random() * .7); if (level && s.random() < .3) to = x > 0 ? Math.max(-.2, x - .6) : Math.min(.2, x + .6); wait = s.random() < .4 ? .5 : 0; } } if (wait > 0) v *= Math.exp(-dt * 2.4); x = Math.max(-1, Math.min(1, x + v * dt));
       // His cannons
@@ -75,7 +84,7 @@ export function* duel(s: Show, each = EACH): Script {
       if (clock > fires) { salvo(targets.length ? targets : choose(L.part)); targets = []; fires = clock + L.gap * mood * (.85 + s.random() * .3); s.news = true; if (!told.duck) { told.duck = true; speak('k1009', -9); } for (const b of balls) if (!b.by && !b.t) { const m = s.crew.find(q => q.id === b.at); if (m?.bot && s.random() < (helper ? .7 : .35)) of(b.at).ducks = clock + BACK + .3; } }
       for (const b of balls) {
         b.t += dt; if (b.how || b.t < (b.by ? FLIGHT : BACK)) continue;
-        if (b.by) lands(b);
+        if (b.by === 'navy') { b.how = 3; hp = Math.max(1, hp - goal * NAVY); s.news = true; s.mood('all', 'joy'); spoke = clock + s.start('k1041'); } else if (b.by) lands(b);
         else if (of(b.at).duck || !s.ids.includes(b.at)) b.how = 1; else { b.how = 2; breaks(b.at); if (hull < .4 && !told.wall) told.wall = speak('k1015', 1); }
       }
       while (balls[0] && balls[0].how && balls[0].t > 3) balls.shift();

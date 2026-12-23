@@ -89,7 +89,7 @@ export class GlitterStage extends ShowStage {
   protected camera(beat: string): Pose {
     if (beat === 'sail' || beat === '') return { p: [-9, 7.2, 23], b: [-7.5, 2.4, -4], push: .08 }; if (beat === 'island') return { p: [-.5, 8.4, 24], b: [1.2, 3.0, -3.5], move: 1.5, push: .08 };
     if (beat === 'aunt') return { p: [3.6, 5.3, 9.6], b: [4.4, 4.5, -1.5], move: 0, push: .07 }; if (beat === 'shy') return { p: [1.2, 5.6, 7.0], b: [1.7, 5.15, 0], move: 0, push: .05 }; if (beat === 'wish') return { p: [3.4, 5.2, 12.2], b: [3.9, 4.2, -1.2], move: 0, push: .06 }; if (beat === 'pretty') return { p: [3.2, 4.7, 11.8], b: [3.6, 3.8, 0], move: 1.2, push: .06 };
-    if (beat === 'full') return { p: [4.8, 5.4, 9.4], b: [5.2, 4.1, -1.5], move: .9, push: .05 }; if (beat === 'parade') return { p: [0, 5.4, 16.5], b: [0, 4.7, 0], move: 1.1, push: .02 }; if (beat === 'map') return { p: [3.7, 5.4, 13.2], b: [3.9, 4.7, 1.2], move: 1.3, push: .05 }; if (beat === 'off') return { p: [-10, 5.2, 17], b: [-10.5, 3.4, -5], move: 0, push: .03 };
+    if (beat === 'asks') return { p: [3.6, 5.8, 12.4], b: [3.8, 5.2, -1], move: 1.1, push: .04 }; if (beat === 'full') return { p: [4.8, 5.4, 9.4], b: [5.2, 4.1, -1.5], move: .9, push: .05 }; if (beat === 'parade') return { p: [0, 5.4, 16.5], b: [0, 4.7, 0], move: 1.1, push: .02 }; if (beat === 'map') return { p: [3.7, 5.4, 13.2], b: [3.9, 4.7, 1.2], move: 1.3, push: .05 }; if (beat === 'off') return { p: [-10, 5.2, 17], b: [-10.5, 3.4, -5], move: 0, push: .03 };
     const far = this.v.crew.length > 6; return { p: [-.2, 5.4, far ? 17.8 : 16.6], b: [-.2, 3.4, -.6], move: 1.4, push: .03 };
   }
   protected place(i: number, n: number, id: string): Place {
@@ -101,7 +101,7 @@ export class GlitterStage extends ShowStage {
   protected perch(): Perch {
     if (this.is('', 'sail', 'island')) { const P = this.shipModel.localToWorld(AT.set(2.6, 2.75, 2.35)); return { at: [P.x, P.y, P.z], turn: 1, size: 1.45 }; } if (this.is('off')) { const P = this.shipModel.localToWorld(AT.set(2.6, 2.75, 2.35)); return { at: [P.x, P.y, P.z], turn: -1, size: 1.45 }; }
     // He hangs on his thread, and everybody can see it.
-    if (this.is('aunt', 'shy', 'wish')) { const a = Math.sin(this.w * 1.7) * (this.is('shy') ? .3 : .16); return { at: [1.75 + a, 3.9, .2], turn: this.is('shy') ? -1 : 1, size: 1.3 }; } if (this.is('full', 'map')) return { at: [2.1, 3.2, -.2], fly: true, turn: 1, size: 1.25 };
+    if (this.is('aunt', 'shy', 'wish')) { const a = Math.sin(this.w * 1.7) * (this.is('shy') ? .3 : .16); return { at: [1.75 + a, 3.9, .2], turn: this.is('shy') ? -1 : 1, size: 1.3 }; } if (this.is('full', 'asks', 'map')) return { at: [2.1, 3.2, -.2], fly: true, turn: 1, size: 1.25 };
     return { at: [1.55, 3.0, .4], turn: 1, size: 1.25, fly: true };
   }
   protected music(): Music { const left = this.left; return { speed: this.is('hunt') ? 15 : 10, race: this.is('hunt'), ending: -1, storm: 0, film: false, hurry: left !== null ? 1 - left : .1, wood: .1 }; }
@@ -113,7 +113,7 @@ export class GlitterStage extends ShowStage {
     // A pop-up book: each part comes up, one after the other, and it swings a little.
     for (const [i, q] of this.pages.entries()) { const k = this.is('island') ? spring(sat((t - q.at) / 1.1)) : opened ? 1 : 0; q.m.rotation.x = -(1 - k) * (Math.PI / 2 - .02); q.m.visible = k > .001 || !opened; if (this.is('island') && this.once(q.at + .28)) { S.pop(); if (i % 3 === 0) S.crash(.25); } q.m.rotation.z = Math.sin(w * .7 + i * 1.3) * .008; }
 
-    const left = this.left, hunts = this.is('hunt'), after = this.is('full', 'parade', 'thanks', 'map', 'off'), full = after ? (this.is('full') || (this.is('parade') && t < 1.5) ? 1.06 : .16) : hunts && left !== null ? 1 - left : .02; this.fill += (full - this.fill) * (1 - Math.exp(-dt * (after ? 2.4 : 1.2))); this.heap.position.y = NEST.y - .62 + this.fill * 1.25; this.heap.visible = opened;
+    const left = this.left, hunts = this.is('hunt'), after = this.is('full', 'parade', 'thanks', 'asks', 'map', 'off'), full = after ? (this.is('full') || (this.is('parade') && t < 1.5) ? 1.06 : .16) : hunts && left !== null ? 1 - left : .02; this.fill += (full - this.fill) * (1 - Math.exp(-dt * (after ? 2.4 : 1.2))); this.heap.position.y = NEST.y - .62 + this.fill * 1.25; this.heap.visible = opened;
     this.sparkle(opened); this.speaker('aunt', [NEST.x + .1, NEST.y + .5 + this.fill * .55, NEST.z - .45], { turn: this.is('map') ? -1 : -1, furious: this.is('aunt', 'pretty') || (hunts && this.speaks('aunt')), armsUp: (this.is('full') && !this.speaks('aunt')) || (this.is('aunt') && t < .7), hop: this.is('full') ? Math.abs(Math.sin(w * 6)) * .14 : 0 }); if (!opened) this.hide('aunt'); else if (this.is('island')) { const k = spring(sat((t - 1.9) / .8)); this.talkers.aunt!.G.scale.setScalar(Math.max(.001, 1.5 * k)); }
     { const P = this.parrot.G.position, on = this.is('aunt', 'shy', 'wish'); this.thread.visible = on; if (on) { this.thread.position.set(lerp(P.x, 1.75, .5), P.y + 6, P.z); this.thread.scale.y = 7; this.thread.rotation.z = (P.x - 1.75) / 7; } }
     this.moveBirds(opened); this.moveFinds(); this.drawDots(); this.parade(); this.drawWay();
@@ -136,7 +136,7 @@ export class GlitterStage extends ShowStage {
   private moveFinds(): void {
     const w = this.w, L = this.finds; for (const [i, f] of L.entries()) if (!this.medals.has(f.key)) { const late = this.t > 2 && this.medals.size === 0 && L.length > 3; this.medals.set(f.key, { ...this.medal(f, i), at: late ? -9 : w }); if (!late) { this.jump(f.id); this.sound.pop(); } }
     const n = L.length; for (const m of this.medals.values()) {
-      const u = (w - m.at) / 1.25, deep = n - 1 - m.order, C = m.card, a = this.actor(m.find.id), k = easeMore(u), side = (h1(m.order * 3 + 1) * 2 - 1) * 1.65, x = NEST.x + side, y = Math.max(NEST.y + .5, this.heap.position.y + 1.0 - side * side * .2 + h1(m.order + 8) * .3), z = NEST.z + .22 + (m.order % 9) * .025; C.visible = !this.is('parade', 'thanks', 'map', 'off') && (u < 1 || deep < 14); if (!C.visible) continue;
+      const u = (w - m.at) / 1.25, deep = n - 1 - m.order, C = m.card, a = this.actor(m.find.id), k = easeMore(u), side = (h1(m.order * 3 + 1) * 2 - 1) * 1.65, x = NEST.x + side, y = Math.max(NEST.y + .5, this.heap.position.y + 1.0 - side * side * .2 + h1(m.order + 8) * .3), z = NEST.z + .22 + (m.order % 9) * .025; C.visible = !this.is('parade', 'thanks', 'asks', 'map', 'off') && (u < 1 || deep < 14); if (!C.visible) continue;
       if (u < 1 && a) { const P = a.pirate.G.position; C.position.set(lerp(P.x, x, k), lerp(P.y + 3.4 * a.pirate.G.scale.y, y, k) + Math.sin(k * Math.PI) * 1.5, lerp(P.z + .4, z + .5, k)); C.scale.setScalar(ease(u / .16) * (1.15 + Math.sin(k * Math.PI) * .7) * (1 - k * .15)); C.rotation.z = (1 - k) * Math.sin(u * 14) * .3; } else { C.position.set(x, y, z); C.scale.setScalar(1); C.rotation.z = (h1(m.order) - .5) * .9; if (u - 1 < .03 && u >= 1 && w - m.at < 1.3) this.sound.coin(m.order); }
     }
   }

@@ -29,7 +29,7 @@ export function* spy(s: Show, least = 3): Script {
   const plan = drawPackers(s.ids, spies, s.random, rounds), dark = warned === 'ignore' ? 1 : -1, crates: Crate[] = [], fishBy = new Map<string, number>(); s.set({ crates, packers: [], accused: [], truth: {}, two: many > 1, fate: null, laughs: [] });
 
   // The picture is upside down, and it turns while it comes nearer.
-  s.play('hold'); s.mood('all', 'calm'); yield 1.2; yield* s.say('k901'); s.play('note'); yield .6; yield* s.say('k902'); s.play('read'); yield 1.8; yield* s.say(many > 1 ? 'k904' : 'k903');
+  s.play('hold'); s.mood('all', 'calm'); yield 1.2; yield* s.say('k937', 'k938', 'k901'); s.play('note'); yield .6; yield* s.say('k902'); s.play('read'); yield 1.8; yield* s.say(many > 1 ? 'k904' : 'k903');
   s.play('apart'); s.mood('all', 'fear'); yield 2.4;
 
   // Now the spy learns it too. All phones look the same, and the card opens only under a finger.
@@ -76,7 +76,7 @@ export function* spy(s: Show, least = 3): Script {
   if (found) {
     s.mood(spies, 'sad'); s.mood(innocent, 'joy'); yield* s.say(many > 1 ? 'k920' : 'k919'); s.play('debt'); yield .4; s.mood(innocent, 'calm'); yield* s.say(many > 1 ? 'k922' : 'k921'); s.play('torn'); s.mood(spies, 'relief'); yield 1.5;
     s.play('judge'); s.start(many > 1 ? 'k924' : 'k923'); const fate = (['plank', 'mercy', 'double'] as const)[yield* s.decide('fate', many > 1 ? 'Was passiert mit den beiden?' : 'Was passiert mit dem Spitzel?', [{ text: 'Über die Planke', small: `Kostet ${PLANK} Dublonen` }, { text: 'Verzeihen', small: 'Alles ist vergessen' }, { text: 'Doppelagent', small: 'Spioniert jetzt für uns' }])]!; night.choices.spyFate = fate; s.set({ fate });
-    if (fate === 'plank') { yield* dive(spies); s.play('back'); } else { s.play(fate); s.mood(spies, 'joy'); if (fate === 'mercy') s.mood(innocent, 'calm'); yield .5; yield* s.say(fate === 'mercy' ? 'k927' : 'k928'); s.play('back'); }
+    if (fate === 'plank') { yield* dive(spies); s.play('back'); yield* s.say('k939'); s.trust(-1); } else { s.play(fate); s.mood(spies, 'joy'); if (fate === 'mercy') s.mood(innocent, 'calm'); yield .5; yield* s.say(fate === 'mercy' ? 'k927' : 'k928'); if (fate === 'mercy') s.trust(1); s.play('back'); }
     // The crew shares the pot. Whoever has known it gets more.
     const points = innocent.map(id => ({ id, k: 1 + (chosen.get(id) ?? []).filter(isSpy).length / many })), all = points.reduce((a, q) => a + q.k, 0), rest = pot - base * n, most = MOST * pot / n; const says = s.start('k933'); s.mood('all', 'relief');
     yield* s.pay(new Map([...points.map(q => [q.id, Math.min(most, base + rest * q.k / all)] as const), ...spies.map(id => [id, base - (fate === 'plank' ? PLANK : 0)] as const)]), Math.max(3, says));

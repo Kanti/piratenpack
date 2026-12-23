@@ -4,7 +4,7 @@ import type { Choices, Gear, Night } from './show/night.ts';
 
 export type TrialGame = 'intro' | 'yard' | Station;
 /** One way to play a game. todo: what to do, and what to look at. The rest is what the crew brings along from the earlier evening. */
-export interface Run { name: string; todo: string[]; choices?: Choices; gear?: Gear; /** curses on each player */ curses?: number; /** more practice pirates */ bots?: number; /** these stories come first in the tavern */ tales?: string[] }
+export interface Run { name: string; todo: string[]; choices?: Choices; /** how much Krakeel likes the crew when the run starts */ trust?: number; gear?: Gear; /** curses on each player */ curses?: number; /** more practice pirates */ bots?: number; /** these stories come first in the tavern */ tales?: string[] }
 /** done: the runs that are over. now: the one that runs. A run has the name of its game and its number, for example "duel/1". */
 export interface TrialState { done: string[]; now: string | null }
 
@@ -25,8 +25,9 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
     { name: 'Nichts schreiben', choices: { telescope: 'ignore' }, todo: ['Lass die Zeit ablaufen, beim Schreiben und beim Wählen.'] },
   ] },
   guess: { name: 'Schätzfragen', runs: [
-    { name: 'Wenige Leute', bots: 2, todo: ['Berta fragt einen, die anderen schätzen.', 'Bist du dran: Antworte heimlich.'] },
-    { name: 'Große Runde', bots: 7, todo: ['Alle antworten, dann schätzt jeder die Summe.', 'Passen alle Namen ins Bild?'] },
+    { name: 'Wenige Leute', bots: 2, todo: ['Berta fragt einen, die anderen schätzen.', 'Bist du dran: Antworte heimlich.', 'Danach: Ihr bringt Margarete heim.'] },
+    { name: 'Große Runde', bots: 7, todo: ['Alle antworten, dann schätzt jeder die Summe.', 'Passen alle Namen ins Bild?', 'Danach: Ihr wollt nur das Gold.'] },
+    { name: 'Zu zweit', bots: 1, todo: ['Lass die Zeit ablaufen, ohne zu antworten.', 'Danach: Das geht Berta nichts an.'] },
   ] },
   wheel: { name: 'Kampf ums Steuerrad', runs: [
     { name: 'Gewinnen, Nebel', gear: 'rum', todo: ['Kurbel, so schnell du kannst.', 'Dann: durch den Nebel. Krakeel kauft deinen Rum zurück.'] },
@@ -42,17 +43,19 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
     { name: 'Früh versinken', todo: ['Fahr dreimal gegen einen Felsen.', 'Schau zu, wie die anderen weiterfahren.'] },
   ] },
   storm: { name: 'Sturm', runs: [
-    { name: 'Alles schaffen', gear: 'oilskin', todo: ['Mach jeden Befehl, der zu dir passt.', 'Lass einen aus: Der Ölmantel rettet dich.', 'Kipp bei der Riesenwelle das Handy.'] },
-    { name: 'Nichts tun', todo: ['Mach gar nichts. Das Schiff läuft voll.'] },
+    { name: 'Alles schaffen', gear: 'oilskin', todo: ['Über Bord: das Fass Rum.', 'Mach jeden Befehl, der zu dir passt.', 'Lass einen aus: Der Ölmantel rettet dich.', 'Kipp bei der Riesenwelle das Handy.'] },
+    { name: 'Nichts tun', todo: ['Über Bord: Krakeels Kiste.', 'Mach gar nichts. Das Schiff läuft voll.'] },
+    { name: 'Ohne Kugeln', bots: 7, todo: ['Über Bord: die Kanonenkugeln.', 'Mach nur die Hälfte der Befehle.'] },
   ] },
   customs: { name: 'Zoll', runs: [
-    { name: 'Heiles Schiff, lügen', choices: { storm: 'done' }, gear: 'eyepatch', todo: ['Als Zoll: Spick mit der Augenklappe, lass jemanden öffnen.', 'Als Schmuggler: Lüg und steck Dublonen zu.'] },
-    { name: 'Krummer Mast, ehrlich', choices: { storm: 'close' }, todo: ['Als Zoll: Lass alle ohne Kontrolle durch.', 'Als Schmuggler: Sag die Wahrheit.'] },
-    { name: 'Große Runde', choices: { storm: 'failed' }, bots: 7, todo: ['Zwei sind beim Zoll. Weiß jeder, zu wem er gehört?'] },
+    { name: 'Heiles Schiff, lügen', choices: { storm: 'done' }, gear: 'eyepatch', todo: ['Als Zoll: Spick mit der Augenklappe, lass jemanden öffnen.', 'Als Schmuggler: Lüg und steck Dublonen zu.', 'Am Ende: Sag dem Hafenmeister die Wahrheit.'] },
+    { name: 'Krummer Mast, ehrlich', choices: { storm: 'close' }, todo: ['Als Zoll: Lass alle ohne Kontrolle durch.', 'Als Schmuggler: Sag die Wahrheit.', 'Am Ende: Der Hafenmeister soll mitkommen.'] },
+    { name: 'Große Runde', choices: { storm: 'failed' }, bots: 7, todo: ['Zwei sind beim Zoll. Weiß jeder, zu wem er gehört?', 'Am Ende: Ihr fahrt im Kreis.'] },
   ] },
   glitter: { name: 'Farbensuche', runs: [
-    { name: 'Alle Farben finden', gear: 'parrotFood', todo: ['Wird alles grau, Fernseher und Handy?', 'Halte die Kamera auf die Farbe: Das Foto kommt von allein.', 'Überspring eine Farbe mit dem Futter.'] },
-    { name: 'Ohne Kamera', todo: ['Verbiete die Kamera. Dann suchst du im Papierhaufen.'] },
+    { name: 'Alle Farben finden', gear: 'parrotFood', todo: ['Wird alles grau, Fernseher und Handy?', 'Halte die Kamera auf die Farbe: Das Foto kommt von allein.', 'Überspring eine Farbe mit dem Futter.', 'Die Tante fragt: ein Lügner.'] },
+    { name: 'Ohne Kamera', todo: ['Verbiete die Kamera. Dann suchst du im Papierhaufen.', 'Die Tante fragt: ein Feigling, aber unserer.'] },
+    { name: 'Nichts finden', todo: ['Mach kein einziges Foto.', 'Die Tante fragt: ein Held.'] },
   ] },
   spy: { name: 'Kistenpacken', runs: [
     { name: 'Verjagt, Säbel', choices: { stranger: 'chase' }, gear: 'sabre', bots: 4, todo: ['Spick mit dem Säbel, was jemand einpackt.', 'Stimm ab: Siehst du klar, wer wer ist?', 'Erwischt: über die Planke.'] },
@@ -61,14 +64,14 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
     { name: 'Zwei Verräter', choices: { stranger: 'chase' }, bots: 8, todo: ['Du zeigst auf zwei Piraten.'] },
   ] },
   duel: { name: 'Seeschlacht', runs: [
-    { name: 'Gewinnen', choices: { spyFound: true, spyFate: 'mercy', telescope: 'shout' }, gear: 'powder', todo: ['Mach die Übung mit: zielen, feuern, nachladen, ducken.', 'Mit dem Pulver reicht einmal hochwischen.', 'Triff, bis der Mast fällt.'] },
-    { name: 'Verlieren', choices: { spyFound: false, telescope: 'ignore' }, todo: ['Eisenzahn schießt zuerst.', 'Duck dich nie und feuere nicht.'] },
-    { name: 'Mit Doppelagent', choices: { spyFound: true, spyFate: 'double', telescope: 'trip' }, todo: ['Dein Handy warnt dich vor jedem Schuss. Duck dich rechtzeitig.'] },
+    { name: 'Gewinnen', choices: { spyFound: true, spyFate: 'mercy', telescope: 'shout', master: 'invite' }, gear: 'powder', todo: ['Eisenzahn will Krakeel: Niemals!', 'Mach die Übung mit: zielen, feuern, nachladen, ducken.', 'Mit dem Pulver reicht einmal hochwischen.', 'Triff, bis der Mast fällt. Der Hafenmeister hilft euch einmal.'] },
+    { name: 'Verlieren', choices: { spyFound: false, telescope: 'ignore', overboard: 'balls' }, todo: ['Eisenzahn will Krakeel: Nimm ihn!', 'Eisenzahn schießt zuerst.', 'Duck dich nie und feuere nicht.'] },
+    { name: 'Mit Doppelagent', choices: { spyFound: true, spyFate: 'double', telescope: 'trip' }, todo: ['Eisenzahn will Krakeel: Frag, was er von ihm will.', 'Dein Handy warnt dich vor jedem Schuss. Duck dich rechtzeitig.'] },
   ] },
   oracle: { name: 'Orakel', runs: [
-    { name: 'Dublonen opfern', gear: 'amulet', todo: ['Opfer: Dublonen. Die Fragen sind leicht.', 'Antworte einmal falsch: Das Amulett hilft.', 'Drück einmal zu früh.'] },
-    { name: 'Peinliche Geschichte', todo: ['Opfer: Geschichte.', 'Antworte richtig und verfluch jemanden.'] },
-    { name: 'Herausfordern', todo: ['Opfer: herausfordern. Schwere Fragen, doppelte Dublonen.', 'Lass eine Frage ganz verstreichen.'] },
+    { name: 'Dublonen opfern', gear: 'amulet', todo: ['Opfer: Dublonen. Die Fragen sind leicht.', 'Antworte einmal falsch: Das Amulett hilft.', 'Drück einmal zu früh.', 'Eure Frage: Was verschweigt Krakeel?'] },
+    { name: 'Peinliche Geschichte', todo: ['Opfer: Geschichte.', 'Antworte richtig und verfluch jemanden.', 'Eure Frage: Was sucht Eisenzahn?'] },
+    { name: 'Herausfordern', todo: ['Opfer: herausfordern. Schwere Fragen, doppelte Dublonen.', 'Lass eine Frage ganz verstreichen.', 'Eure Frage: Wie viel Gold ist es?'] },
   ] },
   cave: { name: 'Höhle', runs: [
     { name: 'Retten, richtig wählen', gear: 'lockpick', todo: ['Eisenzahn: retten.', 'Folge dem Hinweis auf deinem Handy.', 'Letzte Tür: Der Dietrich gibt einen Hinweis mehr.'] },
@@ -76,14 +79,14 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
     { name: 'Ausrauben', todo: ['Eisenzahn: ausrauben.', 'Schüttel gar nicht, wenn du würfeln sollst.'] },
   ] },
   treasure: { name: 'Schatztruhe', runs: [
-    { name: 'Eisenzahn gerettet', choices: { ironTooth: 'save' }, gear: 'mapScrap', bots: 3, todo: ['Schau mit der Karte länger durch das Schlüsselloch.', 'Eisenzahn verrät dir etwas.', 'Setz viel.'] },
-    { name: 'Eisenzahn ausgeraubt', choices: { ironTooth: 'rob' }, bots: 1, todo: ['Du darfst nur ganz kurz schauen.', 'Setz wenig und schätz falsch.'] },
-    { name: 'Allein', choices: { ironTooth: 'leave' }, bots: 0, todo: ['Spiel ohne Übungspiraten. Stimmen die Regeln dann noch?'] },
+    { name: 'Eisenzahn gerettet', choices: { ironTooth: 'save', berta: 'promise', overboard: 'rum', asked: 'gold' }, trust: 2, gear: 'mapScrap', bots: 3, todo: ['Margarete fragt: Das wissen wir nicht. Krakeel gibt es selbst zu.', 'Schau mit der Karte länger durch das Schlüsselloch.', 'Eisenzahn verrät dir etwas.', 'Setz viel.'] },
+    { name: 'Eisenzahn ausgeraubt', choices: { ironTooth: 'rob', berta: 'gold', overboard: 'box' }, trust: -3, bots: 1, todo: ['Margarete fragt: Krakeel soll es sagen. Er traut sich nicht.', 'Du darfst nur ganz kurz schauen.', 'Setz wenig und schätz falsch.'] },
+    { name: 'Allein', choices: { ironTooth: 'leave', berta: 'silent' }, bots: 0, todo: ['Margarete fragt: Es war Krakeel.', 'Spiel ohne Übungspiraten. Stimmen die Regeln dann noch?'] },
   ] },
   finale: { name: 'Siegerehrung', runs: [
-    { name: 'Weitersegeln', choices: { ironTooth: 'save' }, todo: ['Die Möwe: weitersegeln.', 'Speicher deinen Steckbrief.'] },
-    { name: 'Verkaufen', choices: { ironTooth: 'leave' }, todo: ['Die Möwe: verkaufen.'] },
-    { name: 'Versenken', choices: { ironTooth: 'rob' }, bots: 7, todo: ['Die Möwe: versenken.', 'Passen alle Steckbriefe ins Bild?'] },
+    { name: 'Weitersegeln', choices: { ironTooth: 'save', berta: 'promise', overboard: 'rum', master: 'invite', spyFound: true, spyFate: 'mercy', krakeel: 'forgiven' }, todo: ['Die Tafel zeigt, was aus euren Entscheidungen wurde.', 'Die Möwe: weitersegeln.', 'Speicher deinen Steckbrief.'] },
+    { name: 'Verkaufen', choices: { ironTooth: 'leave', berta: 'gold', overboard: 'balls', master: 'truth', spyFound: true, spyFate: 'double', krakeel: 'exposed' }, todo: ['Die Möwe: verkaufen.'] },
+    { name: 'Versenken', choices: { ironTooth: 'rob', berta: 'silent', overboard: 'box', master: 'circle', spyFound: false, krakeel: 'silent' }, bots: 7, todo: ['Die Möwe: versenken.', 'Passen alle Steckbriefe ins Bild?'] },
   ] },
 };
 export const TRIAL_GAMES = Object.keys(TRIALS) as TrialGame[];
@@ -96,5 +99,5 @@ export function nextRun({ done }: TrialState, after: string | null): string | nu
 export function prepare(night: Night, run: Run, ids: readonly string[], who: string, game: TrialGame): void {
   // So much gold as a crew usually has when it gets here
   const gold = 90 * Math.max(1, TRIAL_GAMES.indexOf(game));
-  Object.assign(night.choices, run.choices); ids.forEach((id, i) => { if (night.purse.of(id) < 1) night.purse.add(id, gold + i * 35 % 160); }); if (run.gear) night.give(who, run.gear); for (let k = 0; k < (run.curses ?? 0); k++) night.curse(who); night.tales = run.tales ?? [];
+  Object.assign(night.choices, run.choices); night.trust = run.trust ?? 0; ids.forEach((id, i) => { if (night.purse.of(id) < 1) night.purse.add(id, gold + i * 35 % 160); }); if (run.gear) night.give(who, run.gear); for (let k = 0; k < (run.curses ?? 0); k++) night.curse(who); night.tales = run.tales ?? [];
 }

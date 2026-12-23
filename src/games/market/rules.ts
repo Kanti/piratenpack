@@ -27,7 +27,7 @@ export function* market(s: Show, many = 5): Script {
   s.mood('all', 'calm'); night.remember('Was habt ihr mit dem Fremden am Schiff gemacht?', { chase: 'Verjagt', watch: 'Beobachtet', ignore: 'Ignoriert' }[stranger], ['Verjagt', 'Beobachtet', 'Ignoriert', 'Zum Essen eingeladen']);
 
   // The trader is afraid of everything that is loud.
-  s.play('stall'); yield 1.6; yield* s.say('k207', 't201', 'k208'); s.play('shout', { loud: {} }); s.mood('all', 'grim');
+  s.play('stall'); yield 1.6; yield* s.say('k207', 't207', 'k232', 't201', 'k208'); s.play('shout', { loud: {} }); s.mood('all', 'grim');
   const roars = yield* s.ask<number>({ seconds: SHOUTS, once: true, least: 1.5, panel: (_, a) => ({ kind: 'shout', key: 'shout', title: 'Brüll ihn an!', small: 'Halt das Handy vor den Mund und brüll, so laut und so lange du kannst.', done: a ?? null }), read: v => typeof v === 'number' && v >= 0 && v <= 1 ? v : undefined, bot: () => .25 + s.random() * .7, onAnswer: (id, v) => { loud.set(id, v); s.set({ loud: Object.fromEntries(loud), last: id }); } });
   for (const m of s.crew) fear.set(m.id, FEAR + Math.round(LOUD * (roars.get(m.id) ?? 0)));
   s.play('scared', { fear: Object.fromEntries(fear) }); s.tags(Object.fromEntries([...fear].map(([id, n]) => [id, { text: String(n) }]))); s.mood('all', 'joy'); const best = Math.max(0, ...roars.values()); yield 1.4; yield* s.say(best > .45 ? 'k209' : 'k210'); s.mood('all', 'calm'); yield* s.say('k211', 'k218');
@@ -45,10 +45,10 @@ export function* market(s: Show, many = 5): Script {
   // The golden telescope. But somebody else wants it too.
   s.tags(null); s.play('offer', { good: 'golden', i: goods.length, sale: null }); s.board({ big: 'Goldenes Fernrohr', small: GOODS.telescope.helps, icon: 'golden' }); yield .4; yield* s.say('k212', 'k231');
   const bids = yield* bid(s, 'telescope', goods.length, rest, 1), winner = top(s, bids, loud) ?? s.one(s.active).id; show(s, bids, winner); pays(bids); yield 1.2;
-  s.board(null); s.play('shadow'); s.mood('all', 'fear'); yield 1.9; s.tags(null); s.play('ironTooth'); yield 1.7; yield* s.say('e201'); s.play('takes', { good: null }); yield .8; s.play('mocks', { mocked: winner }); yield* s.say('e202');
+  s.board(null); s.play('shadow'); s.mood('all', 'fear'); yield 1.9; s.tags(null); s.play('ironTooth'); yield 1.7; yield* s.say('e201'); s.play('takes', { good: null }); yield .8; yield* s.say('t208'); s.play('mocks', { mocked: winner }); yield* s.say('e202', 'e206', 'k233');
   const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit eurem Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; night.choices.telescope = telescope;
   const did = telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers'; s.play(did, { did, by: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e204' : telescope === 'shout' ? 'e203' : 'e205');
-  s.play('gone'); s.mood('all', 'calm'); yield 2.6; yield* s.say('k213', 'k214'); s.play('dented', { good: 'telescope', sale: null }); yield* s.say('t206'); night.give(winner, 'telescope'); s.play('sold', { sale: { good: 'telescope', winner } }); s.mood([winner], 'relief'); yield 1.3;
+  s.play('gone'); s.mood('all', 'calm'); yield 2.6; yield* s.say('k213', 't209', 'k234', 'k214'); s.play('dented', { good: 'telescope', sale: null }); yield* s.say('t206'); night.give(winner, 'telescope'); s.play('sold', { sale: { good: 'telescope', winner } }); s.mood([winner], 'relief'); yield 1.3;
 
   // What the oracle can ask later
   const left = new Map(s.crew.map(m => [m.id, rest(m.id)])); night.medal('market', 'Geizhals', 'hat am wenigsten ausgegeben', left);

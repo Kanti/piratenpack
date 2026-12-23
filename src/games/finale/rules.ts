@@ -1,6 +1,7 @@
 // The end of the evening. The richest one becomes the honorary captain, everybody else gets a medal, and the crew decides about the ship.
 import type { Script, Show } from '../show/engine.ts';
-import type { Panel } from '../../shared/show.ts';
+import type { Panel, Slip } from '../../shared/show.ts';
+import type { Choices } from '../show/night.ts';
 import { LINES } from './lines.ts';
 import { awards, titleOf, type Award } from './titles.ts';
 
@@ -10,6 +11,17 @@ export const KING = 'Ehrenkapitän';
 /** Without the title, because that is already on the paper */
 const rest = (line: string): string => { const t = (LINES as Record<string, string>)[line] ?? ''; return t.slice(t.indexOf('!') + 1).trim(); };
 
+/** What becomes of the decisions of the crew, in the order of the evening */
+export function taleOf(C: Choices): Slip[] {
+  const L: (Slip | false | undefined)[] = [
+    C.berta && { text: 'Berta', ...{ promise: { small: 'Ihr habt ihren Brief überbracht', tone: 'good' as const }, gold: { small: 'Ihr habt ihren letzten Lohn genommen' }, silent: { small: 'Sie ist noch immer sauer', tone: 'bad' as const } }[C.berta] },
+    C.overboard && { text: 'Der Sturm', small: { rum: 'Ihr habt den Rum geopfert', balls: 'Ihr habt die Kanonenkugeln versenkt', box: 'Ihr habt Margaretes Stiefel versenkt' }[C.overboard], ...(C.overboard === 'box' && { tone: 'bad' as const }) },
+    C.master && { text: 'Der Hafenmeister', ...{ truth: { small: 'Er liest wieder in alten Akten' }, invite: { small: 'Er hat endlich einmal geschossen', tone: 'good' as const }, circle: { small: 'Er wartet, dass ihr zurückkommt' } }[C.master] },
+    C.spyFound !== undefined && { text: 'Der Spitzel', ...(C.spyFound ? { small: { plank: 'Er ist noch immer nass', mercy: 'Ihr habt ihm verziehen', double: 'Er hat für euch spioniert' }[C.spyFate ?? 'mercy'], tone: C.spyFate === 'plank' ? undefined : 'good' as const } : { small: 'Er ist euch entkommen', tone: 'bad' as const }) },
+    C.ironTooth && { text: 'Eisenzahn', ...{ save: { small: 'Ihr habt ihn aus der Höhle geholt', tone: 'good' as const }, leave: { small: 'Ihr habt ihn liegen lassen', tone: 'bad' as const }, rob: { small: 'Ihr habt ihn ausgeraubt', tone: 'bad' as const } }[C.ironTooth] },
+    C.krakeel && { text: 'Margarete', ...{ forgiven: { small: 'Sie hat Krakeel verziehen', tone: 'gold' as const }, exposed: { small: 'Sie kennt jetzt die Wahrheit' }, silent: { small: 'Sie wartet noch immer auf die Wahrheit', tone: 'bad' as const } }[C.krakeel] },
+  ]; return L.filter(q => !!q);
+}
 export function* finale(s: Show): Script {
   const { night } = s, { purse } = night, watch = (title = 'Schau nach vorn!', small?: string, glad?: boolean): Panel => ({ kind: 'look', key: `watch-${title}`, title, small, glad }), crew = s.crew.map(m => m.id), most = Math.max(...crew.map(id => purse.of(id)));
   // When two have the same gold, the hat falls on one of them.
@@ -27,6 +39,10 @@ export function* finale(s: Show): Script {
   }
   s.play('typical'); yield* s.say('k1407'); s.panel = () => watch();
 
+  // The decisions of the crew and their results
+  const tale = taleOf(night.choices); if (tale.length > 1) { s.mood('all', 'calm'); s.start('k1484'); for (let i = 1; i <= tale.length; i++) { s.board({ big: 'Eure Geschichte', slips: tale.slice(0, i), across: tale.length > 4 ? 3 : 2 }); yield i === tale.length ? 3.4 : 1.1; } s.board(null); }
+  const { krakeel } = night.choices; if (krakeel) { s.mood('all', krakeel === 'forgiven' ? 'relief' : 'calm'); yield* s.say(krakeel === 'forgiven' ? 'k1480' : krakeel === 'exposed' ? 'k1481' : 'k1482'); if (krakeel !== 'silent' && night.choices.berta === 'promise') yield* s.say('k1483'); }
+
   // The ship
   s.mood('all', 'calm'); s.play('future'); yield* s.say('k1408'); const fate = (['sail', 'sell', 'sink'] as const)[yield* s.decide('future', 'Was wird aus der Rostigen Möwe?', [{ text: 'Weitersegeln', small: 'Es gibt noch viele Schätze', icon: 'sail' }, { text: 'Verkaufen', small: 'Vielleicht zahlt jemand etwas', icon: 'sign' }, { text: 'Versenken', small: 'Mit einem großen Knall', icon: 'sinks' }])]!; night.choices.future = fate;
   if (fate === 'sail') { s.play('sail'); s.mood('all', 'joy'); yield* s.say('k1409'); yield 1.6; }
@@ -34,7 +50,7 @@ export function* finale(s: Show): Script {
   else { s.play('sink'); s.mood('all', 'fear'); yield 1; yield* s.say('k1412'); yield .5; s.play('float'); yield 1.7; s.mood('all', 'relief'); yield* s.say('k1413'); }
 
   // Ironteeth does not give up. And something comes with the waves.
-  s.play('rival'); s.mood('all', 'calm'); yield 1.8; yield* s.say(({ save: 'e1414', leave: 'e1415', rob: 'e1416' } as const)[night.choices.ironTooth ?? 'rob']); s.play('wave'); s.mood('all', 'joy'); yield* s.say('k1417'); yield .5;
+  s.play('rival'); s.mood('all', 'calm'); yield 1.8; yield* s.say(({ save: 'e1414', leave: 'e1415', rob: 'e1416' } as const)[night.choices.ironTooth ?? 'rob']); if (night.choices.ironTooth === 'save') yield* s.say('e1418'); s.play('wave'); s.mood('all', 'joy'); yield* s.say('k1417'); yield .5;
   s.play('bottle'); s.mood('all', 'calm'); yield 1.9; yield* s.say('k1418'); s.play('letter'); yield 1; yield* s.say('k1419'); yield .8; s.play('shock'); s.mood('all', 'fear'); yield* s.say('k1420'); s.play('pack'); s.mood('all', 'grim'); yield* s.say('k1421');
 
   // The camera goes back until everybody sees how the theatre works. TV keeps what the crew has decided, for another evening.

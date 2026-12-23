@@ -7,13 +7,14 @@ import type { PlayerInfo } from './protocol.ts';
 export type GameId = 'market' | 'yarn' | 'guess' | 'wheel' | 'fog' | 'storm' | 'customs' | 'glitter' | 'spy' | 'duel' | 'oracle' | 'cave' | 'treasure' | 'finale' | 'chart' | 'flight';
 /** Who speaks on the stage */
 export type Who = 'krakeel' | 'berta' | 'trader' | 'ironTooth' | 'master' | 'aunt' | 'oracle' | 'ghost' | 'guest';
+export const NAMES: Record<Who, string> = { krakeel: 'Krakeel', berta: 'Berta', trader: 'Schlotter', ironTooth: 'Eisenzahn', master: 'Hafenmeister', aunt: 'Krakeels Tante', oracle: 'Orakel', ghost: 'Margarete', guest: 'Erzähler' };
 /** line: the name of a recording. Without one, the text has a name in it that no recording can know. */
 export interface Say { n: number; at: number; who: Who; line: string | null; text: string }
 
 /** How long the crew wants to play tonight */
 export const LENGTHS = ['short', 'middle', 'long'] as const;
 export type Length = typeof LENGTHS[number];
-export const LENGTH_NAMES: Record<Length, readonly [name: string, time: string]> = { short: ['Kurz', '40 Minuten'], middle: ['Mittel', '55 Minuten'], long: ['Lang', '75 Minuten'] };
+export const LENGTH_NAMES: Record<Length, readonly [name: string, time: string]> = { short: ['Kurz', '45 Minuten'], middle: ['Mittel', '55 Minuten'], long: ['Lang', '75 Minuten'] };
 export type Tone = 'gold' | 'good' | 'bad' | 'dim';
 /** One paper of a board. by: the players that belong to it */
 export interface Slip { text: string; small?: string; by?: readonly string[]; tone?: Tone; icon?: string }
@@ -21,6 +22,8 @@ export interface Slip { text: string; small?: string; by?: readonly string[]; to
 export interface Board { big?: string; small?: string; icon?: string; slips?: readonly Slip[]; across?: number; /** half of the slips to the left and half to the right, so that the middle of the picture stays free */ split?: boolean }
 /** A small paper above the head of a player */
 export interface Tag { text: string; tone?: Tone }
+/** One figure will remember what the crew has just done. */
+export interface Note { n: number; at: number; text: string; tone: 'good' | 'bad' | 'gold' }
 export interface Gold { n: number; at: number; list: readonly (readonly [id: string, amount: number])[] }
 
 export interface ShowState {
@@ -32,6 +35,8 @@ export interface ShowState {
   time: { from: number; to: number } | null;
   /** They have not answered yet. */
   waiting: string[];
+  /** The last thing that a figure remembers */
+  note?: Note;
   gold: Gold | null; captain: string | null;
   /** This player has won, and now everybody hears the own cry. */
   cry: { n: number; at: number; id: string } | null;

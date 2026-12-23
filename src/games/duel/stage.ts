@@ -75,8 +75,10 @@ export class DuelStage extends ShowStage {
     const { x, s } = this.spot(i, n), L = this.live, out = L?.guns[id] === 'out' && this.is('drill', 'fight'), w = this.w, side = Math.min(.95, 9.2 / n); if (this.is('gold', 'rock')) return { x: x * .92, z: 2.2 + (i % 2) * .8, turn: this.is('rock') ? (x > 0 ? -1 : 1) : 1, size: s, cheer: this.is('gold') && Math.sin(w * 5 + i * 2) > .2 };
     const duck = this.is('drill', 'fight') && !!L?.ducks.includes(id); return { x: x - side, z: 1.05, turn: 1, size: s, y: duck ? -1.35 * s : 0, lean: out ? Math.sin(w * 13 + i) * .09 : 0, cheer: this.is('mast') };
   }
+  /** The parrot flies into the picture when he speaks. */
+  private came = -1;
   protected perch(): Perch {
-    const t = this.t, X = this.X; if (this.is('', 'dark', 'hole')) return { at: this.is('hole') ? [2.6, HOLE - 1.1, WALL + 1.2] : [3.1, HOLE - 1.5, WALL + 1], turn: -1, size: .8, fly: this.is('hole') }; if (this.is('tangled', 'threat') && !this.speaks('ironTooth')) return { at: [X + 2.2, 1.9, FAR + 1.6], turn: -1, size: 1.1, fly: true }; if (this.is('tooth', 'tangled', 'threat', 'boast', 'mast')) return { at: [-9, 4, 2], size: 1.3, gone: t > .2 };
+    const t = this.t, X = this.X; if (this.is('tooth')) { if (this.speaks('krakeel')) this.came = t; if (this.came >= 0 && this.came <= t) return { at: [X + 2.3, 1.9, FAR + 1.6], turn: -1, size: 1.1, fly: true }; } else this.came = -1; if (this.is('', 'dark', 'hole')) return { at: this.is('hole') ? [2.6, HOLE - 1.1, WALL + 1.2] : [3.1, HOLE - 1.5, WALL + 1], turn: -1, size: .8, fly: this.is('hole') }; if (this.is('tangled', 'threat') && !this.speaks('ironTooth')) return { at: [X + 2.2, 1.9, FAR + 1.6], turn: -1, size: 1.1, fly: true }; if (this.is('tooth', 'tangled', 'threat', 'boast', 'mast')) return { at: [-9, 4, 2], size: 1.3, gone: t > .2 };
     if (this.is('gold', 'beaten')) return { at: [0, 4.5, -.4], turn: 1, size: 1.3, fly: true }; if (this.is('rock')) return { at: [3.6, 4.6, .8], turn: -1, size: 1.3, fly: true }; return { at: [-8.6, 5.5, -3], turn: 1, size: 1.35, fly: true };
   }
   protected override light(): number { return this.is('', 'dark') ? .8 : 1; }
@@ -131,7 +133,7 @@ export class DuelStage extends ShowStage {
   private poseBalls(dt: number, L: readonly Ball[], slot: ReadonlyMap<string, number>): void {
     const S = this.sound, late = this.seen === 0 && L.length > 2; for (const b of L) {
       if (b.n > this.seen) {
-        this.seen = b.n; if (b.how || late) continue; const m = this.ballMeshes.find(q => !q.visible); if (!m) continue; const i = slot.get(b.by || b.at) ?? 0, G = this.guns[i]!, ours = !!b.by; const a = ours ? this.muzzle(i) : new THREE.Vector3(this.X + (h1(b.n) - .5) * 7 * K, -1.3, FAR + .7), to = ours ? new THREE.Vector3(b.to * SPAN, -1.9, FAR + .4) : new THREE.Vector3(G.x - .2, .9, .2);
+        this.seen = b.n; if (b.how || late) continue; const m = this.ballMeshes.find(q => !q.visible); if (!m) continue; const i = slot.get(b.by || b.at) ?? 0, G = this.guns[i]!, ours = !!b.by; const a = b.by === 'navy' ? new THREE.Vector3(13, 2.5, FAR * .55) : ours ? this.muzzle(i) : new THREE.Vector3(this.X + (h1(b.n) - .5) * 7 * K, -1.3, FAR + .7), to = ours ? new THREE.Vector3(b.to * SPAN, -1.9, FAR + .4) : new THREE.Vector3(G.x - .2, .9, .2);
         m.visible = true; this.flying.set(b.n, { n: b.n, m, t: b.t, how: 0, by: b.by, a, b: to, high: ours ? 3.4 : 6.5 }); if (ours) { G.kick = this.w; S.boom(.42); this.effect('bang', a.x, a.y + .1, a.z - .2, .62); this.effect('puff', a.x, a.y + .2, a.z, .6, 0, .8); this.flash = Math.max(this.flash, .3); } else { S.boom(.75); this.effect('bang', a.x, a.y, a.z + .3, 1.3); this.effect('puff', a.x, a.y, a.z + .4, 1.4); }
       }
       const f = this.flying.get(b.n); if (!f) continue; f.t += (b.t - f.t) * .15; if (b.how && !f.how) f.how = b.how;

@@ -16,7 +16,7 @@ const RUNS = TRIAL_GAMES.flatMap(g => TRIALS[g].runs.map((run, i) => ({ key: `${
 test('All runs together show each choice and each thing from the market', () => {
   assert.ok(TRIAL_GAMES.every(g => g === 'intro' || g === 'yard' || isStation(g))); assert.ok(RUNS.every(({ run }) => run.name && run.todo.length && run.todo.every(q => q.length < 90)));
   for (const [gear, station] of Object.entries(HELPS)) assert.ok(RUNS.some(q => q.game === station && q.run.gear === gear), gear);
-  const seen = (k: string) => new Set(RUNS.map(q => (q.run.choices as M | undefined)?.[k]).filter(v => v !== undefined)); assert.deepEqual([seen('stranger').size, seen('telescope').size, seen('storm').size, seen('spyFound').size, seen('spyFate').size, seen('ironTooth').size], [3, 3, 3, 2, 2, 3]);
+  const seen = (k: string) => new Set(RUNS.map(q => (q.run.choices as M | undefined)?.[k]).filter(v => v !== undefined)); assert.deepEqual([seen('stranger').size, seen('telescope').size, seen('storm').size, seen('spyFound').size, seen('spyFate').size, seen('ironTooth').size, seen('berta').size, seen('overboard').size, seen('krakeel').size], [3, 3, 3, 2, 2, 3, 3, 3, 3]);
 });
 test('The run about the truth starts with the stories from its hint', () => {
   const run = TRIALS.yarn.runs.find(q => q.tales)!, words = [...run.todo.join(' ').matchAll(/„([^“]+)“/g)].map(m => m[1]!); assert.equal(words.length, run.tales!.length); run.tales!.forEach((k, i) => assert.ok(isTruth(YARNS.find(Y => Y.story === k)!, words[i]!), k));
@@ -32,7 +32,7 @@ test('Each run starts at its game, goes to its end alone, and then the list come
 });
 test('The phone starts the next run, going back does not count, and a normal evening knows nothing about it', () => {
   const { r, id, q, state, now } = open(); assert.equal(state().trial, 'intro/0'); r.go(id); assert.equal(r.state, 'intro'); r.skip(null); assert.equal(r.state, 'tavern'); assert.deepEqual(now().done, []); assert.equal(state().trial, 'intro/1');
-  r.try('duel/1'); r.stands(q.shows); r.forward(); assert.equal(state().panel.kind, 'cannon'); r.halt(id, true); r.halt(id, false); r.skip(null); assert.equal(state().trial, 'duel/2'); assert.equal(state().held, null); for (const bad of ['duel/9', 'nothing/0', '__proto__/0', 7, null]) { r.try(bad); assert.equal(r.state, 'tavern'); } assert.equal(runOf('duel'), null);
+  r.try('duel/1'); r.stands(q.shows); r.forward(); assert.equal(state().panel.kind, 'choice'); r.forward(); assert.equal(state().panel.kind, 'cannon'); r.halt(id, true); r.halt(id, false); r.skip(null); assert.equal(state().trial, 'duel/2'); assert.equal(state().held, null); for (const bad of ['duel/9', 'nothing/0', '__proto__/0', 7, null]) { r.try(bad); assert.equal(r.state, 'tavern'); } assert.equal(runOf('duel'), null);
   r.try(false); assert.equal(now(), null); r.try('duel/0'); assert.equal(r.state, 'tavern'); r.forward(); r.go(id); assert.equal(r.state, 'intro'); r.try(true); assert.equal(now(), null); r.shutDown();
 });
 test('After a restart of the server the list still knows what is done', () => {

@@ -19,7 +19,7 @@ export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
   s.set({ path: way.map(p => p.id), at: -1, skills: {}, roller: null, way: null, curses: Object.fromEntries(all.map(id => [id, night.cursed(id)])) });
 
   // Through the jungle. Somebody was faster.
-  s.play('jungle'); s.mood('all', 'joy'); yield 1.4; yield* s.say('k1201'); yield 1; s.play('stuck'); yield .9; yield* s.say('e1202'); s.mood('all', 'relief'); yield* s.say('k1203');
+  s.play('jungle'); s.mood('all', 'joy'); yield 1.4; yield* s.say('k1201'); yield 1; s.play('stuck'); yield .9; yield* s.say('e1202'); s.mood('all', 'relief'); yield* s.say('k1203', 'e1214', 'k1215'); s.mood('all', 'calm'); yield* s.say('e1216', 'k1217');
   const fate = (['save', 'leave', 'rob'] as const)[yield* s.decide('ironTooth', 'Was machen wir mit Eisenzahn?', [{ text: 'Retten', small: 'Vielleicht hilft er euch später', icon: 'hands' }, { text: 'Liegen lassen', small: 'Er wollte es ja so', icon: 'stone' }, { text: 'Ausrauben', small: `Jeder bekommt ${BOOTY} Dublonen`, icon: 'loot' }])]!; night.choices.ironTooth = fate; s.set({ ironTooth: fate });
   if (fate === 'save') { s.play('save'); s.mood('all', 'grim'); yield 1.5; s.mood('all', 'joy'); yield* s.say('e1204'); } else if (fate === 'leave') { s.play('left'); yield* s.say('e1205'); } else { s.play('rob'); s.mood('all', 'joy'); yield* s.pay(new Map(all.map(id => [id, BOOTY])), .6); yield* s.say('e1206', 'k1207'); }
 

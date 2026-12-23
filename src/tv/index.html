@@ -47,6 +47,10 @@ button:disabled{opacity:.55;cursor:default}
 #buttons.silent{bottom:calc(var(--e)*6.4)}#buttons.silent #sound{--sheet:var(--go);font-size:1.35em}
 #buttons button:not(.primary){font-size:.88em}#length,#charts{line-height:1;min-width:6.2em;padding:.4em .8em .5em}#length small,#charts small{display:block;font-size:.76em;opacity:.75;margin-top:.1em}
 #caption{position:fixed;top:calc(var(--e)*1.4);max-width:calc(var(--e)*64);width:max-content;padding:.34em .9em .46em;font-size:calc(var(--e)*2.4);line-height:1.1;will-change:translate;text-wrap:balance}
+/* With the name of the speaker it is still not higher than the space above the board. */
+#caption:has(small){padding:.24em .9em .36em}#caption:has(small):not(.low){top:calc(var(--e)*.8)}#caption small{display:block;font-size:.62em;line-height:1;color:var(--gold);margin-bottom:.14em}
+/* What a figure will remember */
+#memo{position:fixed;left:0;right:0;width:max-content;margin-inline:auto;bottom:calc(var(--e)*2.4);padding:.3em .9em .42em;font-size:calc(var(--e)*2.3);line-height:1.1;animation:falls .45s cubic-bezier(.2,.9,.3,1.2)}
 /* In the tavern the guests stand at the bottom. The free place is between the QR code and the names. */
 #caption.inn{left:calc(var(--e)*34);right:auto;max-width:calc(var(--e)*22);font-size:calc(var(--e)*2.1)}
 #caption.low{top:auto;bottom:calc(var(--e)*6.6);left:calc(var(--e)*34);right:calc(var(--e)*3);margin-inline:auto;text-align:center}
@@ -59,11 +63,11 @@ button:disabled{opacity:.55;cursor:default}
 #board:has([data-split=true]) header,#board header.wide{max-width:calc(var(--e)*88)}#board:has([data-split=true]) h2,#board header.wide h2{font-size:calc(var(--e)*3.2);text-wrap:pretty}
 #board ul[data-split=true]{column-gap:calc(var(--e)*28);grid-template-columns:repeat(2,calc(var(--e)*30));margin-top:calc(var(--e)*1.5)}#board ul[data-split=true] li{max-width:none;min-width:0;font-size:calc(var(--e)*2.9)}
 #board li{display:flex;align-items:center;justify-content:center;gap:.6em;padding:.38em 1em .55em;font-size:calc(var(--e)*2.6);line-height:1.06;text-align:center;max-width:calc(var(--e)*38);min-width:calc(var(--e)*14)}#board ul[data-many=true] li{font-size:calc(var(--e)*2.15)}#board li b{display:block}#board li small{display:block;font-size:.72em;opacity:.75}#board .small{height:calc(var(--e)*4.6);margin:-.3em 0}
-#board .gold,#tags .gold{--sheet:var(--go)}#board .good,#tags .good{--sheet:#2f6a48;--line:#7fc48e}#board .bad,#tags .bad{--sheet:#8c3a32;--line:#ef7a5a}#board .dim,#tags .dim{opacity:.8;--line:#6a6070}
+#board .gold,#tags .gold,#memo.gold{--sheet:var(--go)}#board .good,#tags .good,#memo.good{--sheet:#2f6a48;--line:#7fc48e}#board .bad,#tags .bad,#memo.bad{--sheet:#8c3a32;--line:#ef7a5a}#board .dim,#tags .dim{opacity:.8;--line:#6a6070}
 .by{position:absolute;left:50%;bottom:calc(var(--e)*-1.1);translate:-50% 0;display:flex;gap:calc(var(--e)*.25)}.by:has(i:not(:empty)){bottom:auto;top:calc(100% - var(--e)*.5);flex-direction:column;align-items:center;gap:calc(var(--e)*.35)}.by i:not(:empty){font-style:normal;font-size:calc(var(--e)*1.75);line-height:1;padding:.18em .6em .3em;border-radius:calc(var(--e)*.4);box-shadow:0 0 0 calc(var(--e)*.2) #f1e8d8,0 calc(var(--e)*.3) calc(var(--e)*.5) rgba(8,8,34,.6);white-space:nowrap}.by i:empty{width:calc(var(--e)*1.9);height:calc(var(--e)*1.9);border-radius:50%;box-shadow:0 0 0 calc(var(--e)*.2) #f1e8d8,0 calc(var(--e)*.3) calc(var(--e)*.5) rgba(8,8,34,.6)}
 #tags{position:fixed;inset:0;overflow:hidden;pointer-events:none}.tag{position:absolute;left:0;top:0;will-change:translate}.tag span{position:absolute;display:block;transform:translate(-50%,-112%);white-space:nowrap;padding:.12em .55em .24em;font-size:calc(var(--e)*2.4);line-height:1.05;animation:sticks .3s ease-out}#tags b{display:block;text-align:center}@keyframes sticks{0%{scale:.3}70%{scale:1.12}100%{scale:1}}
 /* Somebody has taken all colours out of the picture. */
-:is(#caption,#board,#tags){transition:filter 1s}.grey :is(#board,#tags){filter:grayscale(1)}.grey #caption{filter:grayscale(1) drop-shadow(-.12em .28em .22em rgba(8,8,34,.45))}
+:is(#caption,#board,#tags,#memo){transition:filter 1s}.grey :is(#board,#tags,#memo){filter:grayscale(1)}.grey #caption{filter:grayscale(1) drop-shadow(-.12em .28em .22em rgba(8,8,34,.45))}
 #curtain{position:fixed;inset:0;overflow:hidden;pointer-events:none}#curtain canvas{display:block;will-change:transform}
 #skip{position:fixed;right:calc(var(--e)*1.2);bottom:calc(var(--e)*1.2);opacity:0;transition:opacity .3s}.awake #skip,#skip:focus-visible{opacity:1}
 /* The test mode: left all games, right the runs of one game. During a run a small paper tells what to do. */

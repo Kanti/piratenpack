@@ -53,5 +53,12 @@ export function* glitter(s: Show, colors = colorsFor(s.crew.length)): Script {
   s.play('thanks'); const says = s.start('k808'); yield* s.pay(byPlace(L, WEIGHT.middle), Math.max(3, says));
   if (s.crew.length > 1) { night.medal('glitter', 'Elster', 'hatte als Erster alle Farben für das Nest', L.filter(r => of(r.id).done !== null).map(r => [r.id, r.score] as const)); night.medal('glitter', 'Spätzünder', 'hat für die Farben am längsten gebraucht', L.map(r => [r.id, -r.score] as const)); if (s.crew.length > 2) night.remember('Wer hatte zuerst alle Farben für das Nest?', s.name(ranked[0]!.id), names); }
   night.remember('Wie heißt die Tante von Krakeel?', aunt, s.mix(AUNTS).map(q => q[0]).filter(n => n !== aunt).slice(0, 4)); night.remember('Wen findet die Tante von Krakeel so schön bunt?', s.name(pretty), names);
-  s.play('map'); s.mood('all', 'calm'); yield 1; yield* s.say('a809'); s.play('off'); yield .6; yield* s.say('k809'); yield* s.leave();
+  s.play('asks'); s.mood('all', 'calm'); yield .8; yield* nephew(s); s.play('map'); yield 1; yield* s.say('a809'); s.play('off'); yield .6; yield* s.say('k809'); yield* s.leave();
+}
+/** The aunt asks a question. The answer changes how much Krakeel trusts the crew. */
+function* nephew(s: Show): Script {
+  const { night } = s; yield* s.say('a810', 'k810');
+  const aunt = (['hero', 'ours', 'liar'] as const)[yield* s.decide('aunt', 'Was ist aus Krakeel geworden?', [{ text: 'Ein Held', small: 'Das will er hören' }, { text: 'Ein Feigling, aber unserer', small: 'Das ist die Wahrheit' }, { text: 'Ein Lügner', small: 'Vielleicht weiß sie mehr' }], { hint: s.secrets('Krakeel hat sich vorhin hinter dir versteckt. Du hast sein Herz klopfen gehört.', 'Bei Vollmond zieht Krakeel immer den Kopf ein. Du hast ihn nie gefragt, warum.', 'Die Tante sieht nicht böse aus. Sie sieht aus, als macht sie sich seit Jahren Sorgen.') })]!; night.choices.aunt = aunt;
+  if (aunt === 'hero') { yield* s.say('a811'); s.trust(1); yield* s.say('k811'); } else if (aunt === 'ours') { s.mood('all', 'joy'); yield* s.say('a812'); s.trust(2); yield* s.say('k812'); } else { s.mood('all', 'fear'); yield* s.say('a813', 'a814'); s.clue('moon'); yield* s.say('k814'); s.trust(-1); }
+  s.mood('all', 'calm'); const D = { hero: 'Ein Held', ours: 'Ein Feigling, aber unserer', liar: 'Ein Lügner' }; night.remember('Was habt ihr der Tante über Krakeel erzählt?', D[aunt], [...Object.values(D), 'Ein Brathähnchen']);
 }

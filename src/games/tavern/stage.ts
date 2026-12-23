@@ -19,7 +19,7 @@ const WOOD: Tones = ['#b98258', '#a8704a', '#5a3450'], IRON: Tones = ['#6a6a88',
 const LOOKS: Record<string, Pose> = {
   arrive: { p: [-.6, 4.6, 14.6], b: [-.6, 3.3, 0], push: .10 }, guest: { p: [-3.0, 3.7, 9.4], b: [-3.6, 3.1, 0], move: 1.3, push: .06 }, wide: { p: [-.8, 5.2, 15.2], b: [-.8, 4.5, 0], move: 1.8 },
   ironTooth: { p: [1.4, 4.4, 14.0], b: [1.2, 3.7, 0], move: 1.2 }, takes: { p: [-1.9, 4.0, 10.4], b: [-2.2, 3.7, 0], move: 1.0 }, tooth: { p: [.1, 4.3, 12.8], b: [0, 3.6, 0], move: .9 }, trips: { p: [1.7, 4.1, 12.6], b: [1.7, 3.2, 0], move: .7 },
-  sits: { p: [-3.0, 3.8, 9.6], b: [-3.5, 3.2, 0], move: 1.6 }, notes: { p: [1.5, 3.7, 7.4], b: [1.5, 3.2, -1.2], move: 1.6, push: .08 }, water: { p: [2.5, 3.8, 9.6], b: [2.4, 3.0, 0], move: 1.0 }, leave: { p: [1.2, 4.7, 14.6], b: [1.4, 3.5, 0], move: 2.0 },
+  past: { p: [1.5, 3.7, 7.8], b: [1.5, 3.2, -1.2], move: 1.6, push: .06 }, sits: { p: [-3.0, 3.8, 9.6], b: [-3.5, 3.2, 0], move: 1.6 }, notes: { p: [1.5, 3.7, 7.4], b: [1.5, 3.2, -1.2], move: 1.6, push: .08 }, water: { p: [2.5, 3.8, 9.6], b: [2.4, 3.0, 0], move: 1.0 }, leave: { p: [1.2, 4.7, 14.6], b: [1.4, 3.5, 0], move: 2.0 },
 };
 /** Captain IronTooth is here. He stands left of the crew, below the golden telescope. */
 const TOOTH = ['ironTooth', 'takes', 'laughs', 'answers', 'trips', 'gone'], STANDS = -2.45;
@@ -27,7 +27,7 @@ const TOOTH = ['ironTooth', 'takes', 'laughs', 'answers', 'trips', 'gone'], STAN
 const DOOR = { x: 6.4, z: (DOORWAY.back + DOORWAY.front) / 2 + .05 }, COMES: Way = [[ROOM.right + 2.4, DOOR.z], [DOOR.x, DOOR.z], [STANDS, .1]], RUNS = 4.8;
 /** Berta goes around the left end of her counter to the table. The guest goes home when she comes. */
 const SEAT = [TABLE.x - .1, TABLE.z - .75] as const, ROUND: Way = [[-.75, -2.15], [-1.9, -1.95], [-2.4, -.6], SEAT], BACK: Way = [SEAT, [-2.4, -.6], [-1.9, -1.95], [1.75, -2.15]], ALONG: Way = [[-.75, -2.15], [1.75, -2.15]], HOME: Way = [[TABLE.x - .3, TABLE.z - .75], [-6.4, 1.8], [-9.0, 3.4]];
-const NEAR = ['arrive', 'guest', 'story', 'hiccup', 'sits', 'notes', 'water', 'leave', ...TOOTH];
+const NEAR = ['arrive', 'guest', 'story', 'hiccup', 'sits', 'past', 'notes', 'water', 'leave', ...TOOTH];
 
 /** A large glass mug. k: how full it is, from 0 to 1 */
 function glass(g: G2, k: number): void {
@@ -56,7 +56,7 @@ export class TavernStage extends ShowStage {
     this.water.scale.setScalar(.62); this.add('berta', 'berta', 1.22); this.add('guest', 'guest', 1.22); for (const m of [...this.mugs, ...this.notes, ...this.spills, this.golden, this.water, this.lantern, this.cone]) m.visible = false;
   }
   private get guessing(): boolean { return this.v.show.game === 'guess'; }
-  private get counter(): boolean { return this.is('notes', 'water', 'leave'); }
+  private get counter(): boolean { return this.is('past', 'notes', 'water', 'leave'); }
 
   protected camera(beat: string): Pose { const n = this.v.crew.length, L = LOOKS[NEAR.includes(beat) ? { story: 'guest', hiccup: 'guest', laughs: 'tooth', answers: 'tooth', trips: 'trips' }[beat] ?? beat : 'wide'] ?? LOOKS.wide!; return n > 6 && L === LOOKS.wide ? { ...L, p: [-.7, 5.4, 16.2], b: [-.7, 4.75, 0] } : L; }
   protected place(i: number, n: number, id: string): Place {
@@ -82,9 +82,9 @@ export class TavernStage extends ShowStage {
     if (this.is('papers')) for (let k = 0; k < 4; k++) if (this.once(.05 + k * .12)) S.pop(); if (this.is('lie') && this.once(.05)) { S.crash(.35); for (const id of (this.data.by as string[] | undefined) ?? []) this.jump(id); } if (this.is('truth') && this.once(.05)) S.win(); if (this.is('laugh') && this.once(.3)) this.cry(this.v.crew[0]?.id, ['s9']);
 
     // Berta: behind her counter, then at the table with the lantern
-    const seat = this.guessing && !this.counter, path = this.is('', 'sits') && seat ? ROUND : this.is('notes') ? this.guessing ? BACK : ALONG : null, k = path && !this.is('') ? ease(t / 1.6) : 0, W = path ? walk(path, longOf(path) * k) : { x: seat ? SEAT[0] : this.counter ? 1.75 : -.75, y: 0, z: seat ? SEAT[1] : -2.15 }, high = sat((-1.5 - W.z) / .4), at: V3 = [W.x, lerp(.3 * sat((W.z + .6) / .9), .62, high) + W.y, W.z];
+    const seat = this.guessing && !this.counter, path = this.is('', 'sits') && seat ? ROUND : this.is('past') ? this.guessing ? BACK : ALONG : null, k = path && !this.is('') ? ease(t / 1.6) : 0, W = path ? walk(path, longOf(path) * k) : { x: seat ? SEAT[0] : this.counter ? 1.75 : -.75, y: 0, z: seat ? SEAT[1] : -2.15 }, high = sat((-1.5 - W.z) / .4), at: V3 = [W.x, lerp(.3 * sat((W.z + .6) / .9), .62, high) + W.y, W.z];
     this.speaker('berta', at, { armsUp: (this.is('notes') && t > 1.1 && t < 1.8) || (this.is('arrive') && t < 1), furious: this.is('water', 'hush') || (this.is('arrive') && t < 3.5) });
-    this.notes.forEach((m, i) => { m.visible = this.counter; m.position.y = 1.9 + Math.sin(sat((t - 1.2 - i * .15) / .35) * Math.PI) * .5 * (this.is('notes') ? 1 : 0); m.scale.setScalar(this.is('notes') ? Math.max(.01, ease((t - 1.2 - i * .15) / .3))  : 1); m.scale.multiplyScalar(.88); m.rotation.z = (i ? -1 : 1) * .05 + Math.sin(w * 1.4 + i) * .01; }); this.water.visible = this.is('water', 'leave') && (this.is('leave') || t > .4); if (this.is('water') && this.once(.4)) { S.step(.8); S.splash(.25); } if (this.is('notes')) for (const q of [1.2, 1.35]) if (this.once(q)) S.pop();
+    this.notes.forEach((m, i) => { m.visible = this.counter && !this.is('past'); m.position.y = 1.9 + Math.sin(sat((t - 1.2 - i * .15) / .35) * Math.PI) * .5 * (this.is('notes') ? 1 : 0); m.scale.setScalar(this.is('notes') ? Math.max(.01, ease((t - 1.2 - i * .15) / .3))  : 1); m.scale.multiplyScalar(.88); m.rotation.z = (i ? -1 : 1) * .05 + Math.sin(w * 1.4 + i) * .01; }); this.water.visible = this.is('water', 'leave') && (this.is('leave') || t > .4); if (this.is('water') && this.once(.4)) { S.step(.8); S.splash(.25); } if (this.is('notes')) for (const q of [1.2, 1.35]) if (this.once(q)) S.pop();
     this.poseLight(at, seat, dt, flicker); this.poseTooth(t, w);
   }
   /** He comes in through the door, takes the telescope from the wall, and goes again. When somebody trips him up, he gets the beer. */

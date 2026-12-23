@@ -1,6 +1,8 @@
 // The second evening in the tavern: a guest tells stories with a hole, then Berta asks the crew about itself. k is Krakeel, p the guest, b Berta. tools/voices.py makes a recording of each line.
 export const LINES = {
   b301: 'Ihr schon wieder! Na gut. Aber diesmal wird bezahlt!',
+  k346: 'Berta! Du siehst heute wieder bezaubernd aus.',
+  b346: 'Und du siehst aus wie ein Staubwedel mit Schulden.',
   b343: 'Und Finger weg von meinem goldenen Fernrohr! Das bleibt an der Wand!',
   e301: 'Das werdet ihr büßen! Mein Bart ist voller Bier!',
   k301: 'Hier kennt bestimmt jemand den Weg zum Gold. Aber Vorsicht: In dieser Taverne lügen alle.',
@@ -226,8 +228,19 @@ export const LINES = {
 
   b340: 'Aber bitte, es sind ja eure Beine. Zwei Zettel, zwei Wege.',
   k340: 'Im Norden wartet der Nebel. Und im Süden, da warten die Haie!',
-  b344: 'Ihr sucht das Gold der Roten Margarete? Da seid ihr nicht die Ersten. Zurückgekommen ist noch keiner.',
-  k343: 'Keiner? Das hättest du auch früher sagen können!',
+  // The question of Berta, before she shows the two ways
+  b344: 'Ihr sucht das Gold der Roten Margarete? Dann hört zu. Und das hier ist keine von den Lügengeschichten.',
+  b347: 'Ich war ihre Köchin. Wir lagen nachts vor der Schatzinsel, und sie war allein an Land, mit ihrer Truhe.',
+  b348: 'Da schrie jemand in der Dunkelheit: Die Marine kommt! Und wir sind losgesegelt. Ohne sie.',
+  b349: 'Keiner ist je zurückgefahren. Erst aus Angst. Und dann aus Scham.',
+  b350: 'Ihr Papagei ist seit damals auch verschwunden. Ein kleiner, dünner.',
+  k347: 'Klein und dünn? Dann kenne ich ihn nicht.',
+  b391: 'Seit zwanzig Jahren halte ich ihr den Platz am Fenster frei. Also sagt mir: Was macht ihr, wenn ihr sie findet?',
+  b392: 'Dann nehmt diesen Brief mit. Ich habe ihn vor zwanzig Jahren geschrieben. Ich wusste nur nie, wohin damit.',
+  k348: 'Ein Brief? Den darf keiner lesen! Also, wegen dem Postgeheimnis.',
+  b393: 'Ihr seid wenigstens ehrlich. Das war sie auch. Hier, mein letzter Lohn von damals. Ich wollte ihn nie ausgeben.',
+  b394: 'Es geht mich nichts an? Ich habe jeden Abend für sie gekocht! Austrinken, und dann raus!',
+  k349: 'Gut so. Manche Fragen beantwortet man besser nicht. Ich mag diese Crew.',
   b341: 'Und du bekommst nur Wasser! Wer so gut lügt, hat genug getrunken.',
   k341: 'Welchen Weg nehmen wir? Das muss ein echter Kapitän entscheiden. Alle zum Schiff!',
 };

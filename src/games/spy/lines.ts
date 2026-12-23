@@ -1,5 +1,7 @@
 // All sentences in the hold of the ship, and at the plank. k: Krakeel, e: Captain IronTooth, far away in the night.
 export const LINES = {
+  k937: 'Da draußen ist ein Licht! Ein Schiff! Die Marine! Alle Mann an, ach so. Das ist nur der Mond.',
+  k938: 'Ich kann den Mond nicht leiden. Und fragt jetzt nicht, warum.',
   k901: 'Moment mal. Dieses Fass ist ja leer! Wer hat unser Essen geklaut?',
   k902: 'Da liegt ein Zettel drin. Der ist ja für Eisenzahn!',
   k903: 'Einer von euch ist ein Verräter! Einer von euch arbeitet für Eisenzahn!',
@@ -26,7 +28,8 @@ export const LINES = {
   k924: 'Und was machen wir nun mit den beiden?',
   k925: 'Ab über die Planke!',
   k926: 'Keine Angst, wir fischen euch wieder heraus. Irgendwann.',
-  k927: 'Alles vergeben und vergessen? Ihr seid viel zu weich! Früher war das anders.',
+  k927: 'Ihr verzeiht ihm? Einfach so? Auch wenn einer etwas richtig Schlimmes getan hat? Ich frage für einen Freund.',
+  k939: 'Wer hier einen Fehler macht, der fliegt also über Bord. Gut zu wissen.',
   k928: 'Ein Doppelspion! Er sagt uns, wohin Eisenzahn zielt. Das gefällt mir!',
   k929: 'Der war unschuldig. Aber die Planke ist jetzt schon aufgebaut.',
   k930: 'Einer stimmt. Aber da fehlt noch der zweite Spitzel!',

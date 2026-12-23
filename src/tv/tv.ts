@@ -1,5 +1,5 @@
 import { COLORS, type FromTv, type Held, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
-import { LENGTHS, LENGTH_NAMES, type Gold } from '../shared/show.ts';
+import { LENGTHS, LENGTH_NAMES, NAMES, type Gold, type Say, type Who } from '../shared/show.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { recordingsFor, recordingsOf } from '../games/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
@@ -101,9 +101,12 @@ const waits = () => phase.phase === 'tavern' || phase.phase === 'lobby';
 function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
 let text = '', place = '', across = 0, wide = 0, below = false; const beside = new Still();
 /** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
-function showCaption(p: Picture, onBoard?: string): void {
+/** Who says which sentence. A sentence can wait until the one before it is over. */
+const speakers = new Map<string, Who>();
+function showCaption(p: Picture, onBoard?: string, say?: Say | null): void {
   // What stands on the board does not come twice. A line keeps its place and its size until its end, also when the evening goes on.
-  const c = $('caption'), says = p.caption === onBoard ? '' : p.caption; if (says !== text) { text = says; place = ''; below = waits(); c.classList.toggle('low', phase.phase === 'lobby'); c.classList.toggle('inn', phase.phase === 'tavern'); beside.reset(); c.hidden = !text; if (text) { const words = document.createElement('span'); words.style.display = 'inline-block'; words.textContent = text; c.replaceChildren(words); fit(words); wide = c.offsetWidth; } } if (!text) return;
+  if (say && speakers.get(say.text) !== say.who) speakers.set(say.text, say.who);
+  const c = $('caption'), who = speakers.get(p.caption), says = p.caption === onBoard ? '' : p.caption; if (says !== text) { text = says; place = ''; below = waits(); c.classList.toggle('low', phase.phase === 'lobby'); c.classList.toggle('inn', phase.phase === 'tavern'); beside.reset(); c.hidden = !text; if (text) { const words = document.createElement('span'); words.style.display = 'inline-block'; words.textContent = text; c.replaceChildren(...(who ? [Object.assign(document.createElement('small'), { textContent: NAMES[who] })] : []), words); fit(words); wide = c.offsetWidth; } } if (!text) return;
   const lobby = below, x = Math.max(.12, Math.min(.88, p.speakerX));
   // It stands still while he moves his head, and it glides after him when he flies away. A new left or right would make the browser paint the text again in each picture.
   const side = lobby ? 'low' : place && place !== 'low' && Math.abs(x - .5) < .1 ? place : x < .5 ? 'left' : 'right'; if (side !== place) { place = side; beside.reset(); c.style.left = side === 'left' ? '0' : ''; c.style.right = side === 'right' ? '0' : ''; }
@@ -186,7 +189,7 @@ function frame(now: number): void {
   const start = performance.now(), dt = before ? (now - before) / 1000 : .016; before = now; count++;
   if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
   if (now - speedSince > 5000) { speedSince = now; report(picture); }
-  const v = view(); picture.draw(v, dt); showCaption(picture, v.show?.board?.big); board.draw(papers(v), v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows && sound.has(recordingsOf(v.show.game, v.show.needs))) send({ t: 'staged', n: staged = shows });
+  const v = view(); picture.draw(v, dt); showCaption(picture, v.show?.board?.big, v.show?.say); board.draw(papers(v), v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows && sound.has(recordingsOf(v.show.game, v.show.needs))) send({ t: 'staged', n: staged = shows });
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n, arrived.get(id) ?? now]); } }
   const { stage, draw } = picture.times; meter.frame(dt * 1000, stage, draw, performance.now() - start - stage - draw);
 }

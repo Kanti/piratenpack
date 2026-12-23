@@ -1,6 +1,11 @@
 // All sentences in the storm. k: Krakeel.
 export const LINES = {
   k601: 'Das war kein Donner, das war mein Herz! Alle Mann an Deck!',
+  k624: 'Wir sind viel zu schwer! Irgendetwas muss über Bord, sonst holt uns die erste Welle.',
+  k625: 'Nur nicht meine Kiste! Da ist, äh, Wäsche drin.',
+  k626: 'Der gute Rum! Ich sehe nicht hin. Ich sehe nicht hin!',
+  k627: 'Gut, die Kanonenkugeln. Und wenn Eisenzahn kommt, werfen wir dann mit Kartoffeln?',
+  k628: 'Nein! Meine Kiste! Da war ihr Stiefel drin. Also, irgendein Stiefel. Vergesst es.',
   k602: 'Auf eurem Handy stehen ein Befehl und eine Arbeit. Den Befehl muss ein anderer machen. Also brüllt ihn, so laut ihr könnt!',
   k621: 'Und hört gut zu, wer eure Arbeit ruft! Sind wir zu langsam, läuft das Schiff voll.',
   k623: 'Jeder Befehl, der zu spät kommt, schlägt ein Leck in den Rumpf. Und jeder erledigte Befehl stopft eins.',

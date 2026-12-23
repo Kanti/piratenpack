@@ -59,9 +59,15 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
   s.panel = () => watch(); s.tags(null); s.play('end', { step: null, victim: null }); s.mood('all', 'relief'); yield* s.say('o1125'); const who = real.filter(id => s.ids.includes(id)), double = offering === 'challenge', pot = byPlace(who.map(id => ({ id, score: points.get(id)! * 10 - wrongs.get(id)! })), WEIGHT.late * (double ? 2 : 1));
   s.play('gold'); s.mood('all', 'joy'); yield* s.say(double ? 'k1127' : 'k1126'); yield* s.pay(pot);
   const own = (M: ReadonlyMap<string, number>) => [...M].filter(([id]) => who.includes(id)); if (who.length > 1) { night.medal('oracle', 'Rätselknacker', 'wusste beim Orakel am meisten', own(points), 0); night.medal('oracle', 'Fluchmagnet', 'hat die meisten Flüche abbekommen', own(got), 0); }
-  s.mood('all', 'calm'); s.play('out'); yield 1; yield* s.say('o1128', 'o1133', 'k1134'); s.play('rolls'); yield 1.6; yield* s.say('k1129'); yield .6; yield* s.leave();
+  s.mood('all', 'calm'); yield* answer(s); s.play('out'); yield 1; yield* s.say('o1128', 'o1133', 'k1134'); s.play('rolls'); yield 1.6; yield* s.say('k1129'); yield .6; yield* s.leave();
 }
 
+/** The crew can ask the oracle one question. */
+function* answer(s: Show): Script {
+  const { night } = s; yield* s.say('o1135', 'k1136');
+  const asked = (['krakeel', 'ironTooth', 'gold'] as const)[yield* s.decide('asked', 'Was fragt ihr das Orakel?', [{ text: 'Was verschweigt Krakeel?', small: 'Er wird gerade sehr nervös' }, { text: 'Was sucht Eisenzahn?', small: 'Er ist euch immer voraus' }, { text: 'Wie viel Gold ist es?', small: 'Das hilft euch bei der Truhe', icon: 'loot' }], { hint: s.secrets('Krakeel schüttelt den Kopf. Er sieht dich an und schüttelt nur den Kopf.', 'Auf dem goldenen Fernrohr stand ein Buchstabe. Ein M.', 'Du kannst schlecht schätzen. Etwas Hilfe bei der Truhe wäre gut.') })]!; night.choices.asked = asked; s.mood('all', 'fear');
+  if (asked === 'krakeel') { yield* s.say('o1137'); s.clue('moon'); yield* s.say('k1137'); s.trust(-1); } else if (asked === 'ironTooth') { yield* s.say('o1138'); s.clue('telescope'); yield* s.say('k1139'); } else { yield* s.say('o1140'); s.note('Die Truhe bleibt länger offen.', 'good'); } s.mood('all', 'calm');
+}
 /** Who presses first? The answer is null when nobody does. */
 function* race(s: Show, seconds: number, out: ReadonlySet<string>, early: Set<string>, button: (id: string, state: 'wait' | 'go' | 'early' | 'out') => Panel): Script<string | null> {
   let first: string | null = null, t = 0; const plans = new Map(s.crew.filter(m => m.bot && !out.has(m.id)).map(m => [m.id, s.random() < .4 ? 2 + s.random() * (seconds - 2.5) : Infinity])); s.play('buzz'); s.mood(s.ids.filter(id => !out.has(id)), 'grim');

@@ -32,7 +32,7 @@ export function yarns(s: Show, rounds = 3, last = false): Script { const first =
 function* tell(s: Show, tales: readonly Yarn[], last: boolean): Script {
   const { night } = s, rounds = tales.length, fooled = new Map<string, number>(), naive = new Map<string, number>(), seers = new Map<string, number>(); let first = true; s.invite(LEAST);
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' });
-  s.play('arrive', { round: 0, golden: night.dropped.has('market') }); s.mood('all', 'joy'); yield 1.4; yield* s.say('b301'); s.mood('all', 'calm'); if (night.dropped.has('market')) yield* snatch(s);
+  s.play('arrive', { round: 0, golden: night.dropped.has('market') }); s.mood('all', 'joy'); yield 1.4; yield* s.say('b301', 'k346', 'b346'); s.mood('all', 'calm'); if (night.dropped.has('market')) yield* snatch(s);
   yield* s.say('k301'); s.play('guest'); yield .5; yield* s.say('p300');
   for (const [i, Y] of tales.entries()) {
     if (i) { s.play('guest', { round: i }); yield .4; yield* s.say(i === rounds - 1 ? 'p302' : 'p301'); }
@@ -112,9 +112,18 @@ function* ask(s: Show, questions: readonly Question[], sum: boolean): Script {
 }
 /** Two papers, two ways. Who has lied best gets only water. */
 function* papers(s: Show): Script {
-  const { night } = s; s.play('notes', { target: null }); yield 1.4; yield* s.say('b344', 'k343', 'b340', 'k340'); if (night.liar && s.ids.includes(night.liar)) { s.play('water', { target: night.liar }); s.mood([night.liar], 'sad'); yield .5; yield* s.say('b341'); s.mood([night.liar], 'calm'); }
+  const { night } = s; s.play('past', { target: null }); yield 1.6; yield* past(s); s.play('notes'); yield 1.4; yield* s.say('b340', 'k340'); if (night.liar && s.ids.includes(night.liar)) { s.play('water', { target: night.liar }); s.mood([night.liar], 'sad'); yield .5; yield* s.say('b341'); s.mood([night.liar], 'calm'); }
   s.play('leave', { target: null }); yield* s.say('k341'); yield* s.leave();
 }
+/** Berta asks the crew a question. The answer comes back at the treasure. */
+function* past(s: Show): Script {
+  const { night } = s; yield* s.say('b344', 'b347', 'b348', 'b349', 'b350', 'k347', 'b391');
+  const berta = (['promise', 'gold', 'silent'] as const)[yield* s.decide('berta', 'Was macht ihr, wenn ihr Margarete findet?', [{ text: 'Wir bringen sie heim', small: 'Das ist ein Versprechen', icon: 'hands' }, { text: 'Wir wollen nur das Gold', small: 'Ehrlich, aber hart', icon: 'loot' }, { text: 'Das geht dich nichts an', small: 'Krakeel würde das gefallen' }], { hint: s.secrets('Am Fenster steht ein Teller. Er ist sauber, und Berta lässt keinen dort sitzen.', 'Seit Berta erzählt, schwitzt Krakeel. Du wusstest gar nicht, dass Papageien schwitzen.', 'Berta dreht einen kleinen Beutel mit Dublonen in der Hand. Sie sieht ihn böse an.') })]!; night.choices.berta = berta;
+  if (berta === 'promise') { s.mood('all', 'calm'); yield* s.say('b392'); s.note('Ihr habt einen Brief für Margarete.'); yield* s.say('k348'); } else if (berta === 'gold') { yield* s.say('b393'); yield* s.pay(new Map(s.ids.map(id => [id, WAGE]))); } else { s.mood('all', 'fear'); yield* s.say('b394'); s.mood('all', 'calm'); s.trust(1); yield* s.say('k349'); }
+  const D = { promise: 'Dass wir Margarete heimbringen', gold: 'Dass wir nur das Gold wollen', silent: 'Dass es sie nichts angeht' }; night.remember('Was habt ihr Berta über Margarete gesagt?', D[berta], [...Object.values(D), 'Dass Margarete längst reich ist']);
+}
+/** What Berta gives to each one who is honest */
+const WAGE = 25;
 interface Result { truth: number; guess: Map<string, number> }
 const usual = (s: Show, q: Question, most: number): number => { const a = Math.min(most, q.usual[0]), b = Math.min(most, Math.max(q.usual[1], q.most ? 0 : most)); return Math.round(a + (b - a) * s.random() ** 1.8); };
 

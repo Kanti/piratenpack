@@ -1,6 +1,6 @@
 // The storm. The ship is cut open like a doll's house, so everybody sees how the water rises in it.
 import * as THREE from 'three';
-import { TAU, beam, form, lerp, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
+import { TAU, barrel, beam, form, lerp, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { cardboard, drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
 import { cutOut, paintPart } from '../../stage/drawing.ts';
 import { DAWN } from '../../stage/harbor.ts';
@@ -34,6 +34,12 @@ const CARGO: readonly [x: number, w: number, h: number, paint: (g: G2) => void][
   [9.0, 300, 190, g => { cut(g, box(-120, -100, 240, 20), WOOD); for (const x of [-100, 84]) cut(g, box(x, -82, 16, 82), DARK, 4); cut(g, [[-90, -100, 1], [-84, -150], [-40, -158], [-34, -100, 1]], ['#f0a848', '#d88a3a', '#8a4a30'], 4); cut(g, [[0, -100, 1], [6, -132], [70, -132], [76, -100, 1]], PAPER, 4); cut(g, [[20, -130], [38, -152], [56, -130]], ['#ffe08a', '#f0a848', '#a8704a'], 3); }],
   [-9.2, 330, 190, g => { cut(g, [[-140, -130, 1], [140, -130, 1], [112, -30], [70, -10], [-70, -10], [-112, -30]], FOAM); for (const x of [-84, 70]) cut(g, [[x, -14, 1], [x + 14, -14, 1], [x + 20, 4], [x - 6, 4]], ['#ffd670', '#f0a848', '#a8704a'], 4); for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,253,242,.95)'; g.beginPath(); g.arc(-100 + i * 40, -134 - (i % 2) * 10, 22, 0, TAU); g.fill(); } }],
 ];
+/** One of these three goes over the side before the storm: the rum, the cannonballs, and the chest of Krakeel */
+const HEAVY: readonly [name: string, x: number, w: number, h: number, paint: (g: G2) => void][] = [
+  ['rum', 7.4, 200, 230, g => { reseed(5); barrel(g, 0, 0, 150, 190); g.fillStyle = '#fbf0d6'; g.font = '700 46px "Barlow Semi Condensed"'; g.textAlign = 'center'; g.fillText('RUM', 0, -82); }],
+  ['balls', 10.1, 260, 200, g => { for (const [x, y] of [[-66, -112], [-22, -112], [22, -112], [66, -112], [-44, -146], [0, -146], [44, -146]] as const) { cut(g, Array.from({ length: 12 }, (_, i): Point => [x + Math.cos(i / 12 * TAU) * 27, y + Math.sin(i / 12 * TAU) * 27]), ['#5a6480', '#343a56', '#15132c'], 4); } cut(g, box(-110, -100, 220, 100), WOOD); cut(g, box(-116, -62, 232, 22), DARK, 4); }],
+  ['box', -9.4, 240, 170, g => { cut(g, box(-98, -84, 196, 84), ['#8a5a4c', '#6a3f3c', '#3a2136']); cut(g, [[-104, -82, 1], [-98, -120], [-60, -140], [60, -140], [98, -120], [104, -82, 1]], ['#a8704a', '#7a4c3c', '#3a2136']); for (const x of [-72, 58]) cut(g, box(x, -138, 16, 138), ['#c9a45a', '#a8803c', '#5a3a2c'], 3); cut(g, box(-15, -98, 30, 34), ['#ffd670', '#f0a848', '#a8704a'], 4); }],
+];
 /** A huge wave that is about to break. It comes from the left. */
 const breaker = (g: G2): void => {
   cut(g, [[-90, 40, 1], [-40, -230], [50, -520], [220, -730], [430, -800], [620, -730], [730, -590], [716, -500], [620, -590], [500, -610], [410, -520], [420, -330], [560, -130], [820, 40, 1]], SEA, 7);
@@ -55,7 +61,7 @@ const port = (g: G2): void => {
 
 export class StormStage extends ShowStage {
   private outside = new THREE.Group(); private sea = buildOpenSea(DAWN); private skyModel = buildSky(DAWN); private hull = new THREE.Group(); private water: THREE.Mesh; private crest: THREE.Mesh; private rim: Card | null = null; private sail: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; private flag: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; private figure: Card | null = null; private mast = new THREE.Group(); private tear: Card;
-  private strips: { m: THREE.Group; z: number; y: number; high: number }[]; private breaker: Card; private rain: THREE.InstancedMesh; private cargo: Card[]; private falls: { at: number; dir: number }[] = []; private floats: Card[]; private lamps: Card[]; private port: Card; private patches: Card[]; private holes: { crack: Card; jet: Card; patch: Card; open: boolean; at: number }[]; private murk: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private strips: { m: THREE.Group; z: number; y: number; high: number }[]; private breaker: Card; private rain: THREE.InstancedMesh; private cargo: Card[]; private heavy: Map<string, Card>; private falls: { at: number; dir: number }[] = []; private floats: Card[]; private lamps: Card[]; private port: Card; private patches: Card[]; private holes: { crack: Card; jet: Card; patch: Card; open: boolean; at: number }[]; private murk: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private deep = 0; private roll = 0; private rough = 0; private level = -1; private flash = -9; private nextFlash = 5; private lean = 0; private leaned = 1; private leanAt = -99; private storm = 1; private did = new Map<string, { n: number; at: number }>(); private worn: ShipParts | null = null; private lift = 0;
   constructor(kit: Kit) {
     super(kit); const sc = this.scene, H = this.hull, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D = sc): T => { m.position.set(x, y, z); into.add(m); return m; }; sc.fog = new THREE.Fog(toColor('#2c3050'), 70, 220); this.sunFrom.set(-10, 26, 24);
@@ -79,6 +85,7 @@ export class StormStage extends ShowStage {
     this.patches = ([[3.0, 7.4, 1.6, 0, this.mast], [-10.4, .9, 1.0, 1, H], [10.2, 1.0, 1.0, 2, H], [-5.2, -1.9, 1.0, 3, H], [5.4, -2.0, 1.0, 1, H]] as const).map(([x, y, z, kind, into]) => { const m = put(patchCard(kind), x, y, z, into); m.rotation.z = (kind - 1.5) * .12; m.visible = false; return m; });
     this.holes = HOLES.map(([x, y], i) => { const c = put(piece(190, 160, 90, 80, crack, { d: .02, k: 1 }), x, y, .12, H), j = put(piece(250, 350, 40, 44, jet, { d: .05, k: 1 }), x, y, .3, H), p = put(patchCard([1, 0, 1, 3, 2][i]!), x, y, .2, H); if (i % 2) j.scale.x = -1; p.rotation.z = (i - 2) * .16; c.visible = j.visible = p.visible = false; return { crack: c, jet: j, patch: p, open: false, at: -9 }; });
     this.cargo = CARGO.map(([x, w, h, paint]) => put(piece(w, h, w / 2, h - 12, paint, { d: .5 }), x, DECK, -1.95, H));
+    this.heavy = new Map(HEAVY.map(([name, x, w, h, paint]) => [name, put(piece(w, h, w / 2, h - 12, paint, { d: .5 }), x, DECK, 1.7, H)]));
     this.breaker = put(piece(1000, 900, 110, 852, breaker, { d: .4, k: 1 }), -30, -2, -3.6); this.breaker.visible = false; this.port = put(piece(1420, 780, 670, 740, port, { d: .4, k: .9 }), 60, -1.2, -24); this.port.scale.setScalar(1.5); this.port.visible = false;
     const drop = new THREE.BoxGeometry(.03, 1.5, .03); this.rain = put(new THREE.InstancedMesh(drop, new THREE.MeshBasicMaterial({ color: toColor('#b8cce8'), transparent: true, opacity: .55 }), 260), 0, 0, 0); this.rain.frustumCulled = false;
   }
@@ -102,7 +109,7 @@ export class StormStage extends ShowStage {
     this.outside.rotation.z = -this.roll * .16; this.sea.move(w * 1.6, this.cam.position.z); for (const [i, s] of this.strips.entries()) { const q = over ? .3 : 1; s.m.position.set(Math.sin(w * (.55 + i * .07) + i * 2) * 1.7, s.y + Math.sin(w * (1.0 + i * .13) + i * 1.9) * s.high * q * (.6 + this.rough * .4) - (over && i < 2 ? 1 : 0), s.z); s.m.rotation.z = Math.sin(w * .8 + i) * .02 * this.rough; }
 
     // The water in the hull stays level when the ship leans.
-    const want = this.is('enter', 'doubt', '') ? -1.75 : over ? lerp(-1.7, 1.6, D.success === 'failed' ? .9 : D.success === 'close' ? .45 : 0) : lerp(-1.65, 3.05, L?.water ?? .1); this.level = soft(this.level, want, 1.6); this.pour();
+    const want = this.is('enter', 'throws', 'doubt', '') ? -1.75 : over ? lerp(-1.7, 1.6, D.success === 'failed' ? .9 : D.success === 'close' ? .45 : 0) : lerp(-1.65, 3.05, L?.water ?? .1); this.level = soft(this.level, want, 1.6); this.pour();
     this.floats.forEach((m, i) => { const x = [-6, 1.2, 7][i]! + Math.sin(w * .3 + i * 2) * 1.1, y = this.level - x * Math.tan(this.roll) + Math.sin(w * 1.7 + i) * .07; m.position.set(x, Math.min(DECK - 1.0, Math.max(inside(x) + .7, y)), .1); m.rotation.z = -this.roll + Math.sin(w * 1.4 + i * 2) * .14; }); this.lamps.forEach((m, i) => { m.rotation.z = -this.roll * 1.5 + Math.sin(w * 2 + i) * .07; });
 
     // Each leak shoots water into the hull until somebody puts a patch on it.
@@ -116,6 +123,9 @@ export class StormStage extends ShowStage {
     const B = this.breaker, u = w - this.leanAt, broke = lean ? 0 : ease((w - this.brokeAt) / 1.1); if (lean) this.brokeAt = w; B.visible = u < 60 && broke < 1 && this.leanAt > 0 && !over; if (B.visible) { const k = ease(u / 3.4), s = this.leaned; B.position.set(-s * (lerp(30, 17.5, k) - broke * 7), lerp(-9, -2.6, k) - broke * 9, -3.8); B.rotation.z = -s * (Math.sin(w * 2) * .03 + broke * .5); B.scale.set(s * 1.22, 1.22, 1.22); } if (!lean && this.lastLean) { S.splash(1); S.crash(.6); this.shake(1.1); } this.lastLean = !!lean;
     // What nobody has tied slides away.
     const lost = L?.lost ?? Number(D.lost ?? 0); while (this.falls.length < Math.min(lost, this.cargo.length)) { this.falls.push({ at: w, dir: this.leaned }); for (const c of this.v.crew.slice(0, 2)) this.cry(c.id, ['s2'], false); } const order = D.cargo as number[] | undefined ?? [0, 1, 2, 3]; this.cargo.forEach((m, i) => { const f = this.falls[order.indexOf(i)], x0 = CARGO[i]![0]; if (!f) { m.position.set(x0 - Math.sin(this.roll) * .8, DECK, -1.95); m.rotation.z = 0; m.visible = true; return; } const q = w - f.at, edge = 13.8, way = Math.abs(f.dir * edge - x0), slide = Math.min(1, q / (.5 + way * .06)) ** 1.6, x = lerp(x0, f.dir * edge, slide), z = Math.max(0, q - (.5 + way * .06)); m.position.set(x + f.dir * z * 3.4, DECK + Math.sin(Math.min(1, z * 2) * Math.PI) * .5 - z * z * 11, lerp(-1.95, 1.9, Math.min(1, z * 3))); m.rotation.z = -f.dir * z * 3.2; const wet = m.position.y < -3; if (m.visible && wet) S.splash(1); m.visible = !wet; });
+
+    // Somebody throws it high over the side, and it is gone.
+    { const over = D.over as string | undefined, u = !over ? -1 : this.is('throws') ? t - .25 : 9; for (const [name, x] of HEAVY) { const m = this.heavy.get(name)!, k = name === over ? Math.max(0, u) : 0; m.visible = k < 1.5; m.position.set(x - Math.sin(this.roll) * .5, DECK + k * 7.4 - k * k * 8.6, 1.7 + Math.min(1, k * 2.2) * 1.6); m.rotation.z = -k * 2.2; } if (this.is('throws')) { if (this.once(.25)) S.whoosh(); if (this.once(1.6)) S.splash(1); } }
 
     // Rain, lightning, and at the end the light
     this.storm = soft(this.storm, over ? 0 : 1, .8); const light = over ? 1 : this.is('storm') ? sat(((L?.progress ?? 0) - .45) / .55) * .4 : 0; this.glow = soft(this.glow, light, .9); const G = this.glow, M = this.rain; M.visible = this.storm > .04; M.count = Math.floor(260 * this.storm); if (M.visible) { const slant = .28 + Math.sin(w * .4) * .06 - this.roll * .4; for (let i = 0; i < M.count; i++) { const f = (h1(i) + w * (1.0 + h1(i + 3) * .35)) % 1, y = 17 - f * 24, x = (h1(i + 7) - .5) * 46 + (y - 5) * slant; DUMMY.position.set(x, y, lerp(-9, 9, h1(i + 11))); DUMMY.rotation.set(0, 0, -slant); DUMMY.scale.setScalar(1); DUMMY.updateMatrix(); M.setMatrixAt(i, DUMMY.matrix); } M.instanceMatrix.needsUpdate = true; }

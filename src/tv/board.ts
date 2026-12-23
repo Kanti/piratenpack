@@ -13,17 +13,20 @@ export function fit(e: HTMLElement): void { e.style.width = ''; const r = docume
 const isLight = (c: string): boolean => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) as [number, number, number]; return r * .3 + g * .59 + b * .11 > 128; };
 /** So long the TV shows how much gold each one gets */
 const GOLD_SHOWS = 3;
+/** So long it shows that somebody will remember this */
+const NOTE_SHOWS = 4.5;
 
 /** Somebody who is not in the picture gets no tag at its edge */
 const inside = (x: number): boolean => x > -.02 && x < 1.02;
 /** A tag above a head. It does not follow each small step of its player, so everybody can read it. */
 interface Hung { e: HTMLElement; text: string; at: string; x: Still; y: Still; lifted: boolean; order: number }
 export class BoardView {
-  private box = el('div'); private heads = el('div'); private shown = ''; private tags = new Map<string, Hung>(); private names = '';
-  constructor() { this.box.id = 'board'; this.heads.id = 'tags'; this.box.hidden = true; document.body.append(this.heads, this.box); }
+  private box = el('div'); private memo = el('div', 'paper'); private noted = 0; private heads = el('div'); private shown = ''; private tags = new Map<string, Hung>(); private names = '';
+  constructor() { this.box.id = 'board'; this.heads.id = 'tags'; this.memo.id = 'memo'; this.memo.hidden = this.box.hidden = true; document.body.append(this.heads, this.box, this.memo); }
   /** at: where the heads are, from 0 to 1 */
-  draw(show: Partial<Pick<ShowState, 'board' | 'gold' | 'tags' | 'names'>> | null, clock: number, crew: readonly PlayerInfo[], at: readonly { id: string; x: number; y: number }[]): void {
+  draw(show: Partial<Pick<ShowState, 'board' | 'gold' | 'tags' | 'names' | 'note'>> | null, clock: number, crew: readonly PlayerInfo[], at: readonly { id: string; x: number; y: number }[]): void {
     const b = show?.board ?? null, people = crew.map(c => `${c.id}${c.color}`).join(), text = b ? JSON.stringify(b) + people : ''; if (text !== this.shown) { this.shown = text; this.paint(b, crew); }
+    const n = show?.note, news = !!n && clock - n.at < NOTE_SHOWS; if (news !== !this.memo.hidden || news && n.at !== this.noted) { this.memo.hidden = !news; if (news) { this.noted = n.at; this.memo.className = `paper ${n.tone}`; this.memo.textContent = n.text; this.memo.style.animation = 'none'; void this.memo.offsetWidth; this.memo.style.animation = ''; } }
     const g = show?.gold, u = g ? clock - g.at : 9, gold = g && u > .4 && u < GOLD_SHOWS ? Object.fromEntries(g.list.map(([id, n]): [string, Tag] => [id, { text: `${n > 0 ? '+' : ''}${n}`, tone: n > 0 ? 'gold' : 'bad' }])) : null, own: Record<string, Tag> = gold ?? show?.tags ?? {}, all: Record<string, Tag & { name?: string; color?: string }> = show?.names ? Object.fromEntries(crew.map(c => [c.id, { text: '', ...own[c.id], name: c.name, color: COLORS[c.color] }])) : own;
     for (const [id, q] of this.tags) if (!all[id] || !at.some(h => h.id === id && inside(h.x))) { q.e.remove(); this.tags.delete(id); }
     // In a large crew some stand behind others. Then their papers hang higher.
