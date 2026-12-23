@@ -7,7 +7,8 @@ import { load, work } from './load.ts';
 import { PhoneView, type Place } from './view.ts';
 import { feelMotion, motion } from './motion.ts';
 import { PanelView, PurseView } from './panel.ts';
-import { LENGTHS, LENGTH_NAMES, type GameId, type Length } from '../shared/show.ts';
+import { LENGTHS, LENGTH_NAMES, REACTIONS, type GameId, type Length, type Reaction } from '../shared/show.ts';
+import { iconUrl } from '../stage/icons.ts';
 import { PaintSheet } from './sheet.ts';
 import { Wardrobe } from './wardrobe.ts';
 import { Sound } from '../stage/sound.ts';
@@ -88,7 +89,7 @@ function showTexts(): void {
   purse.show(s.phase === 'show' || s.phase === 'ending' || (s.phase === 'lobby' && !!s.purse?.gold) ? s.purse : null); if (s.phase === 'show') return showPanel(s);
   // Before the ship leaves, everybody can change the clothes.
   if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
-  show('ride'); showLength(s.leader && s.phase === 'tavern' ? s.length : null); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('skip').hidden = !(s.leader && s.phase === 'intro');
+  show('ride'); $('react').hidden = true; showLength(s.leader && s.phase === 'tavern' ? s.length : null); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('skip').hidden = !(s.leader && s.phase === 'intro');
   // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
   // After a crash the pirate swims for a moment, and then the ship picks this one up.
   const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(s.phase === 'tavern' || s.phase === 'intro' ? s.spot : swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins);
@@ -108,7 +109,18 @@ function showTexts(): void {
 const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'deck', customs: 'market', cave: 'bench', treasure: 'bench', finale: 'market' };
 function showPanel(s: NonNullable<typeof state>): void {
   const p = s.panel; if (p && p.kind !== 'look') { view.show('bench'); show('play'); panel.show(p); return; }   // The fuse only burns on a page that is on the screen.
-  show('ride'); for (const k of ['change', 'go', 'skip', 'length']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? '');
+  show('ride'); for (const k of ['change', 'go', 'skip', 'length']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? ''); showReactions();
+}
+/** While the TV tells the story, everybody can cheer, boo, throw a tomato and hold up a mug. */
+const REACTS: Record<Reaction, string> = { cheer: 'Hurra!', boo: 'Buh!', tomato: 'Tomate werfen', rum: 'Rum hochhalten' };
+function showReactions(): void {
+  const box = $('react'); box.hidden = false; if (box.childElementCount) return; let last = 0;
+  box.append(...REACTIONS.map(what => {
+    const b = document.createElement('button'), icon = what === 'tomato' ? 'tomato' : what === 'rum' ? 'mug' : ''; b.className = 'paper'; b.dataset.what = what; b.setAttribute('aria-label', REACTS[what]); if (icon) { const i = document.createElement('img'); i.alt = ''; i.src = iconUrl(icon, 160); b.append(i); } else b.textContent = REACTS[what];
+    // The thing flies up to the TV. That is only for the eye, the server does the rest.
+    b.onpointerdown = () => { const now = performance.now(); if (now - last < 380) return; last = now; send({ t: 'react', what }); navigator.vibrate?.(18); const r = b.getBoundingClientRect(), f = document.createElement('div'); f.className = `thrown${icon ? '' : ' paper'}`; f.style.setProperty('--sheet', getComputedStyle(b).getPropertyValue('--sheet')); f.append(...[...b.childNodes].map(q => q.cloneNode(true))); f.style.left = `${r.left + r.width / 2 - 29}px`; f.style.top = `${r.top}px`; document.body.append(f); f.animate([{ transform: 'none' }, { transform: `translate(${(innerWidth / 2 - r.left - r.width / 2) * .7}px,${-r.top - 90}px) rotate(${icon ? 500 : 14}deg) scale(.6)` }], { duration: 520, easing: 'cubic-bezier(.3,.1,.6,1)' }).onfinish = () => f.remove(); };
+    return b;
+  }));
 }
 /** In the shipyard: paint, choose, and look at the TV for everything else */
 let told = 0, wonAt = -1;
@@ -121,7 +133,7 @@ function showYard(y: PhoneYard): void {
   // The TV shows first who has won.
   clearTimeout(told); const secret = y.tells > 0; if (secret) told = window.setTimeout(() => { if (state?.yard === y) { y.tells = 0; showTexts(); } }, y.tells * 1000 + 100);
   const known = !secret && (y.step === 'nails' || y.step === 'build'), won = known && y.winner !== null && y.winner === y.own, captain = y.step === 'launch' && !secret && y.captain; if (won && wonAt !== y.round) { wonAt = y.round; navigator.vibrate?.([60, 40, 60, 40, 140]); }
-  show('ride'); for (const k of ['change', 'go', 'skip', 'length']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); $('more').hidden = y.step !== 'draw'; view.show('quay', won || captain);
+  show('ride'); for (const k of ['change', 'go', 'skip', 'length', 'react']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); $('more').hidden = y.step !== 'draw'; view.show('quay', won || captain);
   words(...(y.step === 'draw' ? ['Abgegeben!', 'Gleich hängt dein Teil an der Leine.'] : won ? ['Dein Teil gewinnt!', 'Es kommt ans Schiff. Dafür gibt es Dublonen.'] : captain ? ['Kapitän auf Probe!', 'Du hast die meisten Teile gebaut.'] : known && y.own !== null && y.drafts > 1 ? [y.nails === 0 ? 'Kein Nagel für dich' : y.nails === 1 ? 'Ein Nagel für dich' : `${y.nails} Nägel für dich`, y.last ? '' : 'Das nächste Teil wird deins!'] : ['Schau nach vorn!', '']) as [string, string]);
 }
 /** Who gives the command also says how long the evening is. null: there is nothing to choose now */

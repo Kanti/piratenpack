@@ -333,7 +333,7 @@ test('At the end each phone shows its own poster, and the evening ends when all 
 });
 test('The TV has the voices for now and for the next chapter, but never all of them', () => {
   const all = Object.keys(LINES).length; for (const phase of ['tavern', 'intro', 'yard', 'film', 'race', 'ending'] as const) { const L = recordingsFor(phase, null, 'market'); assert.ok(L.includes('s1') && L.length < all / 2, phase); for (const k of recordingsOf('market')) assert.ok(L.includes(k)); }
-  const L = recordingsFor('show', 'cave', 'treasure'); for (const g of ['cave', 'treasure'] as const) for (const k of recordingsOf(g)) assert.ok(L.includes(k)); assert.ok(!L.some(k => recordingsOf('oracle').includes(k))); assert.equal(new Set(L).size, L.length);
+  const L = recordingsFor('show', 'cave', 'treasure'); for (const g of ['cave', 'treasure'] as const) for (const k of recordingsOf(g)) assert.ok(L.includes(k)); assert.ok(!L.some(k => recordingsOf('oracle').includes(k) && !/^.16\d\d$/.test(k)), 'only the answers to the crew are in each chapter'); assert.equal(new Set(L).size, L.length);
 });
 
 // ---------------------------------------------------------------- The length of the evening
@@ -377,3 +377,13 @@ test('Around the narrows: only the captain chooses it, and then there is neither
   let around = 0; for (let seed = 1; seed < 12; seed++) { const e = new Evening(); asking('reef')(e); e.jump('wheel'); assert.equal(e.next(), 'wheel'); e.night.give('p1', 'telescope'); const r = run('wheel', 3, seed, { real: true, evening: e, look: say('route', 2) }); checkLines(r); assert.equal(e.night.choices.route, 'around'); assert.equal(e.night.owner('telescope'), null); assert.equal(e.next(), 'storm'); around++; } assert.equal(around, 11);
 });
 test('A crew that mends its ship itself goes on with patches', () => { const r = run('storm', 3, 5, { real: true, before: asking('customs'), look: say('skip-customs', 1) }); assert.equal(r.show.view().patched, true); assert.equal(new Show('glitter', r.evening.script('glitter'), r.evening.night, crew(3)).view().patched, true); });
+
+// ---------------------------------------------------------------- What the crew throws
+test('The figures answer to tomatoes and applause: after the sentence, once in an evening, and not too often', () => {
+  const evening = new Evening(), told: { at: number; line: string | null; text: string }[] = []; let n = 0;
+  const look = (s: Show) => { const say = s.view().say; if (say && say.n !== n) { n = say.n; told.push({ at: say.at, line: say.line, text: say.text }); s.react('p1', 'tomato', 'ironTooth'); s.react('p2', 'cheer', 'krakeel'); s.react('p0', 'rum', 'trader'); } };
+  const r = run('market', 3, 4, { evening, look }); checkLines(r); const answers = told.filter(q => q.line && /^.16\d\d$/.test(q.line)); assert.ok(answers.length >= 1); assert.equal(new Set(answers.map(q => q.line)).size, answers.length); assert.equal(answers[0]!.line, 'e1601');
+  told.forEach((q, i) => { const old = told[i - 1]; if (old?.line) assert.ok(q.at - old.at > 2.4 + .3, `${old.line} is cut`); }); answers.forEach((q, i) => { if (i) assert.ok(q.at - answers[i - 1]!.at > 45); });
+  const told1 = told[told.indexOf(answers[0]!) + 1]!; assert.equal(told1.line, null); assert.match(told1.text, /Pirat 1/, 'the parrot tells who it was');
+  const quiet = run('market', 3, 4); assert.ok(!quiet.states.some(s => /^.16\d\d$/.test(s.say?.line ?? ''))); n = 0; told.length = 0; run('market', 3, 4, { evening, look }); assert.ok(!told.some(q => q.line === 'e1601'));
+});

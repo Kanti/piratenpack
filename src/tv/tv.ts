@@ -124,6 +124,7 @@ function connect(): void {
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
     else if (m.t === 'phase') { phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); loadVoices(); }
     else if (m.t === 'show') { show = m.show; shows = m.n; known(); if (show.data.saved && saved !== m.n) { saved = m.n; remember(show.data.saved); } loadVoices(); }
+    else if (m.t === 'react') { const who = picture?.react(m.id, m.what); if (who) send({ t: 'meant', id: m.id, what: m.what, who }); }
     else if (m.t === 'photo') photos.set(m.key, m.url);
     else if (m.t === 'live') { live = m.live; showClock(m.clock); }
     else if (m.t === 'yard') yard = m.yard;

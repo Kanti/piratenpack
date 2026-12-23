@@ -97,9 +97,10 @@ export type Panel = Common & (
   | { kind: 'secret'; text: string; more: string; icon?: string; tone?: Tone }
   /** The same, but the card lies face down. It opens only while a finger is on it. seen: it was open once */
   | { kind: 'card'; text: string; more: string; icon?: string; seen: boolean }
-  /** For the film scenes: small things to throw */
-  | { kind: 'react' }
 );
+/** What a phone can do while its player has nothing to do. It decides nothing, but the TV shows it. */
+export const REACTIONS = ['cheer', 'boo', 'tomato', 'rum'] as const;
+export type Reaction = typeof REACTIONS[number];
 /** Seconds until the picture is closed at the end of a chapter */
 export const CLOSES = 1.1;
 export interface Purse { gold: number; place: number; of: number; /** what came in last */ plus: number }

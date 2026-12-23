@@ -9,9 +9,10 @@ import { ALONE, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '..
 import { CURTAIN, CURTAIN_END, END, moodAt, spotAt } from '../games/harbor/timing.ts';
 import { Shipyard, yardMood } from '../games/shipyard/rules.ts';
 import { Evening, isStation, type Station } from '../games/evening.ts';
-import { LENGTHS, type Length } from '../shared/show.ts';
+import { LENGTHS, REACTIONS, type Length, type Reaction, type Who } from '../shared/show.ts';
 import { LINES } from '../games/words.ts';
 import { Show, type Mate } from '../games/show/engine.ts';
+import { ANSWERS } from '../games/show/lines.ts';
 import type { Drawing, ShipParts } from '../shared/drawing.ts';
 import { randomKey, shortCode, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
@@ -23,6 +24,8 @@ const TICK_MS = 1000 / 60, MAX_TEST_PHONES = 3;
 const LEAST_MS = 7;
 /** So much must an input change before it counts as steering. A phone in a quiet hand moves less. */
 const FIRST_MOVE = .4;
+/** Milliseconds between two reactions of one phone */
+const REACTS = 350;
 /** So long a show waits for the stage of the TV */
 const LATEST_STAGE = 15;
 const BOT_NAMES = ['Holzbein-Hein', 'Rum-Rosi', 'Einauge Ede', 'Kiel-Kalle'];
@@ -223,6 +226,19 @@ export class Room {
   private sendPhotos(): void { const s = this.show!; for (const key of s.fresh.splice(0)) send(this.tv, { t: 'photo', key, url: s.pictures.get(key)! }); }
   private sendShow(): void { if (this.show && this.phase === 'show') { this.show.news = false; this.sendPhotos(); send(this.tv, { t: 'show', n: this.shows, show: { ...this.show.view(), next: this.evening.after } }); this.sendStates(); } }
   act(id: string, key: unknown, v: unknown): void { if (this.phase === 'show') this.show?.act(id, key, v); }
+  /** Who has nothing to do can cheer, boo or throw a tomato. It decides nothing. */
+  react(id: string, what: unknown): void {
+    const s = this.show, p = s?.panel(id), now = performance.now(); if (!s || this.phase !== 'show' || !this.staged || (p && p.kind !== 'look') || !REACTIONS.includes(what as Reaction) || now - (this.reacted.get(id) ?? -1e9) < REACTS) return;
+    this.reacted.set(id, now); send(this.tv, { t: 'react', id, what: what as Reaction });
+  }
+  /** The TV knows for whom it was, so that this figure can answer. */
+  meant(id: unknown, what: unknown, who: unknown): void { if (this.phase === 'show' && typeof id === 'string' && REACTIONS.includes(what as Reaction) && typeof who === 'string' && who in ANSWERS) this.show?.react(id, what as Reaction, who as Who); }
+  private reacted = new Map<string, number>(); private heard = 0; private tricks: { id: string; what: Reaction; at: number }[] = [];
+  /** The practice pirates do it too, now and then. */
+  private botsReact(s: Show): void {
+    const say = s.view().say; for (const q of this.tricks.filter(k => k.at <= this.time)) this.react(q.id, q.what); this.tricks = this.tricks.filter(k => k.at > this.time && k.at < this.time + 9); if (!say || say.n === this.heard) return; this.heard = say.n;
+    const bad = say.who === 'ironTooth', bots = this.players.filter(p => p.bot); if (bots.length && Math.random() < (bad ? .4 : .08)) this.tricks.push({ id: bots[randomInt(bots.length)]!.id, what: (bad ? ['tomato', 'boo'] : ['cheer', 'rum'])[randomInt(2)] as Reaction, at: this.time + .4 + Math.random() * 2 });
+  }
   /** The TV has built the stage for this show. */
   stands(n: unknown): void { if (n === this.shows) this.staged = true; }
 
@@ -281,7 +297,7 @@ export class Room {
   /** A show stands still when the TV is away, because nobody would see the story. It begins when its stage stands. */
   private play(dt: number): void {
     const s = this.show!; if (!this.tv) return; const now = performance.now(); if (!this.staged) { this.waited += dt; if (this.waited > LATEST_STAGE) this.staged = true; }
-    else { const boss = this.evening.night.crowned; this.time += dt; s.update(dt, this.mates); if (this.evening.night.crowned !== boss) this.crewStale = true; if (s.finished) return this.goOn(); if (s.news) this.sendShow(); }
+    else { const boss = this.evening.night.crowned; this.time += dt; s.update(dt, this.mates); this.botsReact(s); if (this.evening.night.crowned !== boss) this.crewStale = true; if (s.finished) return this.goOn(); if (s.news) this.sendShow(); }
     if (now - this.felt > 90) { this.felt = now; const moods = s.view().moods; for (const p of this.players) if (p.ws && p.feeling.set(moods[p.id] ?? 'calm', now / 1000)) send(p.ws, { t: 'mood', m: p.feeling.mood }); }
     send(this.tv, { t: 'live', clock: Math.round(this.time * 1000) / 1000, live: s.live?.() ?? null }); if (this.crewStale) this.crew();
   }

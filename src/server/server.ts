@@ -172,6 +172,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         if (m.t === 'go') room.go(null, 'from' in m ? m.from : undefined);
         else if (m.t === 'length') room.plan(null, m.length);
         else if (m.t === 'staged') room.stands(m.n);
+        else if (m.t === 'meant') room.meant(m.id, m.what, m.who);
         else if (m.t === 'skip') room.skip(null);
         else if (m.t === 'bot') room.addBot();
         else if (m.t === 'testPhone') room.addTestPhone(box.address);
@@ -192,6 +193,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'ready') room.handIn(id, m.round, m.done === true);
         else if (m.t === 'vote') room.vote(id, m.round, m.on);
         else if (m.t === 'act') room.act(id, m.key, m.v);
+        else if (m.t === 'react') room.react(id, m.what);
         else if (m.t === 'go') room.go(id);
         else if (m.t === 'length') room.plan(id, m.length);
         else if (m.t === 'skip') room.skip(id);

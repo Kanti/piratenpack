@@ -15,7 +15,7 @@ import { Cast } from '../stage/cast.ts';
 import { paintPart } from '../stage/drawing.ts';
 import { Renderer, type Shot } from '../stage/renderer.ts';
 import type { Sound } from '../stage/sound.ts';
-import type { GameId } from '../shared/show.ts';
+import type { GameId, Reaction, Who } from '../shared/show.ts';
 import { Curtain } from './curtain.ts';
 import { startHelper } from './helper.ts';
 import { machine } from './meter.ts';
@@ -45,6 +45,8 @@ export interface Picture {
   readonly staged: number;
   /** A place for each head, from 0 to 1. The papers of a show hang above them. */
   heads(): { id: string; x: number; y: number }[];
+  /** The answer is the figure that it was for. */
+  react(id: string, what: Reaction): Who | null;
   /** What this computer is, as soon as everything is ready */
   readonly machine: Machine | null;
 }
@@ -96,6 +98,8 @@ class Theatre implements Picture {
     const start = performance.now(), { renderer } = this, step = Math.min(1, dt); this.voice.update(this.clock += dt); this.cast.keep(v.crew); this.dress(v); const shot = v.phase === 'show' ? (stage as ShowStage).update({ ...v, show: v.show! }, step) : (stage as Stage).update(v, step); for (const map of Figure.fresh.splice(0, 2)) renderer.gl.initTexture(map); const moved = performance.now();
     renderer.render(stage.scene, shot); renderer.watchSpeed(dt, v.phase !== 'race' && v.phase !== 'practice'); this.times.stage = moved - start; this.times.draw = performance.now() - moved;
   }
+  /** Somebody in the crew cheers, boos or throws something. */
+  react(id: string, what: Reaction): Who | null { const v = this.old; return v?.phase === 'show' && this.level < 1 ? (this.stageFor(v) as ShowStage | null)?.react(id, what) ?? null : null; }
   heads(): { id: string; x: number; y: number }[] { const v = this.old; return v?.phase === 'show' && this.level < 1 ? (this.stageFor(v) as ShowStage | null)?.heads() ?? [] : []; }
   /** The ship in the reef gets the same parts. During the baptism there is time for it. */
   private dress(v: ReefView): void { if (this.reef && (!inHarbor(v.phase) || v.yard?.step === 'launch' || v.yard?.step === 'leave')) this.reef.wear(v.ship); }
@@ -120,6 +124,7 @@ class Flat implements Picture {
     L.forEach(([d, i], n) => { let c = this.pictures.get(d); if (!c) this.pictures.set(d, c = paintPart(y.part, d, .6)); const x = W / 2 + (n % across - across / 2) * w + w * .05, q = H * .2 + Math.floor(n / across) * h; g.drawImage(c, x, q, w * .9, h * .9); if (y.winner !== null) return; g.fillStyle = '#ffd670'; g.beginPath(); g.arc(x, q + h * .1, H * .035, 0, 7); g.fill(); g.fillStyle = '#1b1836'; g.font = `400 ${H * .05}px "Londrina Solid"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, q + h * .1); }); g.restore();
   }
   heads(): [] { return []; }
+  react(): null { return null; }
   private pictures = new WeakMap<Drawing, HTMLCanvasElement>();
   resize(): void { this.scene.resize(); }
   get lines(): number { return this.view.height; }

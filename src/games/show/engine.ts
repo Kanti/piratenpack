@@ -2,7 +2,8 @@
 // So everybody finishes the sentence before the next thing happens. The script never waits for real time, thus a test can run a whole evening in a moment.
 import type { Mood } from '../reef-slalom/mood.ts';
 import type { PlayerInfo } from '../../shared/protocol.ts';
-import { CLOSES, type Board, type GameId, type Option, type Panel, type ShowState, type Tag, type Who } from '../../shared/show.ts';
+import { CLOSES, type Board, type GameId, type Option, type Panel, type Reaction, type ShowState, type Tag, type Who } from '../../shared/show.ts';
+import { ANSWERS } from './lines.ts';
 import type { Night } from './night.ts';
 import { answerOf } from './bots.ts';
 
@@ -39,6 +40,8 @@ export const speakerOf = (line: string): Who => WHO[line[0]!] ?? 'krakeel';
 export const callSeconds = (text: string): number => 1.6 + text.length * .055;
 /** After each sentence there is a short breath. */
 const BREATH = .35;
+/** So many seconds between two answers to the crew, so that the story goes on */
+const CALM = 45;
 
 export class Show {
   clock = 0; finished = false;
@@ -98,9 +101,19 @@ export class Show {
 
   // ---------------------------------------------------------------- Speaking
   /** One sentence. The script goes on when it is over. */
-  *say(...lines: string[]): Script { for (const line of lines) { this.start(line); yield this.seconds(line) + BREATH; } }
+  *say(...lines: string[]): Script { for (const line of lines) { this.start(line); yield this.seconds(line) + BREATH; yield* this.answer(); } }
   /** Starts a sentence, and the script goes on at once. The answer is how long it takes. */
   start(line: string): number { this.speak(speakerOf(line), line, this.text(line)); return this.seconds(line) + BREATH; }
+  /** Somebody in the crew cheers, boos or throws something. who: for this figure. The TV says it, because it knows who is in the picture. */
+  react(id: string, what: Reaction, who: Who): void { this.thrown.set(`${who} ${what}`, { id, at: this.clock }); }
+  private thrown = new Map<string, { id: string; at: number }>(); private answered = -CALM;
+  /** Sometimes one of them answers, when the sentence is over. */
+  private *answer(): Script {
+    if (this.thrown.size && this.clock - this.answered > CALM) for (const what of ['tomato', 'boo', 'cheer', 'rum'] as const) for (const [who, A] of Object.entries(ANSWERS)) {
+      const T = this.thrown.get(`${who} ${what}`), line = A[what]; if (!T || !line || T.at < this.state.say!.at || this.night.answered.has(line)) continue;
+      this.night.answered.add(line); this.answered = this.clock; this.thrown.clear(); yield this.start(line); if (line === 'e1601') yield* this.call(`Das war ${this.name(T.id)}!`); return;
+    }
+  }
   /** A sentence with a name in it. It has no recording. */
   *call(text: string, who: Who = 'krakeel'): Script { this.speak(who, null, text); yield callSeconds(text) + BREATH; }
   private speak(who: Who, line: string | null, text: string): void { this.state = { ...this.state, say: { n: ++this.count, at: this.clock, who, line, text } }; this.news = true; }

@@ -5,7 +5,7 @@ import type { ReefWorld } from '../games/reef-slalom/rules.ts';
 import type { PhoneYard, YardState } from '../games/shipyard/rules.ts';
 import type { Drawing, ShipParts } from './drawing.ts';
 import type { Parts } from './latency.ts';
-import type { GameId, Length, Panel, Purse, ShowState } from './show.ts';
+import type { GameId, Length, Panel, Purse, ShowState, Reaction, Who } from './show.ts';
 import type { GpuTimes } from '../stage/gpu-clock.ts';
 
 /**
@@ -69,6 +69,7 @@ export type FromPhone =
   | { t: 'ready'; round: number; done: boolean }
   | { t: 'vote'; round: number; on: number }
   | { t: 'act'; key: string; v: unknown }   // the answer to the panel with this key
+  | { t: 'react'; what: Reaction }   // cheers, boos or throws something while the TV tells the story
   | { t: 'ping'; z: number }
   | { t: 'latency'; ms: number; ms95: number; server: number; picture: number }
   | ({ t: 'load' } & Load);
@@ -91,6 +92,7 @@ export type FromTv =
   | { t: 'length'; length: Length }
   | { t: 'skip' }
   | { t: 'staged'; n: number }   // the stage for show number n stands, so it can begin
+  | { t: 'meant'; id: string; what: Reaction; who: Who }   // this reaction was for this figure
   | { t: 'bot' }
   | { t: 'testPhone' }
   | { t: 'seen'; id: string; n: number; picture: number; back: number }
@@ -114,6 +116,7 @@ export type ToTv =
   | { t: 'show'; n: number; show: ShowState }
   /** A small photo from a phone. It comes before the show that uses it. */
   | { t: 'photo'; key: string; url: string }
+  | { t: 'react'; id: string; what: Reaction }
   | { t: 'live'; clock: number; live: unknown }   // what moves in a show, many times in a second
   | { t: 'pong'; z: number }
   | { t: 'end' }

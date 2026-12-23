@@ -88,6 +88,17 @@ export class Sound {
   win(): void { const s = this.now; if (s === null) return; [62, 69, 74, 78, 81].forEach((m, i) => this.pluck(s + i * .09, m, .15, 1.2)); }
   thunder(): void { const s = this.now; if (s === null) return; this.burst(s, 2.6, 320, .9, .4, 'lowpass', 45); this.drum(s, .9, 70); }
 
+  /** Some hands clap. */
+  clap(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 9; i++) this.burst(s + i * .085 + Math.random() * .04, .04, 1200 + Math.random() * 1300, .13, 1.4); }
+  /** Somebody boos. rate: above 1 is a higher voice */
+  boo(rate = 1): void {
+    const s = this.now; if (s === null) return; const ac = this.ac!, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(190 * rate, s); o.frequency.linearRampToValueAtTime(128 * rate, s + .75); f.type = 'lowpass'; f.frequency.value = 430 * rate ** .5; f.Q.value = 5; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.13, s + .06); g.gain.setValueAtTime(.13, s + .45); g.gain.linearRampToValueAtTime(0, s + .8); o.connect(f).connect(g).connect(this.out!); o.start(s); o.stop(s + .85);
+  }
+  /** Two mugs meet. */
+  clink(): void { const s = this.now; if (s === null) return; this.pluck(s, 91, .09, .4, 'sine', 7000); this.pluck(s + .02, 98, .06, .3, 'sine', 7000); this.burst(s, .05, 3200, .09, 3); }
+  throws(): void { const s = this.now; if (s === null) return; this.burst(s, .22, 700, .1, 1.2, 'bandpass', 1700); }
+  splat(): void { const s = this.now; if (s === null) return; this.burst(s, .16, 900, .3, .7, 'lowpass', 220); this.burst(s + .03, .2, 1500, .1, 1.5); this.drum(s, .16, 150); }
+
   /** An old plank creaks: It sticks and slips many times in a second, and the hull is the body that makes it loud. */
   creak(v = 1, low = 1): void {
     const s = this.now; if (s === null) return; const ac = this.ac!, o = ac.createOscillator(), rough = ac.createBufferSource(), shake = ac.createGain(), g = ac.createGain(), d = .5 + Math.random() * .9, f = (24 + Math.random() * 14) * low, bend = Math.random() < .5 ? 1.9 : .6;
