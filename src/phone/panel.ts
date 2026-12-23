@@ -42,7 +42,8 @@ const number: Maker<'number'> = (box, send, first) => {
 const text: Maker<'text'> = (box, send, first) => {
   let p = first; const sheet = el('div', 'paper note'), field = el<HTMLInputElement>('input'), go = el<HTMLButtonElement>('button', 'paper go', 'Abgeben'), note = el('p', 'warn'); field.maxLength = p.most; field.autocomplete = 'off'; field.enterKeyHint = 'send'; field.placeholder = p.hint ?? ''; field.value = p.done ?? ''; sheet.append(field, note); box.append(sheet, go);
   const give = () => { const v = field.value.trim(); if (!v) { field.focus(); return; } buzz(30); field.blur(); send(v); }; go.onclick = give; field.onkeydown = e => { if (e.key === 'Enter') give(); }; field.oninput = () => { go.disabled = !field.value.trim() || field.value.trim() === p.done; go.textContent = p.done === null ? 'Abgeben' : 'Ändern'; };
-  return { update(q) { p = q; note.textContent = q.note ?? ''; go.disabled = q.done !== null && field.value.trim() === q.done; go.textContent = q.done === null ? 'Abgeben' : go.disabled ? 'Abgegeben' : 'Ändern'; } };
+  // A new note asks for other words, so the old ones go.
+  return { update(q) { if (q.note && q.note !== p.note && q.done === null) { field.value = ''; buzz([20, 40, 20]); if (document.activeElement !== field) field.focus(); } p = q; note.textContent = q.note ?? ''; go.disabled = q.done !== null && field.value.trim() === q.done; go.textContent = q.done === null ? 'Abgeben' : go.disabled ? 'Abgegeben' : 'Ändern'; } };
 };
 
 const shout: Maker<'shout'> = (box, send) => {

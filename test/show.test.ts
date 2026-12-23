@@ -26,7 +26,7 @@ import { MINUTES, NEEDS, roundsOf } from '../src/games/length.ts';
 import { LENGTHS } from '../src/shared/show.ts';
 import { YARNS } from '../src/games/tavern/lines.ts';
 import { bannerOf } from '../src/games/flight/rules.ts';
-import { plain } from '../src/games/tavern/rules.ts';
+import { isTruth, plain } from '../src/games/tavern/rules.ts';
 import type { GameId, Panel, ShowState } from '../src/shared/show.ts';
 
 const seeded = (seed: number) => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
@@ -74,11 +74,22 @@ test('The stories in the tavern work with one player, with a few and with ten', 
     for (const s of r.states) if (s.beat === 'choose' && s.board?.slips) { const L = s.board.slips.map(q => q.text); assert.ok(L.length >= 4 && L.length <= 11); assert.equal(new Set(L).size, L.length); }
   }
 });
-test('Nobody can hand in the truth, and nobody can choose the own lie', () => {
-  let tried = 0, own = 0; run('yarn', 3, 4, { real: true, mine: 'p1', look: s => {
-    const p = s.panel('p1'), Y = YARNS.find(y => p?.small === y.text); if (p?.kind === 'text' && p.done === null) { if (!p.note) { s.act('p1', p.key, `  ${Y!.truth.toUpperCase()}! `); assert.equal((s.panel('p1') as typeof p).done, null); assert.ok((s.panel('p1') as typeof p).note); tried++; } else s.act('p1', p.key, 'mein kleiner Trick'); }
+test('Who writes the truth has the points at once, writes a lie too, and does not choose', () => {
+  let tried = 0, waits = 0; const r = run('yarn', 3, 4, { real: true, mine: 'p1', look: s => {
+    const p = s.panel('p1'), Y = YARNS.find(y => p && 'small' in p && p.small === y.text); if (p?.kind === 'text' && p.done === null) { if (!p.note) { s.act('p1', p.key, `  ${Y!.truth.toUpperCase()}! `); const q = s.panel('p1') as typeof p; assert.equal(q.done, null); assert.ok(q.note); tried++; } else s.act('p1', p.key, 'mein kleiner Trick'); }
+    if (s.beat === 'choose') { assert.notEqual(p?.kind, 'choice'); waits++; }
+  } }); assert.equal(tried, 3); assert.ok(waits > 0); checkLines(r); assert.ok(r.evening.night.medals.some(m => m.title === 'Wahrsager' && m.id === 'p1')); assert.ok(r.evening.night.purse.of('p1') > r.evening.night.purse.of('p0'));
+});
+test('Nobody can choose the own lie', () => {
+  let own = 0; run('yarn', 3, 4, { real: true, mine: 'p1', look: s => {
+    const p = s.panel('p1'); if (p?.kind === 'text' && p.done === null) s.act('p1', p.key, 'mein kleiner Trick');
     if (p?.kind === 'choice') { const i = p.options.findIndex(o => o.text === 'mein kleiner Trick'); assert.ok(i >= 0 && p.options[i]!.off); s.act('p1', p.key, i); assert.ok(!(s.panel('p1') as typeof p | null)?.chosen?.includes(i)); own++; }
-  } }); assert.ok(tried >= 3 && own > 0);
+  } }); assert.ok(own > 0);
+});
+test('The truth is found with a typing mistake too, but a lie stays a lie', () => {
+  const of = (n: number) => YARNS.find(y => y.story === `p${n}`)!; for (const Y of YARNS) { assert.ok(isTruth(Y, Y.truth)); for (const q of Y.also ?? []) assert.ok(isTruth(Y, ` ${q}! `)); for (const l of Y.lies) assert.ok(!isTruth(Y, l), `${Y.truth}: ${l}`); }
+  for (const [n, t] of [[310, 'ne Kiste Medizn'], [310, 'ganz viel Medizin'], [318, 'grüner Tee'], [328, 'Britny Spears'], [330, 'Saurkraut'], [334, 'nen Hahn'], [338, 'pfeiffen'], [340, 'eine Bannane'], [346, '1970']] as const) assert.ok(isTruth(of(n), t), t);
+  for (const [n, t] of [[318, 'kein Tee'], [318, 'Tau'], [346, '1971'], [346, '1870'], [314, 'ihre Hütte'], [340, 'eine Ananas'], [334, 'einen Hai']] as const) assert.ok(!isTruth(of(n), t), t);
 });
 test('Phones that never answer do not stop the tavern', () => { for (const g of ['yarn', 'guess'] as const) for (const n of [1, 3]) { const r = run(g, n, 4, { real: true, silent: true }); assert.ok(r.seconds < 420, `${g} ${r.seconds} s`); } });
 test('Berta asks with one player, with a few and with ten', () => {

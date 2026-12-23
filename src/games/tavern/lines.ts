@@ -13,6 +13,7 @@ export const LINES = {
   k305: 'Reingefallen! Das war gelogen.',
   k306: 'Keiner ist reingefallen? Ihr müsst besser lügen!',
   k307: 'Kraaa! Ihr lügt besser als die ganze Taverne!',
+  k308: 'Und stellt euch vor: Genau das hat hier jemand aufgeschrieben! Das gibt Gold extra.',
   p301: 'Und jetzt hört euch das hier an!',
   p302: 'Die letzte Geschichte! Die glaubt mir nie einer.',
 

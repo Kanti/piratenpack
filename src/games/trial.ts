@@ -22,7 +22,7 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
   ] },
   yarn: { name: 'Seemannsgarn', runs: [
     { name: 'Gut lügen', choices: { telescope: 'shout' }, todo: ['Schreib eine Lüge, die echt klingt.', 'Such dann die Wahrheit.'] },
-    { name: 'Die Wahrheit schreiben', choices: { telescope: 'trip' }, todo: ['Schreib das, was wirklich stimmt, zum Beispiel „Pfeifen“ oder „Tee“.', 'Eisenzahn hat vorher Bier im Bart.'] },
+    { name: 'Die Wahrheit schreiben', choices: { telescope: 'trip' }, todo: ['Schreib das, was wirklich stimmt, zum Beispiel „Pfeifen“ oder „Tee“.', 'Einmal mit Tippfehler.', 'Dann will das Handy noch eine Lüge. Die Punkte hast du sicher.', 'Eisenzahn hat vorher Bier im Bart.'] },
     { name: 'Nichts schreiben', choices: { telescope: 'ignore' }, todo: ['Lass die Zeit ablaufen, beim Schreiben und beim Wählen.'] },
     { name: 'Taverne auslassen', short: ['yarn'], todo: ['Wähle, dass ihr nur die Karte holt.'] },
   ] },

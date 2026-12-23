@@ -8,8 +8,8 @@ import { LINES, QUESTIONS, YARNS, type Question, type Yarn } from './lines.ts';
 
 /** So long the crew can write, choose, ask and guess */
 export const WRITES = 50, CHOOSES = 25, ANSWERS = 20, GUESSES = 45;
-/** Points for the truth, and for each one who believes the own lie */
-export const TRUTH = 2, FOOLED = 1;
+/** Points for the truth, for each one who believes the own lie, and one more for those who write the truth before they can know it */
+export const TRUTH = 2, FOOLED = 1, SEER = 1;
 /** With so many players the crew guesses the sum of all. Then nobody waits. */
 export const MANY = 6;
 /** A game about others needs at least three. */
@@ -17,12 +17,18 @@ const LEAST = 3;
 
 // ---------------------------------------------------------------- The stories
 /** The same words, without small differences */
-export const plain = (t: string): string => t.toLowerCase().replace(/ß/g, 'ss').replace(/[^a-zäöü0-9 ]/g, '').replace(/^\s*(der|die|das|dem|den|des|ein|eine|einen|einem|einer|ihre|ihren|seine|seinen)\s+/, '').replace(/\s+/g, ' ').trim();
+export const plain = (t: string): string => t.toLowerCase().replace(/ß/g, 'ss').replace(/[^a-zäöü0-9 ]/g, '').replace(/^\s*(der|die|das|dem|den|des|ein|eine|einen|einem|einer|ne|nen|nem|ihre|ihren|seine|seinen)\s+/, '').replace(/\s+/g, ' ').trim();
+/** How many letters are different */
+function typos(a: string, b: string): number { let row = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))); row = next; } return row[b.length]!; }
+/** Is this the truth? A typing mistake does not matter, and more words around it do not matter. A year must be exact. */
+export function isTruth(Y: Yarn, text: string): boolean {
+  const t = plain(text), words = t.split(' '); return [Y.truth, ...Y.also ?? []].map(plain).some(r => t === r || (!/\d/.test(r) && ((r.length >= 5 && typos(t, r) <= (r.length >= 10 ? 2 : 1)) || (` ${t} `.includes(` ${r} `) && !words.some(w => /^(kein|nicht|ohne)/.test(w))))));
+}
 interface Paper { text: string; /** who has written it. Nobody: it comes from the tavern. */ by: string[]; true: boolean; votes: string[] }
 
 /** last: Berta has no time for her own game tonight, so the crew gets the two papers now. */
 export function* yarns(s: Show, rounds = 3, last = false): Script {
-  const { night } = s, tales = s.mix(YARNS).slice(0, rounds), fooled = new Map<string, number>(), naive = new Map<string, number>(); let first = true; s.invite(LEAST);
+  const { night } = s, tales = s.mix(YARNS).slice(0, rounds), fooled = new Map<string, number>(), naive = new Map<string, number>(), seers = new Map<string, number>(); let first = true; s.invite(LEAST);
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' });
   s.play('arrive', { round: 0, golden: night.dropped.has('market') }); s.mood('all', 'joy'); yield 1.4; yield* s.say('b301'); s.mood('all', 'calm'); if (night.dropped.has('market')) yield* snatch(s);
   if (yield* s.skip('yarn', 'k342', 'Wie lange bleiben wir?', { text: 'Auf einen Krug', small: 'Hier wird gelogen' }, { text: 'Sofort ablegen', small: 'Die Karte reicht' })) { night.dropped.add('guess'); s.dismiss(); yield* s.say('b342'); return yield* papers(s); }
@@ -31,17 +37,17 @@ export function* yarns(s: Show, rounds = 3, last = false): Script {
     if (i) { s.play('guest', { round: i }); yield .4; yield* s.say(i === rounds - 1 ? 'p302' : 'p301'); }
     s.play('story', { round: i }); s.board({ big: Y.text }); yield* s.say(Y.story); s.play('hiccup'); yield 1.1;
     if (first) yield* s.say('k302', 'k303');
-    s.play('write'); const lies = yield* write(s, Y, i); s.play('papers'); const papers = mixPapers(s, Y, lies); show(s, Y, papers); yield .6; if (first) yield* s.say('k304'); first = false;
+    s.play('write'); const knows = new Set<string>(), lies = yield* write(s, Y, i, knows); s.play('papers'); const papers = mixPapers(s, Y, lies); show(s, Y, papers); yield .6; if (first) yield* s.say('k304'); first = false;
     const key = `yarn${i}`, options = (id: string) => papers.map(p => p.by.includes(id) ? { text: p.text, small: 'deine Lüge', off: true } : { text: p.text });
-    s.play('choose'); const picks = yield* s.ask<number>({ seconds: CHOOSES, least: 2, panel: (id, a) => ({ kind: 'choice', key, title: 'Was ist wahr?', small: Y.text, options: options(id), chosen: a === undefined ? [] : [a] }), read: (v, id) => typeof v === 'number' && papers[v] && !papers[v]!.by.includes(id) ? v : undefined });
-    for (const [id, v] of picks) papers[v]!.votes.push(id);
-    yield* reveal(s, Y, papers, fooled, naive);
-    const score = new Map(s.ids.map(id => [id, 0])); for (const p of papers) for (const id of p.votes) { if (p.true) score.set(id, score.get(id)! + TRUTH); else for (const liar of p.by) score.set(liar, score.get(liar)! + FOOLED); }
+    s.play('choose'); const picks = yield* s.ask<number>({ seconds: CHOOSES, least: 2, who: m => !knows.has(m.id), others: id => knows.has(id) ? { kind: 'look', key: 'watch', title: 'Psst! Du kennst die Wahrheit', small: 'Lass dir nichts anmerken.' } : null, panel: (id, a) => ({ kind: 'choice', key, title: 'Was ist wahr?', small: Y.text, options: options(id), chosen: a === undefined ? [] : [a] }), read: (v, id) => typeof v === 'number' && papers[v] && !papers[v]!.by.includes(id) ? v : undefined });
+    for (const [id, v] of picks) papers[v]!.votes.push(id); const seen = s.ids.filter(id => knows.has(id)); for (const id of seen) { papers.find(p => p.true)!.votes.push(id); seers.set(id, (seers.get(id) ?? 0) + 1); }
+    yield* reveal(s, Y, papers, fooled, naive, seen);
+    const score = new Map(s.ids.map(id => [id, 0])); for (const p of papers) for (const id of p.votes) { if (p.true) score.set(id, score.get(id)! + TRUTH); else for (const liar of p.by) score.set(liar, score.get(liar)! + FOOLED); } for (const id of seen) score.set(id, score.get(id)! + SEER);
     yield* s.pay(byPlace([...score].map(([id, n]) => ({ id, score: n })), WEIGHT.early / rounds)); s.board(null); s.tags(null); s.mood('all', 'calm');
   }
   const crew = s.crew.filter(m => !m.id.startsWith('guest-')); night.liar = [...fooled].filter(([id]) => !id.startsWith('guest-')).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   if (crew.length > 1) {
-    night.medal('yarn', 'Größter Lügner', 'hat die meisten auf eine Lüge hereinfallen lassen', fooled, 0); night.medal('yarn', 'Gutgläubiger', 'hat in der Taverne die meisten Lügen geglaubt', naive, 0);
+    night.medal('yarn', 'Größter Lügner', 'hat die meisten auf eine Lüge hereinfallen lassen', fooled, 0); night.medal('yarn', 'Gutgläubiger', 'hat in der Taverne die meisten Lügen geglaubt', naive, 0); night.medal('yarn', 'Wahrsager', 'hat die Wahrheit aufgeschrieben, bevor alle sie hörten', seers, 0);
     if (night.liar) night.remember('Wer hat in der Taverne am besten gelogen?', s.name(night.liar), crew.map(m => m.name));
   }
   const Y = s.one(tales); night.remember(`Was war in der Taverne wahr? ${Y.text}`, Y.truth, Y.lies.slice(0, 4)); s.play('laugh'); s.mood('all', 'joy'); yield .3; yield* s.say('k307'); s.dismiss(); if (last) yield* papers(s);
@@ -53,12 +59,12 @@ function* snatch(s: Show): Script {
   s.play(telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers', { tripper: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e301' : telescope === 'shout' ? 'e203' : 'e205');
   s.play('gone'); s.mood('all', 'calm'); yield .8; yield* s.say('k214');
 }
-/** Everybody writes a lie. Who hits the truth must write another one. */
-function* write(s: Show, Y: Yarn, i: number): Script<Map<string, string>> {
-  const real = [Y.truth, ...Y.also ?? []].map(plain), hit = new Set<string>(), spare = s.mix(Y.lies);
+/** Everybody writes a lie. Who hits the truth has its points at once, and writes a lie too, so nobody sees it. */
+function* write(s: Show, Y: Yarn, i: number, knows: Set<string>): Script<Map<string, string>> {
+  const spare = s.mix(Y.lies);
   return yield* s.ask<string>({
-    seconds: WRITES, least: 3, bot: () => spare.pop() ?? '', panel: (id, a) => ({ kind: 'text', key: `lie${i}`, title: 'Denk dir eine Lüge aus!', small: Y.text, most: 32, hint: 'Deine Lüge', done: a ?? null, note: hit.has(id) ? 'Das stimmt sogar! Denk dir etwas Falsches aus.' : undefined }),
-    read: (v, id) => { if (typeof v !== 'string') return undefined; const t = [...v.replace(/\s+/g, ' ').trim()].slice(0, 32).join(''); if (!plain(t)) return undefined; if (real.includes(plain(t))) { hit.add(id); s.news = true; return undefined; } hit.delete(id); return t; },
+    seconds: WRITES, least: 3, bot: () => spare.pop() ?? '', panel: (id, a) => ({ kind: 'text', key: `lie${i}`, title: knows.has(id) && a === undefined ? 'Und jetzt eine Lüge!' : 'Denk dir eine Lüge aus!', small: Y.text, most: 32, hint: 'Deine Lüge', done: a ?? null, note: !knows.has(id) ? undefined : a === undefined ? 'Das stimmt sogar! Die Punkte hast du sicher. Verrat nichts und schreib noch eine Lüge.' : 'Psst! Du kennst die Wahrheit.' }),
+    read: (v, id) => { if (typeof v !== 'string') return undefined; const t = [...v.replace(/\s+/g, ' ').trim()].slice(0, 32).join(''); if (!plain(t)) return undefined; if (isTruth(Y, t)) { knows.add(id); s.news = true; return undefined; } return t; },
   });
 }
 /** All papers on the wall. Equal lies hang there only once. When there are too few, the tavern adds some. */
@@ -70,7 +76,7 @@ function mixPapers(s: Show, Y: Yarn, lies: ReadonlyMap<string, string>): Paper[]
 function show(s: Show, Y: Yarn, papers: readonly Paper[], shown: ReadonlySet<Paper> = new Set(), over = false): void {
   s.board({ big: Y.text, slips: papers.map((p): Slip => shown.has(p) ? { text: p.text, small: p.true ? 'die Wahrheit' : p.by.length ? `von ${p.by.map(id => s.name(id)).join(' und ')}` : 'vom Erzähler', by: p.votes, tone: p.true ? 'gold' : 'bad' } : { text: p.text, tone: over ? 'dim' : undefined }), across: papers.length > 4 ? 3 : 2 });
 }
-function* reveal(s: Show, Y: Yarn, papers: readonly Paper[], fooled: Map<string, number>, naive: Map<string, number>): Script {
+function* reveal(s: Show, Y: Yarn, papers: readonly Paper[], fooled: Map<string, number>, naive: Map<string, number>, seen: readonly string[]): Script {
   const shown = new Set<Paper>(), lies = papers.filter(p => !p.true && p.votes.length).sort((a, b) => a.votes.length - b.votes.length); let said = false;
   for (const p of lies) {
     shown.add(p); show(s, Y, papers, shown); s.play('lie', { by: p.by, fooled: p.votes }); s.mood(p.votes, 'sad'); s.mood(p.by, 'joy'); for (const id of p.votes) naive.set(id, (naive.get(id) ?? 0) + 1); for (const id of p.by) fooled.set(id, (fooled.get(id) ?? 0) + p.votes.length);
@@ -78,6 +84,7 @@ function* reveal(s: Show, Y: Yarn, papers: readonly Paper[], fooled: Map<string,
   }
   const T = papers.find(p => p.true)!; if (!lies.length && papers.some(p => p.votes.length)) yield* s.say('k306'); s.mood('all', 'calm');
   shown.add(T); show(s, Y, papers, shown, true); s.play('truth', { found: T.votes }); s.mood(T.votes, 'joy'); yield* s.say(Y.tells);
+  if (seen.length) { s.tags(Object.fromEntries(seen.map(id => [id, { text: 'Hat es gewusst!', tone: 'gold' as const }]))); yield* s.say('k308'); }
 }
 
 // ---------------------------------------------------------------- Berta's round

@@ -55,6 +55,7 @@ export const LINES = {
   k1459: 'Pechvogel! Der Würfel mag dich einfach nicht.',
   k1460: 'Goldnase! Du hast die Münzen am besten geschätzt.',
   k1461: 'Margaretes Liebling! Sie hat dein Gold behalten.',
+  k1462: 'Wahrsager! Beim Lügen ist dir die Wahrheit herausgerutscht.',
   k1470: 'Treue Seele! Du bist bis zum Schluss geblieben.',
   k1471: 'Harter Magen! Du isst sogar den alten Zwieback.',
   k1472: 'Seebär! Du warst kein einziges Mal seekrank.',
