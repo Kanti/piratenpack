@@ -8,13 +8,14 @@ import { buildRibbon, coinPicture, h1, spring } from '../../stage/reef.ts';
 import { ShowStage, rows, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
 import type { Mood as Music } from '../../stage/sound.ts';
 import { COLORS } from '../../shared/protocol.ts';
+import { OPENS, OPEN_AFTER } from '../harbor/timing.ts';
 import * as R from '../cave/rooms.ts';
-import { CHEST_AT, buildHoard, buildSmoke, type Hoard } from '../cave/hoard.ts';
+import { CHEST_AT, RED, buildHoard, buildSmoke, type Hoard } from '../cave/hoard.ts';
 import { Coins, RADIUS } from './coins.ts';
 import { TO, counted } from './rules.ts';
 
 /** The tower: its place, the height of the largest guess, the most height that fits into the picture, and so many coins are one disc */
-const TOWER = { x: 6.4, z: -1.2, high: 4.5, most: 6.1, each: 10 }, DISCS = Math.ceil(TO / TOWER.each), FLIES = .6, SHOWER = 420, SMALL = .84;
+const TOWER = { x: 6.4, z: -1.2, high: 4.5, most: 6.1, each: 10 }, DISCS = Math.ceil(TO / TOWER.each), FLIES = .6, SHOWER = 420, SMALL = .84, DARK = toColor('#0e0c24');
 interface Flag { all: THREE.Group; card: Card; line: THREE.Mesh; tip: number; side: number; y: number; passed: boolean; tilt: number; id: string; wide: number }
 const put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D, size = 1): T => { m.position.set(x, y, z); m.scale.setScalar(size); into.add(m); return m; };
 const flat = (m: THREE.Mesh): THREE.Mesh => { m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return m; };
@@ -23,7 +24,7 @@ const flat = (m: THREE.Mesh): THREE.Mesh => { m.rotation.x = -Math.PI / 2; m.rec
 const panel = (g: Parameters<typeof R.wall>[0]): void => { for (const x of [-300, 300]) R.cut(g, [[x - 8, -900, 1], [x + 8, -900, 1], [x + 8, -740, 1], [x - 8, -740, 1]], ['#dcae80', '#b98258', '#7e4732'], 4, 6); R.cut(g, R.box(-430, -756, 860, 762), ['#ffe28a', '#ffd670', '#b07838'], 6, 40); for (let i = 0; i < 7; i++) { g.fillStyle = i % 2 ? '#3a2150' : '#33204a'; g.fillRect(-412, -738 + i * 104, 824, 103); g.fillStyle = '#231634'; g.fillRect(-412, -738 + i * 104, 824, 4); } };
 
 export class TreasureStage extends ShowStage {
-  private hoard: Hoard; private smoke: (w: number, t: number, thick: number, behind?: number) => void; private red = new THREE.PointLight(toColor('#ff6a50'), 0, 30, 1.1); private warm = new THREE.PointLight(toColor('#ffc27a'), 44, 60, 1.1);
+  private hoard: Hoard; private smoke: (w: number, t: number, thick: number, behind?: number, fills?: number) => void; private red = new THREE.PointLight(toColor('#ff6a50'), 0, 30, 1.1); private warm = new THREE.PointLight(toColor('#ffc27a'), 44, 60, 1.1);
   private pile: Coins | null = null; private queue: number[] = []; private loose: THREE.InstancedMesh; private discs: THREE.InstancedMesh; private sign: THREE.Group; private digits: THREE.Texture[]; private places: THREE.Mesh[] = []; private flags: Flag[] = []; private flagKey = ''; private lid = .42; private n = 0; private tick = 0; private fade = 1; private board3 = new THREE.Group(); private panel: Card;
   constructor(kit: Kit) {
     super(kit); const sc = this.scene; this.sunFrom.set(-9, 22, 20); this.sky.copy(toColor('#0e0c24')); sc.fog = new THREE.Fog(toColor('#1b2a4a'), 34, 120); this.amb.groundColor.set('#3a2c54'); this.sun.color.set('#e8d8f0'); sc.add(this.red, this.warm);
@@ -39,6 +40,9 @@ export class TreasureStage extends ShowStage {
   }
 
   // ---------------------------------------------------------------- Camera and places
+  /** The chapter begins in the red smoke from the end of the cave. */
+  private get fills(): number { return this.is('', 'smoke') ? 1 - sat((this.v.clock - OPEN_AFTER) / OPENS) : 0; }
+  protected override get still(): boolean { return this.fills > 0; }
   private get counts(): boolean { return this.is('give', 'count', 'stop', 'near'); }
   private get into(): boolean { return this.is('lid', 'rain', 'shut'); }
   protected camera(beat: string): Pose {
@@ -61,7 +65,7 @@ export class TreasureStage extends ShowStage {
 
   // ---------------------------------------------------------------- One picture
   protected play(dt: number): void {
-    const { w, t } = this, S = this.sound, soft = (k: number) => 1 - Math.exp(-dt * k), left = this.left; this.warm.position.set(this.cam.position.x * .6, 4.6, 5.6); this.amb.color.set(this.is('', 'smoke', 'ghost') ? '#d8a0a8' : '#c0b0d4'); this.amb.intensity = 1.35; this.sun.intensity = this.is('count') ? .9 : 1.25;
+    const { w, t } = this, S = this.sound, soft = (k: number) => 1 - Math.exp(-dt * k), left = this.left; this.sky.copy(this.fills ? RED : DARK); this.warm.position.set(this.cam.position.x * .6, 4.6, 5.6); this.amb.color.set(this.is('', 'smoke', 'ghost') ? '#d8a0a8' : '#c0b0d4'); this.amb.intensity = 1.35; this.sun.intensity = this.is('count') ? .9 : 1.25;
     // The lid: a little open for the smoke, wide open for the coins, and closed with a bang
     const open = this.is('', 'smoke') ? .42 + Math.sin(w * 13) * .012 : this.is('lid', 'rain', 'ghost', 'friends', 'demand') ? 1 : this.is('count') ? .9 : this.is('stop', 'near', 'share', 'gold', 'bye') ? 1 : 0; if (this.is('shut')) this.lid = this.t < .16 ? this.lid : Math.max(0, this.lid - dt * 6); else this.lid += (open - this.lid) * soft(this.is('lid') ? 3.4 : 5); this.hoard.chest.open(this.lid);
     if (this.is('shut') && this.once(.34)) { S.boom(.8); S.crash(.5); this.shake(1); } if ((this.is('lid') && this.once(.1)) || (this.is('count') && this.once(.05))) S.creak(1, .5); if (this.is('ghost') && this.once(.05)) { S.whoosh(); S.thunder(); }
@@ -71,7 +75,7 @@ export class TreasureStage extends ShowStage {
   }
   /** While the players have time, her smoke gets thinner. */
   private poseGhost(dt: number, left: number | null): void {
-    const { t, w } = this, G = this.talkers.ghost!.G, up = this.is('', 'smoke') ? 0 : this.is('ghost') ? easeMore(t / 1.8) : 1, gone = this.is('bye') ? easeMore((t - 2.6) / 2.6) : 0, thin = left === null ? 1 : .35 + .65 * left; this.fade += (thin - this.fade) * (1 - Math.exp(-dt * 4)); this.smoke(w, this.is('smoke') ? t + 1.4 : 20 + w, (this.is('', 'smoke') ? 1 : this.into ? 0 : this.counts ? .3 : .55 * this.fade) * (1 - gone), up * 3.8);
+    const { t, w } = this, G = this.talkers.ghost!.G, up = this.is('', 'smoke') ? 0 : this.is('ghost') ? easeMore(t / 1.8) : 1, gone = this.is('bye') ? easeMore((t - 2.6) / 2.6) : 0, thin = left === null ? 1 : .35 + .65 * left; this.fade += (thin - this.fade) * (1 - Math.exp(-dt * 4)); this.smoke(w, this.is('smoke') ? t + 1.4 : 20 + w, (this.is('', 'smoke') ? 1 : this.into ? 0 : this.counts ? .3 : .55 * this.fade) * (1 - gone), up * 3.8, this.fills);
     const at: [number, number, number] = this.into ? [0, this.is('shut') ? 2.6 : 3.6, this.is('shut') ? -4.9 : -8.4] : this.counts ? [-.6, 3.5, -6.6] : this.is('share', 'gold', 'bye') ? [0, 3 + gone * 6, -4.6] : this.is('peep', 'friend', 'guess', 'pledge') ? [0, 3.8, -6.5] : [0, 2.7, -5]; if (!G.visible || this.t < dt * 2) this.ghostAt = this.known3 ? this.ghostAt : [...at]; this.known3 = true; for (const i of [0, 1, 2] as const) this.ghostAt[i] += (at[i] - this.ghostAt[i]) * (1 - Math.exp(-dt * (this.is('shut') ? 9 : 4)));
     this.red.intensity = up * (1 - gone) * (24 + Math.sin(w * 9) * 3) * (.5 + .5 * this.fade); this.red.position.set(this.ghostAt[0], this.ghostAt[1] + 3, this.ghostAt[2] + 3); if (up <= .02 || gone >= .98) { this.hide('ghost'); return; }
     this.speaker('ghost', [this.ghostAt[0] + Math.sin(w * .9) * .12, this.ghostAt[1] - (1 - up) * 1.6 + Math.sin(w * 1.7) * .14, this.ghostAt[2]], { turn: this.is('friends') ? 1 : -1, furious: this.is('shut') || (this.is('demand') && this.data.robbed === true && this.v.show.say?.line === 'g1306'), armsUp: this.is('lid', 'rain', 'gold') || (this.is('ghost') && t < 2.4) || (this.is('bye') && t > 2.4), lean: Math.sin(w * .8) * .03 });

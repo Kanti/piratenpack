@@ -120,7 +120,7 @@ function showTexts(): void {
   words(big!, small!);
 }
 /** In a chapter that the server directs: the panel, or else some words next to the own pirate */
-const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'deck', chart: 'deck', customs: 'market', cave: 'bench', treasure: 'bench', finale: 'market' };
+const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'deck', chart: 'deck', flight: 'deck', customs: 'market', cave: 'bench', treasure: 'bench', finale: 'market' };
 function showPanel(s: NonNullable<typeof state>): void {
   const p = s.panel; if (p && p.kind !== 'look') { view.show('bench'); show('play'); panel.show(p); return; }   // The fuse only burns on a page that is on the screen.
   // Who comes in the middle of the evening also gets clothes, as soon as there is nothing else to do.

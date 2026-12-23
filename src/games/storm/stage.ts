@@ -7,6 +7,7 @@ import { DAWN } from '../../stage/harbor.ts';
 import { lantern } from '../../stage/inn.ts';
 import { ease, easeMore } from '../../stage/path.ts';
 import { buildOpenSea, buildSky, h1, spring } from '../../stage/reef.ts';
+import { cover } from '../../stage/renderer.ts';
 import { patchCard, surface } from '../../stage/ship.ts';
 import { ShowStage, rows, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
 import type { Mood as Music } from '../../stage/sound.ts';
@@ -105,7 +106,7 @@ export class StormStage extends ShowStage {
 
     // Rain, lightning, and at the end the light
     this.storm = soft(this.storm, over ? 0 : 1, .8); const light = over ? 1 : this.is('storm') ? sat(((L?.progress ?? 0) - .45) / .55) * .4 : 0; this.glow = soft(this.glow, light, .9); const G = this.glow, M = this.rain; M.visible = this.storm > .04; M.count = Math.floor(260 * this.storm); if (M.visible) { const slant = .28 + Math.sin(w * .4) * .06 - this.roll * .4; for (let i = 0; i < M.count; i++) { const f = (h1(i) + w * (1.0 + h1(i + 3) * .35)) % 1, y = 17 - f * 24, x = (h1(i + 7) - .5) * 46 + (y - 5) * slant; DUMMY.position.set(x, y, lerp(-9, 9, h1(i + 11))); DUMMY.rotation.set(0, 0, -slant); DUMMY.scale.setScalar(1); DUMMY.updateMatrix(); M.setMatrixAt(i, DUMMY.matrix); } M.instanceMatrix.needsUpdate = true; }
-    if (this.is('enter') && this.once(.7)) this.strike(); if (!over && w > this.nextFlash) { this.strike(); this.nextFlash = w + 5 + h1(Math.floor(w)) * 6; } const age = w - this.flash, flash = age < .34 ? (age < .12 || age > .2 ? 1 : .25) * (1 - age / .5) : 0; this.skyModel.lightning.forEach((m, i) => { m.visible = age < .24 && i === (Math.floor(this.flash) % 2); });
+    if (this.is('enter') && this.once(2.3)) this.strike(); if (!over && !cover.up && w > this.nextFlash) { this.strike(); this.nextFlash = w + 5 + h1(Math.floor(w)) * 6; } const age = w - this.flash, flash = age < .34 ? (age < .12 || age > .2 ? 1 : .25) * (1 - age / .5) : 0; this.skyModel.lightning.forEach((m, i) => { m.visible = age < .24 && i === (Math.floor(this.flash) % 2); });
     this.skyModel.darken(lerp(1, .04, G) * (1 - flash * .6)); this.murk.material.opacity = (1 - sat(G * 1.15)) * .8 * (1 - flash * .5); this.murk.visible = this.murk.material.opacity > .01; this.sky.set('#232844').lerp(BRIGHT, G).lerp(WHITE, flash * .35); (this.scene.fog as THREE.Fog).color.copy(this.sky); this.amb.color.copy(COLD).lerp(WARM, G); this.amb.groundColor.set('#4a4a78'); this.amb.intensity = lerp(1.25, 1.9, G) + flash * 1.5; this.sun.color.copy(COLD).lerp(WARM, G); this.sun.intensity = lerp(1.35, 2.1, G) + flash;
     // What the storm has done to the ship
     const s = over ? String(D.success) : ''; this.mast.rotation.z = soft(this.mast.rotation.z, s === 'failed' ? -.2 : s === 'close' ? -.11 : Math.sin(w * 1.15) * .012 * this.rough, 1.4); this.tear.visible = over && !(this.is('patched') && t > .4); this.patch(t); if (this.is('calm') && this.once(.5)) { if (s !== 'failed') S.win(); for (const c of this.v.crew.slice(0, 3)) this.cry(c.id, ['s9'], false); }

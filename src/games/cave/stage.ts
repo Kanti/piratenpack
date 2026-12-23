@@ -10,7 +10,8 @@ import { buildSky, h1, spring } from '../../stage/reef.ts';
 import { ShowStage, rows, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
 import type { Mood as Music } from '../../stage/sound.ts';
 import { WALK, type PlaceId } from './places.ts';
-import { buildHoard, buildSmoke } from './hoard.ts';
+import { RED, buildHoard, buildSmoke } from './hoard.ts';
+import { CLOSES } from '../../shared/show.ts';
 import * as R from './rooms.ts';
 
 const OUTSIDE = ['', 'jungle', 'stuck', 'save', 'left', 'rob', 'torches'], WIDE = 30, ENTERS = 1.7, ROOMS = 6, HOLES: readonly string[] = ['gorge', 'lake'], DOOR_X = 8.2;
@@ -29,7 +30,7 @@ const basic = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transpa
 const pic = (w: number, h: number, ax: number, ay: number, fn: (g: Parameters<typeof R.wall>[0]) => void, k = 1): THREE.Texture => textureOf(drawing(w, h, g => { g.translate(ax, ay); fn(g); }, k));
 
 export class CaveStage extends ShowStage {
-  private out = new THREE.Group(); private inside = new THREE.Group(); private skyModel = buildSky(NIGHT); private rooms: Record<PlaceId, Room>; private chamber: { all: THREE.Group; play(t: number, w: number, smoke: number): void }; private cells: { all: THREE.Group; middle: THREE.Mesh }[] = []; private boulder: Card; private torches: { all: THREE.Group; fire: THREE.Mesh }[]; private walls: THREE.Mesh[]; private die: THREE.Mesh; private marks: THREE.Mesh[] = [];
+  private out = new THREE.Group(); private inside = new THREE.Group(); private skyModel = buildSky(NIGHT); private rooms: Record<PlaceId, Room>; private chamber: { all: THREE.Group; play(t: number, w: number, smoke: number, fills: number): void }; private cells: { all: THREE.Group; middle: THREE.Mesh }[] = []; private boulder: Card; private torches: { all: THREE.Group; fire: THREE.Mesh }[]; private walls: THREE.Mesh[]; private die: THREE.Mesh; private marks: THREE.Mesh[] = [];
   private warm = new THREE.PointLight(toColor('#ffc27a'), 0, 60, 1.1); private spot = new THREE.PointLight(toColor('#ffe2a0'), 0, 16, 1.2); private burn = 1; private path = '';
   constructor(kit: Kit) {
     super(kit); const sc = this.scene; sc.add(this.out, this.inside, this.warm, this.spot); sc.fog = new THREE.Fog(toColor('#1b2a4a'), 34, 120); this.sunFrom.set(-9, 22, 20);
@@ -96,9 +97,9 @@ export class CaveStage extends ShowStage {
   /** A dark door in the back wall */
   private way(all: THREE.Group, x: number, z: number): void { put(piece(470, 540, 235, 515, R.exit, { d: .4, n: 2 }), x, 0, z, all, 1.2); }
   /** The end of the way: gold everywhere, and a chest in the middle. Then red smoke comes out of it. */
-  private treasure(): { all: THREE.Group; play(t: number, w: number, smoke: number): void } {
+  private treasure(): { all: THREE.Group; play(t: number, w: number, smoke: number, fills: number): void } {
     const { all, chest, glow } = buildHoard(this.inside), smokes = buildSmoke(all);
-    return { all, play: (_t, w, smoke) => { glow.intensity = (26 + Math.sin(w * 7) * 3) * (1 - ease(smoke / 1.4) * .8); chest.open(ease(smoke / 1.6) * .42 + (smoke > 0 ? Math.sin(w * 13) * .02 : 0)); smokes(w, smoke, 1); } };
+    return { all, play: (_t, w, smoke, fills) => { glow.intensity = (26 + Math.sin(w * 7) * 3) * (1 - ease(smoke / 1.4) * .8); chest.open(ease(smoke / 1.6) * .42 + (smoke > 0 ? Math.sin(w * 13) * .02 : 0)); smokes(w, smoke, 1, 0, fills); } };
   }
 
   // ---------------------------------------------------------------- Where the evening is now
@@ -136,11 +137,14 @@ export class CaveStage extends ShowStage {
     return { x: X + q.x, z: q.z - (this.is('roller', 'throw', 'dice') ? 1.1 : 0), turn: q.x > 0 ? -1 : 1, size, speed: this.is('walk', 'chamber') ? 7.5 : undefined, cheer: this.is('gold') && cheers };
   }
   protected perch(): Perch { if (this.is('', 'jungle')) return { at: [-5, 5, .8], turn: 1, fly: true, size: 1.3 }; if (this.is('stuck', 'save', 'left', 'rob')) return { at: [9.6, 3.9, 2.3], turn: -1, size: 1.2 }; if (this.is('torches')) return { at: [-6.2, 5.2, 0], turn: 1, fly: true, size: 1.3 }; if (this.island) return { at: [0, 3, -16], gone: this.t > 1 }; const X = this.mid; if (this.leaves) { const E = this.room!.exit(this.last.way); return { at: [X + E.x, E.high ?? 3.4, E.z + 1], turn: 1, fly: true, size: 1.1, gone: this.t > 1.3 }; } if (this.dark) return { at: [X - 3.6, 5.4, 12], jump: true, fly: true, turn: 1, size: 1.25 }; return this.is('smoke') ? { at: [X - 5, 3.4, 1], turn: 1, fly: true, size: 1.2 } : { at: [X + (this.is('roller', 'throw', 'dice') ? -5.4 : -7.8), 5.3, .9], turn: 1, fly: true, size: 1.25 }; }
+  /** At the end the red smoke fills the picture, and the next chapter begins in the same smoke. */
+  private get fills(): number { const c = this.v.show.closes; return c === null || !this.is('smoke') ? 0 : sat((this.v.clock - c) / CLOSES); }
+  protected override get still(): boolean { return this.fills > 0; }
   protected override light(): number { const at = this.at ? WALK.leaves : ENTERS; return !this.is('walk', 'chamber') ? 1 : this.t < at ? 1 - ease((this.t - at + .7) / .65) : ease((this.t - at) / .9); }
   protected music(): Music { const talks = this.is('vote', 'tells'); return { speed: this.is('throw', 'dice') ? 16 : 10, race: this.is('throw'), ending: -1, storm: 0, film: !this.is('throw'), scene: talks || this.is('walk', 'torches', 'smoke') ? 'quiet' : undefined, wood: 0 }; }
 
   protected play(dt: number): void {
-    const w = this.w, t = this.t, S = this.sound, soft = (k: number) => 1 - Math.exp(-dt * k), c = this.cam.position, out = this.island, X = this.mid, flicker = 1 + Math.sin(w * 11) * .06 + Math.sin(w * 27) * .05; this.step = dt; this.out.visible = out; this.inside.visible = !out; this.sky.copy(toColor(out ? '#16264e' : '#0e0c24'));
+    const w = this.w, t = this.t, S = this.sound, soft = (k: number) => 1 - Math.exp(-dt * k), c = this.cam.position, out = this.island, X = this.mid, flicker = 1 + Math.sin(w * 11) * .06 + Math.sin(w * 27) * .05; this.step = dt; this.out.visible = out; this.inside.visible = !out; this.sky.copy(this.fills ? RED : toColor(out ? '#16264e' : '#0e0c24'));
     // The torches burn down while the players have time.
     const left = this.left; this.burn += ((left === null ? 1 : .25 + .75 * left) - this.burn) * soft(left === null ? 4 : 8); const lit = out ? 1 : .35 + .65 * this.burn;
     if (out) { this.amb.color.set('#a8c4d8'); this.amb.groundColor.set('#3a4a6a'); this.sun.color.set('#d0e0f0'); } else { this.amb.color.set(this.is('smoke') ? '#d8a0a8' : '#b8b0dc'); this.amb.groundColor.set('#3a2c54'); this.sun.color.set('#e8d8f0'); } this.amb.intensity = out ? 1.7 : 1.1 + lit * .35; this.sun.intensity = out ? 1.6 : .7 + lit * .75;
@@ -152,7 +156,7 @@ export class CaveStage extends ShowStage {
       const freed = this.is('save') ? easeMore((t - 1.2) / 1.1) : this.data.ironTooth === 'save' ? 1 : 0, tugs = this.is('save') && t < 1.2 ? Math.sin(w * 26) * .04 : 0; this.boulder.position.x = 8.7 + freed * 7 + tugs; this.boulder.rotation.z = -freed * 1.5; const up = ease((t - 1.6) / .5), stands = this.is('save') ? up : freed, lies = 1 - stands; this.speaker('ironTooth', [7.9 - stands * .8, .5 * lies, 1.1], { lean: lies * 1.32, turn: stands > .5 ? -1 : 1, furious: !stands && this.is('rob', 'stuck'), armsUp: !stands || (this.is('save') && t > 2), hop: stands && this.is('save') ? Math.abs(Math.sin(w * 6)) * .2 : 0 });
       if (this.is('save') && this.once(1.2)) { S.creak(1, .5); S.thunder(); this.shake(.8); } if (this.is('torches') && this.once(.5)) S.whoosh(); if (this.is('walk') && this.once(.2)) S.whoosh();
     } else {
-      this.hide('ironTooth'); const o = this.now_, near = (x: number) => Math.abs(x - c.x) < WIDE * 1.15; this.cells.forEach(({ all }, k) => { all.visible = k <= this.order.length && near(all.position.x); }); this.order.forEach((id, k) => { const r = this.rooms[id]; r.all.visible = near(r.all.position.x); if (r.all.visible) r.move(k === this.here ? o : { ...o, t: -1, out: -1, won: false, way: 0, fresh: () => false }); }); this.chamber.all.visible = near(this.chamber.all.position.x); if (this.chamber.all.visible) this.chamber.play(t, w, this.is('smoke') ? t : 0);
+      this.hide('ironTooth'); const o = this.now_, near = (x: number) => Math.abs(x - c.x) < WIDE * 1.15; this.cells.forEach(({ all }, k) => { all.visible = k <= this.order.length && near(all.position.x); }); this.order.forEach((id, k) => { const r = this.rooms[id]; r.all.visible = near(r.all.position.x); if (r.all.visible) r.move(k === this.here ? o : { ...o, t: -1, out: -1, won: false, way: 0, fresh: () => false }); }); this.chamber.all.visible = near(this.chamber.all.position.x); if (this.chamber.all.visible) this.chamber.play(t, w, this.is('smoke') ? t : 0, this.fills);
       const r = this.room, k = this.data.way; if (this.is('win', 'lose')) this.last = { way: o.way, won: o.won, t }; if (this.is('walk', 'chamber') && this.at && this.once(WALK.leaves - .7)) S.whoosh(); if (this.leaves && !this.last.won && this.order[this.here] === 'levers' && this.once(.15)) { S.creak(1, .7); S.thunder(); this.shake(.6); } if (this.is('smoke') && this.once(.1)) { S.creak(1, .4); S.thunder(); } if (r && typeof k === 'number' && this.is('roller', 'throw', 'dice', 'win', 'lose')) { const [x, y, z] = r.ways[k]!; this.spot.position.set(X + x, y, z + 2); this.spot.intensity += (34 - this.spot.intensity) * soft(5); } else this.spot.intensity *= 1 - soft(6); if (this.is('win') && this.once(.02)) S.win();
     }
     if (out) this.spot.intensity = 0; this.poseTorches(); this.poseDie(t);

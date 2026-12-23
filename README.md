@@ -12,7 +12,8 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Krämer-Auktion | `src/games/market/` | spielbar: Alle brüllen in ihr Handy, wer lauter ist, darf mehr bieten. Fünf Gegenstände kommen geheim unter den Hammer |
 | Seemannsgarn und Schätzrunde | `src/games/tavern/` | spielbar: Ein Gast erzählt eine wahre Geschichte und verschluckt das letzte Wort. Alle erfinden eins und suchen dann das echte. Zum Schluss schätzt die Crew Zahlen über die Leute im Raum. |
 | Kampf ums Steuerrad | `src/games/wheel/` | spielbar: Alle kurbeln mit dem Finger. Wer am meisten schafft, trägt den Kapitänshut und wählt allein die Route: Nebel oder Riffe |
-| Die Seekarte | `src/games/chart/` | läuft: Zwischen den Stationen fährt das Schiff der Crew über eine Karte, und der Nebel gibt frei, was es entdeckt. Davor hängen die Steckbriefe: Wer die meisten Dublonen hat, hängt vorne |
+| Der Flug | `src/games/flight/` | läuft: Zwischen den Stationen schwenkt die Kamera in den Himmel. Krakeel fliegt voraus, sagt, wohin es geht, und zieht ein Banner: Wer hat gerade die meisten Dublonen? |
+| Die Seekarte | `src/games/chart/` | läuft, wenn der Knopf „Seekarte“ in der Lobby am Fernseher auf „an“ steht. Dann ersetzt sie den Flug: Zwischen den Stationen fährt das Schiff der Crew über eine Karte, und der Nebel gibt frei, was es entdeckt. Davor hängen die Steckbriefe: Wer die meisten Dublonen hat, hängt vorne |
 | Nebel | `src/games/fog/` | spielbar: Der Nebel reißt kurz auf, dann zeichnet jeder seinen Kurs aus dem Gedächtnis. Den besten rudert die Crew ab, halb links, halb rechts, im Takt der Trommel |
 | Alle Mann an Deck | `src/games/storm/` | spielbar: Auf jedem Handy steht ein Befehl, den ein anderer ausführen muss. Also brüllen alle, pumpen, reißen und kippen, und bei großen Wellen lehnen sich alle zusammen dagegen |
 | Der Zoll | `src/games/customs/` | spielbar: Einer trägt die Zollmütze, die anderen haben drei geheime Kisten. Sie lügen, bestechen und betteln, und der Zoll stempelt: durch oder öffnen. Ab sieben Spielern gibt es zwei Beamte |
@@ -117,6 +118,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/wheel/`, `src/games/fog/`, `src/games/storm/`, `src/games/customs/`, `src/games/glitter/`, `src/games/spy/`, `src/games/duel/`, `src/games/oracle/`, `src/games/cave/`, `src/games/treasure/`, `src/games/finale/` | Steuerrad, Nebel, Sturm, Zoll, Glitzer-Tribut, Spitzel, Kanonen-Duell, Orakel, Höhle, Schatz-Wette und Siegerehrung, aufgebaut wie der Markt. `bay.ts` ist die Karte der Bucht für Server, TV und Handy |
 | `src/games/show/` | die Regie für alle Stationen, die der Server Satz für Satz steuert: `engine.ts` Uhr, Fragen und Antworten, `purse.ts` die Dublonen, `night.ts` was die Crew über den Abend sammelt, `bots.ts` was Übungspiraten antworten |
 | `src/games/chart/` | die Seekarte: `rules.ts` wann sie kommt und wie lange, `pictures.ts` das Kartenblatt und alles, was darauf steht, `stage.ts` das Bild |
+| `src/games/flight/` | der Flug: `rules.ts` was Krakeel sagt und was auf dem Banner steht, `stage.ts` das Bild |
 | `src/games/evening.ts` | die Reihenfolge der Stationen |
 | `src/shared/` | Protokoll, Kleiderschrank, die Zeichnungen als kurzer Text, Messung und das, was jedes Spiel erfüllen muss |
 | `src/paper/` | der flache Papier-Malkasten, für Browser ohne 3D-Grafik |

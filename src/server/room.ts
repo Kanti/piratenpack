@@ -108,7 +108,7 @@ export class Room {
     this.players = s.players.slice(0, this.maxPlayers).map(q => ({ ...this.stranger(q.id, q.device), ...q, outfit: packOutfit(readOutfit(q.outfit) ?? firstOutfit(q.color)) })); for (const q of this.players) if (q.test) this.testDevices.add(q.device);
     this.shows = (Number(s.shows) || 0) + 1;   // The TV still knows the old number. The next show needs another one.
     if (s.format === FORMAT) { refill(this.evening, s.evening); refill(this.yard, s.yard); if (s.place === 'yard' || s.place === 'evening') { this.paused = s.place; this.time = Number(s.time) || 0; this.phase = 'lobby'; } }
-    if (s.tested) { this.trial = { done: s.tested, now: null }; if (this.phase === 'lobby') { this.paused = null; this.time = 0; this.phase = 'tavern'; this.evening = new Evening(this.length); this.yard = newYard(); } }
+    if (s.tested) { this.trial = { done: s.tested, now: null }; if (this.phase === 'lobby') { this.paused = null; this.time = 0; this.phase = 'tavern'; this.evening = this.nextEvening(); this.yard = newYard(); } }
     const { cries } = this.evening.night; cries.clear(); for (const q of this.players) if (q.cry) cries.add(q.id);
   }
   private resume(): void {
@@ -269,9 +269,12 @@ export class Room {
     for (let k = 0; k < 9000 && !s.finished && (now === from || !now.replaceAll(',', '')); k++) { this.time += 1 / 50; s.update(1 / 50, this.mates); now = sees(); } if (s.finished) this.goOn(); else this.sendShow();
   }
 
+  private nextEvening(): Evening { const e = new Evening(this.length); e.charts = this.evening?.charts ?? false; return e; }
   private get length(): Length { return this.evening.length ?? 'middle'; }
   /** How long the crew wants to play. Who gives the command chooses it in the tavern. */
   plan(id: string | null, length: unknown): void { if (this.phase === 'tavern' && this.commands(id) && LENGTHS.includes(length as Length) && length !== this.evening.length) { this.evening.length = length as Length; this.sendPhase(); this.sendStates(); this.onChange(false); } }
+  /** With or without the chart between the stations. Only the TV can choose it, before the evening starts. */
+  chart(on: unknown): void { if (this.phase === 'tavern' && this.evening.charts !== (on === true)) { this.evening.charts = on === true; this.sendPhase(); this.onChange(false); } }
   /** Ends the intro. The clouds close at once. Only the TV can also end the shipyard. */
   skip(id: string | null): void {
     if (this.trial?.now && !this.waiting && this.commands(id)) return this.tested(false); if (this.held) return;
@@ -303,7 +306,7 @@ export class Room {
   private remember(): void { this.mark = copy(this.evening); }
   /** A new evening for the same crew: an old ship without paint, an empty purse, and no captain */
   private startAgain(): void { this.forgetKeepsakes(); this.fresh(); }
-  private fresh(): void { this.paused = null; this.time = 0; this.evening = new Evening(this.length); this.yard = newYard(); const { cries } = this.evening.night; for (const s of this.players) if (s.cry) cries.add(s.id); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
+  private fresh(): void { this.paused = null; this.time = 0; this.evening = this.nextEvening(); this.yard = newYard(); const { cries } = this.evening.night; for (const s of this.players) if (s.cry) cries.add(s.id); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
   private begin(game: GameId): void {
     const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l);
     this.shows++; this.staged = false; this.waited = 0; this.time = 0; this.switchTo('show'); this.sendShow();
@@ -408,7 +411,7 @@ export class Room {
   // ---------------------------------------------------------------- Messages
   infos(): PlayerInfo[] { const boss = this.evening.night.crowned; return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, outfit: s.id === boss ? withCaptainsHat(s.outfit) : s.outfit, dressed: s.dressed, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
   private crew(): void { this.crewStale = false; send(this.tv, { t: 'crew', players: this.infos() }); }
-  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking, next: this.evening.after, length: this.length, trial: this.trial }); }
+  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking, next: this.evening.after, length: this.length, charts: this.evening.charts, trial: this.trial }); }
 
   private sendStates(): void {
     const leader = this.leader, { purse } = this.evening.night, ids = this.players.map(s => s.id);

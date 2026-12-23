@@ -102,7 +102,7 @@ export class HarborStage {
     if (work) this.speakerX = this.yard.speakerX; const y = v.yard;
     if (yard) this.sound.music({ speed: 9, race: false, ending: -1, storm: 0, film: false, scene: 'work', hurry: y!.step === 'draw' && y!.out !== null ? sat(1 - (y!.out - v.clock) / 15) : y!.step === 'launch' ? .4 : 0, wood: .6 });
     else this.sound.music({ speed: 9, race: false, ending: -1, storm: 0, film: false, scene: tavern || t < BANG ? 'tavern' : t < SLAM + .5 ? 'quiet' : 'night', wood: t > TO_THE_SHIP ? 1 : 0 });
-    const d = cam.position.distanceTo(aim); return { focus: work?.focus ?? d, range: work?.range ?? lerp(1.5, 3.2, out), sky: toColor('#16264e'), light: ease((w - this.began) / 1.2) * (tavern ? 1 : 0) + (tavern ? 0 : 1) };
+    const d = cam.position.distanceTo(aim); return { focus: work?.focus ?? d, range: work?.range ?? lerp(1.5, 3.2, out), sky: toColor('#16264e'), above: tavern ? undefined : this.sky.top, light: ease((w - this.began) / 1.2) * (tavern ? 1 : 0) + (tavern ? 0 : 1) };
   }
 
   /** The crew at the quay. The names are for Krakeel. */

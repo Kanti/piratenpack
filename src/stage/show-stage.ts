@@ -5,7 +5,7 @@ import { lerp, sat } from './paintbox.js';
 import { Figure, Talker, blinkAt, parrotState, textureOf, toColor, type Parrot, type Pirate } from './cardboard.ts';
 import { headsOf, type Cast } from './cast.ts';
 import { ease, easeMore, type V3 } from './path.ts';
-import { coinPicture, h1 } from './reef.ts';
+import { Sky, coinPicture, h1 } from './reef.ts';
 import { moveSun, type Shot } from './renderer.ts';
 import type { Mood as Music, Sound } from './sound.ts';
 import { VOICES, type Voice } from '../games/lines.ts';
@@ -58,6 +58,14 @@ export abstract class ShowStage {
   /** Moves everything else. It runs before the figures. */
   protected abstract play(dt: number): void;
   protected abstract music(): Music;
+  /** The painted sky of this stage, when it has one and the camera is outside */
+  private heaven: Sky | null | undefined;
+  private get above(): THREE.Color {
+    if (this.heaven === undefined) { this.heaven = null; this.scene.traverse(o => { if (o instanceof Sky) this.heaven = o; }); }
+    let o: THREE.Object3D | null = this.still ? null : this.heaven; const { top } = this.heaven ?? {}; for (; o; o = o.parent) if (!o.visible) return this.sky; return !this.still && top || this.sky;
+  }
+  /** The whole picture has one colour already, for example the sky or smoke. So the camera does not have to look up at the end. */
+  protected get still(): boolean { return false; }
   /** Turns the picture. Half a turn is upside down. */
   protected upside(): number { return 0; }
   protected sky = toColor('#16264e');
@@ -100,7 +108,7 @@ export abstract class ShowStage {
     if (s.cry && s.cry.n !== this.cried) { this.cried = s.cry.n; if (v.clock - s.cry.at < 1.5) this.voice.cry(s.cry.id, 1.2); }
     this.moveCamera(dt); this.play(dt); this.poseCrew(dt); this.poseParrot(dt); this.poseCoins(); this.reactions.update(dt, this.cam);
     moveSun(this.sun, this.sunFrom); this.sun.target.position.copy(this.center()); this.parrot.prepare(); for (const a of this.actors.values()) a.pirate.prepare(); for (const T of Object.values(this.talkers)) T.prepare();
-    this.sound.music(this.music()); const d = Math.hypot(...this.now.p.map((q, i) => q - this.now.b[i]!)); return { focus: this.pose?.focus ?? d, range: this.pose?.range ?? 2.6, sky: this.sky, light: this.light(), grey: this.grey() };
+    this.sound.music(this.music()); const d = Math.hypot(...this.now.p.map((q, i) => q - this.now.b[i]!)); return { focus: this.pose?.focus ?? d, range: this.pose?.range ?? 2.6, sky: this.sky, above: this.above, light: this.light(), grey: this.grey(), still: this.still };
   }
   private moveCamera(dt: number): void {
     const to = this.camera(this.beat), key = JSON.stringify(to); if (JSON.stringify(this.pose) !== key) { this.from = this.known ? { p: [...this.now.p], b: [...this.now.b], fov: this.now.fov } : null; this.pose = to; this.posed = this.w; }

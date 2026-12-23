@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import type { Machine, Phase, PlayerInfo, Speed } from '../shared/protocol.ts';
 import { HarborStage } from '../games/harbor/stage.ts';
 import { CLOSED, CUES, CURTAIN, OPENS, OPEN_AFTER } from '../games/harbor/timing.ts';
+import { ALONE, THROUGH } from '../games/reef-slalom/timing.ts';
 import { COMMANDS } from '../games/shipyard/lines.ts';
 import type { YardState } from '../games/shipyard/rules.ts';
 import { LAUNCH } from '../games/shipyard/timing.ts';
@@ -13,7 +14,7 @@ import { LINES, newVoice, type Voice } from '../games/lines.ts';
 import { Figure, Parrot, openPaintbox } from '../stage/cardboard.ts';
 import { Cast } from '../stage/cast.ts';
 import { paintPart } from '../stage/drawing.ts';
-import { Renderer, type Shot } from '../stage/renderer.ts';
+import { Renderer, cover, type Shot } from '../stage/renderer.ts';
 import type { Sound } from '../stage/sound.ts';
 import type { GameId, Reaction, Who } from '../shared/show.ts';
 import { Curtain } from './curtain.ts';
@@ -24,6 +25,10 @@ import { stageOf } from './stages.ts';
 import type { ShowStage } from '../stage/show-stage.ts';
 import { CLOSES } from '../shared/show.ts';
 import { sat } from '../stage/paintbox.js';
+import { ease } from '../stage/path.ts';
+
+/** So far the camera looks up between two places, in radians, and so much it climbs */
+const LOOKS_UP = .92, CLIMBS = 3;
 
 const inHarbor = (p: Phase): boolean => p === 'tavern' || p === 'intro' || p === 'yard';
 
@@ -58,7 +63,11 @@ interface Stage { readonly scene: THREE.Scene; readonly speakerX: number; update
 /** All stages share the figures, the voices and the graphics card: the harbour for the start of the evening, the reef, and one for each show. */
 class Theatre implements Picture {
   private renderer: Renderer; private harbor: HarborStage | null = null; private reef: ReefStage | null = null; private shows = new Map<string, ShowStage>(); private last: Stage | null = null; private ready = new Set<object>(); private voice: Voice; private cast = new Cast(); private bird: Parrot; private clock = 0; private curtain: Curtain; private opens = false; readonly times = { stage: 0, draw: 0 }; machine: Machine | null = null;
-  /** How far the clouds are closed, the show in the picture, and what the picture showed last */
+  /** From the first picture on, nothing closes any more: the camera looks up into the sky, and it comes down again at the next place. Clouds of paper are only there when the page opens in the middle of the evening. */
+  private film = false;
+  /** Two chapters on one stage: the next one goes on in the same picture. */
+  private joined = false;
+  /** How far the picture is covered, the show in the picture, and what the picture showed last */
   private level = 0; private grey = false; private shown = 0; private old: ReefView | null = null; staged = 0;
   constructor(view: HTMLCanvasElement, private sound: Sound, first: ReefView) {
     const start = performance.now(), { phase } = first; startHelper(); openPaintbox(); this.curtain = new Curtain(); const { gl } = this.renderer = new Renderer(view); this.voice = newVoice(sound); this.bird = new Parrot(1.1);
@@ -72,35 +81,41 @@ class Theatre implements Picture {
   private stageFor(v: ReefView): Stage | ShowStage | null { return v.phase === 'show' ? v.show && (this.shows.get(stageOf(v.show.game).key) ?? null) : inHarbor(v.phase) ? this.harbor : this.reef; }
   /** Throws away the stages that nobody needs any more. Nobody sees it, because the clouds are closed. */
   private clean(v: ReefView): void {
-    const stay = v.phase === 'show' && v.show ? [v.show.game, v.show.next, 'chart' as const].flatMap(g => g ? [stageOf(g).key] : []) : [];   // The chart comes again and again.
+    const stay = v.phase === 'show' && v.show ? [v.show.game, v.show.next, 'chart' as const, 'flight' as const].flatMap(g => g ? [stageOf(g).key] : []) : [];   // The chart and the flight come again and again.
     for (const [key, s] of this.shows) if (!stay.includes(key)) { this.ready.delete(s); this.shows.delete(key); s.dispose(); }
     if (this.harbor && !inHarbor(v.phase)) { this.ready.delete(this.harbor); this.harbor.dispose(); this.harbor = null; }
   }
   /** Before a show the clouds close, whatever the picture shows. Then its stage gets ready, and the server begins with it. */
   private toShow(v: ReefView, dt: number): boolean {
-    if (this.shown === v.shows) return true; const old = this.old?.phase === 'show' ? this.old.show : null; if (old && old.closes === null && stageOf(old.game).key === stageOf(v.show!.game).key) { this.shown = v.shows; return true; }   // Two chapters on one stage go into each other.
+    if (this.shown === v.shows) return true; const old = this.old?.phase === 'show' ? this.old.show : null; if (old && old.closes === null && stageOf(old.game).key === stageOf(v.show!.game).key) { this.shown = v.shows; this.joined = true; return true; }   // Two chapters on one stage go into each other.
     this.level = Math.min(1, this.level + dt / CLOSES); if (this.level < 1) return false;
-    this.shown = v.shows; this.voice.clear(); const s = this.buildShow(v.show!.game); if (!this.ready.has(s)) void this.warm(s); this.clean(v); return true;
+    this.shown = v.shows; this.joined = false; this.voice.clear(); const s = this.buildShow(v.show!.game); if (!this.ready.has(s)) void this.warm(s); this.clean(v); return true;
   }
   /** While the players look at their phones, the chart and the stage for the next show get ready, one after the other. */
-  private ahead(v: ReefView): void { const s = v.show!, n = (['chart', s.next] as const).find(g => g && !this.shows.has(stageOf(g).key)); if (!n || !s.time || v.clock - s.time.from < 1.5 || this.clock - this.builtAt < 1.5) return; this.builtAt = this.clock; void this.warm(this.buildShow(n)); }
+  private ahead(v: ReefView): void { const s = v.show!, n = ([v.charts ? 'chart' : 'flight', s.next] as const).find(g => g && !this.shows.has(stageOf(g).key)); if (!n || !s.time || v.clock - s.time.from < 1.5 || this.clock - this.builtAt < 1.5) return; this.builtAt = this.clock; void this.warm(this.buildShow(n)); }
   private builtAt = -9;
   /** The clouds between two places */
   private clouds(v: ReefView, there: boolean, dt: number): number {
-    if (v.phase === 'show') { if (!there) return 1; this.opens = true; return v.show!.closes !== null ? Math.max(this.level, sat((v.clock - v.show!.closes) / CLOSES)) : 1 - sat((v.clock - OPEN_AFTER) / OPENS); }
-    const y = v.phase === 'yard' ? v.yard : null, closes = v.phase === 'intro' ? v.clock - CURTAIN : y?.step === 'leave' ? v.clock - y.at : y?.step === 'launch' ? v.clock - y.at - LAUNCH.curtain : -1;
+    if (v.phase === 'show') { if (!there) return 1; this.opens = true; return v.show!.closes !== null ? Math.max(this.level, sat((v.clock - v.show!.closes) / CLOSES)) : this.joined ? 0 : 1 - sat((v.clock - OPEN_AFTER) / OPENS); }
+    const y = v.phase === 'yard' ? v.yard : null, closes = v.phase === 'intro' ? v.clock - CURTAIN : y?.step === 'leave' ? v.clock - y.at : y?.step === 'launch' ? v.clock - y.at - LAUNCH.curtain : v.phase === 'ending' ? v.clock - v.at - (v.world.last?.lost == null ? THROUGH : ALONE).end + CLOSED + .1 : -1;
     if (closes > 0) { this.opens = true; return closes / CLOSED; } if (!this.opens) return 0; if (!there) return Math.min(1, this.level + dt / CLOSES);
     const k = v.phase === 'film' || v.phase === 'yard' ? 1 - (v.clock - v.at - OPEN_AFTER) / OPENS : 0; if (k <= 0) { this.opens = false; this.clean(v); } return k;
   }
   draw(v: ReefView, dt: number): void {
-    const show = v.phase === 'show' && v.show; if (show && !this.toShow(v, Math.min(.1, dt))) { this.curtain.close(this.level); if (this.old) this.paint(this.old, dt); return; }
+    const show = v.phase === 'show' && v.show; if (show && !this.toShow(v, Math.min(.1, dt))) { this.close(this.level); if (this.old) this.paint(this.old, dt); return; }
     if (inHarbor(v.phase) && !this.harbor) { void this.warm(this.buildHarbor()); this.opens = true; }   // The crew has left, and the next one starts in the tavern again. Or the shipyard goes on after a break.
-    const stage = this.stageFor(v), there = !!stage && this.ready.has(stage); if (show && there) this.staged = v.shows; this.curtain.close(this.level = sat(this.clouds(v, there, Math.min(.1, dt)))); if (!there) return; this.old = v; if (show) this.ahead(v); if (v.phase === 'lobby') this.clean(v); this.paint(v, dt);   // After a break each chapter begins on a new stage.
+    const stage = this.stageFor(v), there = !!stage && this.ready.has(stage); if (show && there) this.staged = v.shows; this.close(this.level = sat(this.clouds(v, there, Math.min(.1, dt)))); if (!there) { if (this.film) this.renderer.plain(); return; } if (!this.level) this.film = true; this.old = v; if (show) this.ahead(v); if (v.phase === 'lobby') this.clean(v); this.paint(v, dt);   // After a break each chapter begins on a new stage.
+  }
+  private close(k: number): void { this.curtain.close(this.film ? 0 : k); if (!k) cover.k = cover.up = 0; }
+  /** The camera looks up, and at the end there is only the colour of the sky. The colour goes from the old sky to the new one. */
+  private lookUp(shot: Shot, dt: number): void {
+    const k = this.film ? this.level : 0, C = this.renderer.camera, above = shot.above ?? shot.sky; if (!cover.k && k) cover.color.copy(above); else cover.color.lerp(above, 1 - Math.exp(-dt * 3.5)); cover.k = ease((k - .42) / .5); cover.up = shot.still ? 0 : k; if (!k || shot.still) return;
+    const q = ease(k); C.rotateX(LOOKS_UP * q); C.position.y += CLIMBS * q; C.updateMatrixWorld();
   }
   private paint(v: ReefView, dt: number): void {
     const stage = this.stageFor(v); if (!stage) return; if (this.last !== stage) { this.last = stage as Stage; this.renderer.resize(); }
     const start = performance.now(), { renderer } = this, step = Math.min(1, dt); this.voice.update(this.clock += dt); this.cast.keep(v.crew); this.dress(v); const shot = v.phase === 'show' ? (stage as ShowStage).update({ ...v, show: v.show! }, step) : (stage as Stage).update(v, step); for (const map of Figure.fresh.splice(0, 2)) renderer.gl.initTexture(map); const moved = performance.now(); if (this.grey !== (shot.grey ?? 0) > .5) document.body.classList.toggle('grey', this.grey = !this.grey);   // The papers of the page too
-    renderer.render(stage.scene, shot); renderer.watchSpeed(dt, v.phase !== 'race' && v.phase !== 'practice'); this.times.stage = moved - start; this.times.draw = performance.now() - moved;
+    this.lookUp(shot, step); renderer.render(stage.scene, shot); renderer.watchSpeed(dt, v.phase !== 'race' && v.phase !== 'practice'); this.times.stage = moved - start; this.times.draw = performance.now() - moved;
   }
   /** Somebody in the crew cheers, boos or throws something. */
   cry(id: string): void { this.voice.cry(id, 8); }

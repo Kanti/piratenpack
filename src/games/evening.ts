@@ -3,13 +3,14 @@ import type { GameId, Length } from '../shared/show.ts';
 import { MINUTES, planned, roundsOf } from './length.ts';
 import { market } from './market/rules.ts';
 import { guesses, yarns } from './tavern/rules.ts';
-import type { Chapter } from './show/engine.ts';
+import type { Chapter, Script, Show } from './show/engine.ts';
 import { customs } from './customs/rules.ts';
 import { glitter } from './glitter/rules.ts';
 import { fog } from './fog/rules.ts';
 import { oracle } from './oracle/rules.ts';
 import { cave } from './cave/rules.ts';
-import { chart, sailsTo } from './chart/rules.ts';
+import { chart, sailsTo, type Leg } from './chart/rules.ts';
+import { flight } from './flight/rules.ts';
 import { treasure } from './treasure/rules.ts';
 import { finale } from './finale/rules.ts';
 import { duel } from './duel/rules.ts';
@@ -20,7 +21,7 @@ import { GEAR, Night, type Gear } from './show/night.ts';
 import { WEIGHT, byPlace } from './show/purse.ts';
 
 /** The reef has its own rules and its own phases. All others are shows with a script. */
-export type Station = Exclude<GameId, 'chart'> | 'reef';
+export type Station = Exclude<GameId, 'chart' | 'flight'> | 'reef';
 /** Where each thing from the market helps */
 export const HELPS: Record<Gear, Station> = { compass: 'wheel', telescope: 'fog', rum: 'reef', oilskin: 'storm', eyepatch: 'customs', parrotFood: 'glitter', sabre: 'spy', powder: 'duel', amulet: 'oracle', lockpick: 'cave', mapScrap: 'treasure' };
 /** A saved party knows its place in this list as a number. After a change here, count up FORMAT in src/server/saved.ts. */
@@ -30,7 +31,7 @@ const ROUTES: Partial<Record<Station, 'north' | 'south'>> = { fog: 'north', reef
 /** rounds: from the length of the evening. Without it, a chapter has its own number. */
 const SCRIPTS: Record<GameId, (e: Evening, rounds?: number) => Chapter> = {
   market: (e, n) => s => market(s, e.goods, n), yarn: (e, n) => s => yarns(s, n, e.night.dropped.has('guess')), guess: (_, n) => s => guesses(s, n), wheel: () => wheel, fog: () => fog, storm: (_, n) => s => storm(s, n), customs: (_, n) => s => customs(s, n), glitter: (_, n) => s => glitter(s, n),
-  spy: (_, n) => s => spy(s, n), duel: (_, n) => s => duel(s, n), oracle: (_, n) => s => oracle(s, n), cave: (_, n) => s => cave(s, n), treasure: () => treasure, finale: () => finale, chart: e => e.chart(),
+  spy: (_, n) => s => spy(s, n), duel: (_, n) => s => duel(s, n), oracle: (_, n) => s => oracle(s, n), cave: (_, n) => s => cave(s, n), treasure: () => treasure, finale: () => finale, chart: e => e.chart(), flight: e => e.flight(),
 };
 export const isStation = (s: unknown): s is Station => typeof s === 'string' && (WAY as readonly string[]).includes(s);
 
@@ -48,19 +49,23 @@ export class Evening {
   constructor(public length: Length | null = null, random: () => number = Math.random) { this.flexible = new Set(PAIRS.map(p => p[random() < .5 ? 0 : 1])); }
   /** The crew gets a question about these stations. */
   get asks(): ReadonlySet<Station> { return this.length === 'short' ? this.flexible : new Set(); }
-  /** The next chapter, or null at the end of the evening. When the ship must sail to it, the chart comes first. */
-  next(): Station | 'chart' | null {
+  /** Between two stations the TV shows the chart. Without it, Krakeel flies ahead, and the evening looks like one long film. */
+  charts = false;
+  /** The next chapter, or null at the end of the evening. When the ship must sail to it, the chart or the flight comes first. */
+  next(): Station | 'chart' | 'flight' | null {
     if (this.bound) { const s = this.bound; this.bound = null; return s; } do this.done++; while (this.skips(WAY[this.done]));
-    const s = WAY[this.done] ?? null, jumped = this.jumped; this.jumped = false; if (!s || jumped || !sailsTo(s, this.night.choices.route === 'around')) return s; this.bound = s; return 'chart';
+    const s = WAY[this.done] ?? null, jumped = this.jumped; this.jumped = false; if (!s || jumped || !sailsTo(s, this.night.choices.route === 'around')) return s; this.bound = s; return this.charts ? 'chart' : 'flight';
   }
   /** The ship is on its way to this station. */
   private bound: Station | null = null; private jumped = false;
   /** The gold on the last chart, and whether there was one */
   private charted: Map<string, number> | null = null;
   /** The chart shows where the crew was, and what has changed since the last chart. */
-  chart(): Chapter {
+  chart(): Chapter { return this.leg(chart); }
+  flight(): Chapter { return this.leg(flight); }
+  private leg(tell: (s: Show, leg: Leg) => Script): Chapter {
     const to = this.bound ?? 'wheel', until = WAY.indexOf(to), way = WAY.slice(0, until).filter(s => !this.skips(s)), was = this.charted ?? new Map<string, number>(), first = !this.charted, around = this.night.choices.route === 'around';
-    return s => { this.charted = new Map(s.ids.map(id => [id, this.night.purse.of(id)])); return chart(s, { way, to, around, first, was }); };
+    return s => { this.charted = new Map(s.ids.map(id => [id, this.night.purse.of(id)])); return tell(s, { way, to, around, first, was }); };
   }
   private skips(s: Station | undefined): boolean { if (s && this.night.dropped.has(s)) return true; const way = s && ROUTES[s], { route } = this.night.choices; return !!way && !!route && way !== route; }
   /** The show after this one, so that the TV can build its stage early */
@@ -71,7 +76,7 @@ export class Evening {
   shorten(stations: readonly Station[]): void { this.length = 'short'; this.flexible = new Set(stations); }
   script(game: GameId, rounds?: number): Chapter {
     // On a short evening Berta has too many guests, and her own game falls away.
-    if (this.length && game === 'yarn' && this.rounds('guess') < 2) this.night.dropped.add('guess'); this.night.asks = this.asks; return SCRIPTS[game](this, rounds ?? (this.length && game !== 'chart' ? this.rounds(game) : undefined));
+    if (this.length && game === 'yarn' && this.rounds('guess') < 2) this.night.dropped.add('guess'); this.night.asks = this.asks; return SCRIPTS[game](this, rounds ?? (this.length && game !== 'chart' && game !== 'flight' ? this.rounds(game) : undefined));
   }
   /** What comes after this chapter, as far as somebody can know it now. At the fork only one of the two ways counts. */
   private get later(): Station[] { return WAY.slice(this.done + 1).filter(s => !this.skips(s) && (s !== 'fog' || !!this.night.choices.route)); }

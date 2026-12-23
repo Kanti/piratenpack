@@ -25,6 +25,7 @@ import { Strokes } from '../src/phone/motion.ts';
 import { MINUTES, NEEDS, roundsOf } from '../src/games/length.ts';
 import { LENGTHS } from '../src/shared/show.ts';
 import { YARNS } from '../src/games/tavern/lines.ts';
+import { bannerOf } from '../src/games/flight/rules.ts';
 import { plain } from '../src/games/tavern/rules.ts';
 import type { GameId, Panel, ShowState } from '../src/shared/show.ts';
 
@@ -95,7 +96,7 @@ test('The fight for the wheel makes one of the crew the captain, and the captain
   const ways = new Set<string>(); for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
     const r = run('wheel', n, seed, { before: e => { e.night.give('p0', 'compass'); e.night.give('p0', 'rum'); e.night.give('p0', 'telescope'); } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 100, `${r.seconds} s`); ways.add(night.choices.route!);
     assert.match(night.crowned!, /^p\d$/); assert.equal(night.captain, night.crowned); assert.ok(!night.has('p0', 'compass')); assert.equal(night.has('p0', 'rum'), night.choices.route === 'south'); assert.equal(night.has('p0', 'telescope'), night.choices.route === 'north');
-    r.evening.jump('wheel'); r.evening.next(); assert.equal(r.evening.next(), 'chart'); assert.equal(r.evening.next(), night.choices.route === 'north' ? 'fog' : 'reef');
+    r.evening.jump('wheel'); r.evening.next(); assert.equal(r.evening.next(), 'flight'); assert.equal(r.evening.next(), night.choices.route === 'north' ? 'fog' : 'reef');
   }
   assert.equal(ways.size, 2);
 });
@@ -377,14 +378,14 @@ test('Without the market Captain IronTooth comes to the tavern, and he remembers
   for (const [v, line] of [[0, 'e203'], [1, 'e301'], [2, 'e205']] as const) { const r = run('yarn', 3, v + 2, { real: true, before: e => { e.night.dropped.add('market'); }, look: say('telescope', v) }); checkLines(r); assert.equal(r.evening.night.choices.telescope, (['shout', 'trip', 'ignore'] as const)[v]); assert.ok(r.states.some(s => s.say?.line === line)); assert.ok(r.states.some(s => s.beat === 'arrive' && s.data.golden === true)); }
 });
 test('Around the narrows: only the captain chooses it, and then there is neither fog nor reef', () => {
-  let around = 0; for (let seed = 1; seed < 12; seed++) { const e = new Evening(); asking('reef')(e); e.jump('wheel'); assert.equal(e.next(), 'wheel'); e.night.give('p1', 'telescope'); const r = run('wheel', 3, seed, { real: true, evening: e, look: say('route', 2) }); checkLines(r); assert.equal(e.night.choices.route, 'around'); assert.equal(e.night.owner('telescope'), null); assert.equal(e.next(), 'chart'); assert.equal(e.next(), 'storm'); around++; } assert.equal(around, 11);
+  let around = 0; for (let seed = 1; seed < 12; seed++) { const e = new Evening(); asking('reef')(e); e.jump('wheel'); assert.equal(e.next(), 'wheel'); e.night.give('p1', 'telescope'); const r = run('wheel', 3, seed, { real: true, evening: e, look: say('route', 2) }); checkLines(r); assert.equal(e.night.choices.route, 'around'); assert.equal(e.night.owner('telescope'), null); assert.equal(e.next(), 'flight'); assert.equal(e.next(), 'storm'); around++; } assert.equal(around, 11);
 });
 test('A crew that mends its ship itself goes on with patches', () => { const r = run('storm', 3, 5, { real: true, before: asking('customs'), look: say('skip-customs', 1) }); assert.equal(r.show.view().patched, true); assert.equal(new Show('glitter', r.evening.script('glitter'), r.evening.night, crew(3)).view().patched, true); });
 
 // ---------------------------------------------------------------- The chart
 test('The chart comes before each station that the ship must sail to, and it shows the way and the gold', () => {
   for (const [route, n] of [['north', 1], ['south', 4], ['around', 10]] as const) {
-    const e = new Evening(), legs: { to: string; way: string[] }[] = []; let gold: Record<string, number> = {}, was = ''; e.night.meet(crew(n)); e.night.choices.route = route;
+    const e = new Evening(), legs: { to: string; way: string[] }[] = []; let gold: Record<string, number> = {}, was = ''; e.charts = true; e.night.meet(crew(n)); e.night.choices.route = route;
     for (let g = e.next(), after: GameId | null = null; g; g = e.next()) {
       if (g !== 'chart') { if (was === 'chart') assert.equal(g, legs.at(-1)!.to); if (after) assert.equal(g, after); was = g; after = e.after; for (const id of crew(n).map(c => c.id)) e.night.purse.add(id, 10 + (Number(id.slice(1)) * 7 + legs.length * 3) % 11); continue; }
       assert.notEqual(was, 'chart'); was = g; after = e.after; const r = run('chart', n, legs.length + 1, { evening: e }), D = r.show.view().data as unknown as { way: string[]; to: string; gold: Record<string, number>; was: Record<string, number> }; checkLines(r); assert.ok(r.seconds < (legs.length ? 13.5 : 20), `${r.seconds} s`); assert.ok(r.states.some(s => s.closes !== null));
@@ -394,8 +395,16 @@ test('The chart comes before each station that the ship must sail to, and it sho
   }
 });
 test('Krakeel says who has the most gold now, but only when it is somebody new', () => {
-  const e = new Evening(), names = (r: Run) => new Set(r.states.map(s => s.say).filter(s => s && !s.line).map(s => s!.text)); e.jump('customs'); e.next(); e.night.meet(crew(3)); e.night.purse.add('p0', 50); assert.equal(e.next(), 'chart'); assert.equal(names(run('chart', 3, 1, { evening: e })).size, 0);
+  const e = new Evening(), names = (r: Run) => new Set(r.states.map(s => s.say).filter(s => s && !s.line).map(s => s!.text)); e.charts = true; e.jump('customs'); e.next(); e.night.meet(crew(3)); e.night.purse.add('p0', 50); assert.equal(e.next(), 'chart'); assert.equal(names(run('chart', 3, 1, { evening: e })).size, 0);
   e.night.purse.add('p2', 90); e.next(); assert.equal(e.next(), 'chart'); assert.deepEqual([...names(run('chart', 3, 1, { evening: e }))], [`${e.night.names.get('p2')} hat jetzt die meisten Dublonen!`]); e.next(); e.jump('oracle'); e.next(); assert.equal(e.next(), 'chart'); assert.equal(names(run('chart', 3, 1, { evening: e })).size, 0);
+});
+
+test('Without the chart Krakeel flies ahead to the same stations, and his banner shows who has the most gold', () => {
+  for (const route of ['north', 'south', 'around'] as const) {
+    const e = new Evening(), to: string[] = []; e.night.meet(crew(4)); e.night.choices.route = route; for (let g = e.next(), after: GameId | null = null; g; g = e.next()) { if (g !== 'flight') { if (after) assert.equal(g, after); after = null; continue; } after = e.after; e.night.purse.add('p2', 40); const r = run('flight', 4, to.length + 1, { evening: e }); checkLines(r); assert.ok(r.seconds < 8, `${r.seconds} s`); assert.equal(r.states.filter(s => s.say?.line).length > 0, true); assert.ok(r.states.some(s => s.closes !== null)); const D = r.show.view().data as { to: string; banner: string[] }; to.push(D.to); assert.equal(D.banner[0], 'Pirat 2 führt!'); }
+    assert.deepEqual(to, ['wheel', ...{ north: ['fog'], south: ['reef'], around: ['storm'] }[route], 'customs', 'glitter', 'spy', 'cave']);
+  }
+  const all = new Map([['a', 'Ada'], ['b', 'Bo']]); assert.deepEqual(bannerOf(all, {}), ['Leinen los!', '']); assert.deepEqual(bannerOf(all, { a: 5, b: 5 }), ['Gleichstand!', '5 Dublonen']); assert.deepEqual(bannerOf(all, { a: 5, b: 1234 }), ['Bo führt!', '1.234 Dublonen']); assert.deepEqual(bannerOf(new Map([['a', 'Ada']]), { a: 7 }), ['Ada', '7 Dublonen']);
 });
 
 // ---------------------------------------------------------------- What the crew throws
@@ -409,7 +418,7 @@ test('The figures answer to tomatoes and applause: after the sentence, once in a
 });
 
 test('In each station somebody comes later, falls asleep and wakes up, and the evening goes on', () => {
-  const LIST: GameId[] = ['market', 'yarn', 'guess', 'wheel', 'chart', 'fog', 'storm', 'customs', 'glitter', 'spy', 'duel', 'oracle', 'cave', 'treasure', 'finale'];
+  const LIST: GameId[] = ['market', 'yarn', 'guess', 'wheel', 'chart', 'flight', 'fog', 'storm', 'customs', 'glitter', 'spy', 'duel', 'oracle', 'cave', 'treasure', 'finale'];
   for (const game of LIST) for (let seed = 1; seed < 5; seed++) {
     const evening = new Evening(), random = seeded(seed), all = crew(5, false); let mates = all.slice(0, 4); evening.night.meet(mates); evening.night.captain = 'p0'; const show = new Show(game, evening.script(game), evening.night, mates, random, () => 2.4, l => (LINES as Record<string, string>)[l] ?? l), done = new Set<string>(), said = new Set<string>();
     for (let i = 0; i < 30 * 700 && !show.finished; i++) {

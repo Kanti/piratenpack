@@ -18,7 +18,7 @@ let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worl
 /** The gold of the shipyard and the reef */
 let paid: Gold | null = null;
 let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {}, show: ReefView['show'] = null, shows = 0, live: unknown = null;
-let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null, length: 'middle', trial: null };
+let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null, length: 'middle', charts: false, trial: null };
 /** The server writes this in: a new value when a recording is new */
 declare const VOICES: string;
 /** /tv?test opens the test mode at once. */
@@ -87,7 +87,7 @@ function showSpeed(): void {
 }
 const trials = new Trials(run => send({ t: 'trial', run }));
 function updateButtons(): void {
-  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Weiter geht’s'; showInvite(phase.phase === 'lobby'); for (const id of ['go', 'end']) $(id).hidden = !lobby; $('buttons').hidden = !lobby && sound.on; $('buttons').classList.toggle('silent', !lobby); $('lobby').hidden = !room || $('notice').hidden === false; $('lobby').classList.toggle('late', !lobby); $('length').hidden = phase.phase !== 'tavern'; const [name, time] = LENGTH_NAMES[phase.length]; $('length').replaceChildren(name, el('small', '', time)); ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
+  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Weiter geht’s'; showInvite(phase.phase === 'lobby'); for (const id of ['go', 'end']) $(id).hidden = !lobby; $('buttons').hidden = !lobby && sound.on; $('buttons').classList.toggle('silent', !lobby); $('lobby').hidden = !room || $('notice').hidden === false; $('lobby').classList.toggle('late', !lobby); $('length').hidden = phase.phase !== 'tavern'; const [name, time] = LENGTH_NAMES[phase.length]; $('length').replaceChildren(name, el('small', '', time)); $('charts').hidden = phase.phase !== 'tavern'; $('charts').replaceChildren('Seekarte', el('small', '', phase.charts ? 'an' : 'aus')); ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
   $('bot').hidden = !lobby || full || crew.filter(c => c.bot).length >= 4; $('test').hidden = !lobby || full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on || !!held; const { trial } = phase, runs = !!trial?.now && !lobby; if (runs) $('skip').hidden = false; $('skip').textContent = runs ? 'Zurück zur Liste' : 'Überspringen'; $('forward').hidden = !runs || !!held || (phase.phase !== 'show' && phase.phase !== 'film'); if (held) $('skip').hidden = true;
   $('trial').hidden = phase.phase !== 'tavern'; $('trial').textContent = trial ? 'Testmodus beenden' : 'Testmodus'; if (trial) for (const id of ['go', 'bot', 'end']) $(id).hidden = true; trials.show(trial, lobby);
 }
@@ -113,6 +113,7 @@ const board = new BoardView();
 /** ?from=name starts the evening with this chapter. That is for tests. */
 const asked = new URLSearchParams(location.search), from = asked.get('from') ?? undefined, go = () => send({ t: 'go', from });
 $('go').onclick = go;
+$('charts').onclick = () => send({ t: 'charts', on: !phase.charts });
 /** Each click takes the next length. */
 $('length').onclick = () => send({ t: 'length', length: LENGTHS[(LENGTHS.indexOf(phase.length) + 1) % LENGTHS.length]! });
 $('skip').onclick = () => send({ t: 'skip' });
@@ -171,7 +172,7 @@ connect();
 // ---------------------------------------------------------------- Frame loop
 /** The show that the TV has told the server that its stage stands */
 let staged = 0;
-const view = (): ReefView => ({ clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew: show?.guests.length ? [...crew, ...show.guests] : crew, winner: phase.ranking[0]?.id ?? null, yard, drafts, ship, show, shows, live });
+const view = (): ReefView => ({ clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew: show?.guests.length ? [...crew, ...show.guests] : crew, winner: phase.ranking[0]?.id ?? null, yard, drafts, ship, show, shows, live, charts: phase.charts });
 /** What hangs in the picture as text */
 const papers = (v: ReefView) => v.show ? picture?.staged === shows ? v.show : null : paid && (v.phase === 'yard' || v.phase === 'ending') ? { gold: paid } : null;
 const reported = new Map<string, { n: number; t: number }>(); let picture: Picture | null = null, before = 0, pending: [string, number, number][] = [], count = 0, countSince = 0;

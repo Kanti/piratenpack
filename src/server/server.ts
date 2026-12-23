@@ -182,6 +182,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'trial') room.try(m.run);
         else if (m.t === 'forward') room.forward();
         else if (m.t === 'length') room.plan(null, m.length);
+        else if (m.t === 'charts') room.chart(m.on);
         else if (m.t === 'staged') room.stands(m.n);
         else if (m.t === 'meant') room.meant(m.id, m.what, m.who);
         else if (m.t === 'skip') room.skip(null);

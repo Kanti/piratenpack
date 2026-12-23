@@ -4,14 +4,16 @@ import { TAU, rng } from './paintbox.js';
 import { GpuClock } from './gpu-clock.ts';
 import { Pace } from './pace.ts';
 
-export interface Shot { focus: number; range: number; sky: THREE.Color; /** 1 is the full light, 0 is black */ light?: number; /** 0 has all colours, 1 is only grey */ grey?: number }
+export interface Shot { focus: number; range: number; sky: THREE.Color; /** 1 is the full light, 0 is black */ light?: number; /** The colour that the camera sees when it looks up. Without it, this is the same as sky. */ above?: THREE.Color; /** 0 has all colours, 1 is only grey */ grey?: number; /** The picture stands still while the sky covers it. */ still?: boolean }
+/** One plain colour over the picture, from 0 to 1. The camera looks into the sky then, and behind the colour the stage changes. */
+export const cover = { k: 0, /** how far the camera looks up */ up: 0, color: new THREE.Color() };
 
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const BLUR = 'varying vec2 v;uniform sampler2D a;uniform vec2 d;void main(){vec4 s=texture2D(a,v)*.16;float w=.16;for(int i=1;i<7;i++){float g=exp(-float(i*i)/14.)*.16;s+=(texture2D(a,v+d*float(i))+texture2D(a,v-d*float(i)))*g;w+=2.*g;}gl_FragColor=s/w;}';
-const FINISH = `varying vec2 v;uniform sampler2D a,b,z,grain;uniform float focus,range,near,far,light,grey;uniform vec2 res;
+const FINISH = `varying vec2 v;uniform sampler2D a,b,z,grain;uniform float focus,range,near,far,light,grey,k;uniform vec3 plain;uniform vec2 res;
 float dist(float d){float n=d*2.-1.;return 2.*near*far/(far+near-n*(far-near));}
-void main(){float d=dist(texture2D(z,v).x);float q=smoothstep(.22,1.0,abs(d-focus)/(focus*range+.8));vec3 c=mix(texture2D(a,v).rgb,texture2D(b,v).rgb,q*.92);
-c*=.86+.28*texture2D(grain,v*res/256.).r;vec2 e=v-.5;c*=1.-dot(e,e)*.55;c=clamp(c*light,0.,1.);c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),grey);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c,1.);}`;
+void main(){float d=dist(texture2D(z,v).x);float q=smoothstep(.22,1.0,abs(d-focus)/(focus*range+.8));vec3 c=mix(texture2D(a,v).rgb,texture2D(b,v).rgb,q*.92);c=mix(c*light,plain,k);
+c*=.86+.28*texture2D(grain,v*res/256.).r;vec2 e=v-.5;c*=1.-dot(e,e)*.55;c=clamp(c,0.,1.);c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),grey);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c,1.);}`;
 const material = <U extends Record<string, THREE.IUniform>>(fragmentShader: string, uniforms: U) => Object.assign(new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false }), { uniforms });
 
 function grainTexture(): THREE.Texture {
@@ -60,7 +62,7 @@ export class Renderer {
     this.clock = new GpuClock(gl.getContext() as WebGL2RenderingContext);
     { const M = gl.shadowMap, draw = M.render; M.render = (...a) => { draw.apply(M, a); this.clock.shadowsReady(); }; }   // The shadows come first in each picture.
     this.camera = new THREE.PerspectiveCamera(38, 16 / 9, .3, far); this.quad.frustumCulled = false; this.flat.add(this.quad);
-    const t = () => ({ value: null as THREE.Texture | null }); this.finish = material(FINISH, { a: t(), b: t(), z: t(), grain: { value: grainTexture() }, focus: { value: 10 }, range: { value: .8 }, light: { value: 1 }, grey: { value: 0 }, near: { value: .3 }, far: { value: far }, res: { value: new THREE.Vector2(1, 1) } });
+    const t = () => ({ value: null as THREE.Texture | null }); this.finish = material(FINISH, { a: t(), b: t(), z: t(), grain: { value: grainTexture() }, focus: { value: 10 }, range: { value: .8 }, light: { value: 1 }, grey: { value: 0 }, near: { value: .3 }, far: { value: far }, k: { value: 0 }, plain: { value: new THREE.Color() }, res: { value: new THREE.Vector2(1, 1) } });
   }
 
   /** The size changes at the start of the next picture. A new size empties the canvas, so a change after the drawing shows one black picture. */
@@ -81,11 +83,13 @@ export class Renderer {
   render(scene: THREE.Scene, s: Shot): void {
     if (this.stale) this.fit(scene);
     const { gl, blur, sharp, blurA, blurB, clock } = this; clock.frame(); clock.part('shadow');
-    gl.setRenderTarget(sharp); gl.setClearColor(s.sky, 1); gl.clear(); gl.render(scene, this.camera); this.calls = gl.info.render.calls; this.triangles = gl.info.render.triangles; clock.part('blur');
+    gl.setRenderTarget(sharp); gl.setClearColor(cover.up && s.above || s.sky, 1); gl.clear(); gl.render(scene, this.camera); this.calls = gl.info.render.calls; this.triangles = gl.info.render.triangles; clock.part('blur');
     blur.uniforms.a.value = sharp.texture; blur.uniforms.d.value.set(1.5 / blurA.width, 0); this.pass(blur, blurA); blur.uniforms.a.value = blurA.texture; blur.uniforms.d.value.set(0, 1.5 / blurA.height); this.pass(blur, blurB); clock.part('finish');
-    const u = this.finish.uniforms; u.a.value = sharp.texture; u.b.value = blurB.texture; u.z.value = sharp.depthTexture; u.focus.value = s.focus; u.range.value = s.range; u.light.value = s.light ?? 1; u.grey.value = s.grey ?? 0; this.pass(this.finish, null); clock.part(null);
+    const u = this.finish.uniforms; u.a.value = sharp.texture; u.b.value = blurB.texture; u.z.value = sharp.depthTexture; u.focus.value = s.focus; u.range.value = s.range; u.light.value = s.light ?? 1; u.grey.value = s.grey ?? 0; u.k.value = cover.k; u.plain.value.copy(cover.color); this.pass(this.finish, null); clock.part(null);
   }
   calls = 0; triangles = 0;
+  /** Only the plain colour, while the next stage gets ready */
+  plain(): void { if (!this.sharp) return; const u = this.finish.uniforms; u.k.value = 1; u.plain.value.copy(cover.color); u.light.value = 1; u.grey.value = 0; this.pass(this.finish, null); }
 
   /** Builds all shaders and sends all paintings to the graphics card, before anybody sees something. Later nothing has to wait for them. */
   async warmUp(scene: THREE.Scene): Promise<void> {

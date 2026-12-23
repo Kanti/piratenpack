@@ -99,6 +99,7 @@ export type FromTv =
   | { t: 'trial'; run: string | boolean }   // true and false: the test mode begins or ends. A name starts this run.
   | { t: 'forward' }   // in the test mode: on to the next moment in which a player does something
   | { t: 'length'; length: Length }
+  | { t: 'charts'; on: boolean }   // in the tavern: with or without the chart between the stations
   | { t: 'skip' }
   | { t: 'hold'; on: boolean }
   | { t: 'staged'; n: number }   // the stage for show number n stands, so it can begin
@@ -117,7 +118,7 @@ export type ToTv =
   | { t: 'room'; code: string; short: string; home: string; host: string; address: string; qr: string; reach: Reach }
   | { t: 'crew'; players: PlayerInfo[] }
   /** clock: seconds of the chapter. at: the clock when this phase started. boats: the players in it. waiting: they have not steered yet. */
-  | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[]; /** The show after this phase. Its voices can come early. */ next: GameId | null; length: Length; /** the test mode, see src/games/trial.ts */ trial: TrialState | null }
+  | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[]; /** The show after this phase. Its voices can come early. */ next: GameId | null; length: Length; /** The chart comes between the stations. Without it, Krakeel flies ahead. */ charts: boolean; /** the test mode, see src/games/trial.ts */ trial: TrialState | null }
   | { t: 'hold'; held: Held | null; clock: number }
   | { t: 'yard'; yard: YardState }
   | { t: 'drafts'; drafts: Drawing[] }

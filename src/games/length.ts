@@ -1,7 +1,7 @@
 // How long the evening is. The player who enlisted first chooses it. All chapters that are left share the time that is left, and each one gets its rounds from that.
 import type { Length } from '../shared/show.ts';
 import type { Station } from './evening.ts';
-import { SAIL, sailsTo } from './chart/rules.ts';
+import { sailsTo } from './chart/rules.ts';
 
 /** So many minutes the crew wants to play */
 export const MINUTES: Record<Length, number> = { short: 35, middle: 55, long: 75 };
@@ -14,7 +14,8 @@ export const NEEDS: Record<Station | 'yard', Need> = {
   fog: fixed(120), reef: fixed(200), storm: { around: 40, each: 5, least: 7, most: 14 }, customs: { around: 75, each: 65, least: 2, most: 4 }, glitter: { around: 70, each: 16, least: 3, most: 6 },
   spy: { around: 130, each: 22, least: 3, most: 5 }, duel: { around: 65, each: 5, least: 10, most: 20 }, oracle: { around: 95, each: 41, least: 4, most: 12 }, cave: { around: 120, each: 52, least: 2, most: 6 }, treasure: fixed(155), finale: fixed(140),
 };
-/** The chart before a station takes some seconds too. */
+/** The flight before a station takes some seconds too. The chart takes a little more, but the crew hardly feels it. */
+const SAIL = 6;
 const sails = (s: Station | 'yard'): number => s !== 'yard' && sailsTo(s, false) ? SAIL : 0;
 const shortest = (s: Station | 'yard'): number => { const q = NEEDS[s]; return sails(s) + (q.least ? q.around + q.each * q.least : 0); }, longest = (s: Station | 'yard'): number => { const q = NEEDS[s]; return sails(s) + q.around + q.each * q.most; };
 /** left: seconds until the evening should be over. The answer is at least the smallest number of rounds, also when the crew is late. */

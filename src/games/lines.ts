@@ -10,7 +10,7 @@ export { LINES };
 export type Voice = Speaker<keyof typeof LINES, Shout>;
 export const newVoice = (sound: Sound): Voice => new Speaker(sound, LINES);
 /** The recordings of a show. Two shows play in the tavern. */
-export const recordingsOf = (game: GameId): string[] => [...Object.keys(SCENES[game === 'yarn' || game === 'guess' ? 'tavern' : game]), ...game === 'yarn' ? FROM_MARKET : [], ...Object.keys(SCENES.show)];
+export const recordingsOf = (game: GameId): string[] => [...Object.keys(SCENES[game === 'yarn' || game === 'guess' ? 'tavern' : game === 'flight' ? 'chart' : game]), ...game === 'yarn' ? FROM_MARKET : [], ...Object.keys(SCENES.show)];
 /** When the crew does not go to the market, Captain IronTooth comes to the tavern and says the same. */
 const FROM_MARKET = ['k213', 'k214', 'e201', 'e203', 'e205'];
 /** What the TV needs now, then what comes next. The pirates can shout everywhere. */
