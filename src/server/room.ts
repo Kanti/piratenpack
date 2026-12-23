@@ -253,7 +253,7 @@ export class Room {
     if (!this.waiting) return; if (typeof run === 'boolean') { if (run === !!this.trial) return; this.trial = run ? { done: [], now: null } : null; return this.fresh(); }
     const R = runOf(run), who = this.leader ?? this.ready[0]; if (!this.trial || !R) return; this.fill(R.run.bots ?? 3); const { ready } = this; if (!ready.length) return;
     this.trial = { ...this.trial, now: run as string }; const { night } = this.evening, ids = ready.map(s => s.id), first = who?.id ?? ids[0]!; this.time = 0; if (R.game === 'intro') return this.switchTo('intro'); night.meet(this.mates); if (R.run.short) this.evening.shorten(R.run.short);
-    if (R.game === 'yard') { this.yard.begin(0, this.mates, this.evening.rounds('yard')); this.sendYard(); return this.switchTo('yard'); } prepare(night, R.run, ids, first); this.evening.jump(R.game); this.goOn();
+    if (R.game === 'yard') { this.yard.begin(0, this.mates, this.evening.rounds('yard')); this.sendYard(); return this.switchTo('yard'); } prepare(night, R.run, ids, first, R.game); this.evening.jump(R.game); this.goOn();
   }
   /** So many practice pirates come along. */
   private fill(many: number): void { const L = this.players.filter(s => s.bot); for (const s of L.slice(many)) this.players.splice(this.players.indexOf(s), 1); for (let k = L.length; k < many; k++) this.addBot(true); this.crewStale = true; }

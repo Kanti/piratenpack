@@ -4,7 +4,7 @@ import { h1 } from '../../stage/reef.ts';
 /** The inside of the chest: half of the width, half of the depth, the floor */
 export interface Box { x: number; z: number; floor: number }
 /** The size of a coin, and its height for the pushing. The height is a little larger than the coin, because the coins lie at an angle. */
-export const RADIUS = .27, HIGH = .115;
+export const RADIUS = .21, HIGH = .09;
 const CELL = RADIUS * 2, FLAT = RADIUS / HIGH, GRAVITY = 26;
 
 export class Coins {

@@ -5,11 +5,15 @@ import type { Panel } from '../../shared/show.ts';
 /** Seconds: the coins fall, the chest stays open, to look through the keyhole, to guess, to choose the pledge, and to count */
 export const RAIN = 5, OPEN = 4, OPEN_SHORT = 1.4, PEEP = 14, GUESS = 26, PLEDGE = 16, COUNT = 11;
 /** How many coins are possible, and what the slider can do */
-export const LEAST = 120, MOST = 420, FROM = 50, TO = 500, MIDDLE = 250;
-const PEEK = 5, CURSED = 1.5, SCRAP = 5, HINT = 120;
+export const LEAST = 300, MOST = 880, FROM = 100, TO = 1000, MIDDLE = 550;
+const PEEK = 5, CURSED = 1.5, SCRAP = 5, HINT = 200;
+/** So many Dublonen one coin of the ghost can be worth. These are easy to multiply. */
+const WORTH = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100];
 /** Poor players also need something to bet. */
 const POOR = 20;
 
+/** What one coin is worth: together the treasure is about so large as all the gold of the crew. Thus it is large for a rich crew too. */
+export function worthOf(count: number, crew: number): number { const q = crew / count; return WORTH.reduce((a, b) => Math.abs(b - q) < Math.abs(a - q) ? b : a); }
 /** So long this one can look through the keyhole */
 export const peekFor = (curses: number, scrap: boolean): number => Math.max(PEEK - 2 * CURSED, PEEK - curses * CURSED) + (scrap ? SCRAP : 0);
 /** The smallest and the largest pledge: 20 to 40 percent. In a large crew the last three can risk 60. */
@@ -23,7 +27,7 @@ export const counted = (count: number, k: number): number => k >= 1 ? count : Ma
 
 export function* treasure(s: Show): Script {
   const { night } = s, { purse } = night, watch = (title = 'Schau nach vorn!', small?: string, glad?: boolean): Panel => ({ kind: 'look', key: `watch-${title}`, title, small, glad }), count = LEAST + Math.floor(s.random() * (MOST - LEAST + 1)), seed = 1 + Math.floor(s.random() * 9000), robbed = night.choices.ironTooth === 'rob', open = robbed ? OPEN_SHORT : OPEN; s.panel = () => watch();
-  s.set({ count, seed, rain: RAIN, long: COUNT, tips: {}, places: {}, robbed });
+  const worth = worthOf(count, s.crew.reduce((a, m) => a + purse.of(m.id), 0)); s.set({ count, seed, worth, rain: RAIN, long: COUNT, tips: {}, places: {}, robbed });
 
   // The smoke gets a face.
   s.play('smoke'); s.mood('all', 'fear'); yield 2.6; s.play('ghost'); yield* s.say('k1301', 'g1302'); s.play('friends'); yield* s.say('g1303', 'k1304'); s.mood('all', 'calm'); s.play('demand'); yield* s.say('g1305'); if (robbed) { s.mood('all', 'sad'); yield* s.say('g1306'); }
@@ -35,9 +39,9 @@ export function* treasure(s: Show): Script {
   s.play('peep'); s.panel = id => peep(id); yield* s.say('k1309'); yield* s.ask<true>({ seconds: PEEP, once: true, read: v => v === true ? true : undefined, bot: () => true, panel: (id, a) => peep(id, a) }); s.panel = () => watch();
 
   // How many are there?
-  let between: string | undefined; if (night.choices.ironTooth === 'save') { const lo = Math.max(FROM, Math.round((count - 20 - s.random() * (HINT - 40)) / 10) * 10); between = `Eisenzahn sagt: ${lo} bis ${lo + HINT}`; s.play('friend'); s.mood('all', 'relief'); yield* s.say('e1311'); s.board({ big: `Es sind ${lo} bis ${lo + HINT} Münzen!` }); yield 2.6; s.board(null); }
-  s.play('guess'); s.mood('all', 'calm'); const tip = (a?: number): Panel => ({ kind: 'number', key: 'tip', title: 'Wie viele Münzen?', small: between, min: FROM, max: TO, step: 5, start: MIDDLE, unit: 'Münzen', done: a ?? null, send: 'Das ist mein Tipp' }); s.panel = () => tip(); yield* s.say('k1310'); s.board({ big: 'Wie viele Münzen sind in der Truhe?', small: between });
-  const said = yield* s.ask<number>({ seconds: GUESS, panel: (_, a) => tip(a), read: inside(FROM, TO), bot: () => Math.min(TO, Math.max(FROM, Math.round(count * (.7 + s.random() * .6) / 5) * 5)) }); s.board(null);
+  let between: string | undefined; if (night.choices.ironTooth === 'save') { const lo = Math.max(FROM, Math.round((count - 30 - s.random() * (HINT - 60)) / 10) * 10); between = `Eisenzahn sagt: ${lo} bis ${lo + HINT}`; s.play('friend'); s.mood('all', 'relief'); yield* s.say('e1311'); s.board({ big: `Es sind ${lo} bis ${lo + HINT} Münzen!` }); yield 2.6; s.board(null); }
+  s.play('guess'); s.mood('all', 'calm'); const tip = (a?: number): Panel => ({ kind: 'number', key: 'tip', title: 'Wie viele Münzen?', small: between, min: FROM, max: TO, step: 10, start: MIDDLE, unit: 'Münzen', done: a ?? null, send: 'Das ist mein Tipp' }); s.panel = () => tip(); yield* s.say('k1310'); s.board({ big: 'Wie viele Münzen sind in der Truhe?', small: between });
+  const said = yield* s.ask<number>({ seconds: GUESS, panel: (_, a) => tip(a), read: inside(FROM, TO), bot: () => Math.min(TO, Math.max(FROM, Math.round(count * (.7 + s.random() * .6) / 10) * 10)) }); s.board(null);
 
   // Who does not answer still takes part. Else the richest one could just wait.
   const all = s.active.map(m => m.id), n = all.length, tips = new Map(all.map(id => [id, said.get(id) ?? MIDDLE])), last = new Set(purse.ranking(all).slice(-3)), limits = new Map(all.map(id => [id, pledges(purse.of(id), n >= 8 && last.has(id))]));
@@ -53,7 +57,9 @@ export function* treasure(s: Show): Script {
   if (n > 1) { night.medal('treasure', 'Goldnase', 'hat die Münzen am besten geschätzt', first.map(id => [id, 1] as const)); night.medal('treasure', 'Margaretes Liebling', 'hat ihr das größte Pfand geschenkt', all.map(id => [id, back.get(id) ? 0 : pledge.get(id)!] as const), 0); night.remember('Wer hat die Münzen am besten geschätzt?', s.name(first[0]), all.map(id => s.name(id))); }
 
   // She opens her hand, and the treasure rains on everybody.
-  s.panel = () => watch(); s.mood('all', 'calm'); s.play('share'); yield* s.say('g1323'); s.play('gold'); s.mood('all', 'joy'); yield* s.pay(new Map(all.map(id => [id, Math.floor(count / n)])), 3); s.play('bye'); yield* s.say('g1324'); yield 1.4; yield* s.leave();
+  s.panel = () => watch(); s.mood('all', 'calm'); s.play('share'); yield* s.say('g1323'); const part = Math.floor(count * worth / n); s.mood('all', 'joy'); s.board({ big: `${count} Münzen, jede ${worth} Dublonen wert!`, small: `Das sind ${dots(count * worth)} Dublonen.` }); yield* s.say('g1325'); yield 1.2; if (n > 1) { s.board({ big: `${dots(part)} Dublonen für jeden!` }); yield* s.say('g1326'); }
+  s.play('gold'); s.panel = id => tips.has(id) ? watch(`${dots(part)} Dublonen!`, 'Dein Anteil am Schatz', true) : watch(); yield* s.pay(new Map(all.map(id => [id, part])), 3.4); s.board(null); s.panel = () => watch(); s.play('bye'); yield* s.say('g1324'); yield 1.4; yield* s.leave();
 }
 const inside = (min: number, max: number) => (v: unknown): number | undefined => typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : undefined;
+const dots = (n: number): string => n.toLocaleString('de-DE');
 const names = (L: readonly string[]): string => L.length < 2 ? L[0] ?? '' : `${L.slice(0, -1).join(', ')} und ${L.at(-1)}`;

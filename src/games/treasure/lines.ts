@@ -22,7 +22,9 @@ export const LINES = {
   g1320: 'Die anderen Pfänder behalte ich. Auch ein Geist muss von etwas leben.',
   g1321: 'Das war leider ganz falsch. Ich behalte dein Pfand.',
   g1322: 'Das war fast richtig! Du bekommst dein Pfand zurück.',
-  g1323: 'Und jetzt teile ich meinen Schatz mit euch. Jeder bekommt gleich viel.',
+  g1323: 'Und jetzt teile ich meinen Schatz mit euch.',
+  g1325: 'Meine alten Münzen sind besonders kostbar. Schaut mal, was sie wert sind!',
+  g1326: 'Und jeder von euch bekommt gleich viel.',
   g1324: 'Passt gut auf meinen Krakeel auf. Und gebt ihm nicht so viele Kekse!',
 } as const;
 export type Line = keyof typeof LINES;

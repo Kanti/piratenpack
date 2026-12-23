@@ -101,6 +101,8 @@ export function runOf(key: unknown): { game: TrialGame; run: Run } | null { if (
 export function nextRun({ done }: TrialState, after: string | null): string | null { const L = TRIAL_GAMES.flatMap(g => TRIALS[g].runs.map((_, i) => `${g}/${i}`)), at = after ? L.indexOf(after) + 1 : 0; return [...L.slice(at), ...L.slice(0, at)].find(k => !done.includes(k)) ?? null; }
 
 /** What the crew brings along: some gold, and what the run says. who: the one who tests */
-export function prepare(night: Night, run: Run, ids: readonly string[], who: string): void {
-  Object.assign(night.choices, run.choices); ids.forEach((id, i) => { if (night.purse.of(id) < 1) night.purse.add(id, 90 + i * 35 % 160); }); if (run.gear) night.give(who, run.gear); for (let k = 0; k < (run.curses ?? 0); k++) night.curse(who);
+export function prepare(night: Night, run: Run, ids: readonly string[], who: string, game: TrialGame): void {
+  // So much gold as a crew usually has when it gets here
+  const gold = 90 * Math.max(1, TRIAL_GAMES.indexOf(game));
+  Object.assign(night.choices, run.choices); ids.forEach((id, i) => { if (night.purse.of(id) < 1) night.purse.add(id, gold + i * 35 % 160); }); if (run.gear) night.give(who, run.gear); for (let k = 0; k < (run.curses ?? 0); k++) night.curse(who);
 }

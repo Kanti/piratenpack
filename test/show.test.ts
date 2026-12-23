@@ -18,7 +18,7 @@ import { Coins } from '../src/games/treasure/coins.ts';
 import { recordingsFor, recordingsOf } from '../src/games/lines.ts';
 import { KING } from '../src/games/finale/rules.ts';
 import { SPARE, TITLES, awards } from '../src/games/finale/titles.ts';
-import { LEAST, MIDDLE, MOST, backFor, counted, peekFor, placesOf, pledges } from '../src/games/treasure/rules.ts';
+import { LEAST, MIDDLE, MOST, backFor, counted, peekFor, placesOf, pledges, worthOf } from '../src/games/treasure/rules.ts';
 import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
@@ -291,7 +291,7 @@ test('Every hint of the cave makes sense', () => {
 test('The bet on the treasure works with every crew, also with silent phones', () => {
   for (const n of [1, 2, 3, 8, 10]) for (let seed = 1; seed < 7; seed++) {
     const gold = (i: number) => seed === 5 ? 0 : 300 + i * 50, r = run('treasure', n, seed, { real: seed % 2 === 0, silent: seed === 6, before: e => { e.night.choices.ironTooth = (['save', 'leave', 'rob'] as const)[seed % 3]; for (let i = 0; i < n; i++) e.night.purse.add(`p${i}`, gold(i)); } }), v = r.states.at(-1)!, { count, tips, places, back } = v.data as { count: number; tips: Record<string, number>; places: Record<string, number>; back: Record<string, number> }; checkLines(r);
-    assert.ok(r.seconds < 200, `${r.seconds} s`); assert.equal(v.beat, 'bye'); assert.ok(count >= LEAST && count <= MOST); assert.equal(Object.keys(tips).length, n); if (seed === 6) assert.ok(Object.values(tips).every(t => t === MIDDLE)); if (n > 1) assert.ok(Object.values(back).includes(2)); assert.equal(Math.min(...Object.values(places)), 1); for (let i = 0; i < n; i++) assert.ok(r.evening.night.purse.of(`p${i}`) >= Math.floor(count / n));
+    assert.ok(r.seconds < 200, `${r.seconds} s`); assert.equal(v.beat, 'bye'); assert.ok(count >= LEAST && count <= MOST); assert.equal(Object.keys(tips).length, n); if (seed === 6) assert.ok(Object.values(tips).every(t => t === MIDDLE)); if (n > 1) assert.ok(Object.values(back).includes(2)); assert.equal(Math.min(...Object.values(places)), 1); for (let i = 0; i < n; i++) assert.ok(r.evening.night.purse.of(`p${i}`) > Math.floor(count * (v.data.worth as number) / n) - 1);
   }
 });
 test('The nearest guess doubles the pledge, the second one gets it back, and the ghost keeps the rest', () => {
@@ -299,12 +299,15 @@ test('The nearest guess doubles the pledge, the second one gets it back, and the
   assert.deepEqual([1, 2, 3].map(p => backFor(p, 5, 0)), [2, 1, 0]); assert.deepEqual([1, 2, 3, 4].map(p => backFor(p, 8, 0)), [2, 1, 1, 0]); assert.deepEqual([1, 2].map(p => backFor(p, 2, 0)), [2, 0]); assert.deepEqual([.05, .2, .5].map(o => backFor(1, 1, o)), [2, 1, 0]);
   assert.deepEqual(pledges(1000, false), { least: 200, most: 400 }); assert.deepEqual(pledges(1000, true), { least: 200, most: 600 }); assert.deepEqual(pledges(0, false), { least: 20, most: 40 });
 });
+test('The treasure is about so large as all the gold of the crew, also for a rich one', () => {
+  for (const n of [1, 3, 5, 10]) for (const gold of [800, 1500, 3000]) for (const count of [LEAST, 590, MOST]) { const part = count * worthOf(count, gold * n) / n; assert.ok(part > gold * .7 && part < gold * (n === 1 ? 2.3 : 1.45), `${n} ${gold} ${count} ${part}`); } assert.equal(worthOf(500, 0), 2);
+});
 test('Curses close the keyhole early, and a piece of the map holds it open', () => {
   assert.ok(peekFor(0, false) > peekFor(1, false) && peekFor(1, false) > peekFor(2, false) && peekFor(2, false) === peekFor(7, false) && peekFor(0, true) > peekFor(0, false) + 3 && peekFor(9, false) >= 1.5);
   const seconds: Record<string, number> = {}, r = run('treasure', 3, 2, { real: true, before: e => { e.night.give('p0', 'mapScrap'); e.night.curse('p1'); }, look: s => { for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'peep') seconds[id] = p.seconds; } } }); assert.ok(seconds.p0! > seconds.p2! && seconds.p1! < seconds.p2!); assert.ok(!r.evening.night.has('p0', 'mapScrap'));
 });
 test('IronTooth tells the truth about the coins when the crew has saved him', () => {
-  for (let seed = 1; seed < 20; seed++) { let small = ''; const r = run('treasure', 2, seed, { real: true, before: e => { e.night.choices.ironTooth = 'save'; }, look: s => { const p = s.panel('p0'); if (p?.kind === 'number' && p.key === 'tip') small = p.small ?? ''; } }), [lo, hi] = small.match(/\d+/g)!.map(Number) as [number, number], count = r.states.at(-1)!.data.count as number; assert.ok(lo <= count && count <= hi && hi - lo <= 120, `${small} ${count}`); }
+  for (let seed = 1; seed < 20; seed++) { let small = ''; const r = run('treasure', 2, seed, { real: true, before: e => { e.night.choices.ironTooth = 'save'; }, look: s => { const p = s.panel('p0'); if (p?.kind === 'number' && p.key === 'tip') small = p.small ?? ''; } }), [lo, hi] = small.match(/\d+/g)!.map(Number) as [number, number], count = r.states.at(-1)!.data.count as number; assert.ok(lo <= count && count <= hi && hi - lo <= 200, `${small} ${count}`); }
 });
 test('The coins are counted faster and faster, and they all stay in the chest', () => {
   assert.equal(counted(300, 0), 0); assert.equal(counted(300, 1), 300); assert.ok(counted(300, .5) < 100); for (const n of [LEAST, MOST]) { const c = new Coins(n, { x: 2.28, z: 1.28, floor: .22 }, 5); c.settle(); for (let i = 0; i < n; i++) { const [x, y, z] = c.at.slice(i * 3, i * 3 + 3) as unknown as [number, number, number]; assert.ok(Math.abs(x) < 2.3 && Math.abs(z) < 1.3 && y > .2 && y < 2.6, `${x} ${y} ${z}`); } assert.equal(new Set(c.order()).size, n); }
