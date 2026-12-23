@@ -28,8 +28,9 @@ export function isTruth(Y: Yarn, text: string): boolean {
 interface Paper { text: string; /** who has written it. Nobody: it comes from the tavern. */ by: string[]; true: boolean; votes: string[] }
 
 /** last: Berta has no time for her own game tonight, so the crew gets the two papers now. */
-export function* yarns(s: Show, rounds = 3, last = false): Script {
-  const { night } = s, tales = s.mix(YARNS).slice(0, rounds), fooled = new Map<string, number>(), naive = new Map<string, number>(), seers = new Map<string, number>(); let first = true; s.invite(LEAST);
+export function yarns(s: Show, rounds = 3, last = false): Script { const first = s.night.tales, tales = [...first.flatMap(k => YARNS.filter(Y => Y.story === k)), ...s.mix(YARNS.filter(Y => !first.includes(Y.story)))].slice(0, rounds); s.needs(...tales.flatMap(Y => [Y.story, Y.tells])); return tell(s, tales, last); }
+function* tell(s: Show, tales: readonly Yarn[], last: boolean): Script {
+  const { night } = s, rounds = tales.length, fooled = new Map<string, number>(), naive = new Map<string, number>(), seers = new Map<string, number>(); let first = true; s.invite(LEAST);
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' });
   s.play('arrive', { round: 0, golden: night.dropped.has('market') }); s.mood('all', 'joy'); yield 1.4; yield* s.say('b301'); s.mood('all', 'calm'); if (night.dropped.has('market')) yield* snatch(s);
   if (yield* s.skip('yarn', 'k342', 'Wie lange bleiben wir?', { text: 'Auf einen Krug', small: 'Hier wird gelogen' }, { text: 'Sofort ablegen', small: 'Die Karte reicht' })) { night.dropped.add('guess'); s.dismiss(); yield* s.say('b342'); return yield* papers(s); }
@@ -89,9 +90,10 @@ function* reveal(s: Show, Y: Yarn, papers: readonly Paper[], fooled: Map<string,
 }
 
 // ---------------------------------------------------------------- Berta's round
-export function* guesses(s: Show, rounds = 3): Script {
-  const { night } = s; s.invite(LEAST); const sum = s.crew.length >= MANY, n = sum ? Math.max(1, Math.round(rounds * .67)) : rounds, real = s.mix(s.crew.filter(m => !m.id.startsWith('guest-'))).map(m => m.id), asked = [...real, ...s.mix(s.crew.filter(m => m.id.startsWith('guest-'))).map(m => m.id)];
-  const off = new Map<string, number>(), far = new Map<string, number>(), questions = s.mix(QUESTIONS.filter(q => q.most || s.crew.length > 3)).slice(0, n);
+export function guesses(s: Show, rounds = 3): Script { const sum = s.crew.length >= MANY, questions = s.mix(QUESTIONS.filter(q => q.most || s.crew.length > 3)).slice(0, sum ? Math.max(1, Math.round(rounds * .67)) : rounds); s.needs(...questions.map(q => q.line)); return ask(s, questions, sum); }
+function* ask(s: Show, questions: readonly Question[], sum: boolean): Script {
+  const { night } = s; s.invite(LEAST); const n = questions.length, real = s.mix(s.crew.filter(m => !m.id.startsWith('guest-'))).map(m => m.id), asked = [...real, ...s.mix(s.crew.filter(m => m.id.startsWith('guest-'))).map(m => m.id)];
+  const off = new Map<string, number>(), far = new Map<string, number>();
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }); s.play('sits', { target: null }); yield 1.6; yield* s.say('b310'); if (sum) yield* s.say('b313'); else yield* s.say('b311');
   for (const [i, q] of questions.entries()) {
     const who = asked[i % asked.length]!, most = q.most || s.crew.length - 1; s.tags(null); s.mood('all', 'calm');

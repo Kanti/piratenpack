@@ -5,6 +5,8 @@ import type { WebSocket } from 'ws';
 import { Room } from '../src/server/room.ts';
 import { TRIALS, TRIAL_GAMES, nextRun, runOf, type TrialState } from '../src/games/trial.ts';
 import { HELPS, isStation } from '../src/games/evening.ts';
+import { YARNS } from '../src/games/tavern/lines.ts';
+import { isTruth } from '../src/games/tavern/rules.ts';
 
 type M = Record<string, any>;
 const socket = (L: M[]) => ({ readyState: 1, send: (t: string) => { if (!/^."t":"(live|world)"/.test(t)) L.push(JSON.parse(t)); }, close() { } }) as unknown as WebSocket;
@@ -15,6 +17,10 @@ test('All runs together show each choice, each thing from the market and each st
   assert.ok(TRIAL_GAMES.every(g => g === 'intro' || g === 'yard' || isStation(g))); assert.ok(RUNS.every(({ run }) => run.name && run.todo.length && run.todo.every(q => q.length < 90)));
   for (const [gear, station] of Object.entries(HELPS)) assert.ok(RUNS.some(q => q.game === station && q.run.gear === gear), gear); for (const s of ['market', 'yarn', 'wheel', 'reef', 'storm', 'customs', 'glitter', 'oracle'] as const) assert.ok(RUNS.some(q => q.run.short?.includes(s)), s);
   const seen = (k: string) => new Set(RUNS.map(q => (q.run.choices as M | undefined)?.[k]).filter(v => v !== undefined)); assert.deepEqual([seen('stranger').size, seen('telescope').size, seen('storm').size, seen('spyFound').size, seen('spyFate').size, seen('ironTooth').size], [3, 3, 3, 2, 2, 3]);
+});
+test('The run about the truth starts with the stories from its hint', () => {
+  const run = TRIALS.yarn.runs.find(q => q.tales)!, words = [...run.todo.join(' ').matchAll(/„([^“]+)“/g)].map(m => m[1]!); assert.equal(words.length, run.tales!.length); run.tales!.forEach((k, i) => assert.ok(isTruth(YARNS.find(Y => Y.story === k)!, words[i]!), k));
+  const { r } = open(); r.try(`yarn/${TRIALS.yarn.runs.indexOf(run)}`); const { needs } = (r as unknown as { show: { view(): { needs: string[] } } }).show.view(); r.shutDown(); assert.ok(run.tales!.every(k => needs.includes(k)), String(needs));
 });
 test('Each run starts at its game, goes to its end alone, and then the list comes back', { timeout: 120_000 }, () => {
   const { r, q, now, state } = open(); assert.deepEqual(now(), { done: [], now: null });

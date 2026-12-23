@@ -62,7 +62,7 @@ export class Show {
   crew: readonly Mate[] = [];
 
   constructor(game: GameId, chapter: Chapter, readonly night: Night, crew: readonly Mate[], readonly random: () => number = Math.random, private seconds: (line: string) => number = () => 2, private text: (line: string) => string = l => l) {
-    this.crew = crew; this.state = { game, beat: '', at: 0, say: null, board: null, tags: {}, time: null, waiting: [], gold: null, cry: null, captain: night.captain, patched: night.patched, moods: {}, guests: [], closes: null, next: null, data: {} }; this.run = chapter(this); if (!night.aboard.size) night.welcome(crew);
+    this.crew = crew; this.state = { game, beat: '', at: 0, say: null, board: null, tags: {}, time: null, waiting: [], gold: null, cry: null, captain: night.captain, patched: night.patched, moods: {}, guests: [], closes: null, next: null, needs: [], data: {} }; this.run = chapter(this); if (!night.aboard.size) night.welcome(crew);
   }
 
   // ---------------------------------------------------------------- The clock
@@ -82,6 +82,8 @@ export class Show {
   get beat(): string { return this.state.beat; } get at(): number { return this.state.at; }
   /** The next thing happens. more: new values in data */
   play(beat: string, more?: Record<string, unknown>): void { this.state = { ...this.state, beat, at: this.clock, ...(more && { data: { ...this.state.data, ...more } }) }; this.news = true; }
+  /** A chapter that takes some questions from a long list chooses them when it is made, before its first step. So the TV can load the voices in time. */
+  needs(...lines: readonly string[]): void { this.state = { ...this.state, needs: [...this.state.needs, ...lines] }; this.news = true; }
   set(more: Record<string, unknown>): void { this.state = { ...this.state, data: { ...this.state.data, ...more } }; this.news = true; }
   board(b: Board | null): void { this.state = { ...this.state, board: b }; this.news = true; }
   tags(t: Record<string, Tag> | null): void { this.state = { ...this.state, tags: t ?? {} }; this.news = true; }

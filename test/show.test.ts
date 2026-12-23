@@ -47,7 +47,7 @@ function checkPanel(p: Panel): void {
   assert.ok(p.title && p.title.length < 60, `title: ${p.title}`); if (p.kind === 'choice') { assert.ok(p.options.length > 1, p.key); for (const i of p.chosen) assert.ok(p.options[i], p.key); } if (p.kind === 'number') assert.ok(p.max >= p.min, p.key);
 }
 /** Everything that a line says must exist as a recording. */
-function checkLines(r: Run): void { const L = new Set(recordingsOf(r.show.view().game)); for (const s of r.states) if (s.say?.line) assert.ok(L.has(s.say.line), `${r.show.view().game}: ${s.say.line}`); }
+function checkLines(r: Run): void { const L = new Set(recordingsOf(r.show.view().game, r.show.view().needs)); for (const s of r.states) if (s.say?.line) assert.ok(L.has(s.say.line), `${r.show.view().game}: ${s.say.line}`); }
 
 test('The market works with one player, with a few and with ten', () => {
   for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
@@ -349,6 +349,7 @@ test('At the end each phone shows its own poster, and the evening ends when all 
 test('The TV has the voices for now and for the next chapter, but never all of them', () => {
   const all = Object.keys(LINES).length; for (const phase of ['tavern', 'intro', 'yard', 'film', 'race', 'ending'] as const) { const L = recordingsFor(phase, null, 'market'); assert.ok(L.includes('s1') && L.length < all / 2, phase); for (const k of recordingsOf('market')) assert.ok(L.includes(k)); }
   const L = recordingsFor('show', 'cave', 'treasure'); for (const g of ['cave', 'treasure'] as const) for (const k of recordingsOf(g)) assert.ok(L.includes(k)); assert.ok(!L.some(k => recordingsOf('oracle').includes(k) && !/^.16\d\d$/.test(k)), 'only the answers to the crew are in each chapter'); assert.equal(new Set(L).size, L.length);
+  for (const [game, most] of [['yarn', 10], ['guess', 5], ['oracle', 21]] as const) { const { needs } = run(game, 4, 3).show.view(); assert.ok(needs.length > 2 && needs.length <= most, `${game}: ${needs.length}`); const A = recordingsOf(game), B = recordingsOf(game, needs); for (const k of needs) assert.ok(!A.includes(k) && B.includes(k), k); }
 });
 
 // ---------------------------------------------------------------- The length of the evening

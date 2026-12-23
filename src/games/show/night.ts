@@ -27,6 +27,8 @@ export class Night {
   private gear = new Map<string, Set<Gear>>(); private curses = new Map<string, number>();
   meet(crew: readonly { id: string; name: string; color: number }[]): void { for (const m of crew) { if (!this.purse.has(m.id)) this.purse.open(m.id, crew.map(q => q.id)); this.names.set(m.id, m.name); this.colors.set(m.id, m.color); } }
 
+  /** The test mode knows which stories come first in the tavern. */
+  tales: readonly string[] = [];
   /** Who has recorded an own cry */
   readonly cries = new Set<string>();
   /** Everybody whom Krakeel knows, and for how many seconds the phone has been away */

@@ -66,8 +66,8 @@ document.addEventListener('visibilitychange', () => sound.pause(document.hidden 
 /** Only the voices for now and for the next chapter. All of them together would fill the memory of a small laptop. */
 let voicesFor = ''; function loadVoices(): void {
   if (phase.phase === 'show' && !show) return;   // The show itself comes in the next message.
-  const game = show?.game ?? null, next = show ? show.next : phase.next, k = `${phase.phase} ${game} ${next}`; if (k === voicesFor) return; voicesFor = k;
-  sound.keep(recordingsFor(phase.phase, game, next), async v => { const r = await fetch(`/voices/${v}.mp3?v=${VOICES}`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
+  const game = show?.game ?? null, next = show ? show.next : phase.next, needs = show?.needs, k = `${phase.phase} ${game} ${next} ${needs}`; if (k === voicesFor) return; voicesFor = k;
+  sound.keep(recordingsFor(phase.phase, game, next, needs), async v => { const r = await fetch(`/voices/${v}.mp3?v=${VOICES}`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
 }
 
 // ---------------------------------------------------------------- User interface
@@ -186,7 +186,7 @@ function frame(now: number): void {
   const start = performance.now(), dt = before ? (now - before) / 1000 : .016; before = now; count++;
   if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
   if (now - speedSince > 5000) { speedSince = now; report(picture); }
-  const v = view(); picture.draw(v, dt); showCaption(picture, v.show?.board?.big); board.draw(papers(v), v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows && sound.has(recordingsOf(v.show.game))) send({ t: 'staged', n: staged = shows });
+  const v = view(); picture.draw(v, dt); showCaption(picture, v.show?.board?.big); board.draw(papers(v), v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows && sound.has(recordingsOf(v.show.game, v.show.needs))) send({ t: 'staged', n: staged = shows });
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n, arrived.get(id) ?? now]); } }
   const { stage, draw } = picture.times; meter.frame(dt * 1000, stage, draw, performance.now() - start - stage - draw);
 }

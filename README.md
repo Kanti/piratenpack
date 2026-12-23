@@ -114,7 +114,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/shipyard/` | die Werft: `rules.ts` Runden, Nägel und Kapitän, `timing.ts` der Ablauf, `doodles.ts` was die Übungspiraten malen, `lines.ts`, `stage.ts`, `voices/` wie im Riff |
 | `src/games/harbor/` | der Start am Hafen: `timing.ts` der Ablauf, `lines.ts` die Sätze, `stage.ts` das Bild, `voices/` die Stimmen |
 | `src/games/market/` | der Markt: `rules.ts` das Drehbuch mit den Regeln, `lines.ts`, `stage.ts`, `voices/` |
-| `src/games/tavern/` | die Taverne am zweiten Abend: `lines.ts` auch mit den Geschichten und Fragen, `rules.ts`, `stage.ts`, `voices/` |
+| `src/games/tavern/` | die Taverne am zweiten Abend: `lines.ts` auch mit den 74 Geschichten und 49 Fragen. Der Fernseher lädt nur die Stimmen, die an diesem Abend drankommen, `rules.ts`, `stage.ts`, `voices/` |
 | `src/games/wheel/`, `src/games/fog/`, `src/games/storm/`, `src/games/customs/`, `src/games/glitter/`, `src/games/spy/`, `src/games/duel/`, `src/games/oracle/`, `src/games/cave/`, `src/games/treasure/`, `src/games/finale/` | Steuerrad, Nebel, Sturm, Zoll, Glitzer-Tribut, Spitzel, Kanonen-Duell, Orakel, Höhle, Schatz-Wette und Siegerehrung, aufgebaut wie der Markt. `bay.ts` ist die Karte der Bucht für Server, TV und Handy |
 | `src/games/show/` | die Regie für alle Stationen, die der Server Satz für Satz steuert: `engine.ts` Uhr, Fragen und Antworten, `purse.ts` die Dublonen, `night.ts` was die Crew über den Abend sammelt, `bots.ts` was Übungspiraten antworten |
 | `src/games/chart/` | die Seekarte: `rules.ts` wann sie kommt und wie lange, `pictures.ts` das Kartenblatt und alles, was darauf steht, `stage.ts` das Bild |

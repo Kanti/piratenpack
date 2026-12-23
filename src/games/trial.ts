@@ -4,7 +4,7 @@ import type { Choices, Gear, Night } from './show/night.ts';
 
 export type TrialGame = 'intro' | 'yard' | Station;
 /** One way to play a game. todo: what to do, and what to look at. The rest is what the crew brings along from the earlier evening. */
-export interface Run { name: string; todo: string[]; choices?: Choices; gear?: Gear; /** a short evening, on which the crew can leave out these stations */ short?: Station[]; /** curses on each player */ curses?: number; /** more practice pirates */ bots?: number }
+export interface Run { name: string; todo: string[]; choices?: Choices; gear?: Gear; /** a short evening, on which the crew can leave out these stations */ short?: Station[]; /** curses on each player */ curses?: number; /** more practice pirates */ bots?: number; /** these stories come first in the tavern */ tales?: string[] }
 /** done: the runs that are over. now: the one that runs. A run has the name of its game and its number, for example "duel/1". */
 export interface TrialState { done: string[]; now: string | null }
 
@@ -22,7 +22,7 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
   ] },
   yarn: { name: 'Seemannsgarn', runs: [
     { name: 'Gut lügen', choices: { telescope: 'shout' }, todo: ['Schreib eine Lüge, die echt klingt.', 'Such dann die Wahrheit.'] },
-    { name: 'Die Wahrheit schreiben', choices: { telescope: 'trip' }, todo: ['Schreib das, was wirklich stimmt, zum Beispiel „Pfeifen“ oder „Tee“.', 'Einmal mit Tippfehler.', 'Dann will das Handy noch eine Lüge. Die Punkte hast du sicher.', 'Eisenzahn hat vorher Bier im Bart.'] },
+    { name: 'Die Wahrheit schreiben', choices: { telescope: 'trip' }, tales: ['p338', 'p330'], todo: ['Die erste Geschichte: Schreib „Pfeifen“.', 'Die zweite, mit Tippfehler: „Saurkraut“.', 'Dann will das Handy noch eine Lüge. Die Punkte hast du sicher.', 'Eisenzahn hat vorher Bier im Bart.'] },
     { name: 'Nichts schreiben', choices: { telescope: 'ignore' }, todo: ['Lass die Zeit ablaufen, beim Schreiben und beim Wählen.'] },
     { name: 'Taverne auslassen', short: ['yarn'], todo: ['Wähle, dass ihr nur die Karte holt.'] },
   ] },
@@ -104,5 +104,5 @@ export function nextRun({ done }: TrialState, after: string | null): string | nu
 export function prepare(night: Night, run: Run, ids: readonly string[], who: string, game: TrialGame): void {
   // So much gold as a crew usually has when it gets here
   const gold = 90 * Math.max(1, TRIAL_GAMES.indexOf(game));
-  Object.assign(night.choices, run.choices); ids.forEach((id, i) => { if (night.purse.of(id) < 1) night.purse.add(id, gold + i * 35 % 160); }); if (run.gear) night.give(who, run.gear); for (let k = 0; k < (run.curses ?? 0); k++) night.curse(who);
+  Object.assign(night.choices, run.choices); ids.forEach((id, i) => { if (night.purse.of(id) < 1) night.purse.add(id, gold + i * 35 % 160); }); if (run.gear) night.give(who, run.gear); for (let k = 0; k < (run.curses ?? 0); k++) night.curse(who); night.tales = run.tales ?? [];
 }

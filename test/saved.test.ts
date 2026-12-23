@@ -27,7 +27,7 @@ const join2 = (r: Room) => { const tv: M[] = [], a: M[] = [], b: M[] = []; r.tvJ
 
 test('Everything that the evening remembers survives as JSON', () => {
   const e = new Evening('long'), n = e.night; e.clock = 77.5; n.meet([{ id: 'a', name: 'Ada', color: 1 }, { id: 'b', name: 'Bo', color: 2 }]); n.purse.add('a', 250); n.captain = n.crowned = 'a'; n.liar = n.teased = 'b'; n.patched = true; n.choices = { route: 'south', spies: ['b'], duel: 'won' };
-  for (const g of GEAR.slice(0, 3)) n.give('b', g); n.curse('a'); n.medal('market', 'T', 'w', [['a', 1]]); n.remember('q', 'Ada', ['Bo']); n.answered.add('k1606'); n.dropped.add('yarn'); n.cries.add('a'); n.aboard.set('a', 3); for (let i = 0; i < 4; i++) e.next();
+  for (const g of GEAR.slice(0, 3)) n.give('b', g); n.curse('a'); n.medal('market', 'T', 'w', [['a', 1]]); n.remember('q', 'Ada', ['Bo']); n.answered.add('k1606'); n.dropped.add('yarn'); n.cries.add('a'); n.aboard.set('a', 3); n.tales = ['p338']; for (let i = 0; i < 4; i++) e.next();
   // Each field must be different from its first value. So a new field cannot be forgotten here.
   const empty = copy(new Night()) as M; for (const [k, v] of Object.entries(copy(n) as M)) if (k !== 'asks') assert.notDeepEqual(v, empty[k], `This test does not fill night.${k}`);
   const back = refill(new Evening('short'), copy(e)); assert.deepEqual(copy(back), copy(e)); assert.ok(back.night instanceof Night); assert.equal(back.night.purse.of('a'), 250); assert.ok(back.night.has('b', 'compass')); assert.equal(back.next(), e.next());

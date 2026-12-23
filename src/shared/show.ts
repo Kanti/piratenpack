@@ -47,6 +47,8 @@ export interface ShowState {
   closes: number | null;
   /** The show after this one, if the evening knows it already */
   next: GameId | null;
+  /** The recordings from the long lists of questions that this chapter takes. The TV does not load the others. */
+  needs: readonly string[];
   /** Everything else that only this chapter knows */
   data: Record<string, unknown>;
 }
