@@ -33,7 +33,6 @@ function* tell(s: Show, tales: readonly Yarn[], last: boolean): Script {
   const { night } = s, rounds = tales.length, fooled = new Map<string, number>(), naive = new Map<string, number>(), seers = new Map<string, number>(); let first = true; s.invite(LEAST);
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' });
   s.play('arrive', { round: 0, golden: night.dropped.has('market') }); s.mood('all', 'joy'); yield 1.4; yield* s.say('b301'); s.mood('all', 'calm'); if (night.dropped.has('market')) yield* snatch(s);
-  if (yield* s.skip('yarn', 'k342', 'Wie lange bleiben wir?', { text: 'Auf einen Krug', small: 'Hier wird gelogen' }, { text: 'Sofort ablegen', small: 'Die Karte reicht' })) { night.dropped.add('guess'); s.dismiss(); yield* s.say('b342'); return yield* papers(s); }
   yield* s.say('k301'); s.play('guest'); yield .5; yield* s.say('p300');
   for (const [i, Y] of tales.entries()) {
     if (i) { s.play('guest', { round: i }); yield .4; yield* s.say(i === rounds - 1 ? 'p302' : 'p301'); }

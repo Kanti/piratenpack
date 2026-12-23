@@ -1,8 +1,6 @@
 // The second evening in the tavern: a guest tells stories with a hole, then Berta asks the crew about itself. k is Krakeel, p the guest, b Berta. tools/voices.py makes a recording of each line.
 export const LINES = {
   b301: 'Ihr schon wieder! Na gut. Aber diesmal wird bezahlt!',
-  k342: 'Bleiben wir auf einen Krug? Oder holen wir nur schnell die Karte?',
-  b342: 'Kein Durst? Von Piraten? Dann nehmt wenigstens das hier mit!',
   b343: 'Und Finger weg von meinem goldenen Fernrohr! Das bleibt an der Wand!',
   e301: 'Das werdet ihr büßen! Mein Bart ist voller Bier!',
   k301: 'Hier kennt bestimmt jemand den Weg zum Gold. Aber Vorsicht: In dieser Taverne lügen alle.',

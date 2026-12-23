@@ -177,9 +177,6 @@ export class Show {
     show(answers, won); yield 1.5; this.board(null); return won;
   }
 
-  /** On a short evening the crew can leave out a station, and it decides that itself. true: it leaves it out */
-  *skip(station: string, line: string, title: string, stays: Option, leaves: Option): Script<boolean> { if (!this.night.asks.has(station)) return false; yield* this.say(line); const out = (yield* this.decide(`skip-${station}`, title, [stays, leaves])) === 1; if (out) this.night.dropped.add(station); return out; }
-
   // ---------------------------------------------------------------- Games in real time
   /** Runs a game in real time, until the time is over or done says so. The phones send something again and again. live: what the TV gets many times in a second */
   *action(q: { seconds: number; panel: (id: string) => Panel; onAct: (id: string, v: unknown) => void; onTick: (dt: number, left: number) => void; live?: () => unknown; done?: () => boolean; clock?: boolean }): Script {

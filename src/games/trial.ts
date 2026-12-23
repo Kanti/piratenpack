@@ -4,7 +4,7 @@ import type { Choices, Gear, Night } from './show/night.ts';
 
 export type TrialGame = 'intro' | 'yard' | Station;
 /** One way to play a game. todo: what to do, and what to look at. The rest is what the crew brings along from the earlier evening. */
-export interface Run { name: string; todo: string[]; choices?: Choices; gear?: Gear; /** a short evening, on which the crew can leave out these stations */ short?: Station[]; /** curses on each player */ curses?: number; /** more practice pirates */ bots?: number; /** these stories come first in the tavern */ tales?: string[] }
+export interface Run { name: string; todo: string[]; choices?: Choices; gear?: Gear; /** curses on each player */ curses?: number; /** more practice pirates */ bots?: number; /** these stories come first in the tavern */ tales?: string[] }
 /** done: the runs that are over. now: the one that runs. A run has the name of its game and its number, for example "duel/1". */
 export interface TrialState { done: string[]; now: string | null }
 
@@ -18,13 +18,11 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
     { name: 'Laut und reich', todo: ['Den Fremden: verjagen.', 'Brüll laut, biete immer viel.', 'Eisenzahn: hinterherrufen.'] },
     { name: 'Leise und geizig', todo: ['Den Fremden: beobachten.', 'Brüll nicht, biete nie.', 'Eisenzahn: Bein stellen.'] },
     { name: 'Alles egal', todo: ['Den Fremden: ignorieren.', 'Brüll kurz, biete mittel.', 'Eisenzahn: ignorieren.'] },
-    { name: 'Markt auslassen', short: ['market'], todo: ['Wähle „In die Taverne“.'] },
   ] },
   yarn: { name: 'Seemannsgarn', runs: [
     { name: 'Gut lügen', choices: { telescope: 'shout' }, todo: ['Schreib eine Lüge, die echt klingt.', 'Such dann die Wahrheit.'] },
     { name: 'Die Wahrheit schreiben', choices: { telescope: 'trip' }, tales: ['p338', 'p330'], todo: ['Die erste Geschichte: Schreib „Pfeifen“.', 'Die zweite, mit Tippfehler: „Saurkraut“.', 'Dann will das Handy noch eine Lüge. Die Punkte hast du sicher.', 'Eisenzahn hat vorher Bier im Bart.'] },
     { name: 'Nichts schreiben', choices: { telescope: 'ignore' }, todo: ['Lass die Zeit ablaufen, beim Schreiben und beim Wählen.'] },
-    { name: 'Taverne auslassen', short: ['yarn'], todo: ['Wähle, dass ihr nur die Karte holt.'] },
   ] },
   guess: { name: 'Schätzfragen', runs: [
     { name: 'Wenige Leute', bots: 2, todo: ['Berta fragt einen, die anderen schätzen.', 'Bist du dran: Antworte heimlich.'] },
@@ -34,8 +32,6 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
     { name: 'Gewinnen, Nebel', gear: 'rum', todo: ['Kurbel, so schnell du kannst.', 'Dann: durch den Nebel. Krakeel kauft deinen Rum zurück.'] },
     { name: 'Mit Kompass, Riffe', gear: 'compass', todo: ['Startest du mit Vorsprung?', 'Dann: durch die Riffe.'] },
     { name: 'Verlieren', todo: ['Kurbel gar nicht. Ein anderer wird Kapitän und entscheidet.'] },
-    { name: 'Abstimmen', short: ['wheel', 'reef'], todo: ['Wähle „Abstimmen“ und entscheide den Weg.'] },
-    { name: 'Außen herum', short: ['reef'], gear: 'telescope', todo: ['Gewinn, dann: außen herum. Krakeel kauft dein Fernrohr zurück.'] },
   ] },
   fog: { name: 'Nebel', runs: [
     { name: 'Gut rudern', gear: 'telescope', todo: ['Zeichne einen Kurs um die Felsen.', 'Wisch genau im Takt der Trommel.'] },
@@ -48,18 +44,15 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
   storm: { name: 'Sturm', runs: [
     { name: 'Alles schaffen', gear: 'oilskin', todo: ['Mach jeden Befehl, der zu dir passt.', 'Lass einen aus: Der Ölmantel rettet dich.', 'Kipp bei der Riesenwelle das Handy.'] },
     { name: 'Nichts tun', todo: ['Mach gar nichts. Das Schiff läuft voll.'] },
-    { name: 'Sturm auslassen', short: ['storm'], todo: ['Wähle „Umsegeln“.'] },
   ] },
   customs: { name: 'Zoll', runs: [
     { name: 'Heiles Schiff, lügen', choices: { storm: 'done' }, gear: 'eyepatch', todo: ['Als Zoll: Spick mit der Augenklappe, lass jemanden öffnen.', 'Als Schmuggler: Lüg und steck Dublonen zu.'] },
     { name: 'Krummer Mast, ehrlich', choices: { storm: 'close' }, todo: ['Als Zoll: Lass alle ohne Kontrolle durch.', 'Als Schmuggler: Sag die Wahrheit.'] },
     { name: 'Große Runde', choices: { storm: 'failed' }, bots: 7, todo: ['Zwei sind beim Zoll. Weiß jeder, zu wem er gehört?'] },
-    { name: 'Zoll auslassen', short: ['customs'], choices: { storm: 'close' }, todo: ['Wähle, dass ihr das Schiff selbst flickt.'] },
   ] },
   glitter: { name: 'Farbensuche', runs: [
     { name: 'Alle Farben finden', gear: 'parrotFood', todo: ['Wird alles grau, Fernseher und Handy?', 'Halte die Kamera auf die Farbe: Das Foto kommt von allein.', 'Überspring eine Farbe mit dem Futter.'] },
     { name: 'Ohne Kamera', todo: ['Verbiete die Kamera. Dann suchst du im Papierhaufen.'] },
-    { name: 'Farben auslassen', short: ['glitter'], todo: ['Wähle „Einfach raten“.'] },
   ] },
   spy: { name: 'Kistenpacken', runs: [
     { name: 'Verjagt, Säbel', choices: { stranger: 'chase' }, gear: 'sabre', bots: 4, todo: ['Spick mit dem Säbel, was jemand einpackt.', 'Stimm ab: Siehst du klar, wer wer ist?', 'Erwischt: über die Planke.'] },
@@ -76,7 +69,6 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
     { name: 'Dublonen opfern', gear: 'amulet', todo: ['Opfer: Dublonen. Die Fragen sind leicht.', 'Antworte einmal falsch: Das Amulett hilft.', 'Drück einmal zu früh.'] },
     { name: 'Peinliche Geschichte', todo: ['Opfer: Geschichte.', 'Antworte richtig und verfluch jemanden.'] },
     { name: 'Herausfordern', todo: ['Opfer: herausfordern. Schwere Fragen, doppelte Dublonen.', 'Lass eine Frage ganz verstreichen.'] },
-    { name: 'Orakel auslassen', short: ['oracle'], todo: ['Wähle „Vorbeischleichen“.'] },
   ] },
   cave: { name: 'Höhle', runs: [
     { name: 'Retten, richtig wählen', gear: 'lockpick', todo: ['Eisenzahn: retten.', 'Folge dem Hinweis auf deinem Handy.', 'Letzte Tür: Der Dietrich gibt einen Hinweis mehr.'] },

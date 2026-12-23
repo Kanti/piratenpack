@@ -14,8 +14,8 @@ export const FOUND = 10;
 export const BUY_BACK = 25;
 export interface Sale { good: Gear; bids: [id: string, bid: number][]; winner: string | null }
 
-/** plan: the things that can help tonight. many: so many are for sale, and the golden telescope is always the last one */
-export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script {
+/** many: so many things are for sale, and the golden telescope is always the last one */
+export function* market(s: Show, many = 5): Script {
   const { night } = s, fear = new Map<string, number>(), loud = new Map<string, number>(), rest = (id: string) => fear.get(id) ?? FEAR, sales: Sale[] = [];
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' });
 
@@ -25,7 +25,6 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   const stranger = (['chase', 'watch', 'ignore'] as const)[yield* s.decide('stranger', 'Was machen wir mit dem Fremden?', [{ text: 'Verjagen' }, { text: 'Beobachten' }, { text: 'Ignorieren' }])]!; night.choices.stranger = stranger;
   s.play(stranger); if (stranger === 'chase') { s.mood('all', 'joy'); yield .6; yield* s.say('k204'); } else if (stranger === 'watch') { yield .8; yield* s.say('k205'); s.play('slips'); yield 2; } else { yield .4; yield* s.say('k206'); yield* s.pay(new Map(s.ids.map(id => [id, FOUND])), 2); }
   s.mood('all', 'calm'); night.remember('Was habt ihr mit dem Fremden am Schiff gemacht?', { chase: 'Verjagt', watch: 'Beobachtet', ignore: 'Ignoriert' }[stranger], ['Verjagt', 'Beobachtet', 'Ignoriert', 'Zum Essen eingeladen']);
-  if (night.asks.has('market')) { s.play('quay'); yield .6; } if (yield* s.skip('market', 'k216', 'Wohin gehen wir?', { text: 'Auf den Markt', small: 'Da gibt es Ausrüstung' }, { text: 'In die Taverne', small: 'Da gibt es Rum' })) { s.play('thirst'); s.mood('all', 'joy'); yield .3; yield* s.say('k217'); return yield* s.leave(); }
 
   // The trader is afraid of everything that is loud.
   s.play('stall'); yield 1.6; yield* s.say('k207', 't201', 'k208'); s.play('shout', { loud: {} }); s.mood('all', 'grim');
@@ -36,7 +35,7 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
 
   // One thing after the other. All bids come at the same moment.
   const pays = (bids: ReadonlyMap<string, number>) => { for (const [id, n] of bids) fear.set(id, rest(id) - n); };
-  const goods = s.mix(plan.filter(g => g !== 'telescope')).slice(0, many - 1); let said = 0; const thanks: Line[] = ['t202', 't203', 't204'];
+  const goods = s.mix(GEAR.filter(g => g !== 'telescope')).slice(0, many - 1); let said = 0; const thanks: Line[] = ['t202', 't203', 't204'];
   for (const [i, good] of goods.entries()) {
     const G = GOODS[good]; s.tags(null); s.play('offer', { good, i, sale: null }); s.board({ big: G.name, small: G.helps, icon: good }); yield .5; yield* s.say(G.line!);
     const bids = yield* bid(s, good, i, rest, goods.length + 1 - i), winner = top(s, bids, loud); sales.push({ good, bids: [...bids], winner });

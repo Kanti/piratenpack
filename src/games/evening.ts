@@ -17,7 +17,7 @@ import { duel } from './duel/rules.ts';
 import { spy } from './spy/rules.ts';
 import { storm } from './storm/rules.ts';
 import { wheel } from './wheel/rules.ts';
-import { GEAR, Night, type Gear } from './show/night.ts';
+import { Night, type Gear } from './show/night.ts';
 import { WEIGHT, byPlace } from './show/purse.ts';
 
 /** The reef has its own rules and its own phases. All others are shows with a script. */
@@ -30,13 +30,10 @@ const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'wheel', 'fog', 'ree
 const ROUTES: Partial<Record<Station, 'north' | 'south'>> = { fog: 'north', reef: 'south' };
 /** rounds: from the length of the evening. Without it, a chapter has its own number. */
 const SCRIPTS: Record<GameId, (e: Evening, rounds?: number) => Chapter> = {
-  market: (e, n) => s => market(s, e.goods, n), yarn: (e, n) => s => yarns(s, n, e.night.dropped.has('guess')), guess: (_, n) => s => guesses(s, n), wheel: () => wheel, fog: () => fog, storm: (_, n) => s => storm(s, n), customs: (_, n) => s => customs(s, n), glitter: (_, n) => s => glitter(s, n),
+  market: (_, n) => s => market(s, n), yarn: (e, n) => s => yarns(s, n, e.night.dropped.has('guess')), guess: (_, n) => s => guesses(s, n), wheel: () => wheel, fog: () => fog, storm: (_, n) => s => storm(s, n), customs: (_, n) => s => customs(s, n), glitter: (_, n) => s => glitter(s, n),
   spy: (_, n) => s => spy(s, n), duel: (_, n) => s => duel(s, n), oracle: (_, n) => s => oracle(s, n), cave: (_, n) => s => cave(s, n), treasure: () => treasure, finale: () => finale, chart: e => e.chart(), flight: e => e.flight(),
 };
 export const isStation = (s: unknown): s is Station => typeof s === 'string' && (WAY as readonly string[]).includes(s);
-
-/** On a short evening the crew can leave out one of each pair. The reef stands for both ways at the fork. */
-const PAIRS: readonly (readonly [Station, Station])[] = [['market', 'yarn'], ['wheel', 'reef'], ['storm', 'customs'], ['glitter', 'oracle']];
 
 const PAINTED: Record<string, string> = { sail: 'Wer hat das große Segel gemalt?', flag: 'Wer hat die Flagge gemalt?', figure: 'Wer hat die Galionsfigur gemalt?', cannon: 'Wer hat unsere Kanonen gemalt?' };
 
@@ -44,11 +41,8 @@ export class Evening {
   readonly night = new Night(); private done = -1;
   /** Seconds since the crew has left its table in the tavern */
   clock = 0;
-  private flexible: ReadonlySet<Station>;
   /** length: null gives each chapter its own number of rounds, for the tests. */
-  constructor(public length: Length | null = null, random: () => number = Math.random) { this.flexible = new Set(PAIRS.map(p => p[random() < .5 ? 0 : 1])); }
-  /** The crew gets a question about these stations. */
-  get asks(): ReadonlySet<Station> { return this.length === 'short' ? this.flexible : new Set(); }
+  constructor(public length: Length | null = null) { }
   /** Between two stations the TV shows the chart. Without it, Krakeel flies ahead, and the evening looks like one long film. */
   charts = false;
   /** The next chapter, or null at the end of the evening. When the ship must sail to it, the chart or the flight comes first. */
@@ -72,18 +66,14 @@ export class Evening {
   get after(): GameId | null { if (this.bound) return this.bound === 'reef' ? null : this.bound; let i = this.done + 1; while (this.skips(WAY[i])) i++; const s = WAY[i]; if (s && ROUTES[s] && !this.night.choices.route) return null; return !s || s === 'reef' ? null : s; }
   /** Goes to this chapter, for a test */
   jump(to: Station): void { this.done = WAY.indexOf(to) - 1; this.jumped = true; this.bound = null; const way = ROUTES[to]; if (way) this.night.choices.route = way; if (this.length) { const seconds = MINUTES[this.length] * 60, whole = WAY.filter(s => s !== 'fog'); this.clock = seconds - planned(this.later, whole, seconds); } }
-  /** An evening on which the crew can leave out exactly these stations. This is for a test. */
-  shorten(stations: readonly Station[]): void { this.length = 'short'; this.flexible = new Set(stations); }
   script(game: GameId, rounds?: number): Chapter {
     // On a short evening Berta has too many guests, and her own game falls away.
-    if (this.length && game === 'yarn' && this.rounds('guess') < 2) this.night.dropped.add('guess'); this.night.asks = this.asks; return SCRIPTS[game](this, rounds ?? (this.length && game !== 'chart' && game !== 'flight' ? this.rounds(game) : undefined));
+    if (this.length && game === 'yarn' && this.rounds('guess') < 2) this.night.dropped.add('guess'); return SCRIPTS[game](this, rounds ?? (this.length && game !== 'chart' && game !== 'flight' ? this.rounds(game) : undefined));
   }
   /** What comes after this chapter, as far as somebody can know it now. At the fork only one of the two ways counts. */
   private get later(): Station[] { return WAY.slice(this.done + 1).filter(s => !this.skips(s) && (s !== 'fog' || !!this.night.choices.route)); }
   /** So many rounds the next chapter gets. When the crew is slow, the later chapters become shorter. */
   rounds(now: Station | 'yard'): number { return roundsOf(now, this.later, MINUTES[this.length ?? 'middle'] * 60 - this.clock); }
-  /** Only things that help tonight. Where the crew can leave out a station, the trader does not sell the thing for it. */
-  get goods(): readonly Gear[] { return GEAR.filter(g => !this.asks.has(HELPS[g])); }
 
   // ---------------------------------------------------------------- Chapters without a script pay here.
   /** The gold for some parts of the ship. wins: parts on the ship, praise: nails, share: so much of the gold of the whole shipyard */

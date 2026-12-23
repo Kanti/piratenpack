@@ -26,10 +26,6 @@ export const LINES = {
   k807: 'Seht mal, was ihr meiner Tante angedreht habt!',
   k808: 'Wer schnell war, bekommt viele Dublonen. Die anderen bekommen auch etwas.',
   a809: 'Fahrt zur Sonne, und am Strudel nach links! Und Krakeel? Deine Mutter weiß Bescheid.',
-  k810: 'Gehen wir an Land und fragen nach dem Weg? Oder raten wir einfach?',
-  k811: 'Na gut, ich gebe es zu. Ich kenne den Weg. Ich wollte nur meine Tante nicht treffen.',
-  a810: 'Krakeel! Versteck dich nicht, ich weiß, dass du da bist!',
-  k812: 'Zuerst müssen wir zum Felsen mit dem Auge. Fahrt zur Sonne, und am Strudel nach links! Schnell, bevor sie mich sieht!',
   k809: 'Kein Wort darüber. Zu niemandem!',
 } as const;
 export type Line = keyof typeof LINES;

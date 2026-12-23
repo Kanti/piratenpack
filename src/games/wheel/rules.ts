@@ -18,7 +18,6 @@ export function* wheel(s: Show): Script {
 
   // Nobody is at the wheel, and it turns alone.
   s.play('drift'); yield 1.7; yield* s.say('k401'); s.play('fork'); s.mood('all', 'fear'); yield .5; yield* s.say('k402');
-  if (yield* s.skip('wheel', 'k415', 'Wer steuert das Schiff?', { text: 'Ums Steuer kämpfen', small: 'Wer am meisten kurbelt' }, { text: 'Abstimmen', small: 'Der Kapitän auf Probe bleibt' })) return yield* vote(s);
   s.play('quarrel'); s.mood('all', 'grim'); yield* s.say('k403');
 
   let order = s.mix(s.ids), changed = -9; const pace = new Map(s.crew.map(m => [m.id, 1.5 + s.random() * 1.5])), live = (): LiveWheel => ({ turns: Object.fromEntries(s.crew.map(m => [m.id, Math.round(of(m.id) * 100) / 100])), order });
@@ -50,22 +49,17 @@ export function* wheel(s: Show): Script {
   if (crew.length > 1) { night.medal('wheel', 'Drehwurm', 'hat am Steuerrad am meisten gekurbelt', sum); night.medal('wheel', 'Bleiarm', 'hat am Steuerrad am wenigsten gekurbelt', L.map(([id, n]) => [id, -n] as const)); night.remember('Wer hat den Kampf ums Steuerrad gewonnen?', s.name(boss), crew.map(m => m.name)); }
 
   // Only the captain has a word now.
-  const around = night.asks.has('reef'), options = around ? [...WAYS, AROUND] : WAYS, across = options.length; s.play('question'); s.mood([boss], 'calm'); yield* s.say('k410'); s.board({ slips: options.map(o => ({ ...o })), across }); if (around) yield* s.say('k416');
-  const answers = yield* s.ask<number>({ seconds: CHOOSES, once: true, least: 1, who: m => m.id === boss, panel: (_, a) => ({ kind: 'choice', key: 'route', title: 'Wohin, Kapitän?', options, chosen: a === undefined ? [] : [a], fixed: true }), read: v => typeof v === 'number' && options[v] ? v : undefined, others: () => ({ kind: 'look', key: 'waits', title: 'Der Kapitän entscheidet!', small: 'Ruf laut, wohin du willst!' }) });
-  const way = answers.get(boss) ?? Math.floor(s.random() * 2); s.board({ slips: options.map((o, i) => ({ ...o, tone: i === way ? 'gold' as const : 'dim' as const })), across }); yield 1.2; s.board(null); s.panel = before; yield* turn(s, way);
-}
-/** The one who was captain on trial stays it, and all vote for the way. */
-function* vote(s: Show): Script {
-  s.dismiss(); const boss = s.ids.find(id => id === s.night.captain) ?? s.one(s.active).id, order = [boss, ...s.ids.filter(id => id !== boss)]; s.live = (): LiveWheel => ({ turns: {}, order }); s.play('crown', { captain: boss }); yield 1.05; s.captain(boss); s.mood([boss], 'joy'); yield .8; yield* s.say('k417'); yield* s.call(`Aye aye, Kapitän ${s.name(boss)}!`);
-  s.play('question'); s.mood('all', 'calm'); yield* s.say('k418'); yield* turn(s, yield* s.decide('route', 'Wohin fahren wir?', WAYS));
+  s.play('question'); s.mood([boss], 'calm'); yield* s.say('k410'); s.board({ slips: WAYS.map(o => ({ ...o })), across: 2 });
+  const answers = yield* s.ask<number>({ seconds: CHOOSES, once: true, least: 1, who: m => m.id === boss, panel: (_, a) => ({ kind: 'choice', key: 'route', title: 'Wohin, Kapitän?', options: WAYS, chosen: a === undefined ? [] : [a], fixed: true }), read: v => typeof v === 'number' && WAYS[v] ? v : undefined, others: () => ({ kind: 'look', key: 'waits', title: 'Der Kapitän entscheidet!', small: 'Ruf laut, wohin du willst!' }) });
+  const way = answers.get(boss) ?? Math.floor(s.random() * 2); s.board({ slips: WAYS.map((o, i) => ({ ...o, tone: i === way ? 'gold' as const : 'dim' as const })), across: 2 }); yield 1.2; s.board(null); s.panel = before; yield* turn(s, way);
 }
 /** The ship turns, and the choice stays for the evening. */
 function* turn(s: Show, way: number): Script {
-  const { night } = s, route = (['north', 'south', 'around'] as const)[way]!; night.choices.route = route; s.play(route); s.mood('all', 'joy'); yield 1; yield* s.say(route === 'north' ? 'k411' : route === 'south' ? 'k412' : 'k419');
+  const { night } = s, route = (['north', 'south'] as const)[way]!; night.choices.route = route; s.play(route); s.mood('all', 'joy'); yield 1; yield* s.say(route === 'north' ? 'k411' : 'k412');
   // The thing for the other way is of no use now.
-  const good = route === 'north' ? 'rum' as const : 'telescope' as const, owner = night.owner(good); if (owner) { night.use(owner, good); s.start(route === 'north' ? 'k414' : route === 'south' ? 'k413' : 'k420'); yield 1.2; yield* s.pay(new Map([[owner, BUY_BACK]]), 3.2); }
-  night.remember('Wohin ist die Crew am Wegweiser gefahren?', { north: 'In den Nebel', south: 'In die Riffe', around: 'Außen herum' }[route], ['In den Nebel', 'In die Riffe', 'Zurück in die Taverne', 'Im Kreis']);
+  const good = route === 'north' ? 'rum' as const : 'telescope' as const, owner = night.owner(good); if (owner) { night.use(owner, good); s.start(route === 'north' ? 'k414' : 'k413'); yield 1.2; yield* s.pay(new Map([[owner, BUY_BACK]]), 3.2); }
+  night.remember('Wohin ist die Crew am Wegweiser gefahren?', { north: 'In den Nebel', south: 'In die Riffe' }[route], ['In den Nebel', 'In die Riffe', 'Zurück in die Taverne', 'Im Kreis']);
   yield* s.leave();
 }
-const WAYS = [{ text: 'Durch den Nebel', icon: 'fogWay' }, { text: 'Durch die Riffe', icon: 'reefWay' }], AROUND = { text: 'Außen herum', icon: 'openWay' };
+const WAYS = [{ text: 'Durch den Nebel', icon: 'fogWay' }, { text: 'Durch die Riffe', icon: 'reefWay' }];
 const rounds = (n: number): string => { const k = Math.round(n); return `${k} ${k === 1 ? 'Runde' : 'Runden'}`; };

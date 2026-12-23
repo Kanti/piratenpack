@@ -4,7 +4,7 @@ import type { Station } from './evening.ts';
 import { sailsTo } from './chart/rules.ts';
 
 /** So many minutes the crew wants to play */
-export const MINUTES: Record<Length, number> = { short: 35, middle: 55, long: 75 };
+export const MINUTES: Record<Length, number> = { short: 40, middle: 55, long: 75 };
 /** around: seconds of a chapter without its rounds. each: seconds of one round. It never has fewer rounds than least, and never more than most. */
 export interface Need { around: number; each: number; least: number; most: number }
 const fixed = (around: number): Need => ({ around, each: 0, least: 1, most: 1 });

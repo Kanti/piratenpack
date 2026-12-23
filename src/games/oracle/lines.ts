@@ -30,9 +30,6 @@ export const LINES = {
   o1128: 'Und jetzt raus aus meinem Auge. Ihr juckt!',
   o1133: 'Ach, Papagei? Auf der Insel wartet jemand auf dich. Schon sehr lange.',
   k1134: 'Auf mich? Ich kenne da keinen! Glaube ich.',
-  k1130: 'Antworten wir dem Auge? Oder schleichen wir ganz leise vorbei?',
-  o1131: 'Ich sehe euch. Das war überhaupt nicht leise.',
-  o1132: 'Aber ich habe gerade Mittagspause. Also geht schon weiter.',
   k1129: 'Der Felsen rollt zur Seite! Dahinter liegt die Schatzinsel!',
 
   // What has happened in the evening. The words are the same as in the other chapters.

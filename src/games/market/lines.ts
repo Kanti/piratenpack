@@ -15,8 +15,6 @@ export const LINES = {
   k211: 'Hier bezahlt ihr nicht mit Gold, sondern mit Angst! Wer lauter war, kann mehr bieten.',
   k218: 'Bietet heimlich auf dem Handy! Das höchste Gebot gewinnt. Aber Vorsicht: Was ihr bietet, ist weg, auch wenn ihr verliert!',
   k212: 'Das goldene Fernrohr! Das beste Stück auf dem ganzen Markt!',
-  k216: 'Gehen wir einkaufen? Oder gehen wir gleich in die Taverne?',
-  k217: 'Gute Idee! Einkaufen macht nur arm. Und Rum macht warm.',
   k213: 'Kapitän Eisenzahn! Der schlimmste Pirat auf allen Meeren.',
   k214: 'Woher wusste er, dass wir hier sind?',
   k215: 'Ab in die Taverne! Dort kennt bestimmt jemand den Weg zum Gold. Ich habe ihn, äh, kurz vergessen.',

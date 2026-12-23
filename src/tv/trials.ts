@@ -14,7 +14,7 @@ export class Trials {
     const next = nextRun(t, this.was); if (next) this.open = runOf(next)!.game; this.draw(t, next);
   }
   private draw(t: TrialState, next: string | null): void {
-    const total = TRIAL_GAMES.reduce((a, g) => a + TRIALS[g].runs.length, 0); $('trialDone').textContent = `${t.done.length} von ${total} geschafft`;
+    const all = TRIAL_GAMES.flatMap(g => TRIALS[g].runs.map((_, i) => `${g}/${i}`)); $('trialDone').textContent = `${all.filter(k => t.done.includes(k)).length} von ${all.length} geschafft`;
     $('trialGames').replaceChildren(...TRIAL_GAMES.map(g => { const { name, runs } = TRIALS[g], n = runs.filter((_, i) => t.done.includes(`${g}/${i}`)).length, b = el('button', 'paper'); b.append(el('span', '', name), el('small', '', `${n}/${runs.length}`)); b.setAttribute('aria-pressed', String(g === this.open)); b.classList.toggle('done', n === runs.length); b.onclick = () => { this.open = g; this.draw(t, next); }; return b; }));
     $('trialRuns').replaceChildren(...TRIALS[this.open].runs.map((r, i) => { const key = `${this.open}/${i}`, d = el('div', 'paper note run'), words = el('div'), b = el('button', key === next ? 'paper primary' : 'paper', t.done.includes(key) ? 'Nochmal' : 'Los!'); words.append(el('b', '', `${t.done.includes(key) ? '✓ ' : ''}${r.name}`), ...r.todo.map(q => el('p', '', q))); b.onclick = () => this.start(key); d.append(words, b); return d; }));
   }

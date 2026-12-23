@@ -20,8 +20,8 @@ export class Night {
   purse = new Purse(); captain: string | null = null; /** wears the hat, because of the fight for the wheel. Before that, the captain is only on trial. */ crowned: string | null = null; /** has lied best in the tavern */ liar: string | null = null; /** has drawn the worst course, or has crashed first. Krakeel makes fun of this one. */ teased: string | null = null; choices: Choices = {}; moments: Moment[] = []; medals: Medal[] = [];
   /** What the figures have answered to the crew tonight. Each answer comes only once. */
   readonly answered = new Set<string>();
-  /** On a short evening the crew can leave out these stations. dropped: it has done so, or there is no time for them */
-  asks: ReadonlySet<string> = new Set(); readonly dropped = new Set<string>(); /** The crew has mended the ship itself, and everybody can see that. */ patched = false;
+  /** There is no time for these stations. */
+  readonly dropped = new Set<string>(); /** The crew has mended the ship itself, and everybody can see that. */ patched = false;
   /** Everybody who ever was in the crew. A phone that is away keeps its name. */
   names = new Map<string, string>(); colors = new Map<string, number>();
   private gear = new Map<string, Set<Gear>>(); private curses = new Map<string, number>();

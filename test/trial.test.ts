@@ -13,9 +13,9 @@ const socket = (L: M[]) => ({ readyState: 1, send: (t: string) => { if (!/^."t":
 const open = () => { const r = new Room(10), tv: M[] = [], a: M[] = []; r.tvJoins(socket(tv)); const id = r.phoneJoins(socket(a), 'device-of-player-a', 'Ada')!, q = r as unknown as { trial: TrialState | null; shows: number; players: { bot: boolean }[]; evening: { night: { choices: M; owner(g: string): string | null } } }; r.try(true); return { r, tv, a, id, q, state: () => a.filter(m => m.t === 'state').at(-1)!, now: () => tv.filter(m => m.t === 'phase').at(-1)!.trial as TrialState }; };
 const RUNS = TRIAL_GAMES.flatMap(g => TRIALS[g].runs.map((run, i) => ({ key: `${g}/${i}`, game: g, run })));
 
-test('All runs together show each choice, each thing from the market and each station that a crew can leave out', () => {
+test('All runs together show each choice and each thing from the market', () => {
   assert.ok(TRIAL_GAMES.every(g => g === 'intro' || g === 'yard' || isStation(g))); assert.ok(RUNS.every(({ run }) => run.name && run.todo.length && run.todo.every(q => q.length < 90)));
-  for (const [gear, station] of Object.entries(HELPS)) assert.ok(RUNS.some(q => q.game === station && q.run.gear === gear), gear); for (const s of ['market', 'yarn', 'wheel', 'reef', 'storm', 'customs', 'glitter', 'oracle'] as const) assert.ok(RUNS.some(q => q.run.short?.includes(s)), s);
+  for (const [gear, station] of Object.entries(HELPS)) assert.ok(RUNS.some(q => q.game === station && q.run.gear === gear), gear);
   const seen = (k: string) => new Set(RUNS.map(q => (q.run.choices as M | undefined)?.[k]).filter(v => v !== undefined)); assert.deepEqual([seen('stranger').size, seen('telescope').size, seen('storm').size, seen('spyFound').size, seen('spyFate').size, seen('ironTooth').size], [3, 3, 3, 2, 2, 3]);
 });
 test('The run about the truth starts with the stories from its hint', () => {
