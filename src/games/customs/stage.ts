@@ -9,6 +9,8 @@ import { buildOpenSea, buildSky, h1 } from '../../stage/reef.ts';
 import { DECK, buildShip } from '../../stage/ship.ts';
 import { ShowStage, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
 import type { Mood as Music } from '../../stage/sound.ts';
+import type { PlayerInfo } from '../../shared/protocol.ts';
+import { withoutHat } from '../../shared/outfit.ts';
 import type { Ware } from './rules.ts';
 import './wares.ts';
 
@@ -83,6 +85,8 @@ export class CustomsStage extends ShowStage {
     if (this.is('', 'arrive')) return { at: [-2.9, 3.9, .6], fly: true, turn: 1, size: 1.4 }; if (this.is('faces', 'passes', 'doubts')) return { at: [this.wide + 3.6, 2.6, -2.4], gone: true }; if (this.is('sail')) { const P = this.shipModel.localToWorld(AT.set(2.4, 2.75, 2.35)); return { at: [P.x, P.y, P.z], turn: 1, size: 1.4 }; } if (this.is('stamp')) return { at: [-3.4, 3.9, -1], fly: true, turn: -1, size: 1.3 };
     const P = this.post.position; return { at: [P.x, 1.12, P.z], turn: this.two ? 1 : -1, size: 1.45 };
   }
+  /** Under the cap there is no other hat. Not even the captain keeps it on. */
+  protected override wears(c: PlayerInfo): PlayerInfo { return this.asks && this.officers.includes(c.id) ? { ...c, outfit: withoutHat(c.outfit) } : c; }
   protected music(): Music { const left = this.left; return { speed: 9, race: false, ending: -1, storm: 0, film: false, scene: this.is('check', 'search', 'doubts') ? 'quiet' : 'work', hurry: left !== null ? 1 - left : .1, wood: .3 }; }
 
   protected play(): void {

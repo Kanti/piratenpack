@@ -20,6 +20,7 @@ import { KING } from '../src/games/finale/rules.ts';
 import { SPARE, TITLES, awards } from '../src/games/finale/titles.ts';
 import { LEAST, MIDDLE, MOST, backFor, counted, peekFor, placesOf, pledges, worthOf } from '../src/games/treasure/rules.ts';
 import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
+import { claimsFor, isBad, loadOf } from '../src/games/customs/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
 import { MINUTES, NEEDS, roundsOf } from '../src/games/length.ts';
@@ -133,6 +134,10 @@ test('The crew rows through the fog with one player, with a few and with ten', (
     const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g > 0 && g <= 251, `${n}: ${all}`); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Adlerauge')); assert.ok(!all.some(Number.isNaN)); assert.ok(r.show.ids.every(k => !k.startsWith('guest-')));
   }
 });
+test('In the fog nobody needs a beat: many fast strokes are as good as some long ones', () => {
+  const power = (every: number, v: number) => { let next = 0, n = 0, sum = 0, from = 0, to = 0; run('fog', 2, 3, { real: true, silent: true, look: s => { const p = s.panel('p0'); if (p?.kind !== 'row' || !p.go) return; from ||= s.clock; to = s.clock; if (p.n !== n) { n = p.n; sum += p.last; } if (s.clock >= next) { next = s.clock + every; s.act('p0', p.key, v); } } }); return sum / (to - from); };
+  const fast = power(.4, 1), slow = power(1.4, 1), short = power(1.4, .2), lazy = power(5, 1); assert.ok(Math.abs(fast / slow - 1) < .15, `${fast} ${slow}`); assert.ok(short < slow * .75 && lazy < slow * .5, `${short} ${lazy} ${slow}`);
+});
 test('Phones that never answer do not stop the fog', () => { for (const n of [1, 3]) { const r = run('fog', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); } });
 
 test('The storm works with one player, with a few and with ten, and everybody gets gold', () => {
@@ -166,6 +171,11 @@ test('At the customs only the liar loses the goods, and nobody sees the crates o
     for (const id of s.ids) { const p = s.panel(id), o = (s.view().data.officers as string[] ?? []).includes(id); if (p?.kind === 'load') assert.ok(!o); if (p?.kind === 'stamp') { assert.ok(o); stamps++; if (p.done) continue; s.act(id, p.key, []); s.act(id, p.key, [0, 0]); s.act(id, p.key, [0, 1, 2]); s.act(id, p.key, [7]); assert.equal((s.panel(id) as { done: unknown }).done, null, 'wrong answers do not count'); } }
   } }); assert.ok(stamps);
   for (const s of r.states) { const open = s.data.crates as Record<string, string[]> | undefined ?? {}; if (['cap', 'load', 'bribe', 'check'].includes(s.beat)) assert.deepEqual(open, {}); for (const id of s.data.seized as string[] ?? []) assert.ok(open[id]!.some(w => ['rum', 'powder', 'beards', 'cards'].includes(w))); }
+});
+test('At the customs the truth is possible only for some loads, and often nothing fits', () => {
+  let honest = 0, fits = 0; const N = 4000, s = new Show('customs', () => (function* () { })(), new Evening().night, [], seeded(5)); for (let i = 0; i < N; i++) {
+    const L = loadOf(s), C = claimsFor(s, L), same = L.every(w => w === L[0]) && !isBad(L[0]!); assert.equal(L.length, 3); assert.equal(new Set(C).size, 3); assert.ok(C.every(w => !isBad(w))); if (same) { honest++; assert.ok(C.includes(L[0]!), 'the truth is there'); } if (C.some(w => L.includes(w))) fits++;
+  } assert.ok(honest > N * .2 && honest < N * .3, `${honest}`); assert.ok(fits > N * .55 && fits < N * .75, `${fits}`);
 });
 test('The eyepatch makes its owner the first officer, and it shows one crate', () => {
   let seen = ''; const r = run('customs', 4, 3, { real: true, before: e => e.night.give('p2', 'eyepatch'), look: s => { const p = s.panel('p2'); if (p?.kind === 'secret') seen = p.text; if (p?.kind === 'stamp') assert.equal(p.note, seen); } });

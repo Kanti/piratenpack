@@ -10,6 +10,8 @@ export const packOutfit = (o: Outfit): string => ORDER.map(p => o[p]).join('');
 /** The hat of the captain. Nobody can choose it in the tavern. */
 export const CAPTAINS_HAT = PARTS.hat;
 export const withCaptainsHat = (word: string): string => { const o = readOutfit(word); return o ? packOutfit({ ...o, hat: CAPTAINS_HAT }) : word; };
+/** For a moment without a hat, when something else must go on the head */
+export const NO_HAT = 7, withoutHat = (word: string): string => { const o = readOutfit(word, true); return o ? packOutfit({ ...o, hat: NO_HAT }) : word; };
 /** Reads the word from a phone. Anything that is not an outfit gives null. all: also with the hat of the captain */
 export function readOutfit(word: unknown, all = false): Outfit | null {
   if (typeof word !== 'string' || word.length !== ORDER.length || !/^\d+$/.test(word)) return null;

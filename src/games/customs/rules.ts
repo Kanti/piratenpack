@@ -14,6 +14,17 @@ export const officersFor = (n: number): { officers: number; most: number } => ({
 const CLAIMS = 20, BRIBES = 14, TALKS = 42;
 interface Load { crates: Ware[]; claim: Ware; offer: number; officer: string }
 
+const GOOD = Object.keys(HARMLESS) as Ware[], BAD = Object.keys(FORBIDDEN) as Ware[];
+/** Three crates. Some have only one harmless thing in all of them, so the truth is possible. In others nothing fits together. */
+export function loadOf(s: Pick<Show, 'random' | 'one' | 'mix'>): Ware[] {
+  const luck = s.random(), good = s.one(GOOD), other = s.random() < .5 ? good : s.one(GOOD.filter(g => g !== good)); if (luck < .25) return [good, good, good];
+  const count = luck < .35 ? 0 : luck < .65 ? 1 : luck < .85 ? 2 : 3, L: Ware[] = [good, count ? other : s.one(GOOD.filter(g => g !== good)), s.one(GOOD)]; return s.mix(L.map((g, i) => i >= 3 - count ? s.one(BAD) : g));
+}
+/** What somebody can say about these crates. When all are the same and harmless, the truth is there. Or else it is luck if one of the three words fits. */
+export function claimsFor(s: Pick<Show, 'random' | 'one' | 'mix'>, crates: readonly Ware[]): Ware[] {
+  const own = [...new Set(crates.filter(c => !isBad(c)))], rest = GOOD.filter(g => !own.includes(g)), honest = crates.every(c => c === crates[0]) && own.length > 0, fits = honest || s.random() < .5 || rest.length < 3; return s.mix([...fits ? s.mix(own).slice(0, 1) : [], ...s.mix(rest), ...s.mix(own)].filter((g, i, L) => L.indexOf(g) === i).slice(0, 3));
+}
+
 /** With three players everybody is the officer once. */
 export function* customs(s: Show, least = 2): Script {
   const { night } = s, rounds = Math.max(least, s.crew.length === 3 ? 3 : 2), rate = shareOf(rounds), W = Object.fromEntries(Object.entries(WORTH).map(([k, n]) => [k, Math.round(n * rate)])) as typeof WORTH, step = 5, bribe = Math.round(W.bribe / step) * step;
@@ -28,14 +39,14 @@ export function* customs(s: Show, least = 2): Script {
   for (let k = 0; k < rounds; k++) {
     // The cap goes to somebody who has not worn it. The one with the eyepatch is first, because it helps there.
     const seen = night.owner('eyepatch'), fresh = s.mix(s.active.map(m => m.id).filter(id => !been.includes(id))), order = [...fresh.filter(id => id === seen), ...fresh.filter(id => id !== seen && real.includes(id)), ...fresh.filter(id => !real.includes(id)), ...s.mix(s.ids.filter(id => !fresh.includes(id)))], officers = order.slice(0, many); been.push(...officers);
-    const smugglers = s.mix(s.ids.filter(id => !officers.includes(id))), loads = new Map<string, Load>(); smugglers.forEach((id, i) => { const good = s.one(Object.keys(HARMLESS) as Ware[]), bad = s.random(), count = bad < .3 ? 0 : bad < .65 ? 1 : bad < .9 ? 2 : 3; loads.set(id, { crates: s.mix([0, 1, 2].map(q => q < count ? s.one(Object.keys(FORBIDDEN) as Ware[]) : good)), claim: good, offer: 0, officer: officers[i % many]! }); });
-    const line = (o: string) => smugglers.filter(id => loads.get(id)!.officer === o), isOfficer = (id: string) => officers.includes(id), goodOf = (l: Load): Ware => l.crates.find(c => !isBad(c)) ?? 'apples', honest = (l: Load) => l.crates.every(c => c === l.claim), worth = (l: Load, bad: boolean) => l.crates.filter(c => isBad(c) === bad).length * (bad ? W.bad : W.harmless);
+    const smugglers = s.mix(s.ids.filter(id => !officers.includes(id))), loads = new Map<string, Load>(); smugglers.forEach((id, i) => { loads.set(id, { crates: loadOf(s), claim: 'apples', offer: 0, officer: officers[i % many]! }); });
+    const line = (o: string) => smugglers.filter(id => loads.get(id)!.officer === o), isOfficer = (id: string) => officers.includes(id), honest = (l: Load) => l.crates.every(c => c === l.claim), worth = (l: Load, bad: boolean) => l.crates.filter(c => isBad(c) === bad).length * (bad ? W.bad : W.harmless);
     s.tags(null); s.play('cap', { officers, lines: officers.map(line), crates: {}, seized: [], who: null }); s.mood('all', 'calm'); if (k) yield* s.say('m712'); else yield* s.say(many > 1 ? 'm706' : 'm705'); s.panel = id => isOfficer(id) ? { kind: 'look', key: 'watch', title: 'Du bist der Zoll!', small: 'Kein Lächeln.' } : watch(); s.mood(officers, 'grim'); yield .5;
 
     // What they say. Everybody can read it, and somebody must believe it.
-    s.play('load'); let says = k ? 0 : s.start('k702'); const goods = new Map(smugglers.map(id => { const own = goodOf(loads.get(id)!); return [id, s.mix([own, ...s.mix((Object.keys(HARMLESS) as Ware[]).filter(g => g !== own)).slice(0, 2)])]; })), told = new Set<string>();
+    s.play('load'); let says = k ? 0 : s.start('k702'); const goods = new Map(smugglers.map(id => { const l = loads.get(id)!, words = claimsFor(s, l.crates); l.claim = words.find(w => l.crates.includes(w)) ?? words[0]!; return [id, words]; })), told = new Set<string>();
     const tell = () => s.tags(Object.fromEntries([...told].map(id => [id, { text: `3x ${nameOf(loads.get(id)!.claim)}` }])));
-    yield* s.ask<number>({ seconds: CLAIMS + says * .6, least: Math.max(2, says), who: m => loads.has(m.id), read: (v, id) => typeof v === 'number' && goods.get(id)![v] ? v : undefined, bot: id => goods.get(id)!.indexOf(goodOf(loads.get(id)!)), onAnswer: (id, v) => { loads.get(id)!.claim = goods.get(id)![v]!; told.add(id); tell(); },
+    yield* s.ask<number>({ seconds: CLAIMS + says * .6, least: Math.max(2, says), who: m => loads.has(m.id), read: (v, id) => typeof v === 'number' && goods.get(id)![v] ? v : undefined, bot: id => goods.get(id)!.indexOf(loads.get(id)!.claim), onAnswer: (id, v) => { loads.get(id)!.claim = goods.get(id)![v]!; told.add(id); tell(); },
       panel: (id, a) => ({ kind: 'load', key: `load${k}`, title: 'Deine Ladung', small: 'Was sagst du dem Zoll?', crates: loads.get(id)!.crates.map(c => ({ name: nameOf(c), icon: c, bad: isBad(c), worth: isBad(c) ? W.bad : W.harmless })), options: goods.get(id)!.map(g => ({ text: `3x ${nameOf(g)}` })), chosen: a ?? null }) });
     for (const id of smugglers) told.add(id); tell();
 
