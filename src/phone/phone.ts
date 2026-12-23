@@ -5,6 +5,7 @@ import type { PhoneYard } from '../games/shipyard/rules.ts';
 import { LatencyMeter } from '../shared/latency.ts';
 import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
 import { load, work } from './load.ts';
+import { watchKeyboard } from './typing.ts';
 import { PhoneView, type Place } from './view.ts';
 import { feelMotion, motion } from './motion.ts';
 import { PanelView, PurseView } from './panel.ts';
@@ -40,6 +41,7 @@ const sheet = new PaintSheet(m => send(m));
 const wardrobe = new Wardrobe(word => view.wear(color, outfit = word), (word, done) => { outfit = store('outfit', word); dressed = done; if (done) posted = !Keepsakes.works; send({ t: 'outfit', outfit, done }); if (done) showTexts(); });
 /** After the clothes comes the own poster. posted: the player has seen it */
 let posted = true; const keepsakes = new Keepsakes(c => view.portrait(c), (what, data) => send({ t: 'keep', what, data }), () => { posted = true; showTexts(); }), poster = () => { view.show('bench'); if ($('wanted').hidden) { show('wanted'); keepsakes.open(name); } };
+watchKeyboard();
 const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; view.show('start'); show('over'); };
 
 // ---------------------------------------------------------------- Tilt
