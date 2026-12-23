@@ -42,7 +42,7 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   }
 
   // The golden telescope. But somebody else wants it too.
-  s.tags(null); s.play('offer', { good: 'golden', i: goods.length, sale: null }); s.board({ big: 'Goldenes Fernrohr', small: GOODS.telescope.helps, icon: 'golden' }); yield .4; yield* s.say('k212');
+  s.tags(null); s.play('offer', { good: 'golden', i: goods.length, sale: null }); s.board({ big: 'Goldenes Fernrohr', small: GOODS.telescope.helps, icon: 'golden' }); yield .4; yield* s.say('k212', 'k231');
   const bids = yield* bid(s, 'telescope', goods.length, rest), winner = top(s, bids, loud) ?? s.one(s.active).id; show(s, bids, winner); yield 1.2;
   s.board(null); s.play('shadow'); s.mood('all', 'fear'); yield 1.9; s.tags(null); s.play('ironTooth'); yield 1.7; yield* s.say('e201'); s.play('takes', { good: null }); yield .8; s.play('mocks', { mocked: winner }); yield* s.say('e202');
   const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit eurem Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; night.choices.telescope = telescope;
