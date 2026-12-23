@@ -14,7 +14,7 @@ export type Tone = 'gold' | 'good' | 'bad' | 'dim';
 /** One paper of a board. by: the players that belong to it */
 export interface Slip { text: string; small?: string; by?: readonly string[]; tone?: Tone; icon?: string }
 /** The papers in the upper part of the picture. The figures stand under them. */
-export interface Board { big?: string; small?: string; icon?: string; slips?: readonly Slip[]; across?: number }
+export interface Board { big?: string; small?: string; icon?: string; slips?: readonly Slip[]; across?: number; /** half of the slips to the left and half to the right, so that the middle of the picture stays free */ split?: boolean }
 /** A small paper above the head of a player */
 export interface Tag { text: string; tone?: Tone }
 export interface Gold { n: number; at: number; list: readonly (readonly [id: string, amount: number])[] }
@@ -77,7 +77,8 @@ export type Panel = Common & (
   | { kind: 'stamp'; people: readonly { name: string; color: number; claim: string; offer: number }[]; most: number; done: readonly number[] | null; note?: string }
   /** The own cannon. n: shots so far. quick: one swipe is enough to load it. warn: the enemy aims at it. balls: so many of them have come down, and last is what the last one did: 1 missed, 2 hit, 3 hit the middle */
   | { kind: 'cannon'; gun: 'empty' | 'ready' | 'out'; n: number; balls: number; quick: boolean; warn: boolean; last: 0 | 1 | 2 | 3 }
-  | { kind: 'buzzer'; armed: boolean }
+  /** One large button. wait: the question is not over. early: this finger was too fast. out: has already answered */
+  | { kind: 'buzzer'; state: 'wait' | 'go' | 'early' | 'out'; points: number; curses: number }
   /** Shows a colour, and the camera looks for it. n: this many are found, of: this many are necessary. skip: the player has food for the parrots */
   | { kind: 'camera'; go: boolean; tint: TintName; found: readonly TintName[]; n: number; of: number; skip: boolean }
   | { kind: 'shake'; done: number | null; faces: number }

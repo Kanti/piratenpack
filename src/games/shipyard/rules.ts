@@ -29,12 +29,14 @@ export interface Mate { id: string; bot: boolean; here: boolean }
 interface Sheet { drawing: string[]; done: boolean }
 
 export class Shipyard {
+  /** Who has painted the parts that are on the ship */
+  makers: [part: Part, id: string][] = [];
   round = 0; step: Step = 'draw'; at = 0; ship: ShipParts = {}; captain: string | null = null; drafts: { id: string | null; drawing: Drawing }[] = [];
   private lit: number | null = null; private out: number | null = null; private sheets = new Map<string, Sheet>(); private votes = new Map<string, number>(); private nails: Nail[] = []; private tie: YardState['tie'] = null; private winner: number | null = null;
   private wins = new Map<string, number>(); private praise = new Map<string, number>(); private crew: readonly Mate[] = []; private plans = new Map<string, number>(); private motifs: number[] = []; private clock = 0;
   constructor(private random: () => number = Math.random) { }
 
-  begin(clock: number, crew: readonly Mate[]): void { this.clock = clock; this.crew = crew; this.round = 0; this.paint(); }
+  begin(clock: number, crew: readonly Mate[]): void { this.clock = clock; this.crew = crew; this.round = 0; this.makers = []; this.paint(); }
   get part(): Part { return PARTS[this.round]!; }
   get finished(): boolean { return this.clock - this.at >= (this.step === 'launch' ? LAUNCH.end : this.step === 'leave' ? LEAVE : Infinity); }
 
@@ -80,7 +82,7 @@ export class Shipyard {
     this.drafts.forEach((d, i) => { if (d.id) this.praise.set(d.id, (this.praise.get(d.id) ?? 0) + n[i]!); }); this.go('nails');
   }
   private build(): void {
-    const d = this.drafts[this.winner!]!; this.ship = { ...this.ship, [this.part]: d.drawing }; if (d.id) this.wins.set(d.id, (this.wins.get(d.id) ?? 0) + 1);
+    const d = this.drafts[this.winner!]!; this.ship = { ...this.ship, [this.part]: d.drawing }; if (d.id) { this.wins.set(d.id, (this.wins.get(d.id) ?? 0) + 1); this.makers.push([this.part, d.id]); }
     const most = Math.max(0, ...this.wins.values()); let L = [...this.wins].filter(([, n]) => n === most).map(([id]) => id); const loved = Math.max(0, ...L.map(id => this.praise.get(id) ?? 0)); L = L.filter(id => (this.praise.get(id) ?? 0) === loved); if (L.length && !(this.captain && L.includes(this.captain))) this.captain = this.one(L); this.go('build');
   }
 

@@ -40,7 +40,7 @@ export function* yarns(s: Show, rounds = 3): Script {
     night.medal('yarn', 'Größter Lügner', 'hat die meisten auf eine Lüge hereinfallen lassen', fooled, 0); night.medal('yarn', 'Gutgläubiger', 'hat in der Taverne die meisten Lügen geglaubt', naive, 0);
     if (night.liar) night.remember('Wer hat in der Taverne am besten gelogen?', s.name(night.liar), crew.map(m => m.name));
   }
-  const Y = s.one(tales); night.remember(`Was war wahr? ${Y.text}`, Y.truth, Y.lies.slice(0, 4)); s.play('laugh'); s.mood('all', 'joy'); yield .3; yield* s.say('k307'); s.dismiss();
+  const Y = s.one(tales); night.remember(`Was war in der Taverne wahr? ${Y.text}`, Y.truth, Y.lies.slice(0, 4)); s.play('laugh'); s.mood('all', 'joy'); yield .3; yield* s.say('k307'); s.dismiss();
 }
 /** Everybody writes a lie. Who hits the truth must write another one. */
 function* write(s: Show, Y: Yarn, i: number): Script<Map<string, string>> {

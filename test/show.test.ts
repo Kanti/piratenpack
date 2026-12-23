@@ -10,6 +10,7 @@ import { byPlace, together } from '../src/games/show/purse.ts';
 import { ENOUGH, PHOTO, TINTS, fits, isPhoto, shareOf, type TintName } from '../src/games/glitter/colors.ts';
 import type { Find } from '../src/games/glitter/rules.ts';
 import type { Ball, LiveDuel } from '../src/games/duel/rules.ts';
+import { RIDDLES, asked } from '../src/games/oracle/riddles.ts';
 import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
@@ -221,3 +222,30 @@ test('A spy who was not found lets IronTooth fire first, and a double agent show
   const seen = (fate: 'double' | 'mercy') => fight(e => { e.night.choices.spyFound = true; e.night.choices.spyFate = fate; }, () => { }).live.some(L => L.warned.length); assert.ok(seen('double')); assert.ok(!seen('mercy'));
 });
 test('Phones that never answer lose the fight, but the evening goes on', () => { for (const n of [1, 3]) { const r = run('duel', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); } });
+
+test('The oracle works with one player, with a few and with ten', () => {
+  for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
+    const r = run('oracle', n, seed, { real: seed % 2 === 0, before: e => { for (let i = 0; i < n; i++) e.night.purse.add(`p${i}`, 60); if (seed > 2) { e.night.remember('Wer war der Spitzel an Bord?', 'Bö', ['Mia', 'Jo']); e.night.remember('Was war in der Taverne wahr? Kühe haben ___ Mägen.', 'vier', ['neun', 'keine']); } } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 420, `${r.seconds} s`);
+    const v = r.states.at(-1)!; assert.equal(v.beat, 'rolls'); assert.ok(night.choices.offering); for (let i = 0; i < n; i++) { const g = night.purse.of(`p${i}`); assert.ok(g >= 90, `${g}`); }
+    if (seed > 2) assert.ok(r.states.some(s => s.board?.big === LINES.o1201 && s.board.small?.includes('Kühe')), 'the story is on the board');
+  }
+});
+/** The oracle asks four players. p1 does what hand says. offer: the number of the choice */
+function asks(offer: number, hand: (s: Show, p: Panel, right: string | undefined, act: (v: unknown) => void) => void, before: (e: Evening) => void = () => { }): Run {
+  const all = Object.values(RIDDLES).flat(); return run('oracle', 4, 5, { before, real: true, silent: true, look: s => { for (const id of s.ids) { const p = s.panel(id); if (p?.key === 'offering') s.act(id, p.key, offer); } const p = s.panel('p1'), q = all.find(r => r.text === s.view().board?.big); if (p) hand(s, p, q?.right, v => s.act('p1', p.key, v)); } });
+}
+test('Who knows the answer gets a point and gives a curse to somebody else. The challenge pays double', () => {
+  let asked = 0; const r = asks(2, (_, p, right, act) => { if (p.kind === 'buzzer' && p.state === 'go') act(true); if (p.kind !== 'choice') return; const i = p.options.findIndex(o => o.text === right); if (i >= 0) { asked++; act(i); } else if (p.key.startsWith('curse')) act(p.options.findIndex(o => o.text !== 'p1')); }), { night } = r.evening;
+  assert.ok(asked >= 6, `${asked}`); assert.equal(night.cursed('p1'), 0); assert.ok(['p0', 'p2', 'p3'].reduce((a, id) => a + night.cursed(id), 0) >= 6); assert.equal(night.medals.find(m => m.title === 'Rätselknacker')!.id, 'p1'); assert.equal(night.choices.offering, 'challenge'); assert.ok(night.purse.of('p1') > 300, `${night.purse.of('p1')}`);
+});
+test('A wrong answer is a curse for yourself, and the amulet stops the first one', () => {
+  const r = asks(1, (_, p, right, act) => { if (p.kind === 'buzzer' && p.state === 'go') act(true); if (p.kind === 'choice' && p.key.startsWith('answer')) act(p.options.findIndex(o => o.text !== right)); }, e => e.night.give('p1', 'amulet')), { night } = r.evening; assert.equal(night.cursed('p1'), 5); assert.ok(!night.has('p1', 'amulet')); assert.ok(r.beats.includes('guard')); assert.equal(night.medals.find(m => m.title === 'Fluchmagnet')!.id, 'p1');
+});
+test('A finger that is too early has to wait', () => {
+  let first = 0, from = -1; const r = asks(0, (s, p, _, act) => { if (p.kind !== 'buzzer') return; if (p.state === 'wait') act(true); if (s.beat !== 'buzz') return; if (from < 0) from = s.clock; if (p.state === 'early') act(true); if (p.state === 'go' && !first) first = s.clock - from; }); assert.ok(first > 1.4 && first < 2, `${first} s`); assert.ok(!r.beats.includes('answer'), 'nobody has answered'); for (const id of ['p0', 'p1']) assert.equal(r.evening.night.cursed(id), 0);
+});
+test('Every question about the evening has a recording, and every riddle has one right answer', () => {
+  for (const L of Object.values(RIDDLES)) { assert.ok(L.length > 10); for (const q of L) { assert.ok(q.line && q.line in LINES); assert.equal(new Set([q.right, ...q.wrong]).size, 4); for (const t of [q.right, ...q.wrong]) assert.ok(t.length < 30, t); } }
+  const seen = new Set<string>(); for (let seed = 1; seed < 9; seed++) for (const g of ['market', 'yarn', 'wheel', 'fog', 'storm', 'customs', 'glitter', 'spy', 'duel'] as const) for (const m of run(g, seed % 2 ? 5 : 9, seed, { before: e => { if (g === 'fog') e.night.choices.route = 'north'; } }).evening.night.moments) seen.add(m.question);
+  const e = new Evening(); e.night.meet(crew(3)); e.payYard([0, 1, 2].map(i => ({ id: `p${i}`, wins: i, praise: 0 })), [['sail', 'p1'], ['flag', 'p2'], ['figure', 'p2'], ['hull', 'p2']]); e.payReef([0, 1, 2].map(i => ({ id: `p${i}`, place: i + 1 }))); for (const m of e.night.moments) seen.add(m.question); assert.ok(seen.size > 25); for (const question of seen) assert.ok(asked({ question, answer: 'a', wrong: ['b'] }).line, question);
+});

@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { INK, ell, form, lerp, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
+import { buildDeck, cotton, twin, type Board } from '../../stage/deck.ts';
 import { buildEnemy, onEnemy } from '../../stage/enemy.ts';
-import { eye, rock } from '../../stage/eye.ts';
+import { Eye, rock } from '../../stage/eye.ts';
 import { NIGHT } from '../../stage/harbor.ts';
 import { paintIcon } from '../../stage/icons.ts';
 import { ease } from '../../stage/path.ts';
@@ -19,16 +20,8 @@ const WOOD: Tones = ['#b98258', '#96603f', '#4c2c48'], PALE: Tones = ['#dcae80',
 /** From the middle to the end of the way of his ship, and how far away it is */
 const SPAN = 14, FAR = -26, SEA = -3.2, BIG = 1.7, WALL = 21, HOLE = 5.6, GUNS = 10, BOARDS = 15, DOTS = 6, BALLS = 22, END = ['mast', 'tangled', 'boast', 'threat'];
 
-const floor = (g: G2): void => { reseed(8); for (let y = 0, i = 0; y < 700; y += 100, i++) { g.fillStyle = ['#a8704a', '#b07a52', '#9c6644', '#ab7550'][i % 4]!; g.fillRect(0, y, 2600, 101); g.fillStyle = '#5a3440'; g.fillRect(0, y, 2600, 6); for (let k = 0; k < 5; k++) g.fillRect(rr(0, 2600), y, 6, 100); } };
-/** One part of the own rail, and the same part after a ball has hit it */
-const part = (broken: number) => (g: G2): void => {
-  if (!broken) { cut(g, box(-92, -118, 184, 118), ['#4cb89c', '#1f9486', '#126068']); g.fillStyle = '#126068'; g.fillRect(-88, -62, 176, 6); cut(g, box(-96, -142, 192, 28), GOLD); cut(g, box(-92, -22, 184, 22), WOOD, 4); return; }
-  reseed(broken * 9); const P: number[][] = [[-92, 0, 1]]; for (let i = 0; i <= 9; i++) P.push([-92 + i * 20.4, -(i % 2 ? rr(12, 40) : rr(34, i === 0 || i === 9 ? 112 : 72)), 1]); P.push([92, 0, 1]); cut(g, P, ['#4cb89c', '#1f9486', '#126068']); g.strokeStyle = '#dcae80'; g.lineWidth = 7; g.lineJoin = 'miter'; g.beginPath(); for (const [x, y] of P.slice(1, -1)) g.lineTo(x!, y! + 5); g.stroke(); cut(g, box(-92, -18, 184, 18), WOOD, 4);
-};
 /** A star of torn paper */
 const bang = (g: G2): void => { reseed(4); for (const [r, c] of [[124, ['#ef7a5a', '#d8503c', '#8a2a3c']], [92, ['#ffd670', '#f6a54e', '#d8703c']], [52, ['#fffdf2', '#fff5bc', '#ffe28a']]] as [number, Tones][]) { const P: Point[] = []; for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, q = r * (i % 2 ? .62 : rr(.86, 1.08)); P.push([Math.cos(a) * q, Math.sin(a) * q, 1]); } form(g, sp(P), { c, ink: 0, n: 3 }); } };
-/** Smoke made of cotton */
-const puff = (g: G2): void => { reseed(6); for (const [x, y, r] of [[-52, 16, 54], [44, 22, 58], [-6, -34, 64], [0, 34, 60], [66, -20, 38], [-72, -22, 36]] as const) form(g, ell(x, y, r, r * .92, 0, 30), { c: ['#e6ead2', '#c4c8d0', '#8c96b0'], ink: 0, n: 6 }); };
 const cross = (g: G2): void => { for (const a of [-1, 1]) { g.save(); g.rotate(a * Math.PI / 4); cut(g, box(-74, -17, 148, 34), ['#ef7a5a', '#d8503c', '#8a2a3c'], 6); g.restore(); } };
 const hole = (g: G2): void => { reseed(3); const P: Point[] = []; for (let i = 0; i < 15; i++) { const a = i / 15 * Math.PI * 2, q = i % 2 ? 23 : 37; P.push([Math.cos(a) * q * rr(.85, 1.1), Math.sin(a) * q * rr(.7, 1), 1]); } form(g, sp(P), { c: ['#2c1a34', '#1b1026', '#0e0818'], ink: 5, n: 2 }); };
 /** The rope around the captain */
@@ -38,20 +31,16 @@ function wall(open: boolean): THREE.CanvasTexture {
   return textureOf(drawing(1600, 1000, g => { reseed(9); for (let y = 0, i = 0; y < 1000; y += 84, i++) { g.fillStyle = ['#5a3440', '#66403f', '#54303f', '#603a42'][i % 4]!; g.fillRect(0, y, 1600, 85); g.fillStyle = '#2c1a34'; g.fillRect(0, y, 1600, 6); for (let k = 0; k < 5; k++) g.fillRect(rr(0, 1600), y, 5, 84); } for (const x of [170, 520, 1080, 1430]) cut(g, box(x - 32, -10, 64, 1020), WOOD);
     if (!open) return; const P: Point[] = [], Q: Point[] = []; for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2, q = i % 2 ? rr(.80, .9) : rr(1.02, 1.2), x = 800 + Math.cos(a) * 232 * q, y = 500 + Math.sin(a) * 190 * q; P.push([x, y, 1]); Q.push([800 + (x - 800) * .9, 500 + (y - 500) * .9, 1]); } form(g, sp(P), { c: ['#ffe28a', '#dcae80', '#b98258'], ink: 7, n: 10 }); g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); for (const q of Q) g.lineTo(q[0]!, q[1]!); g.fill(); g.restore(); }, .9));
 }
-/** A second card with the same picture */
-const twin = (c: Card): THREE.Group => { const G = new THREE.Group(), i = new THREE.Group(); i.position.copy(c.inner.position); for (const m of c.inner.children) i.add(m.clone()); G.add(i); return G; };
-
 interface Gun { all: THREE.Group; barrel: THREE.Group; band: THREE.MeshLambertMaterial[]; kick: number; x: number; yaw: number; cross: THREE.Object3D; powder: Card | null }
 interface Effect { m: THREE.Object3D; from: number; long: number; size: number; kind: 'bang' | 'splash' | 'puff'; vx: number; vy: number }
 interface Flying { n: number; m: THREE.Mesh; t: number; how: number; by: string; a: THREE.Vector3; b: THREE.Vector3; high: number }
 export class DuelStage extends ShowStage {
-  private sea = buildOpenSea(NIGHT); private skyModel = buildSky(NIGHT); private enemy = buildEnemy(); private guns: Gun[] = []; private boards: { whole: THREE.Object3D; broken: THREE.Object3D }[]; private holes: THREE.Object3D[]; private walls: THREE.Mesh[]; private pool: Record<Effect['kind'], THREE.Object3D[]>; private effects: Effect[] = []; private ballMeshes: THREE.Mesh[]; private flying = new Map<number, Flying>(); private seen = 0;
+  private sea = buildOpenSea(NIGHT); private skyModel = buildSky(NIGHT); private enemy = buildEnemy(); private guns: Gun[] = []; private boards: Board[]; private holes: THREE.Object3D[]; private walls: THREE.Mesh[]; private pool: Record<Effect['kind'], THREE.Object3D[]>; private effects: Effect[] = []; private ballMeshes: THREE.Mesh[]; private flying = new Map<number, Flying>(); private seen = 0;
   private dots: THREE.InstancedMesh; private rings: THREE.InstancedMesh; private rope: Card; private rock: THREE.Group; private flash = 0; private x = 0; private hp = 1; private hull = 1; private list = 0; private fell = [-99, -99]; private smoked = 0; private flares = new THREE.PointLight(0xffb060, 0, 40, 1);
   constructor(kit: Kit) {
     super(kit); const sc = this.scene, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D = sc): T => { m.position.set(x, y, z); into.add(m); return m; }; this.sky = toColor('#16264e'); sc.fog = new THREE.Fog(toColor('#28508a'), 60, 190); this.sunFrom.set(-10, 24, 20);
     this.amb.color.set('#b4bce4'); this.amb.groundColor.set('#3a3a70'); this.amb.intensity = 1.6; this.sun.color.set('#ffe9c4'); this.sun.intensity = 1.8; put(this.sea, 0, SEA, 0); put(this.skyModel, 0, -1.5, 4); put(this.enemy, 0, SEA, FAR).scale.setScalar(BIG); put(this.flares, 0, 3, 2);
-    { const deck = put(new THREE.Mesh(new THREE.PlaneGeometry(40, 14), lambert({ map: textureOf(drawing(2600, 700, floor, .6)) })), 0, 0, 5.8); deck.rotation.x = -Math.PI / 2; deck.receiveShadow = true; const side = put(new THREE.Mesh(new THREE.BoxGeometry(40, 4, .5), lambert({ color: toColor('#7e4732') })), 0, -2.04, -1.35); side.receiveShadow = true; }
-    { const whole = piece(200, 160, 100, 150, part(0), { d: .16 }), bad = [1, 2, 3].map(i => piece(200, 160, 100, 150, part(i), { d: .16 })); this.boards = Array.from({ length: BOARDS }, (_, i) => { const x = (i - (BOARDS - 1) / 2) * 1.84, a = put(twin(whole), x, 0, -1.15), b = put(twin(bad[i % 3]!), x, 0, -1.15); b.visible = false; return { whole: a, broken: b }; }); }
+    const D = buildDeck(); sc.add(D.all); this.boards = D.boards;
 
     // The cannons: a barrel that turns, on a cart with four wheels
     const iron = textureOf(drawing(256, 256, g => { g.fillStyle = '#4a4468'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#6a6a88'; g.fillRect(50, 0, 36, 256); g.fillStyle = '#2c2140'; g.fillRect(150, 0, 60, 256); g.fillStyle = INK; for (const y of [0, 62, 66, 190, 194, 250]) g.fillRect(0, y, 256, 5); }, 1)), plank = textureOf(drawing(200, 120, g => { cut(g, box(2, 2, 196, 116), WOOD); g.fillStyle = '#4c2c48'; g.fillRect(0, 58, 200, 5); }, 1)), tube = new THREE.CylinderGeometry(.24, .37, 2.2, 18), ring = new THREE.CylinderGeometry(.42, .42, .24, 18), lip = new THREE.CylinderGeometry(.31, .31, .2, 18), knob = new THREE.SphereGeometry(.17, 12, 10), cart = new THREE.BoxGeometry(.8, .46, 1.35), wheel = new THREE.CylinderGeometry(.27, .27, .16, 16), metal = lambert({ map: iron }), dark = lambert({ color: toColor('#2c2140') }), wood = lambert({ map: plank }), wheels = lambert({ color: toColor('#7e4732') }), sign = piece(180, 180, 90, 90, cross, { d: .05, glow: .5 });
@@ -61,10 +50,10 @@ export class DuelStage extends ShowStage {
     // Everybody sees by the colour where the own cannon aims.
     this.dots = new THREE.InstancedMesh(new THREE.CircleGeometry(.15, 14), new THREE.MeshBasicMaterial({ fog: false }), GUNS * DOTS); this.rings = new THREE.InstancedMesh(new THREE.RingGeometry(.46, .74, 26), new THREE.MeshBasicMaterial({ fog: false }), GUNS); for (const m of [this.dots, this.rings]) { m.frustumCulled = false; m.count = 0; sc.add(m); }
     { const g = new THREE.SphereGeometry(.26, 14, 12), m = lambert({ color: toColor('#1b1836'), emissive: toColor('#4a4468'), emissiveIntensity: .4 }); this.ballMeshes = Array.from({ length: BALLS }, () => { const q = new THREE.Mesh(g, m); q.visible = false; q.castShadow = true; sc.add(q); return q; }); }
-    { const a = piece(280, 280, 140, 140, bang, { d: .03, n: 1, glow: .9, cast: false }), b = piece(300, 260, 150, 236, () => { }, { d: .04, n: 1 }), c = piece(260, 240, 130, 120, puff, { d: .08, n: 2, glow: .16, cast: false }); b.show(textureOf(splashPicture())); const many = (m: Card, n: number) => Array.from({ length: n }, () => { const q = twin(m); q.visible = false; sc.add(q); return q; }); this.pool = { bang: many(a, 12), splash: many(b, 8), puff: many(c, 26) }; }
+    { const a = piece(280, 280, 140, 140, bang, { d: .03, n: 1, glow: .9, cast: false }), b = piece(300, 260, 150, 236, () => { }, { d: .04, n: 1 }), c = cotton(); b.show(textureOf(splashPicture())); const many = (m: Card, n: number) => Array.from({ length: n }, () => { const q = twin(m); q.visible = false; sc.add(q); return q; }); this.pool = { bang: many(a, 12), splash: many(b, 8), puff: many(c, 26) }; }
     { const h = piece(100, 90, 50, 45, hole, { d: .02, n: 1, cast: false }); this.holes = Array.from({ length: 12 }, (_, i) => { const m = twin(h), [x, y] = onEnemy(170 + h1(i + 3) * 660, 720 + h1(i + 40) * 150); m.position.set(x, y, .06 + i * .004); m.rotation.z = h1(i) * 6; m.visible = false; this.enemy.side.add(m); return m; }); }
     this.walls = [false, true].map(open => { const m = put(new THREE.Mesh(new THREE.PlaneGeometry(24, 15), lambert({ map: wall(open), alphaTest: .5 })), 0, HOLE, WALL); m.visible = false; return m; }); this.rope = put(piece(220, 300, 110, 270, rope, { d: .05 }), 0, 0, 0); this.rope.visible = false;
-    this.rock = put(new THREE.Group(), 0, SEA, -62); { const R = piece(1000, 1000, 500, 940, rock, { d: 1.2, n: 4, k: 1 }), e = piece(620, 420, 310, 210, g => eye(g, 0), { d: .1, k: 1 }); e.position.set(0, 5.1, .2); this.rock.add(R, e); this.rock.scale.setScalar(3.1); this.rock.visible = false; }
+    this.rock = put(new THREE.Group(), 0, SEA, -62); { const R = piece(1000, 1000, 500, 940, rock, { d: 1.2, n: 4, k: 1 }), e = new Eye(); e.position.set(0, 5.1, 0); e.set(0); this.rock.add(R, e); this.rock.scale.setScalar(3.1); this.rock.visible = false; }
     this.add('ironTooth', 'ironTooth', 2.1);
   }
   private get live(): LiveDuel | null { return this.v.live as LiveDuel | null; }

@@ -69,8 +69,9 @@ const waits = () => phase.phase === 'tavern' || phase.phase === 'lobby';
 function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
 let text = '', place = '', across = 0, wide = 0;
 /** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
-function showCaption(p: Picture): void {
-  const c = $('caption'); if (p.caption !== text) { text = p.caption; c.hidden = !text; if (text) { const words = document.createElement('span'); words.style.display = 'inline-block'; words.textContent = text; c.replaceChildren(words); fit(words); wide = c.offsetWidth; } } if (!text) return;
+function showCaption(p: Picture, onBoard?: string): void {
+  // What stands on the board does not come twice.
+  const c = $('caption'), says = p.caption === onBoard ? '' : p.caption; if (says !== text) { text = says; c.hidden = !text; if (text) { const words = document.createElement('span'); words.style.display = 'inline-block'; words.textContent = text; c.replaceChildren(words); fit(words); wide = c.offsetWidth; } } if (!text) return;
   const lobby = waits(), x = Math.max(.12, Math.min(.88, p.speakerX)); c.classList.toggle('low', phase.phase === 'lobby'); c.classList.toggle('inn', phase.phase === 'tavern');
   // It follows him only by a transform. A new left or right would make the browser paint the text again in each picture.
   const side = lobby ? 'low' : x < .5 ? 'left' : 'right'; if (side !== place) { place = side; c.style.left = side === 'left' ? '0' : ''; c.style.right = side === 'right' ? '0' : ''; }
@@ -139,7 +140,7 @@ function frame(now: number): void {
   const start = performance.now(), dt = before ? (now - before) / 1000 : .016; before = now; count++;
   if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
   if (now - speedSince > 5000) { speedSince = now; report(picture); }
-  const v = view(); picture.draw(v, dt); showCaption(picture); board.draw(v.show && picture.staged === shows ? v.show : null, v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows) send({ t: 'staged', n: staged = shows });
+  const v = view(); picture.draw(v, dt); showCaption(picture, v.show?.board?.big); board.draw(v.show && picture.staged === shows ? v.show : null, v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows) send({ t: 'staged', n: staged = shows });
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n, arrived.get(id) ?? now]); } }
   const { stage, draw } = picture.times; meter.frame(dt * 1000, stage, draw, performance.now() - start - stage - draw);
 }

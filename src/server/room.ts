@@ -246,7 +246,7 @@ export class Room {
       else if (spotAt(this.time) !== spot) this.sendStates();
     } else if (this.phase === 'yard') {
       if (this.yard.update(this.time, this.mates)) this.yardNews();
-      if (this.yard.finished) { const ids = this.ready.map(s => s.id); this.evening.night.meet(this.mates); this.evening.payYard(this.yard.scores(ids)); this.goOn(); }
+      if (this.yard.finished) { const ids = this.ready.map(s => s.id); this.evening.night.meet(this.mates); this.evening.payYard(this.yard.scores(ids), this.yard.makers); this.goOn(); }
     } else if (this.phase === 'film' && this.time >= PUSH_OFF) { for (const s of this.players) { s.low = [Infinity, Infinity]; s.high = [-Infinity, -Infinity]; } this.switchTo('practice'); }
     else if (this.phase === 'practice') {
       this.players.forEach((s, i) => { if (s.bot) this.game.input(s.id, Math.sin(this.time * 1.9 + i * 2.1) * .6, Math.sin(this.time * 1.3 + i * 1.7) * .4); });

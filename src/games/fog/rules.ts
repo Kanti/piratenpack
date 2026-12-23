@@ -54,7 +54,7 @@ export function* fog(s: Show): Script {
   s.start('k514'); yield* s.pay(together(crew.map(m => ({ id: m.id, score: .25 + rate(m.id) + (m.id === best?.id ? .6 : 0) })), WEIGHT.middle, success), 5);
   if (crew.length > 1) {
     const last = L.at(-1)!, more = [...new Set([hits.length + 1, hits.length + 3, Math.max(0, hits.length - 2), hits.length + 5])].map(rocksText); night.medal('fog', 'Adlerauge', 'hat den besten Kurs durch den Nebel gezeichnet', L.map(q => [q.id, -q.cost] as const)); if (L.length > 1) { night.medal('fog', 'Blindfisch', 'hat den schiefsten Kurs gezeichnet', L.map(q => [q.id, q.cost] as const)); night.teased = last.id; }
-    if (best) night.remember('Wessen Kurs hat euch durch den Nebel geführt?', s.name(best.id), crew.map(m => m.name)); night.remember('Wie viele Felsen habt ihr im Nebel gerammt?', rocksText(hits.length), more);
+    if (best) night.remember('Wer hat euch den Weg durch den Nebel gezeigt?', s.name(best.id), crew.map(m => m.name)); night.remember('Wie viele Felsen habt ihr im Nebel gerammt?', rocksText(hits.length), more);
   }
   s.play('dark'); s.mood('all', 'fear'); yield 1; yield* s.say('k515'); yield* s.leave();
 }

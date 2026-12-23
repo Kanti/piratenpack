@@ -5,6 +5,7 @@ import { COLORS } from '../shared/protocol.ts';
 import { iconUrl } from '../stage/icons.ts';
 import '../games/customs/wares.ts';
 import '../games/spy/pictures.ts';
+import '../games/oracle/pictures.ts';
 import { ENOUGH, PHOTO, TINTS, isPhoto, shareOf, type TintName } from '../games/glitter/colors.ts';
 import { motion } from './motion.ts';
 import { addKind, buzz, el, type Maker } from './panel.ts';
@@ -192,3 +193,12 @@ const cannon: Maker<'cannon'> = (box, send, first) => {
   };
 };
 addKind('cannon', cannon);
+
+// ---------------------------------------------------------------- The buzzer: one large eye. Who touches it first may answer.
+const OPEN_EYE = '<path class="ball" d="M-96 0C-60 -62 60 -62 96 0C60 56 -60 56 -96 0Z" fill="#e6f6cc"/><g class="iris"><circle r="42" fill="#86cf7a"/><path d="M0 -38C16 -14 16 14 0 38C-16 14 -16 -14 0 -38Z" fill="#1b1836"/><circle cx="-15" cy="-16" r="8" fill="#fffdf2" stroke="none"/></g>', SHUT_EYE = '<path d="M-96 0C-60 -62 60 -62 96 0C60 56 -60 56 -96 0Z" fill="#6a6a88"/><path d="M-90 4C-50 34 50 34 90 4" fill="none"/>';
+const buzzer: Maker<'buzzer'> = (box, send) => {
+  let state = '', sent = 0; const b = el<HTMLButtonElement>('button', 'buzzer'), row = el('div', 'curses'); b.setAttribute('aria-label', 'Buzzer'); b.innerHTML = SVG('-140 -140 280 280', `<circle class="rim" r="128" fill="#4a4468"/><circle class="top" r="104" fill="var(--color)"/><g class="open">${OPEN_EYE}</g><g class="shut">${SHUT_EYE}</g>`); box.append(b, row);
+  b.onpointerdown = e => { e.preventDefault(); if (state === 'out' || state === 'early' || performance.now() - sent < 400) return; sent = performance.now(); buzz(state === 'go' ? [60, 30, 120] : 30); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); send(true); };
+  return { update(p) { if (p.state === 'go' && state !== 'go' && state !== 'early') buzz(25); if (p.state === 'early' && state !== 'early') buzz([120, 50, 120]); state = p.state; b.dataset.state = p.state; b.disabled = p.state === 'out'; const n = Math.min(5, p.curses); if (row.childElementCount !== n + (p.points ? 1 : 0) || row.dataset.p !== String(p.points)) { row.dataset.p = String(p.points); row.replaceChildren(...(p.points ? [el('span', 'paper', `${p.points} richtig`)] : []), ...Array.from({ length: n }, () => { const i = el('i'); i.innerHTML = SVG('-104 -66 208 132', OPEN_EYE); return i; })); } } };
+};
+addKind('buzzer', buzzer);

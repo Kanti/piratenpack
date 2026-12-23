@@ -46,6 +46,7 @@ HUMAN = f'aresample={RATE},{TRIM}'
 WOMAN = f'asetrate=22050*1.16,aresample={RATE},atempo=0.93'
 CALM_WOMAN = f'{WOMAN},rubberband=pitch=1.2:formant=preserved'
 HALL = 'aecho=0.8:0.75:70|130|210:0.38|0.26|0.16'
+CAVE = 'aecho=0.9:0.85:80|160:0.13|0.07'
 # (mood or None for the model of Krakeel, effect, speed, lowest frequency)
 VOICES = {
     'b': (AMUSED, CALM_WOMAN, 1.0, 280),
@@ -54,7 +55,7 @@ VOICES = {
     'e': (DISGUSTED, f'asetrate=22050*0.80,aresample={RATE},atempo=1.12,tremolo=f=38:d=0.22,{TRIM}', 1.0, 90),
     'm': (NEUTRAL, f'asetrate=22050*0.93,aresample={RATE},atempo=1.06,equalizer=f=1500:t=q:w=1.2:g=7,{TRIM}', 1.0, 180),
     'a': (None, AUNT, 1.0, 300),
-    'o': (WHISPER, f'asetrate=22050*0.72,aresample={RATE},atempo=1.12,{TRIM},{HALL}', 1.05, 70),
+    'o': (AMUSED, f'asetrate=22050*0.84,aresample={RATE},atempo=1.02,{TRIM},{CAVE}', 1.0, 80),
     'g': (SLEEPY, f'{CALM_WOMAN},{TRIM},{HALL}', 1.0, 240),
     'p': (DRUNK, f'asetrate=22050*0.90,aresample={RATE},atempo=1.10,{TRIM}', 1.0, 140),
 }

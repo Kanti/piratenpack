@@ -6,6 +6,7 @@ import type { Chapter } from './show/engine.ts';
 import { customs } from './customs/rules.ts';
 import { glitter } from './glitter/rules.ts';
 import { fog } from './fog/rules.ts';
+import { oracle } from './oracle/rules.ts';
 import { duel } from './duel/rules.ts';
 import { spy } from './spy/rules.ts';
 import { storm } from './storm/rules.ts';
@@ -17,13 +18,15 @@ import { WEIGHT, byPlace } from './show/purse.ts';
 export type Station = GameId | 'reef';
 /** Where each thing from the market helps */
 export const HELPS: Record<Gear, Station> = { compass: 'wheel', telescope: 'fog', rum: 'reef', oilskin: 'storm', eyepatch: 'customs', parrotFood: 'glitter', sabre: 'spy', powder: 'duel', amulet: 'oracle', lockpick: 'cave', mapScrap: 'treasure' };
-const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'wheel', 'fog', 'reef', 'storm', 'customs', 'glitter', 'spy', 'duel'];
+const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'wheel', 'fog', 'reef', 'storm', 'customs', 'glitter', 'spy', 'duel', 'oracle'];
 /** At the fork the captain chooses one of these two. */
 const ROUTES: Partial<Record<Station, 'north' | 'south'>> = { fog: 'north', reef: 'south' };
 const SCRIPTS: Partial<Record<GameId, (e: Evening) => Chapter>> = {
-  market: e => s => market(s, e.goods), yarn: () => s => yarns(s), guess: () => s => guesses(s), wheel: () => wheel, fog: () => fog, storm: () => storm, customs: () => s => customs(s), glitter: () => glitter, spy: () => spy, duel: () => duel,
+  market: e => s => market(s, e.goods), yarn: () => s => yarns(s), guess: () => s => guesses(s), wheel: () => wheel, fog: () => fog, storm: () => storm, customs: () => s => customs(s), glitter: () => glitter, spy: () => spy, duel: () => duel, oracle: () => oracle,
 };
 export const isStation = (s: unknown): s is Station => typeof s === 'string' && (WAY as readonly string[]).includes(s);
+
+const PAINTED: Record<string, string> = { sail: 'Wer hat das große Segel gemalt?', flag: 'Wer hat die Flagge gemalt?', figure: 'Wer hat die Galionsfigur gemalt?' };
 
 export class Evening {
   readonly night = new Night(); private done = -1;
@@ -40,9 +43,10 @@ export class Evening {
 
   // ---------------------------------------------------------------- Chapters without a script pay here.
   /** wins: parts on the ship, praise: nails */
-  payYard(scores: readonly { id: string; wins: number; praise: number }[]): void {
+  payYard(scores: readonly { id: string; wins: number; praise: number }[], makers: readonly (readonly [part: string, id: string])[] = []): void {
     this.pay(byPlace(scores.map(s => ({ id: s.id, score: s.wins * 100 + s.praise })), WEIGHT.early)); if (scores.length < 2) return;
     this.night.medal('yard', 'Meisterkritzler', 'hat die meisten Schiffsteile gemalt', scores.map(s => [s.id, s.wins] as const), 0); this.night.medal('yard', 'Krummer Kiel', 'hat die wenigsten Nägel bekommen', scores.map(s => [s.id, -s.praise] as const));
+    const N = (id: string) => this.night.names.get(id) ?? 'Jemand'; for (const [part, id] of makers) if (part in PAINTED) this.night.remember(PAINTED[part]!, N(id), scores.map(s => N(s.id)));
   }
   payReef(ranking: readonly { id: string; place: number }[]): void {
     this.pay(byPlace(ranking.map(r => ({ id: r.id, score: -r.place })), WEIGHT.middle)); if (ranking.length < 2) return;
