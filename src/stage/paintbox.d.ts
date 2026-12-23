@@ -47,6 +47,7 @@ export const paperPalm: (g: G2, x: number, y: number, h: number, lean: number) =
 export function house(g: G2, x: number, y: number, w: number, h: number, tilt: number, c: Tones, lamp?: unknown): void;
 export function crate(g: G2, x: number, y: number, w: number, h: number): void;
 export function barrel(g: G2, x: number, y: number, w: number, h: number): void;
+export function mug(g: G2, x: number, y: number, s?: number, side?: 1 | -1): void;
 export const beam: (g: G2, x0: number, y0: number, x1: number, y1: number, w: number, c?: Tones, ink?: number) => void;
 export function bird(g: G2, x: number, y: number, c: Tones, s: number, k: number): void;
 export function gullArt(g: G2, x: number, y: number, h: number): void;

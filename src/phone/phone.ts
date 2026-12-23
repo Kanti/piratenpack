@@ -207,4 +207,4 @@ $('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.ke
 $('go').onclick = () => send({ t: 'go' }); $('skip').onclick = () => send({ t: 'skip' }); $('more').onclick = () => { if (state?.yard) send({ t: 'ready', round: state.yard.round, done: false }); }; $('change').onclick = () => { dressed = false; showTexts(); }; $('again').onclick = () => location.reload();
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('hashchange', () => location.reload());   // Somebody opened a party link in the tab of the start page
-if (!room && !key) { show('home'); music(); } else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else { show('start'); view.speak(2.2); }
+if (!room && !key) { show('home'); music(); } else if (!room || !key) finish('Hier fehlt der Schlüssel zur Party. Scanne den QR-Code auf dem Fernseher.'); else show('start');

@@ -1,5 +1,5 @@
 // Paintings from the inside of the tavern. The phone puts them on a flat canvas, and the TV cuts them out and stands them in the room.
-import { INK, TAU, barrel, beam, ell, form, reseed, rr, sp, type G2, type Point, type Tones } from './paintbox.js';
+import { INK, TAU, barrel, beam, ell, form, mug, reseed, rr, sp, type G2, type Point, type Tones } from './paintbox.js';
 
 const cut = (g: G2, P: readonly Point[], c: Tones, ink = 4) => form(g, sp(P), { c, ink, n: 8 });
 const plain = (g: G2, P: readonly Point[], c: string) => form(g, sp(P), { raw: 1, c: [c, c, c] });
@@ -23,10 +23,6 @@ export function nightWindow(g: G2, x: number, y: number, w: number, h: number): 
   plain(g, box(X, Y, w, h), '#16264e'); plain(g, ell(x + w * .16, y - h * .12, w * .56, w * .56), '#1c2f5c'); plain(g, ell(x + w * .16, y - h * .12, w * .38, w * .38), '#28508a'); plain(g, ell(x + w * .16, y - h * .12, w * .22, w * .22), '#fbf0d6');
   for (const [a, b] of [[.14, .16], [.10, .56], [.86, .82], [.32, .34], [.90, .12]] as const) plain(g, ell(X + a * w, Y + b * h, 3.2, 3.2), '#ffd670'); g.restore(); beam(g, x, Y, x, Y + h, 9, WOODS[1]!, 3); beam(g, X, y, X + w, y, 9, WOODS[1]!, 3); cut(g, box(X - 20, Y + h + 8, w + 40, 13), WOODS[2]!);
 }
-export function mug(g: G2, x: number, y: number, s = 1): void {
-  g.strokeStyle = '#6a6a88'; g.lineWidth = 7 * s; g.beginPath(); g.arc(x + 19 * s, y - 20 * s, 11 * s, -1.4, 1.4); g.stroke(); cut(g, box(x - 17 * s, y - 40 * s, 34 * s, 40 * s), ['#c88a5c', '#a8704a', '#5a3450']); for (const k of [-32, -12]) plain(g, box(x - 18 * s, y + k * s, 36 * s, 5 * s), '#6a6a88');
-  cut(g, [[x - 20 * s, y - 38 * s], [x - 16 * s, y - 49 * s], [x - 4 * s, y - 52 * s], [x + 9 * s, y - 51 * s], [x + 20 * s, y - 42 * s], [x + 13 * s, y - 34 * s], [x - 11 * s, y - 34 * s]], ['#fffdf2', '#fbf0d6', '#d9c49c'], 3);
-}
 const GLASS: Tones[] = [['#4cb89c', '#1f9486', '#126068'], ['#e8693f', '#bd3b3a', '#7c2c44'], ['#7cbcc4', '#3f82a8', '#1c2f5c'], ['#a694c8', '#6d5a9a', '#4a2648'], ['#ffd670', '#e8b021', '#9a6428']];
 function bottle(g: G2, x: number, y: number, h: number, n: number): void {
   const w = n % 3 ? 13 : 18; cut(g, [[x - w, y, 1], [x - w, y - h * .56], [x - 6, y - h * .74], [x - 6, y - h, 1], [x + 6, y - h, 1], [x + 6, y - h * .74], [x + w, y - h * .56], [x + w, y, 1]], GLASS[n % GLASS.length]!); plain(g, box(x - w + 2, y - h * .44, 2 * w - 4, h * .22), '#fbf0d6'); cut(g, box(x - 7, y - h - 8, 14, 10), WOODS[2]!, 3);
@@ -45,4 +41,4 @@ export function notice(g: G2, x: number, y: number, w: number, h: number): void 
   cut(g, [[x, y, 1], [x + w, y - 5, 1], [x + w - 4, y + h, 1], [x + w * .5, y + h - 5, 1], [x + 5, y + h + 3, 1]], ['#fffdf2', '#fbf0d6', '#d9c49c']); plain(g, ell(x + w / 2, y + 8, 5, 5), '#bd3b3a');
   for (const k of [.42, .58, .74]) plain(g, box(x + w * .16, y + h * k, w * (k > .7 ? .4 : .66), 5), '#8c96b0'); plain(g, box(x + w * .2, y + h * .2, w * .6, 9), INK);
 }
-export { barrel };
+export { barrel, mug };

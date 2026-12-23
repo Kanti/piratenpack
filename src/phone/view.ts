@@ -81,7 +81,7 @@ export class PhoneView {
   private night: boolean | null = null; private plan: Iterator<unknown> | null = null; private planned = 0; private wharf: HTMLCanvasElement | null = null; private bench: HTMLCanvasElement | null = null; private plank: Sheet | null = null; private name = '';
   private room: HTMLCanvasElement | null = null; private counter!: HTMLCanvasElement; private mug: Sheet | null = null; private pirate: Drawings | null = null; private next: Drawings | null = null; private look = ''; private changed = -9; private berta: Drawings | null = null;
   private boat: Boat | null = null; private who = ''; private since = 0; private cheers = false; private slide = 0; private x = 0; private y = 0; private toX = 0; private toY = 0; private last = 0;
-  private bird: Drawings | null = null; private talk = 0; private ship = new Image();
+  private bird: Drawings | null = null; private ship = new Image();
 
   constructor(private view: HTMLCanvasElement, private place: Place) {
     this.g = view.getContext('2d', { alpha: false })!; useStyle(1); if (place !== 'home') Drawings.open(); this.resize(); if (place === 'home') this.ship.src = '/ship.webp'; let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(() => this.resize(), 120); });
@@ -110,8 +110,6 @@ export class PhoneView {
   show(place: Place, cheers = false): void { if (place !== this.place) { this.place = place; this.since = this.last / 1000; } this.cheers = cheers; }
   /** x: -1 is left, 1 is right. y: 1 is forward. */
   steer(x: number, y: number): void { this.toX = x; this.toY = y; }
-  /** Krakeel moves his beak for so many seconds. */
-  speak(seconds: number): void { this.talk = this.last / 1000 + seconds; }
 
   private get wide(): boolean { return this.W > this.H * 1.15; }
   /** A weak phone gets fewer pixels, so the picture stays smooth. */
@@ -184,10 +182,10 @@ export class PhoneView {
       g.save(); g.translate(cx, fy - hop * s); g.scale(s * (1 - sq), s * (1 + sq)); this.pose(P, t, seed); g.restore(); return;
     }
     const cy = H - this.counter.height / k, behind = (top: number, tall: number) => Math.min(1.22 * u, (cy + 78 * u - top) / tall); if (this.place === 'counter') {
-      this.berta ??= new Drawings(SIZE.berta, { look: 'berta', i: 0, k: k * Math.min(1.3, u), scale: k, only: [1, 4, 5, 6, 7, 0, 2, 3] });
-      g.save(); g.translate(cx, cy + 78 * u); const s = behind(this.wide ? 6 : 268, 285) /* under the notice with the name */; g.scale(s, s); this.berta.put(g, talkerDrawing(t, { op: t < this.talk ? Math.abs(Math.sin(t * 11)) : 0 })); g.restore();
+      this.berta ??= new Drawings(SIZE.berta, { look: 'berta', i: 0, k: k * Math.min(1.3, u), scale: k, only: [1, 0, 2, 3] });   // She has no voice on the phone, so she only polishes her mug.
+      g.save(); g.translate(cx, cy + 78 * u); const s = behind(this.wide ? 6 : 268, 285) /* under the notice with the name */; g.scale(s, s); this.berta.put(g, talkerDrawing(t, { op: 0 })); g.restore();
     } else if (P) { const fall = u0 < .5 ? Math.sin(u0 / .5 * Math.PI) * 22 * u : 0; g.save(); g.translate(cx, cy + 78 * u - fall); const s = behind(6, 325); g.scale(s, s); this.pose(P, t, seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9), mood: this.mood }); g.restore(); }
-    g.drawImage(this.counter, 0, cy, W, this.counter.height / k); if (this.boat && this.place === 'inn') { g.save(); g.translate(cx, cy + 52 * u); g.scale(u, u); put(g, this.boat.ribbon); g.restore(); } g.save(); g.translate(cx + 112 * u, cy + 20 * u); g.scale(u * 1.1, u * 1.1); put(g, this.mug ??= picture(80, 80, 40, 68, k * Math.min(1.4, u * 1.1), q => { setScale(k); mug(q, 0, 0); })); g.restore();
+    g.drawImage(this.counter, 0, cy, W, this.counter.height / k); if (this.boat && this.place === 'inn') { g.save(); g.translate(cx, cy + 52 * u); g.scale(u, u); put(g, this.boat.ribbon); g.restore(); } g.save(); g.translate(cx + (this.place === 'counter' ? -118 : 112) * u, cy + 20 * u) /* Berta holds her own mug on the right */; g.scale(u * 1.1, u * 1.1); put(g, this.mug ??= picture(80, 80, 40, 68, k * Math.min(1.4, u * 1.1), q => { setScale(k); mug(q, 0, 0); })); g.restore();
   }
 
   // ---------------------------------------------------------------- At the harbour
@@ -255,6 +253,6 @@ export class PhoneView {
   }
   private krakeel(t: number, x: number, y: number): void {
     const { g, u } = this, s = parrotState(); this.bird ??= new Drawings(SIZE.parrot, { look: 'parrot', i: 0, k: this.k * .8, scale: this.k });
-    s.t = t; s.blink = blinkAt(t, 9); s.op = t < this.talk ? Math.abs(Math.sin(t * 11)) : 0; g.save(); g.translate(x, y); g.scale(.62 * u, .62 * u); this.bird.put(g, parrotDrawing(s)); g.restore();
+    s.t = t; s.blink = blinkAt(t, 9); g.save(); g.translate(x, y); g.scale(.62 * u, .62 * u); this.bird.put(g, parrotDrawing(s)); g.restore();
   }
 }
