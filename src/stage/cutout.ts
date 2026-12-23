@@ -1,5 +1,6 @@
 // Cut-out paper figures on a flat canvas. This file does not need 3D, so the phone uses the same figures as the TV.
 import { paintAunt, type AuntPose } from './aunt.ts';
+import { paintGhost } from './ghost.ts';
 import { needParts } from './crew.ts';
 import './people.ts';
 import { INK, Puppet, TAU, parrotParts, type G2, type Sheet } from './paintbox.js';
@@ -80,7 +81,7 @@ function paintParrot(g: G2, Q: ReturnType<typeof parrotParts>, s: ParrotState): 
 
 // ---------------------------------------------------------------- Berta and all others who speak on the stage
 /** Each one has a second look for strong feelings: Berta gets furious, the trader is afraid. */
-export const TALKERS: Record<string, string> = { berta: 'furiousBerta', trader: 'scaredTrader', ironTooth: 'furiousTooth', master: 'strictMaster', guest: 'loudGuest', aunt: 'aunt' };
+export const TALKERS: Record<string, string> = { berta: 'furiousBerta', trader: 'scaredTrader', ironTooth: 'furiousTooth', master: 'strictMaster', guest: 'loudGuest', aunt: 'aunt', ghost: 'ghost' };
 /** Everything that can draw itself on the paper of somebody who speaks */
 export interface Drawn { draw(g: G2): void }
 /** op: how far the mouth is open. furious: the second look */
@@ -89,7 +90,7 @@ export const TALKER_DRAWINGS = 14;
 export const talkerCutout = (who: () => Drawn, k?: number, read?: boolean): Cutout => new Cutout(330, 330, 165, 312, g => who().draw(g), { k, read });
 /** 0 to 2 stand (Berta polishes a mug), 3 blinks, 4 to 7 talk, 8 to 11 talk with strong feelings, 12 has them in silence, 13 throws up the arms. */
 export function talker(name: string, n: number): Drawn {
-  if (name === 'aunt') { const talks = n >= 4 && n < 12, s: AuntPose = { open: talks ? [.95, .35, .75, .15][n % 4]! : n === 13 ? .8 : 0, shut: n === 3, wild: n >= 8 && n < 13, up: n === 13, sway: talks ? Math.sin(n % 4 / 4 * TAU) : n < 3 ? n - 1 : 0 }; return { draw: g => paintAunt(g, s) }; }
+  if (name === 'aunt' || name === 'ghost') { const talks = n >= 4 && n < 12, s: AuntPose = { open: talks ? [.95, .35, .75, .15][n % 4]! : n === 13 ? .8 : 0, shut: n === 3, wild: n >= 8 && n < 13, up: n === 13, sway: talks ? Math.sin(n % 4 / 4 * TAU) : n < 3 ? n - 1 : 0 }; return { draw: g => (name === 'ghost' ? paintGhost : paintAunt)(g, s) }; }
   const talks = n >= 4 && n < 12, k = n % 4, look = n < 8 ? name : TALKERS[name]!; needParts(look);
   return new Puppet(look, 0, { S: 1, ph: 0, v: 0, blink: n === 3 ? -.05 : 1, mode: n < 4 && name === 'berta' ? 'mug' : 'idle', text: talks ? 'talk' : '', said: 0, vis: 'A', op: talks ? [.95, .3, .7, .1][k]! : 0, cheer: n === 13 ? 1 : 0, t: talks ? k / 4 * TAU / 6.1 : n < 3 ? Math.asin((n - 1) * .8) / 2.3 : 0 });
 }

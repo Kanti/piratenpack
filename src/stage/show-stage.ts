@@ -44,7 +44,7 @@ export abstract class ShowStage {
     const side = new THREE.MeshLambertMaterial({ color: toColor('#b07838') }), face = new THREE.MeshLambertMaterial({ map: textureOf(coinPicture()), emissive: toColor('#ffd670'), emissiveIntensity: .25 }), g = new THREE.CylinderGeometry(.33, .33, .07, 22); this.coins = new THREE.InstancedMesh(g, [side, face, face], COINS); this.coins.frustumCulled = false; this.coins.castShadow = true; this.coins.count = 0; this.scene.add(this.coins);
   }
   /** Somebody who speaks on this stage */
-  protected add(who: Who, look: string, size = 1.2): Talker { const T = this.talkers[who] = new Talker(look, 1.6); T.G.scale.setScalar(size); T.prepare(); T.act(0, { op: 0 }); this.scene.add(T.G); return T; }
+  protected add(who: Who, look: string, size = 1.2, k = 1.6): Talker { const T = this.talkers[who] = new Talker(look, k); T.G.scale.setScalar(size); T.prepare(); T.act(0, { op: 0 }); this.scene.add(T.G); return T; }
 
   // ---------------------------------------------------------------- What each chapter says
   protected abstract camera(beat: string): Pose;

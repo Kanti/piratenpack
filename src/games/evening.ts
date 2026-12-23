@@ -8,6 +8,7 @@ import { glitter } from './glitter/rules.ts';
 import { fog } from './fog/rules.ts';
 import { oracle } from './oracle/rules.ts';
 import { cave } from './cave/rules.ts';
+import { treasure } from './treasure/rules.ts';
 import { duel } from './duel/rules.ts';
 import { spy } from './spy/rules.ts';
 import { storm } from './storm/rules.ts';
@@ -19,11 +20,11 @@ import { WEIGHT, byPlace } from './show/purse.ts';
 export type Station = GameId | 'reef';
 /** Where each thing from the market helps */
 export const HELPS: Record<Gear, Station> = { compass: 'wheel', telescope: 'fog', rum: 'reef', oilskin: 'storm', eyepatch: 'customs', parrotFood: 'glitter', sabre: 'spy', powder: 'duel', amulet: 'oracle', lockpick: 'cave', mapScrap: 'treasure' };
-const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'wheel', 'fog', 'reef', 'storm', 'customs', 'glitter', 'spy', 'duel', 'oracle', 'cave'];
+const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'wheel', 'fog', 'reef', 'storm', 'customs', 'glitter', 'spy', 'duel', 'oracle', 'cave', 'treasure'];
 /** At the fork the captain chooses one of these two. */
 const ROUTES: Partial<Record<Station, 'north' | 'south'>> = { fog: 'north', reef: 'south' };
 const SCRIPTS: Partial<Record<GameId, (e: Evening) => Chapter>> = {
-  market: e => s => market(s, e.goods), yarn: () => s => yarns(s), guess: () => s => guesses(s), wheel: () => wheel, fog: () => fog, storm: () => storm, customs: () => s => customs(s), glitter: () => glitter, spy: () => spy, duel: () => duel, oracle: () => oracle, cave: () => cave,
+  market: e => s => market(s, e.goods), yarn: () => s => yarns(s), guess: () => s => guesses(s), wheel: () => wheel, fog: () => fog, storm: () => storm, customs: () => s => customs(s), glitter: () => glitter, spy: () => spy, duel: () => duel, oracle: () => oracle, cave: () => cave, treasure: () => treasure,
 };
 export const isStation = (s: unknown): s is Station => typeof s === 'string' && (WAY as readonly string[]).includes(s);
 

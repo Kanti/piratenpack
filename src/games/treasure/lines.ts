@@ -1,0 +1,28 @@
+// What is said while the crew guesses how many coins are in the chest. The first letter is the speaker: k Krakeel, g the ghost, e IronTooth.
+export const LINES = {
+  k1301: 'Seht mal, der Rauch hat ein Gesicht! Das ist Margarete!',
+  g1302: 'Wer macht hier so einen Lärm? Ich habe gerade so schön geschlafen.',
+  g1303: 'Krakeel? Mein kleiner Krakeel! Du bist ja richtig dick geworden!',
+  k1304: 'Das sind nur die Federn!',
+  g1305: 'Hört mir gut zu. Mein Gold gehört nur dem, der seinen Wert kennt.',
+  g1306: 'Aber ihr habt einen Mann in Not ausgeraubt. Darum dürft ihr nur ganz kurz schauen.',
+  g1307: 'Schaut genau hin!',
+  g1308: 'Das reicht!',
+  k1309: 'Schnell, schaut noch einmal durch das Schlüsselloch! Es ist auf eurem Handy.',
+  k1310: 'Wie viele Münzen sind in der Truhe? Schätzt die Zahl!',
+  e1311: 'Hört mal her! Ihr habt mich gerettet. Also verrate ich euch etwas. Ich habe heimlich mitgezählt.',
+  g1312: 'Wie sicher seid ihr? Jeder gibt mir jetzt ein paar Dublonen als Pfand.',
+  k1313: 'Wer am nächsten dran ist, bekommt sein Pfand doppelt zurück. Der Zweite bekommt es einfach zurück. Alles andere behält Margarete.',
+  k1314: 'Wer am nächsten dran ist, bekommt sein Pfand doppelt zurück. Der Zweite und der Dritte bekommen es einfach zurück. Alles andere behält Margarete.',
+  k1315: 'Wer näher dran ist, bekommt sein Pfand doppelt zurück. Das andere Pfand behält Margarete.',
+  k1316: 'Bist du ganz nah dran, bekommst du dein Pfand doppelt zurück. Liegst du weit daneben, behält es Margarete.',
+  g1317: 'Dann zählen wir jetzt alle Münzen!',
+  g1318: 'Stopp! Das waren alle Münzen.',
+  g1319: 'Du kennst den Wert von Gold. Ich bin beeindruckt.',
+  g1320: 'Die anderen Pfänder behalte ich. Auch ein Geist muss von etwas leben.',
+  g1321: 'Das war leider ganz falsch. Ich behalte dein Pfand.',
+  g1322: 'Das war fast richtig! Du bekommst dein Pfand zurück.',
+  g1323: 'Und jetzt teile ich meinen Schatz mit euch. Jeder bekommt gleich viel.',
+  g1324: 'Passt gut auf meinen Krakeel auf. Und gebt ihm nicht so viele Kekse!',
+} as const;
+export type Line = keyof typeof LINES;

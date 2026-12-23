@@ -1,16 +1,16 @@
 // The island and the cave. The camera goes through the jungle to the way in. Inside, one room comes after the other along x, and the crew walks from left to right.
 import * as THREE from 'three';
 import './pictures.ts';
-import { keepTones, lerp, sat } from '../../stage/paintbox.js';
+import { lerp, sat } from '../../stage/paintbox.js';
 import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
-import { buildChest, heap } from '../../stage/chest.ts';
-import { cotton, twin } from '../../stage/deck.ts';
+import { twin } from '../../stage/deck.ts';
 import { NIGHT } from '../../stage/harbor.ts';
 import { ease, easeMore, type V3 } from '../../stage/path.ts';
 import { buildSky, h1, spring } from '../../stage/reef.ts';
 import { ShowStage, rows, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
 import type { Mood as Music } from '../../stage/sound.ts';
 import type { PlaceId } from './places.ts';
+import { buildHoard, buildSmoke } from './hoard.ts';
 import * as R from './rooms.ts';
 
 const OUTSIDE = ['', 'jungle', 'stuck', 'save', 'left', 'rob', 'torches'], WIDE = 30, ENTERS = 1.7, ROOMS = 6, HOLES: readonly string[] = ['gorge', 'lake'];
@@ -89,9 +89,8 @@ export class CaveStage extends ShowStage {
   }
   /** The end of the way: gold everywhere, and a chest in the middle. Then red smoke comes out of it. */
   private treasure(): { all: THREE.Group; play(t: number, w: number, smoke: number): void } {
-    const all = put(new THREE.Group(), 0, 0, 0, this.inside), hills = [1, 2].map(k => piece(840, 420, 420, 400, heap(390, 340, k), { d: .5, n: 2, glow: .12 })), chest = buildChest(), glow = put(new THREE.PointLight(toColor('#ffd670'), 0, 26, 1), 0, 4.6, -2, all), low = piece(760, 200, 380, 180, heap(360, 150, 5), { d: .4, n: 2, glow: .12 }); for (const [x, z, s, k] of [[-8.6, -7.6, 1.25, 0], [8.4, -7.8, 1.3, 1], [-3.8, -8.8, 1.15, 1], [4.2, -9, 1.1, 0], [0, -9.4, 1.5, 0]] as const) put(twin(hills[k]!), x, 0, z, all, s); put(chest.all, 0, .9, -5.4, all, 1.05); put(twin(low), 0, 0, -3.5, all, .95); put(twin(low), -7.4, 0, -4.6, all, .8); put(twin(low), 7.6, 0, -4.4, all, .85);
-    const red = cotton(keepTones('#d8483c', '#a82c38', '#5a1a34')), puffs = Array.from({ length: 12 }, (_, k) => ({ g: put(twin(red), 0, 0, 0, all), k }));
-    return { all, play: (_t, w, smoke) => { glow.intensity = (26 + Math.sin(w * 7) * 3) * (1 - ease(smoke / 1.4) * .8); chest.open(ease(smoke / 1.6) * .42 + (smoke > 0 ? Math.sin(w * 13) * .02 : 0)); for (const { g, k } of puffs) { const u = smoke > .4 ? (smoke * .3 + k / 12) % 1 : 0, on = smoke > .4 + k * .16; g.visible = on; g.position.set(Math.sin(k * 2.6 + w * .4) * (.6 + u * 3), 3.6 + u * 5, -4.4 + Math.cos(k * 1.7) * .8 + u * 1.4); g.scale.setScalar(.35 + Math.sin(u * Math.PI) * 1.15); g.rotation.z = k + w * .2; } } };
+    const { all, chest, glow } = buildHoard(this.inside), smokes = buildSmoke(all);
+    return { all, play: (_t, w, smoke) => { glow.intensity = (26 + Math.sin(w * 7) * 3) * (1 - ease(smoke / 1.4) * .8); chest.open(ease(smoke / 1.6) * .42 + (smoke > 0 ? Math.sin(w * 13) * .02 : 0)); smokes(w, smoke, 1); } };
   }
 
   // ---------------------------------------------------------------- Where the evening is now

@@ -1,0 +1,59 @@
+// The last bet of the evening. Coins rain into the chest, everybody guesses how many, and gives some gold as a pledge. Then the coins are counted.
+import type { Script, Show } from '../show/engine.ts';
+import type { Panel } from '../../shared/show.ts';
+
+/** Seconds: the coins fall, the chest stays open, to look through the keyhole, to guess, to choose the pledge, and to count */
+export const RAIN = 5, OPEN = 4, OPEN_SHORT = 1.4, PEEP = 14, GUESS = 26, PLEDGE = 16, COUNT = 11;
+/** How many coins are possible, and what the slider can do */
+export const LEAST = 120, MOST = 420, FROM = 50, TO = 500, MIDDLE = 250;
+const PEEK = 5, CURSED = 1.5, SCRAP = 5, HINT = 120;
+/** Poor players also need something to bet. */
+const POOR = 20;
+
+/** So long this one can look through the keyhole */
+export const peekFor = (curses: number, scrap: boolean): number => Math.max(PEEK - 2 * CURSED, PEEK - curses * CURSED) + (scrap ? SCRAP : 0);
+/** The smallest and the largest pledge: 20 to 40 percent. In a large crew the last three can risk 60. */
+export function pledges(gold: number, brave: boolean): { least: number; most: number } { const least = Math.max(POOR, Math.round(gold * .2)); return { least, most: Math.max(POOR * 2, Math.round(gold * (brave ? .6 : .4))) }; }
+/** Place 1 is the nearest one. The same distance gives the same place. */
+export function placesOf(tips: ReadonlyMap<string, number>, count: number): Map<string, number> { const d = (id: string) => Math.abs(tips.get(id)! - count), L = [...tips.keys()]; return new Map(L.map(id => [id, 1 + L.filter(q => d(q) < d(id)).length])); }
+/** How many times the pledge comes back: 2, 1 or 0. One player alone plays against the ghost. */
+export function backFor(place: number, n: number, off: number): 0 | 1 | 2 { if (n === 1) return off <= .1 ? 2 : off <= .25 ? 1 : 0; return place === 1 ? 2 : n > 2 && place <= (n >= 8 ? 3 : 2) ? 1 : 0; }
+/** The coins that are counted after this part of the time. It goes faster and faster. k: from 0 to 1 */
+export const counted = (count: number, k: number): number => k >= 1 ? count : Math.floor(count * (Math.exp(2.6 * Math.max(0, k)) - 1) / (Math.exp(2.6) - 1));
+
+export function* treasure(s: Show): Script {
+  const { night } = s, { purse } = night, watch = (title = 'Schau nach vorn!', small?: string, glad?: boolean): Panel => ({ kind: 'look', key: `watch-${title}`, title, small, glad }), count = LEAST + Math.floor(s.random() * (MOST - LEAST + 1)), seed = 1 + Math.floor(s.random() * 9000), robbed = night.choices.ironTooth === 'rob', open = robbed ? OPEN_SHORT : OPEN; s.panel = () => watch();
+  s.set({ count, seed, rain: RAIN, long: COUNT, tips: {}, places: {}, robbed });
+
+  // The smoke gets a face.
+  s.play('smoke'); s.mood('all', 'fear'); yield 2.6; s.play('ghost'); yield* s.say('k1301', 'g1302'); s.play('friends'); yield* s.say('g1303', 'k1304'); s.mood('all', 'calm'); s.play('demand'); yield* s.say('g1305'); if (robbed) { s.mood('all', 'sad'); yield* s.say('g1306'); }
+
+  // Look into the chest
+  s.mood('all', 'joy'); s.play('lid'); s.start('g1307'); yield 1.9; s.play('rain'); yield RAIN + open; s.play('shut'); yield .7; yield* s.say('g1308');
+  const long = new Map<string, number>(), small = new Map<string, string>(); for (const m of s.crew) { const n = night.cursed(m.id), scrap = night.use(m.id, 'mapScrap'); long.set(m.id, peekFor(n, scrap)); const text = scrap ? 'Dein Kartenfetzen hält es länger offen.' : n ? 'Dein Fluch schließt es schneller.' : ''; if (text) small.set(m.id, text); }
+  const peep = (id: string, over = false): Panel => over ? watch('Zu! Wie viele waren das?') : { kind: 'peep', key: 'peep', title: 'Finger aufs Schlüsselloch!', small: small.get(id), n: count, seed, seconds: long.get(id) ?? PEEK };
+  s.play('peep'); s.panel = id => peep(id); yield* s.say('k1309'); yield* s.ask<true>({ seconds: PEEP, once: true, read: v => v === true ? true : undefined, bot: () => true, panel: (id, a) => peep(id, a) }); s.panel = () => watch();
+
+  // How many are there?
+  let between: string | undefined; if (night.choices.ironTooth === 'save') { const lo = Math.max(FROM, Math.round((count - 20 - s.random() * (HINT - 40)) / 10) * 10); between = `Eisenzahn sagt: ${lo} bis ${lo + HINT}`; s.play('friend'); s.mood('all', 'relief'); yield* s.say('e1311'); s.board({ big: `Es sind ${lo} bis ${lo + HINT} Münzen!` }); yield 2.6; s.board(null); }
+  s.play('guess'); s.mood('all', 'calm'); const tip = (a?: number): Panel => ({ kind: 'number', key: 'tip', title: 'Wie viele Münzen?', small: between, min: FROM, max: TO, step: 5, start: MIDDLE, unit: 'Münzen', done: a ?? null, send: 'Das ist mein Tipp' }); s.panel = () => tip(); yield* s.say('k1310'); s.board({ big: 'Wie viele Münzen sind in der Truhe?', small: between });
+  const said = yield* s.ask<number>({ seconds: GUESS, panel: (_, a) => tip(a), read: inside(FROM, TO), bot: () => Math.min(TO, Math.max(FROM, Math.round(count * (.7 + s.random() * .6) / 5) * 5)) }); s.board(null);
+
+  // Who does not answer still takes part. Else the richest one could just wait.
+  const all = s.active.map(m => m.id), n = all.length, tips = new Map(all.map(id => [id, said.get(id) ?? MIDDLE])), last = new Set(purse.ranking(all).slice(-3)), limits = new Map(all.map(id => [id, pledges(purse.of(id), n >= 8 && last.has(id))]));
+  s.panel = () => watch(); s.play('pledge'); yield* s.say('g1312', n === 1 ? 'k1316' : n === 2 ? 'k1315' : n >= 8 ? 'k1314' : 'k1313');
+  const laid = yield* s.ask<number>({ seconds: PLEDGE, who: m => limits.has(m.id), read: (v, id) => { const q = limits.get(id); return q && inside(q.least, q.most)(v); }, panel: (id, a) => { const q = limits.get(id)!; return { kind: 'number', key: 'pledge', title: 'Wie viel setzt du?', small: `Dein Tipp: ${tips.get(id)} Münzen`, min: q.least, max: q.most, step: q.most - q.least > 60 ? 5 : 1, start: q.least, unit: 'Dublonen', done: a ?? null, send: 'Pfand abgeben' }; } });
+  const pledge = new Map(all.map(id => [id, laid.get(id) ?? limits.get(id)!.least])), mine = (id: string) => tips.has(id) ? watch(`Dein Tipp: ${tips.get(id)}`, `Dein Pfand: ${pledge.get(id)} Dublonen`) : watch(); s.panel = mine; s.play('give', { tips: Object.fromEntries(tips) }); yield* s.pay(new Map(all.map(id => [id, -pledge.get(id)!])), 2.4);
+
+  // The coins come out again, one after the other.
+  yield* s.say('g1317'); s.mood('all', 'fear'); s.play('count'); yield COUNT + .5; const places = placesOf(tips, count), off = Math.abs(tips.get(all[0]!)! - count) / count, back = new Map(all.map(id => [id, backFor(places.get(id)!, n, off)])), first = all.filter(id => places.get(id) === 1), won = all.filter(id => back.get(id) === 2);
+  s.play('stop', { places: Object.fromEntries(places), back: Object.fromEntries(back) }); yield* s.say('g1318'); s.board({ big: `Es waren ${count} Münzen!` }); s.panel = id => { const b = back.get(id); return b === undefined ? watch() : b === 2 ? watch(n > 1 ? 'Du warst am nächsten dran!' : 'Ganz nah dran!', `Es waren ${count}, dein Tipp war ${tips.get(id)}.`, true) : watch(b ? 'Dein Pfand kommt zurück!' : 'Leider daneben!', `Es waren ${count}, dein Tipp war ${tips.get(id)}.`); };
+  s.mood('all', 'sad'); s.mood(all.filter(id => back.get(id) === 1), 'relief'); s.mood(won, 'joy'); yield 1.6; s.play('near'); if (n > 1) yield* s.call(first.length > 1 ? `${names(first.map(id => s.name(id)))} waren am nächsten dran!` : `${s.name(first[0])} war am nächsten dran!`); s.board(null);
+  yield* s.say(n > 1 || won.length ? 'g1319' : back.get(all[0]!) ? 'g1322' : 'g1321'); yield* s.pay(new Map(all.map(id => [id, back.get(id)! * pledge.get(id)!]))); if (all.some(id => !back.get(id)) && n > 1) yield* s.say('g1320');
+  if (n > 1) { night.medal('treasure', 'Goldnase', 'hat die Münzen am besten geschätzt', first.map(id => [id, 1] as const)); night.medal('treasure', 'Margaretes Liebling', 'hat ihr das größte Pfand geschenkt', all.map(id => [id, back.get(id) ? 0 : pledge.get(id)!] as const), 0); night.remember('Wer hat die Münzen am besten geschätzt?', s.name(first[0]), all.map(id => s.name(id))); }
+
+  // She opens her hand, and the treasure rains on everybody.
+  s.panel = () => watch(); s.mood('all', 'calm'); s.play('share'); yield* s.say('g1323'); s.play('gold'); s.mood('all', 'joy'); yield* s.pay(new Map(all.map(id => [id, Math.floor(count / n)])), 3); s.play('bye'); yield* s.say('g1324'); yield 1.4; yield* s.leave();
+}
+const inside = (min: number, max: number) => (v: unknown): number | undefined => typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : undefined;
+const names = (L: readonly string[]): string => L.length < 2 ? L[0] ?? '' : `${L.slice(0, -1).join(', ')} und ${L.at(-1)}`;

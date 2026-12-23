@@ -6,6 +6,7 @@ import { CustomsStage } from '../games/customs/stage.ts';
 import { GlitterStage } from '../games/glitter/stage.ts';
 import { OracleStage } from '../games/oracle/stage.ts';
 import { CaveStage } from '../games/cave/stage.ts';
+import { TreasureStage } from '../games/treasure/stage.ts';
 import { DuelStage } from '../games/duel/stage.ts';
 import { SpyStage } from '../games/spy/stage.ts';
 import { TavernStage } from '../games/tavern/stage.ts';
@@ -16,5 +17,5 @@ import type { Kit, ShowStage } from '../stage/show-stage.ts';
 interface Entry { key: string; make: (kit: Kit) => ShowStage }
 const market: Entry = { key: 'market', make: k => new MarketStage(k) };
 const tavern: Entry = { key: 'tavern', make: k => new TavernStage(k) };
-const STAGES: Partial<Record<GameId, Entry>> = { market, yarn: tavern, guess: tavern, wheel: { key: 'wheel', make: k => new WheelStage(k) }, fog: { key: 'fog', make: k => new FogStage(k) }, storm: { key: 'storm', make: k => new StormStage(k) }, customs: { key: 'customs', make: k => new CustomsStage(k) }, glitter: { key: 'glitter', make: k => new GlitterStage(k) }, spy: { key: 'spy', make: k => new SpyStage(k) }, duel: { key: 'duel', make: k => new DuelStage(k) }, oracle: { key: 'oracle', make: k => new OracleStage(k) }, cave: { key: 'cave', make: k => new CaveStage(k) } };
+const STAGES: Partial<Record<GameId, Entry>> = { market, yarn: tavern, guess: tavern, wheel: { key: 'wheel', make: k => new WheelStage(k) }, fog: { key: 'fog', make: k => new FogStage(k) }, storm: { key: 'storm', make: k => new StormStage(k) }, customs: { key: 'customs', make: k => new CustomsStage(k) }, glitter: { key: 'glitter', make: k => new GlitterStage(k) }, spy: { key: 'spy', make: k => new SpyStage(k) }, duel: { key: 'duel', make: k => new DuelStage(k) }, oracle: { key: 'oracle', make: k => new OracleStage(k) }, cave: { key: 'cave', make: k => new CaveStage(k) }, treasure: { key: 'treasure', make: k => new TreasureStage(k) } };
 export const stageOf = (game: GameId): Entry => STAGES[game] ?? market;
