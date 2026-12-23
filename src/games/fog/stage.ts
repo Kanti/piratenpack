@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TAU, beam, form, lerp, paperPalm, reseed, rr, sat, sp, type G2, type Point as Dot, type Tones } from '../../stage/paintbox.js';
 import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
 import { lantern } from '../../stage/inn.ts';
+import { cloudsOf } from '../../stage/mist.ts';
 import { ease, easeMore } from '../../stage/path.ts';
 import { Rock, h1 } from '../../stage/reef.ts';
 import { buildShip, surface } from '../../stage/ship.ts';
@@ -21,12 +22,6 @@ const TOP: Pose = { p: [0, 38, 28.5], b: [0, 0, 2.4], range: 60 }, LEANS = -.72,
 const LOOKS: Record<string, Pose> = { enter: { p: [0, 3.6, 24.4], b: [0, 2.5, 8], push: .1, range: 30 }, rise: { ...TOP, move: 2.6 }, dark: { p: [0, 4.6, -5], b: [0, 5.4, -26], move: 2.2, range: 60 } };
 interface Patch { x: number; y: number; z: number; size: number; kind: number; open: number; late: number }
 
-/** A round cloud from paper. The dark edge below makes it look thick. */
-const cloud = (g: G2, i: number): void => {
-  reseed(500 + i * 7); const [light, mid, deep] = ([['#eef2f8', '#ccd6e6', '#8a9ab8'], ['#f6f6f8', '#d8dfea', '#97a5c0'], ['#e2e8f2', '#bcc9de', '#7d8eb0']] as const)[i % 3]!, B = Array.from({ length: 9 }, (_, k) => { const a = k / 9 * TAU; return [Math.cos(a) * 96, Math.sin(a) * 62, 62 + rr(-8, 16)] as const; }); B.push([0, 0, 100]);
-  for (const [c, dx, dy, k] of [[deep, 4, 14, 1], [mid, 0, 0, 1], [light, -10, -14, .78]] as const) for (const [x, y, r] of B) { g.fillStyle = c; g.beginPath(); g.arc(x + dx, y + dy, r * k, 0, TAU); g.fill(); }
-  g.strokeStyle = mid; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); for (let k = 0; k <= 26; k++) { const a = k / 26 * 8, q = 40 * (1 - k / 32); g.lineTo(-20 + Math.cos(a) * q, -16 + Math.sin(a) * q); } g.stroke();
-};
 const drum = (g: G2): void => { cut(g, [[-52, -78, 1], [52, -78, 1], [44, 0], [0, 10], [-44, 0]], ['#d8503c', '#bd3b3a', '#7c2c44']); g.strokeStyle = '#ffd670'; g.lineWidth = 6; g.beginPath(); for (let i = 0; i <= 6; i++) g.lineTo(-46 + i * 15.3, i % 2 ? -8 : -66); g.stroke(); form(g, sp([[-56, -78], [0, -96], [56, -78], [0, -62]]), { c: ['#fffdf2', '#fbf0d6', '#c9b8a0'], ink: 5, n: 8 }); };
 const oar = (g: G2): void => { cut(g, box(-5, -150, 10, 210), ['#dcae80', '#b98258', '#7e4732'], 4); cut(g, [[-5, 40, 1], [-17, 64], [-15, 118], [0, 128], [15, 118], [17, 64], [5, 40, 1]], ['#a8704a', '#8a5a4c', '#4c2c48'], 4); };
 const bolt = (g: G2): void => cut(g, [[10, -260, 1], [60, -250, 1], [20, -150, 1], [62, -140, 1], [-30, 20, 1], [0, -100, 1], [-44, -108, 1]], ['#fffdf2', '#fff5bc', '#ffd670']);
@@ -48,7 +43,7 @@ export class FogStage extends ShowStage {
     for (const s of [-1, 1]) for (const [k, [x, z, h]] of ([[25.6, -15.5, 210], [21.4, -20, 170], [24, 15, 200]] as const).entries()) { const m = put(piece(280, 290, 140, 270, g => { reseed(60 + k); paperPalm(g, 0, 0, h, s * (k - 1) * 14); }, { d: .1, k: 1.2 }), s * x, .95, z); m.scale.setScalar(2.1); m.rotation.x = LEANS; }
     // The fog is a mosaic of clouds. Each one can open for itself.
     this.patches = []; for (let r = 0; r < 11; r++) for (let q = 0; q < 10; q++) { const i = r * 10 + q; this.patches.push({ x: (q - 4.5) * 3.5 + (r % 2 ? .85 : -.85) + (h1(i) - .5) * .9, y: FOG_Y + h1(i + 3) * .9, z: -18.4 + r * 3.55 + (h1(i + 5) - .5) * .8, size: 1.95 + h1(i + 9) * .35, kind: i % 3, open: 0, late: h1(i + 1) }); }
-    this.clouds = [0, 1, 2].map(k => { const map = textureOf(drawing(360, 290, g => { g.translate(180, 142); cloud(g, k); }, 1)), m = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.6, 2.9), lambert({ map, alphaTest: .5, alphaToCoverage: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .16 }), 50); m.frustumCulled = false; sc.add(m); return m; });
+    this.clouds = [0, 1, 2].map(k => { const m = cloudsOf(k, 50); sc.add(m); return m; });
     const ring = textureOf(drawing(128, 128, g => { g.translate(64, 64); g.fillStyle = 'rgba(230,240,248,.92)'; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * TAU, r = 54 + Math.sin(a * 9) * 6; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); }, 1)), flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2);
     const rings = (n: number, o: number) => { const m = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: ring, transparent: true, opacity: o, depthWrite: false }), n); m.frustumCulled = false; m.count = 0; sc.add(m); return m; }; this.foam = rings(16, .85); this.wake = rings(40, .5);
     this.drum = put(piece(140, 130, 70, 112, drum, { d: .3, k: 1.8 }), 20.2, .9, 15); this.drum.scale.setScalar(2.1); this.drum.rotation.x = LEANS * .8; this.oars = Array.from({ length: 10 }, () => put(piece(50, 300, 25, 160, oar, { d: .1, k: 1.3 }), 0, 0, 0)); this.bolt = put(piece(140, 310, 70, 280, bolt, { d: .1, glow: 1, k: 1, cast: false }), 8.5, 2.6, -37); this.bolt.visible = false; for (const m of this.oars) m.visible = false;

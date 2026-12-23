@@ -15,9 +15,10 @@ import { LINES as SPY } from './spy/lines.ts';
 import { LINES as STORM } from './storm/lines.ts';
 import { LINES as WHEEL } from './wheel/lines.ts';
 import { LINES as SHOW } from './show/lines.ts';
+import { LINES as CHART } from './chart/lines.ts';
 import { LINES as REEF, SHOUTS } from './reef-slalom/lines.ts';
 
 /** The folder of each scene. Its recordings are in voices/ next to its lines.ts. */
-export const SCENES = { harbor: HARBOR, shipyard: SHIPYARD, market: MARKET, tavern: TAVERN, wheel: WHEEL, fog: FOG, storm: STORM, customs: CUSTOMS, glitter: GLITTER, spy: SPY, duel: DUEL, oracle: ORACLE, cave: CAVE, treasure: TREASURE, finale: FINALE, show: SHOW, 'reef-slalom': { ...REEF, ...SHOUTS } };
-export const LINES = { ...HARBOR, ...SHIPYARD, ...MARKET, ...TAVERN, ...WHEEL, ...FOG, ...STORM, ...CUSTOMS, ...GLITTER, ...SPY, ...DUEL, ...ORACLE, ...CAVE, ...TREASURE, ...FINALE, ...SHOW, ...REEF };
+export const SCENES = { harbor: HARBOR, shipyard: SHIPYARD, market: MARKET, tavern: TAVERN, wheel: WHEEL, fog: FOG, storm: STORM, customs: CUSTOMS, glitter: GLITTER, spy: SPY, duel: DUEL, oracle: ORACLE, cave: CAVE, treasure: TREASURE, finale: FINALE, chart: CHART, show: SHOW, 'reef-slalom': { ...REEF, ...SHOUTS } };
+export const LINES = { ...HARBOR, ...SHIPYARD, ...MARKET, ...TAVERN, ...WHEEL, ...FOG, ...STORM, ...CUSTOMS, ...GLITTER, ...SPY, ...DUEL, ...ORACLE, ...CAVE, ...TREASURE, ...FINALE, ...CHART, ...SHOW, ...REEF };
 export { SHOUTS };

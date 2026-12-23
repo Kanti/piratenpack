@@ -15,7 +15,7 @@ export const recordingsOf = (game: GameId): string[] => [...Object.keys(SCENES[g
 const FROM_MARKET = ['k213', 'k214', 'e201', 'e203', 'e205'];
 /** What the TV needs now, then what comes next. The pirates can shout everywhere. */
 export function recordingsFor(phase: Phase, game: GameId | null, next: GameId | null): string[] {
-  const now = phase === 'show' ? game ? recordingsOf(game) : [] : phase === 'tavern' || phase === 'intro' || phase === 'yard' ? [...Object.keys(SCENES.harbor), ...Object.keys(SCENES.shipyard)] : Object.keys(SCENES['reef-slalom']); return [...new Set([...Object.keys(SHOUTS), ...now, ...next ? recordingsOf(next) : []])];
+  const now = phase === 'show' ? [...game ? recordingsOf(game) : [], ...Object.keys(SCENES.chart)] : phase === 'tavern' || phase === 'intro' || phase === 'yard' ? [...Object.keys(SCENES.harbor), ...Object.keys(SCENES.shipyard)] : Object.keys(SCENES['reef-slalom']); return [...new Set([...Object.keys(SHOUTS), ...now, ...next ? recordingsOf(next) : []])];
 }
 /** How high the voice of each pirate is, by colour */
 export const VOICES = [1.16, .84, 1.0, 1.34, .92, 1.24, .8, 1.08, 1.42, .88];

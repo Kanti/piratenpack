@@ -4,7 +4,7 @@ import type { TintName } from '../games/glitter/colors.ts';
 import type { Mood } from '../games/reef-slalom/mood.ts';
 import type { PlayerInfo } from './protocol.ts';
 
-export type GameId = 'market' | 'yarn' | 'guess' | 'wheel' | 'fog' | 'storm' | 'customs' | 'glitter' | 'spy' | 'duel' | 'oracle' | 'cave' | 'treasure' | 'finale';
+export type GameId = 'market' | 'yarn' | 'guess' | 'wheel' | 'fog' | 'storm' | 'customs' | 'glitter' | 'spy' | 'duel' | 'oracle' | 'cave' | 'treasure' | 'finale' | 'chart';
 /** Who speaks on the stage */
 export type Who = 'krakeel' | 'berta' | 'trader' | 'ironTooth' | 'master' | 'aunt' | 'oracle' | 'ghost' | 'guest';
 /** line: the name of a recording. Without one, the text has a name in it that no recording can know. */

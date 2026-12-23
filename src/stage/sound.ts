@@ -1,7 +1,7 @@
 // Sound: one song without a break that gets faster with the speed, noises, and the voice of Krakeel. The browser makes everything except the voice.
 import { lerp, sat } from './paintbox.js';
 
-export interface Mood { /** 9 is slow, 22 is fast */ speed: number; race: boolean; /** seconds since the end of the race, below 0 before it */ ending: number; /** from 0 (calm) to 1 (storm) */ storm: number; film: boolean; /** all boats are lost: only some low and slow notes */ sad?: boolean; /** how near the ship is, from 0 to 1: Its old planks creak. */ wood?: number; /** before the first ship: a dance in the tavern, nothing at all, a quiet song at night, or a song with a hammer in the shipyard */ scene?: 'tavern' | 'quiet' | 'night' | 'work'; /** the candle is nearly out: from 0 to 1 */ hurry?: number }
+export interface Mood { /** 9 is slow, 22 is fast */ speed: number; race: boolean; /** seconds since the end of the race, below 0 before it */ ending: number; /** from 0 (calm) to 1 (storm) */ storm: number; film: boolean; /** all boats are lost: only some low and slow notes */ sad?: boolean; /** how near the ship is, from 0 to 1: Its old planks creak. */ wood?: number; /** before the first ship: a dance in the tavern, nothing at all, a quiet song at night, a song with a hammer in the shipyard, or a calm song of sailors on the chart */ scene?: 'tavern' | 'quiet' | 'night' | 'work' | 'sail'; /** the candle is nearly out: from 0 to 1 */ hurry?: number }
 type Wave = OscillatorType;
 const FREQUENCY = (m: number) => 440 * 2 ** ((m - 69) / 12);
 // Four parts of melody and bass, in eighth notes. 0 is a pause. Calm before the race, with drums in the race, thin and dark at the end.
@@ -9,6 +9,10 @@ const TUNE = [62, 0, 65, 69, 0, 67, 65, 0, 64, 60, 0, 64, 67, 0, 65, 64, 62, 0, 
 // For the sad moment: it goes down step by step.
 const SAD = [69, 0, 0, 0, 67, 0, 65, 0, 64, 0, 0, 0, 62, 0, 0, 0, 65, 0, 0, 0, 64, 0, 62, 0, 61, 0, 0, 0, 62, 0, 0, 0];
 const BASS = [38, 0, 45, 0, 38, 0, 45, 0, 36, 0, 43, 0, 36, 0, 43, 0, 38, 0, 45, 0, 46, 0, 41, 0, 45, 0, 40, 0, 45, 0, 38, 0];
+
+// On the chart: a calm song of sailors, in six eighths, for a small accordion.
+const SAILS = [62, 0, 65, 69, 0, 69, 67, 0, 64, 60, 0, 64, 65, 0, 69, 74, 0, 72, 69, 0, 0, 0, 0, 69, 70, 0, 69, 67, 0, 65, 69, 0, 65, 62, 0, 65, 64, 0, 65, 64, 0, 61, 62, 0, 0, 0, 0, 0];
+const SAILS_BASS = [38, 45, 36, 43, 41, 48, 45, 45, 43, 46, 38, 45, 45, 40, 38, 38];
 
 export class Sound {
   /** Loudness of each voice track, 30 values per second. It moves the beak also when the sound is off. */
@@ -111,10 +115,11 @@ export class Sound {
 
   /** Writes the next notes. Call it in each frame. */
   music(m: Mood): void {
-    if (!this.on) return; const now = this.ac!.currentTime, u = m.ending, dark = m.storm, a = 60 / (m.sad ? 72 : m.scene === 'tavern' ? 142 : m.scene === 'night' ? 80 : m.scene === 'work' ? lerp(104, 138, m.hurry ?? 0) : m.race ? lerp(132, 176, sat((m.speed - 9) / 11)) : u < 0 ? (m.film ? 116 : 104) : lerp(150, 84, sat(u / 5))) / 2; if (this.next < now - .3) this.next = now + .05;
+    if (!this.on) return; const now = this.ac!.currentTime, u = m.ending, dark = m.storm, a = 60 / (m.sad ? 72 : m.scene === 'tavern' ? 142 : m.scene === 'night' ? 80 : m.scene === 'sail' ? 112 : m.scene === 'work' ? lerp(104, 138, m.hurry ?? 0) : m.race ? lerp(132, 176, sat((m.speed - 9) / 11)) : u < 0 ? (m.film ? 116 : 104) : lerp(150, 84, sat(u / 5))) / 2; if (this.next < now - .3) this.next = now + .05;
     if (m.sad && !this.wasSad) this.beat = 0; this.wasSad = !!m.sad;
-    while (this.next < now + .16) { const i = this.beat++ % 32, s = this.next, l = 1 - dark * .75; this.next += a; if (m.sad) { if (SAD[i]) this.pluck(s, SAD[i]!, .15, 1.9); if (i % 8 === 0) this.pluck(s, SAD[i]! - 31, .16, 2.2, 'sine'); continue; }
+    while (this.next < now + .16) { const n = this.beat++, i = n % 32, s = this.next, l = 1 - dark * .75; this.next += a; if (m.sad) { if (SAD[i]) this.pluck(s, SAD[i]!, .15, 1.9); if (i % 8 === 0) this.pluck(s, SAD[i]! - 31, .16, 2.2, 'sine'); continue; }
       if (m.scene === 'quiet') continue;
+      if (m.scene === 'sail') { const q = n % 48, t = SAILS[q]!; if (t) for (const [d, v] of [[0, .036], [.09, .028]] as const) this.pluck(s, t + 12 + d, v, SAILS[(q + 1) % 48] ? .42 : .8, 'sawtooth', 1500); if (t) this.pluck(s, t, .05, .7); if (q % 3 === 0) { const b = SAILS_BASS[q / 3]!; this.pluck(s, b, .13, .7, 'sine'); if (q % 6) this.pluck(s, b + 12, .035, .4, 'sawtooth', 900); } continue; }
       if (m.scene === 'tavern') { if (TUNE[i]) { this.pluck(s, TUNE[i]! + 12, .075, .32, 'triangle', 2600); this.pluck(s, TUNE[i]!, .05, .26, 'sawtooth', 1100); } if (i % 4 === 0) this.pluck(s, BASS[i]! || 38, .17, .4, 'sine'); if (i % 4 === 2) { this.pluck(s, (BASS[i]! || 38) + 12, .06, .16); this.burst(s, .05, 1500, .09, 1.4); } if (i % 8 === 4) this.drum(s, .14, 90); continue; }
       // At work: the tune of the tavern, softly, and somebody hammers in time.
       if (m.scene === 'work') { if (TUNE[i]) this.pluck(s, TUNE[i]!, .06, .34, 'triangle', 1900); if (i % 4 === 0) this.pluck(s, BASS[i]! || 38, .12, .45, 'sine'); if (i % 8 === 4 || i === 30) { this.drum(s, .10, 210); this.burst(s, .035, 2300, .10, 3); } if (i % 16 === 10) this.burst(s, .12, 3400, .035, 1.2); continue; }

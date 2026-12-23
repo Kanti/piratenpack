@@ -150,7 +150,7 @@ export abstract class ShowStage {
   /** Frees the memory. The figures of the players and the parrot go on in the next scene. */
   dispose(): void {
     for (const a of this.actors.values()) if (a.pirate.G.parent === this.scene) a.pirate.G.removeFromParent(); if (this.parrot.G.parent === this.scene) this.parrot.G.removeFromParent(); for (const T of Object.values(this.talkers)) T.dispose(); this.sun.shadow.map?.dispose(); this.coins.dispose(); this.reactions.dispose();
-    this.scene.traverse(o => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); for (const m of [o.material, o.customDepthMaterial].flat() as (THREE.MeshLambertMaterial | undefined)[]) { m?.map?.dispose(); m?.dispose(); } }); this.scene.clear();
+    this.scene.traverse(o => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); for (const m of [o.material, o.customDepthMaterial].flat() as (THREE.MeshLambertMaterial | undefined)[]) { if (!o.userData.borrowed) m?.map?.dispose(); m?.dispose(); } }); this.scene.clear();   // A poster only borrows the picture of its figure.
   }
 }
 /** After a hit a figure sways, and then it stands again. */

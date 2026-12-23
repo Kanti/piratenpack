@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { TAU, barrel, form, keepTones, lerp, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { Card, drawing, lambert, piece, textureOf, toColor, type Pirate } from '../../stage/cardboard.ts';
-import { captainsHat, chinOf } from '../../stage/crew.ts';
+import { captainsHat } from '../../stage/crew.ts';
 import { twin } from '../../stage/deck.ts';
 import { DAWN } from '../../stage/harbor.ts';
 import { paintIcon } from '../../stage/icons.ts';
+import { Poster } from '../../stage/poster.ts';
 import { ease, easeMore, type V3 } from '../../stage/path.ts';
 import { buildOpenSea, buildRibbon, buildSky, coinPicture, h1, splashPicture, spring } from '../../stage/reef.ts';
 import { AFTERDECK, DECK, buildShip } from '../../stage/ship.ts';
@@ -18,19 +19,13 @@ import { HAT, WORTH } from './rules.ts';
 
 const cut = (g: G2, P: readonly (readonly number[])[], c: Tones, ink = 5) => form(g, sp(P as readonly Point[]), { c, ink, n: 14 });
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
-const PAPER: Tones = ['#fffdf2', '#fbf0d6', '#d9c49c'], GOLD: Tones = ['#ffe28a', '#ffd670', '#b07838'], GLASS: Tones = keepTones('#a8e0b8', '#5ab890', '#1f6a60'), WOOD: Tones = ['#dcae80', '#b98258', '#7e4732'];
+const PAPER: Tones = ['#fffdf2', '#fbf0d6', '#d9c49c'], GLASS: Tones = keepTones('#a8e0b8', '#5ab890', '#1f6a60'), WOOD: Tones = ['#dcae80', '#b98258', '#7e4732'];
 /** The ship, the figures on it, the rope with the posters, and how many coins fall on them */
 const SHIP = 1.05, SIZE = .86, ROPE = { y: 9.5, z: 2.9 }, SHOWER = 130;
 const put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D, size = 1): T => { m.position.set(x, y, z); m.scale.setScalar(size); into.add(m); return m; };
 
-interface Poster { all: THREE.Group; face: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>; frame: Card; ink: CanvasRenderingContext2D; number: THREE.Texture; shown: number; of: Pirate | null }
 interface Pin { card: Card; on: Pirate | null }
 
-/** Torn paper with a nail at the top */
-const sheet = (name: string) => (g: G2): void => {
-  reseed(name.length + 3); const P: Point[] = []; for (let i = 0; i <= 8; i++) P.push([-120 + i * 30, -170 + rr(-3, 3), 1]); for (let i = 0; i <= 10; i++) P.push([120 + rr(-4, 4), -160 + i * 33, 1]); for (let i = 0; i <= 8; i++) P.push([120 - i * 30, 172 + rr(-7, 7), 1]); for (let i = 0; i <= 10; i++) P.push([-120 + rr(-4, 4), 170 - i * 33, 1]); cut(g, P, PAPER, 5);
-  g.fillStyle = '#1b1836'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 50px "Londrina Solid"'; g.fillText('GESUCHT', 0, -134); g.fillStyle = 'rgba(176,120,56,.20)'; g.fillRect(-92, -104, 184, 156); g.fillStyle = '#1b1836'; g.font = '400 40px "Londrina Solid"'; const w = g.measureText(name).width; if (w > 208) g.font = `400 ${Math.floor(40 * 208 / w)}px "Londrina Solid"`; g.fillText(name, 0, 78);
-};
 const gull = (g: G2): void => { cut(g, [[-120, -34, 1], [-70, -52], [-18, -14], [0, -20], [18, -14], [70, -52], [120, -34, 1], [66, -22], [26, 16], [0, 30], [-26, 16], [-66, -22]], ['#fffdf2', '#fbf0d6', '#a9b4d0'], 5); cut(g, [[-9, 22], [0, 46, 1], [9, 22]], ['#ffd670', '#f6a54e', '#d8703c'], 3); };
 /** Lines that nobody can read */
 const letter = (g: G2): void => {
@@ -42,7 +37,7 @@ const sign = (words: string, price: string, old = false) => (g: G2): void => { f
 const bottle = (g: G2): void => { cut(g, [[-34, 70, 1], [34, 70, 1], [36, -16], [14, -48], [14, -86, 1], [-14, -86, 1], [-14, -48], [-36, -16]], GLASS, 6); cut(g, box(-20, -12, 40, 66), ['#fff5dc', '#f3dfb4', '#b98a5c'], 3); g.fillStyle = '#d8503c'; g.fillRect(-20, 14, 40, 9); cut(g, box(-16, -104, 32, 24), WOOD, 4); };
 
 export class FinaleStage extends ShowStage {
-  private outside = new THREE.Group(); private sea = buildOpenSea(DAWN); private skyModel = buildSky(DAWN); private ship = buildShip(); private theatre = new Theatre(); private rope = new THREE.Group(); private posters = new Map<string, Poster>(); private pins = new Map<string, Pin>(); private names = new Map<string, Card>(); private hat: Card; private gulls: Card[]; private signs: Card[]; private tub: Card; private oar: Card; private flask: Card; private note: Card; private splashes: { m: THREE.Object3D; from: number; size: number }[] = []; private shower: THREE.InstancedMesh; private worn: Pirate | null = null; private count = 0; private sees: number; private coin = coinPicture(); private thing = new THREE.Group();
+  private outside = new THREE.Group(); private sea = buildOpenSea(DAWN); private skyModel = buildSky(DAWN); private ship = buildShip(); private theatre = new Theatre(); private rope = new THREE.Group(); private posters = new Map<string, Poster>(); private pins = new Map<string, Pin>(); private names = new Map<string, Card>(); private hat: Card; private gulls: Card[]; private signs: Card[]; private tub: Card; private oar: Card; private flask: Card; private note: Card; private splashes: { m: THREE.Object3D; from: number; size: number }[] = []; private shower: THREE.InstancedMesh; private worn: Pirate | null = null; private count = 0; private sees: number; private thing = new THREE.Group();
   constructor(kit: Kit) {
     super(kit); const sc = this.scene; this.sees = this.cam.far; sc.fog = new THREE.Fog(toColor('#f0c090'), 70, 210); this.sky = toColor('#8c7ca0'); this.sunFrom.set(-9, 22, 26); this.amb.color.set('#fff2e4'); this.amb.groundColor.set('#8a8aa0'); this.amb.intensity = 2.0; this.sun.color.set('#ffe8c0'); this.sun.intensity = 2.1;
     sc.add(this.outside, this.ship); this.outside.add(this.sea, this.skyModel); this.skyModel.position.y = -4; this.skyModel.scale.set(1.25, 1.25, 1); this.ship.scale.setScalar(SHIP); for (const m of this.ship.frontShrouds) m.visible = false; put(this.theatre, 0, 0, 0, sc).visible = false;
@@ -64,7 +59,7 @@ export class FinaleStage extends ShowStage {
   protected camera(beat: string): Pose {
     const n = this.v.crew.length, close = (id: string, o: Partial<Pose> = {}): Pose => { const [x, y, z] = this.spot(id); return { p: [x + .7, y + 2.3, z + 7.5], b: [x + .55, y + 1.72, z], move: 1.15, push: .05, ...o }; };
     if (beat === '' || beat === 'dawn') return { p: [-3.4, 5.6, 21], b: [.8, 5.2, 0], move: 0, push: .24, range: 16 }; if (this.is('posters', 'worth')) { const d = n > 5 ? 15.4 : n > 4 ? 13.4 : 11.4; return { p: [.4, 7.7, ROPE.z + d], b: [.4, 7.0, ROPE.z], move: 1.9, push: .03, range: 6 }; }
-    if (beat === 'king') { const P = this.posters.get(this.king)?.all.position, x = P ? Math.round(P.x * 10) / 10 : 0; return this.t < 1.5 ? { p: [x, 7.9, ROPE.z + 6.4], b: [x, 7.6, ROPE.z], move: .9, push: .04 } : close(this.king, { move: 1.0 }); } if (beat === 'crown') return close(this.king); if (beat === 'medal') return close(this.who, { move: n > 7 ? .95 : 1.15 });
+    if (beat === 'king') { const P = this.posters.get(this.king)?.position, x = P ? Math.round(P.x * 10) / 10 : 0; return this.t < 1.5 ? { p: [x, 7.9, ROPE.z + 6.4], b: [x, 7.6, ROPE.z], move: .9, push: .04 } : close(this.king, { move: 1.0 }); } if (beat === 'crown') return close(this.king); if (beat === 'medal') return close(this.who, { move: n > 7 ? .95 : 1.15 });
     if (this.is('craft', 'typical')) return { p: [6.6, 5.9, 9.6], b: [6.2, 5.2, 1.2], move: 1.2, push: .06 }; if (beat === 'future') return { p: [.4, 5.2, 21.5], b: [.4, 7.2, 0], move: 1.8, push: .03, range: 16 }; if (this.is('sink', 'float')) return { p: [.4, 5.0, 22], b: [.4, 4.6, 0], move: 1.4, push: .03, range: 16 }; if (beat === 'sail') return { p: [-1.5, 4.2, 21], b: [.8, 5.6, 0], move: 1.6, push: .06, range: 16 }; if (this.is('sell', 'sold')) return { p: [1.6, 3.2, 12.6], b: [1.4, 2.6, 2], move: 1.4, push: .04, range: 6 };
     if (beat === 'rival') return { p: [8.6, 3.0, 8.2], b: [15.6, 2.3, -8], move: 1.9, push: .06, range: 12 }; if (beat === 'wave') return { p: [-1.6, 5.4, 19.5], b: [6.4, 3.9, 0], move: 1.7, push: .04, range: 16 }; if (beat === 'bottle') return { p: [.6, 3.0, 12.8], b: [.4, 1.5, 3], move: 1.6, push: .05, range: 6 };
     if (this.is('letter', 'shock', 'pack')) { const [x, y, z] = this.spot(this.king); return { p: [x + 1.1, y + 2.0, z + (beat === 'shock' ? 6.2 : 7.6)], b: [x + 1.0, y + 1.75, z], move: beat === 'shock' ? .5 : 1.3, push: .05, range: 4 }; }
@@ -96,21 +91,15 @@ export class FinaleStage extends ShowStage {
   private splash(x: number, z: number, size: number): void { const q = this.splashes[this.count++ % this.splashes.length]!; q.m.position.set(x, .05, z); q.from = this.w; q.size = size; }
 
   // ---------------------------------------------------------------- The posters: the gold of each one is the reward
-  private poster(id: string, name: string): Poster {
-    const all = new THREE.Group(), frame = put(piece(290, 400, 145, 200, g => { cut(g, box(-138, -188, 276, 376), GOLD, 7); }, { d: .06, n: 1, glow: .2 }), 0, 0, -.06, all); frame.visible = false; put(piece(260, 370, 130, 185, sheet(name), { d: .04, n: 2, k: 1.5, glow: .16 }), 0, 0, 0, all);
-    const g = new THREE.PlaneGeometry(1.8, 1.55); const face = put(new THREE.Mesh(g, lambert({ alphaTest: .5, emissive: 0xffffff, emissiveIntensity: .12 })), 0, .26, .03, all); face.visible = false;
-    const c = document.createElement('canvas'); c.width = 320; c.height = 84; const ink = c.getContext('2d')!, number = textureOf(c); put(new THREE.Mesh(new THREE.PlaneGeometry(2.1, .55), new THREE.MeshBasicMaterial({ map: number, transparent: true, depthWrite: false })), 0, -1.3, .04, all); this.rope.add(all); void id; return { all, face, frame, ink, number, shown: -1, of: null };
-  }
   private movePosters(): void {
     const t = this.t, crew = this.v.crew, n = crew.length, S = this.sound, k = this.is('king') ? 1 - ease((t - 1.5) / .9) : this.is('posters', 'worth') ? 1 : 0; this.rope.visible = k > .001; const worth = this.data.worth as Record<string, number> | undefined; if (!worth) return;
     // One new poster in each picture, before the camera goes up
-    if (this.is('', 'dawn', 'posters')) { const c = crew.find(q => !this.posters.has(q.id)); if (c) { this.posters.set(c.id, this.poster(c.id, c.name)); if (this.posters.size === 1) { const P = Array.from({ length: 13 }, (_, i) => { const x = -10 + i * 20 / 12; return new THREE.Vector3(x, ROPE.y - .35 + (x / 10) ** 2 * .5, ROPE.z - .08); }); const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 40, .045, 6), lambert({ color: toColor('#dcae80') })); line.castShadow = true; this.rope.add(line); } } }
+    if (this.is('', 'dawn', 'posters')) { const c = crew.find(q => !this.posters.has(q.id)); if (c) { const q = new Poster(c.name); this.rope.add(q); this.posters.set(c.id, q); if (this.posters.size === 1) { const P = Array.from({ length: 13 }, (_, i) => { const x = -10 + i * 20 / 12; return new THREE.Vector3(x, ROPE.y - .35 + (x / 10) ** 2 * .5, ROPE.z - .08); }); const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 40, .045, 6), lambert({ color: toColor('#dcae80') })); line.castShadow = true; this.rope.add(line); } } }
     this.rope.position.y = (1 - k) * 7; const gap = Math.min(2.75, 16.6 / n), size = Math.min(1, gap / 2.55), list = crew.filter(c => this.posters.has(c.id)), fills = this.is('worth') ? sat((t - .2) / WORTH) : this.is('king') ? 1 : 0;
     list.forEach((c, i) => {
       const q = this.posters.get(c.id)!, x = .4 + (i - (n - 1) / 2) * gap, on = this.is('posters') ? spring(sat((t - .5 - i * .09) / .8)) : 1, king = c.id === this.king, a = this.actor(c.id); if (this.is('posters') && this.once(.6 + i * .09)) S.pop();
-      const best = king && !this.is('posters', 'worth') ? this.is('king') ? spring(sat((t - .15) / .7)) : 1 : 0; q.all.position.set(x, ROPE.y - .4 + (x / 10) ** 2 * .5 - 1.75 * size, ROPE.z + best * .5); q.all.scale.setScalar(size * Math.max(.001, on) * (1 + best * .12)); q.all.rotation.z = Math.sin(this.w * 1.2 + i * 1.7) * .025 * (1 - best); q.frame.visible = best > .3; if (king && this.is('king') && this.once(.2)) { S.win(); S.boom(.4); }
-      if (a && q.of !== a.pirate) { q.of = a.pirate; const m = q.face.material, U = q.face.geometry.attributes.uv as THREE.BufferAttribute, low = 1 - (3.12 - chinOf(a.pirate.id)) / 3.3 - .07; m.map = m.emissiveMap = a.pirate.G.map; m.needsUpdate = true; q.face.visible = true; for (let k = 0; k < 4; k++) U.setXY(k, k % 2 ? .82 : .18, low + (k < 2 ? .56 : 0)); U.needsUpdate = true; }
-      const now = Math.round((worth[c.id] ?? 0) * (1 - (1 - fills) ** 2)); if (now !== q.shown && (fills === 1 || q.shown < 0 || Math.floor(this.w * 14) !== Math.floor((this.w - .017) * 14))) { q.shown = now; const g = q.ink; g.clearRect(0, 0, 320, 84); g.fillStyle = '#c4452e'; g.font = '400 66px "Londrina Solid"'; g.textAlign = 'center'; g.textBaseline = 'middle'; const text = fills ? `${now}` : '?', half = g.measureText(text).width / 2; g.fillText(text, fills ? 188 : 160, 44); if (fills) g.drawImage(this.coin, 188 - half - 66, 13, 56, 56); q.number.needsUpdate = true; }
+      const best = king && !this.is('posters', 'worth') ? this.is('king') ? spring(sat((t - .15) / .7)) : 1 : 0; q.position.set(x, ROPE.y - .4 + (x / 10) ** 2 * .5 - 1.75 * size, ROPE.z + best * .5); q.scale.setScalar(size * Math.max(.001, on) * (1 + best * .12)); q.rotation.z = Math.sin(this.w * 1.2 + i * 1.7) * .025 * (1 - best); q.frame.visible = best > .3; if (king && this.is('king') && this.once(.2)) { S.win(); S.boom(.4); }
+      q.show(this.kit.cast.get(c)); const now = Math.round((worth[c.id] ?? 0) * (1 - (1 - fills) ** 2)); if (fills === 1 || fills === 0 || Math.floor(this.w * 14) !== Math.floor((this.w - .017) * 14)) q.price(fills ? now : null);
     });
     // Gold falls past them.
     let m = 0; if (this.is('worth')) { const wide = Math.max(3, n * gap); for (let i = 0; i < SHOWER; i++) { const u = (t - h1(i + 9) * (WORTH - .4)) / 1.25; if (u <= 0 || u >= 1) continue; D.position.set(.4 + (h1(i * 3.3) - .5) * wide, 12.6 - u * u * 11, ROPE.z + .5 + h1(i * 7.1) * 1.1); D.rotation.set(t * 7 + i, i, t * 5 + i * 2); D.scale.setScalar(1); D.updateMatrix(); this.shower.setMatrixAt(m++, D.matrix); } for (let i = 0; i < 26; i++) if (this.once(.25 + i * .16)) S.coin(i); } this.shower.count = m; this.shower.instanceMatrix.needsUpdate = true;

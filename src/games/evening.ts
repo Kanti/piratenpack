@@ -9,6 +9,7 @@ import { glitter } from './glitter/rules.ts';
 import { fog } from './fog/rules.ts';
 import { oracle } from './oracle/rules.ts';
 import { cave } from './cave/rules.ts';
+import { chart, sailsTo } from './chart/rules.ts';
 import { treasure } from './treasure/rules.ts';
 import { finale } from './finale/rules.ts';
 import { duel } from './duel/rules.ts';
@@ -19,7 +20,7 @@ import { GEAR, Night, type Gear } from './show/night.ts';
 import { WEIGHT, byPlace } from './show/purse.ts';
 
 /** The reef has its own rules and its own phases. All others are shows with a script. */
-export type Station = GameId | 'reef';
+export type Station = Exclude<GameId, 'chart'> | 'reef';
 /** Where each thing from the market helps */
 export const HELPS: Record<Gear, Station> = { compass: 'wheel', telescope: 'fog', rum: 'reef', oilskin: 'storm', eyepatch: 'customs', parrotFood: 'glitter', sabre: 'spy', powder: 'duel', amulet: 'oracle', lockpick: 'cave', mapScrap: 'treasure' };
 const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'wheel', 'fog', 'reef', 'storm', 'customs', 'glitter', 'spy', 'duel', 'oracle', 'cave', 'treasure', 'finale'];
@@ -28,7 +29,7 @@ const ROUTES: Partial<Record<Station, 'north' | 'south'>> = { fog: 'north', reef
 /** rounds: from the length of the evening. Without it, a chapter has its own number. */
 const SCRIPTS: Record<GameId, (e: Evening, rounds?: number) => Chapter> = {
   market: (e, n) => s => market(s, e.goods, n), yarn: (e, n) => s => yarns(s, n, e.night.dropped.has('guess')), guess: (_, n) => s => guesses(s, n), wheel: () => wheel, fog: () => fog, storm: (_, n) => s => storm(s, n), customs: (_, n) => s => customs(s, n), glitter: (_, n) => s => glitter(s, n),
-  spy: (_, n) => s => spy(s, n), duel: (_, n) => s => duel(s, n), oracle: (_, n) => s => oracle(s, n), cave: (_, n) => s => cave(s, n), treasure: () => treasure, finale: () => finale,
+  spy: (_, n) => s => spy(s, n), duel: (_, n) => s => duel(s, n), oracle: (_, n) => s => oracle(s, n), cave: (_, n) => s => cave(s, n), treasure: () => treasure, finale: () => finale, chart: e => e.chart(),
 };
 export const isStation = (s: unknown): s is Station => typeof s === 'string' && (WAY as readonly string[]).includes(s);
 
@@ -46,16 +47,28 @@ export class Evening {
   constructor(public length: Length | null = null, random: () => number = Math.random) { this.flexible = new Set(PAIRS.map(p => p[random() < .5 ? 0 : 1])); }
   /** The crew gets a question about these stations. */
   get asks(): ReadonlySet<Station> { return this.length === 'short' ? this.flexible : new Set(); }
-  /** The next chapter, or null at the end of the evening */
-  next(): Station | null { do this.done++; while (this.skips(WAY[this.done])); return WAY[this.done] ?? null; }
+  /** The next chapter, or null at the end of the evening. When the ship must sail to it, the chart comes first. */
+  next(): Station | 'chart' | null {
+    if (this.bound) { const s = this.bound; this.bound = null; return s; } do this.done++; while (this.skips(WAY[this.done]));
+    const s = WAY[this.done] ?? null, jumped = this.jumped; this.jumped = false; if (!s || jumped || !sailsTo(s, this.night.choices.route === 'around')) return s; this.bound = s; return 'chart';
+  }
+  /** The ship is on its way to this station. */
+  private bound: Station | null = null; private jumped = false;
+  /** The gold on the last chart, and whether there was one */
+  private charted: Map<string, number> | null = null;
+  /** The chart shows where the crew was, and what has changed since the last chart. */
+  chart(): Chapter {
+    const to = this.bound ?? 'wheel', until = WAY.indexOf(to), way = WAY.slice(0, until).filter(s => !this.skips(s)), was = this.charted ?? new Map<string, number>(), first = !this.charted, around = this.night.choices.route === 'around';
+    return s => { this.charted = new Map(s.ids.map(id => [id, this.night.purse.of(id)])); return chart(s, { way, to, around, first, was }); };
+  }
   private skips(s: Station | undefined): boolean { if (s && this.night.dropped.has(s)) return true; const way = s && ROUTES[s], { route } = this.night.choices; return !!way && !!route && way !== route; }
   /** The show after this one, so that the TV can build its stage early */
-  get after(): GameId | null { let i = this.done + 1; while (this.skips(WAY[i])) i++; const s = WAY[i]; if (s && ROUTES[s] && !this.night.choices.route) return null; return !s || s === 'reef' ? null : s; }
+  get after(): GameId | null { if (this.bound) return this.bound === 'reef' ? null : this.bound; let i = this.done + 1; while (this.skips(WAY[i])) i++; const s = WAY[i]; if (s && ROUTES[s] && !this.night.choices.route) return null; return !s || s === 'reef' ? null : s; }
   /** Goes to this chapter, for a test */
-  jump(to: Station): void { this.done = WAY.indexOf(to) - 1; const way = ROUTES[to]; if (way) this.night.choices.route = way; if (this.length) { const seconds = MINUTES[this.length] * 60, whole = WAY.filter(s => s !== 'fog'); this.clock = seconds - planned(this.later, whole, seconds); } }
+  jump(to: Station): void { this.done = WAY.indexOf(to) - 1; this.jumped = true; this.bound = null; const way = ROUTES[to]; if (way) this.night.choices.route = way; if (this.length) { const seconds = MINUTES[this.length] * 60, whole = WAY.filter(s => s !== 'fog'); this.clock = seconds - planned(this.later, whole, seconds); } }
   script(game: GameId, rounds?: number): Chapter {
     // On a short evening Berta has too many guests, and her own game falls away.
-    if (this.length && game === 'yarn' && this.rounds('guess') < 2) this.night.dropped.add('guess'); this.night.asks = this.asks; return SCRIPTS[game](this, rounds ?? (this.length ? this.rounds(game) : undefined));
+    if (this.length && game === 'yarn' && this.rounds('guess') < 2) this.night.dropped.add('guess'); this.night.asks = this.asks; return SCRIPTS[game](this, rounds ?? (this.length && game !== 'chart' ? this.rounds(game) : undefined));
   }
   /** What comes after this chapter, as far as somebody can know it now. At the fork only one of the two ways counts. */
   private get later(): Station[] { return WAY.slice(this.done + 1).filter(s => !this.skips(s) && (s !== 'fog' || !!this.night.choices.route)); }

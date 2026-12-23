@@ -8,8 +8,8 @@ import { Feeling, moodOf } from '../games/reef-slalom/mood.ts';
 import { ALONE, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '../games/reef-slalom/timing.ts';
 import { CURTAIN, CURTAIN_END, END, moodAt, spotAt } from '../games/harbor/timing.ts';
 import { Shipyard, yardMood } from '../games/shipyard/rules.ts';
-import { Evening, isStation, type Station } from '../games/evening.ts';
-import { LENGTHS, REACTIONS, type Length, type Reaction, type Who } from '../shared/show.ts';
+import { Evening, isStation } from '../games/evening.ts';
+import { LENGTHS, REACTIONS, type GameId, type Length, type Reaction, type Who } from '../shared/show.ts';
 import { LINES } from '../games/words.ts';
 import { Show, type Mate } from '../games/show/engine.ts';
 import { ANSWERS } from '../games/show/lines.ts';
@@ -219,7 +219,7 @@ export class Room {
   }
   /** A new evening for the same crew: an old ship without paint, an empty purse, and no captain */
   private startAgain(): void { this.time = 0; this.evening = new Evening(this.length); this.yard = newYard(); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
-  private begin(game: Exclude<Station, 'reef'>): void {
+  private begin(game: GameId): void {
     const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l);
     this.shows++; this.staged = false; this.waited = 0; this.time = 0; this.switchTo('show'); this.sendShow();
   }

@@ -70,7 +70,8 @@ class Theatre implements Picture {
   private stageFor(v: ReefView): Stage | ShowStage | null { return v.phase === 'show' ? v.show && (this.shows.get(stageOf(v.show.game).key) ?? null) : inHarbor(v.phase) ? this.harbor : this.reef; }
   /** Throws away the stages that nobody needs any more. Nobody sees it, because the clouds are closed. */
   private clean(v: ReefView): void {
-    const stay = v.phase === 'show' && v.show ? [v.show.game, v.show.next].flatMap(g => g ? [stageOf(g).key] : []) : []; for (const [key, s] of this.shows) if (!stay.includes(key)) { this.ready.delete(s); this.shows.delete(key); s.dispose(); }
+    const stay = v.phase === 'show' && v.show ? [v.show.game, v.show.next, 'chart' as const].flatMap(g => g ? [stageOf(g).key] : []) : [];   // The chart comes again and again.
+    for (const [key, s] of this.shows) if (!stay.includes(key)) { this.ready.delete(s); this.shows.delete(key); s.dispose(); }
     if (this.harbor && !inHarbor(v.phase)) { this.ready.delete(this.harbor); this.harbor.dispose(); this.harbor = null; }
   }
   /** Before a show the clouds close, whatever the picture shows. Then its stage gets ready, and the server begins with it. */
@@ -79,8 +80,9 @@ class Theatre implements Picture {
     this.level = Math.min(1, this.level + dt / CLOSES); if (this.level < 1) return false;
     this.shown = v.shows; this.voice.clear(); const s = this.buildShow(v.show!.game); if (!this.ready.has(s)) void this.warm(s); this.clean(v); return true;
   }
-  /** While the players look at their phones, the stage for the next show gets ready. */
-  private ahead(v: ReefView): void { const n = v.show?.next, s = v.show; if (!n || !s!.time || v.clock - s!.time.from < 1.5 || this.shows.has(stageOf(n).key)) return; void this.warm(this.buildShow(n)); }
+  /** While the players look at their phones, the chart and the stage for the next show get ready, one after the other. */
+  private ahead(v: ReefView): void { const s = v.show!, n = (['chart', s.next] as const).find(g => g && !this.shows.has(stageOf(g).key)); if (!n || !s.time || v.clock - s.time.from < 1.5 || this.clock - this.builtAt < 1.5) return; this.builtAt = this.clock; void this.warm(this.buildShow(n)); }
+  private builtAt = -9;
   /** The clouds between two places */
   private clouds(v: ReefView, there: boolean): number {
     if (v.phase === 'show') { if (!there) return 1; this.opens = true; return v.show!.closes !== null ? Math.max(this.level, sat((v.clock - v.show!.closes) / CLOSES)) : 1 - sat((v.clock - OPEN_AFTER) / OPENS); }
