@@ -3,13 +3,14 @@ import { settings, writeRooms } from './settings.ts';
 import { inRace, startControl } from './control.ts';
 import { startServer, type Partybox } from './server.ts';
 import { note } from './logbook.ts';
+import type { Phase } from '../shared/protocol.ts';
 import { wslHidden } from './wifi.ts';
 
 const pause = (ms: number) => new Promise(ok => setTimeout(ok, ms));
 
 /** Two simulated phones and two practice boats run two races through the real entrance. The result goes to measurements.txt. */
 async function selfTest(box: Partybox): Promise<void> {
-  console.log('  Selbsttest: Lass das TV-Fenster offen und sichtbar. Er dauert etwa vier Minuten.\n');
+  console.log('  Selbsttest: Lass das TV-Fenster offen und sichtbar. Er dauert etwa fünf Minuten.\n');
   const waitFor = async (what: string, f: () => boolean, s: number) => { for (let i = 0; i < s * 5; i++) { if (f()) return; await pause(200); } throw new Error(`Selbsttest abgebrochen: ${what}`); };
   const room = () => [...box.rooms.values()].find(r => r.tv);
   await waitFor('Die TV-Ansicht ist nicht offen.', () => !!room(), 240);
@@ -17,7 +18,9 @@ async function selfTest(box: Partybox): Promise<void> {
   for (let i = 0; i < 2; i++) { r.addTestPhone(a); r.addBot(); await pause(400); }
   await waitFor('Die Testhandys kommen nicht herein.', () => phones().length === 2, 30);
   await waitFor('Es kommen keine Messwerte an. Ist das TV-Fenster sichtbar?', () => phones().every(s => s.ms !== null), 60);
-  for (let round = 0; round < 2; round++) { r.go(null); await pause(2000); r.skip(null); if (!round) { await waitFor('Die Werft beginnt nicht.', () => r.state === 'yard', 20); await pause(2000); r.skip(null); for (let k = 0; k < 20 && r.state === 'show'; k++) { await pause(1500); r.skip(null); } } await waitFor('Das Rennen endet nicht.', () => r.state === 'ending', 280); await waitFor('Die Lobby kommt nicht zurück.', () => r.state === 'lobby', 40); await pause(1000); }
+  /** Skips all other chapters until this one */
+  const until = async (goal: Phase) => { for (let i = 0; i < 200 && r.state !== goal; i++) { if (r.state === 'show' || r.state === 'yard') r.skip(null); await pause(700); } if (r.state !== goal) throw new Error(`Selbsttest abgebrochen: „${goal}“ kommt nicht.`); };
+  for (let round = 0; round < 2; round++) { r.go(null); await pause(2000); r.skip(null); await until('film'); await waitFor('Das Rennen endet nicht.', () => r.state === 'ending', 280); await until('tavern'); await pause(1000); }
   note('Selbsttest fertig.'); console.log('  Selbsttest fertig. Die Werte stehen in measurements.txt.\n');
 }
 
