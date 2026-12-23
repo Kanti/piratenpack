@@ -98,11 +98,11 @@ export async function startServer(e: Settings): Promise<Partybox> {
   /** Wrong codes of each address. So nobody can try them all. */
   const wrong = new Map<string, { n: number; since: number }>(), MAX_WRONG = 20, WRONG_MS = 10 * 60_000;
 
-  let near: Server | null = null;
+  let near: Server | null = null, closed = false;
   const box: Partybox = {
     server, port: e.port, address: '', rooms, wifi: null, onRooms: () => { }, onResult: () => { },
     adopt(list) { for (const r of list) if (!rooms.has(r.code)) newRoom('', r); },
-    async close() { clearInterval(sweep); for (const r of rooms.values()) r.shutDown(e.mode === 'laptop' ? { t: 'refused', reason: 'Die Party ist vorbei.' } : undefined); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
+    async close() { closed = true; clearInterval(sweep); for (const r of rooms.values()) r.shutDown(e.mode === 'laptop' ? { t: 'refused', reason: 'Die Party ist vorbei.' } : undefined); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
   };
 
   const remove = (r: Room) => { r.shutDown({ t: 'end' }); rooms.delete(r.code); box.onRooms(); };
@@ -127,6 +127,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
 
     ws.on('error', () => ws.close());
     ws.on('message', (raw, binary) => {
+      if (closed) return;   // A late message must not start a new lobby on a server that ends.
       const t = Date.now();
       if (t - windowStart > 1000) { windowStart = t; count = 0; }
       if (++count > (isTv ? 2000 : e.maxMessages)) { if (count > e.maxMessages * 20 && !isTv) ws.close(4008); return; }
