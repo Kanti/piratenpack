@@ -1,0 +1,70 @@
+// The customs. One of the crew wears the cap and searches the others. They have three secret crates each, and they may lie and bribe.
+import type { Script, Show } from '../show/engine.ts';
+import { MOST, WEIGHT } from '../show/purse.ts';
+import type { Panel } from '../../shared/show.ts';
+import type { Line } from './lines.ts';
+
+export const HARMLESS = { apples: 'Äpfel', cloth: 'Stoffe', cabbage: 'Kohl', soap: 'Seife' } as const, FORBIDDEN = { rum: 'Rum', powder: 'Schießpulver', beards: 'Falsche Bärte', cards: 'Gezinkte Karten' } as const;
+export type Ware = keyof typeof HARMLESS | keyof typeof FORBIDDEN;
+export const isBad = (w: Ware): boolean => w in FORBIDDEN, nameOf = (w: Ware): string => ({ ...HARMLESS, ...FORBIDDEN })[w];
+/** What one crate brings, the highest bribe, and what an honest one gets when the customs has searched for nothing. With three rounds all of it is smaller, so the chapter is worth the same. */
+export const WORTH = { harmless: 12, bad: 50, bribe: 30, sorry: 40, catch: 20 }, SHORT = .7;
+/** So many officers, and so many searches for each one */
+export const officersFor = (n: number): { officers: number; most: number } => ({ officers: n >= 7 ? 2 : 1, most: n >= 4 ? 2 : 1 });
+const CLAIMS = 20, BRIBES = 14, TALKS = 42;
+interface Load { crates: Ware[]; claim: Ware; offer: number; officer: string }
+
+export function* customs(s: Show, rounds = s.crew.length === 3 ? 3 : 2): Script {
+  const { night } = s, rate = rounds > 2 ? SHORT : 1, W = Object.fromEntries(Object.entries(WORTH).map(([k, n]) => [k, Math.round(n * rate)])) as typeof WORTH, step = 5, bribe = Math.round(W.bribe / step) * step;
+  const limit = Math.round(MOST * 100 * WEIGHT.middle), earned = new Map<string, number>();
+  const watch = (): Panel => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }), through = new Map<string, number>(), innocent = new Map<string, number>(); let first: string | null = null, sorted: string[] = []; s.panel = watch; const plus = (M: Map<string, number>, id: string, n: number) => { M.set(id, (M.get(id) ?? 0) + n); };
+
+  // The navy looks at the ship, and then at each face.
+  const state = night.choices.storm ?? 'done'; s.play('arrive', { state }); s.mood('all', 'calm'); yield 1.6; yield* s.say(state === 'done' ? 'm701' : state === 'close' ? 'm702' : 'm703', 'k701');
+  s.play('faces'); yield .7; const long = Math.min(9, 1.6 + s.crew.length * .95); s.play('passes', { long }); yield long - .4; s.play('doubts'); s.mood('all', 'fear'); yield* s.say('m704');
+  const real = s.ids; s.invite(3); const been: string[] = [], n = s.crew.length, { officers: many, most } = officersFor(n);
+
+  for (let k = 0; k < rounds; k++) {
+    // The cap goes to somebody who has not worn it. The one with the eyepatch is first, because it helps there.
+    const seen = night.owner('eyepatch'), fresh = s.mix(s.active.map(m => m.id).filter(id => !been.includes(id))), order = [...fresh.filter(id => id === seen), ...fresh.filter(id => id !== seen && real.includes(id)), ...fresh.filter(id => !real.includes(id)), ...s.mix(s.ids.filter(id => !fresh.includes(id)))], officers = order.slice(0, many); been.push(...officers);
+    const smugglers = s.mix(s.ids.filter(id => !officers.includes(id))), loads = new Map<string, Load>(); smugglers.forEach((id, i) => { const good = s.one(Object.keys(HARMLESS) as Ware[]), bad = s.random(), count = bad < .3 ? 0 : bad < .65 ? 1 : bad < .9 ? 2 : 3; loads.set(id, { crates: s.mix([0, 1, 2].map(q => q < count ? s.one(Object.keys(FORBIDDEN) as Ware[]) : good)), claim: good, offer: 0, officer: officers[i % many]! }); });
+    const line = (o: string) => smugglers.filter(id => loads.get(id)!.officer === o), isOfficer = (id: string) => officers.includes(id), goodOf = (l: Load): Ware => l.crates.find(c => !isBad(c)) ?? 'apples', honest = (l: Load) => l.crates.every(c => c === l.claim), worth = (l: Load, bad: boolean) => l.crates.filter(c => isBad(c) === bad).length * (bad ? W.bad : W.harmless);
+    s.tags(null); s.play('cap', { officers, lines: officers.map(line), crates: {}, seized: [], who: null }); s.mood('all', 'calm'); if (k) yield* s.say('m712'); else yield* s.say(many > 1 ? 'm706' : 'm705'); s.panel = id => isOfficer(id) ? { kind: 'look', key: 'watch', title: 'Du bist der Zoll!', small: 'Guck streng!' } : watch(); s.mood(officers, 'grim'); yield .5;
+
+    // What they say. Everybody can read it, and somebody must believe it.
+    s.play('load'); let says = k ? 0 : s.start('k702'); const goods = new Map(smugglers.map(id => { const own = goodOf(loads.get(id)!); return [id, s.mix([own, ...s.mix((Object.keys(HARMLESS) as Ware[]).filter(g => g !== own)).slice(0, 2)])]; })), told = new Set<string>();
+    const tell = () => s.tags(Object.fromEntries([...told].map(id => [id, { text: `3x ${nameOf(loads.get(id)!.claim)}` }])));
+    yield* s.ask<number>({ seconds: CLAIMS + says * .6, least: Math.max(2, says), who: m => loads.has(m.id), read: (v, id) => typeof v === 'number' && goods.get(id)![v] ? v : undefined, bot: id => goods.get(id)!.indexOf(goodOf(loads.get(id)!)), onAnswer: (id, v) => { loads.get(id)!.claim = goods.get(id)![v]!; told.add(id); tell(); },
+      panel: (id, a) => ({ kind: 'load', key: `load${k}`, title: 'Deine Ladung', small: 'Was sagst du dem Zoll?', crates: loads.get(id)!.crates.map(c => ({ name: nameOf(c), icon: c, bad: isBad(c), worth: isBad(c) ? W.bad : W.harmless })), options: goods.get(id)!.map(g => ({ text: `3x ${nameOf(g)}` })), chosen: a ?? null }) });
+    for (const id of smugglers) told.add(id); tell();
+
+    // The bribe is a secret. In the same time, the eyepatch looks into one crate.
+    s.play('bribe'); says = k ? 0 : s.start('k703'); const peeks = (id: string) => id === seen && isOfficer(id) && night.has(id, 'eyepatch'), peek = new Map<string, string>();
+    yield* s.ask<number>({ seconds: BRIBES + says * .6, least: Math.max(2, says), who: m => loads.has(m.id) || peeks(m.id) || peek.has(m.id), read: (v, id) => typeof v !== 'number' || !Number.isInteger(v) ? undefined : isOfficer(id) ? (!peek.has(id) && line(id)[v] ? v : undefined) : v >= 0 && v <= bribe && v % step === 0 ? v : undefined, bot: id => isOfficer(id) ? Math.floor(s.random() * line(id).length) : s.random() < .3 ? 0 : Math.ceil(s.random() * bribe / step) * step,
+      onAnswer: (id, v) => { if (!isOfficer(id)) { loads.get(id)!.offer = v; return; } const who = line(id)[v]!, l = loads.get(who)!, c = s.one(l.crates); night.use(id, 'eyepatch'); peek.set(id, `In einer Kiste von ${s.name(who)}: ${nameOf(c)}`); s.news = true; },
+      panel: (id, a) => !isOfficer(id) ? { kind: 'number', key: `bribe${k}`, title: 'Steck dem Zoll etwas zu', small: 'Es ist geheim. Lässt er dich durch, behält er es.', min: 0, max: bribe, step, start: 0, unit: 'Dublonen', done: a ?? null, send: 'Zustecken' } : peek.has(id) ? { kind: 'secret', key: `peeked${k}`, title: 'Gesehen!', text: peek.get(id)!, more: 'Das weißt nur du.', icon: 'eyepatch' } : { kind: 'choice', key: `peek${k}`, title: 'Deine Augenklappe', small: 'In wessen Kiste willst du heimlich sehen?', options: line(id).map(q => ({ text: s.name(q), small: `3x ${nameOf(loads.get(q)!.claim)}` })), chosen: [] } });
+
+    // Now they talk. The officer decides whose crates open.
+    s.play('check'); s.mood(smugglers, 'fear'); says = s.start(k ? 'k704' : 'm707'); s.panel = id => { const l = loads.get(id); return l ? { kind: 'look', key: 'talk', title: 'Überzeug den Zoll!', small: `Du sagst: 3x ${nameOf(l.claim)}` } : watch(); };
+    const picks = yield* s.ask<number[]>({ seconds: TALKS, least: Math.max(7, says), once: true, who: m => isOfficer(m.id), read: (v, id) => { const L = line(id); return Array.isArray(v) && v.length >= 1 && v.length <= Math.min(most, L.length) && new Set(v).size === v.length && v.every(i => typeof i === 'number' && L[i]) ? v as number[] : undefined; }, bot: id => s.mix(line(id).map((_, i) => i)).slice(0, 1 + Math.floor(s.random() * Math.min(most, line(id).length))),
+      panel: (id, a) => ({ kind: 'stamp', key: `stamp${k}`, title: 'Wen willst du durchsuchen?', small: most > 1 && line(id).length > 1 ? 'Einen oder zwei' : 'Genau einen', people: line(id).map(q => ({ name: s.name(q), color: night.colors.get(q) ?? s.crew.find(m => m.id === q)?.color ?? 0, claim: `3x ${nameOf(loads.get(q)!.claim)}`, offer: loads.get(q)!.offer })), most: Math.min(most, line(id).length), done: a ?? null, note: peek.get(id) }) });
+    s.panel = watch; if (picks.size < officers.length) yield* s.say('m708');
+    const opened = officers.flatMap(o => (picks.get(o) ?? [Math.floor(s.random() * line(o).length)]).map(i => line(o)[i]!)), gold = new Map<string, number>(s.ids.map(id => [id, 0])), show: Record<string, Ware[]> = {}, seized: string[] = [], caught = new Map(officers.map(o => [o, 0]));
+
+    for (const [i, id] of opened.entries()) {
+      const l = loads.get(id)!, bad = worth(l, true); s.play('search', { who: id }); if (!i && !k) yield* s.say('k705'); else yield 1.3; show[id] = l.crates; s.play('open', { crates: { ...show } }); plus(gold, id, worth(l, false)); yield 1.2;
+      if (bad) { first ??= s.name(id); s.mood([id], 'sad'); s.mood([l.officer], 'joy'); seized.push(id); s.play('seized', { seized: [...seized] }); plus(gold, l.officer, bad); plus(caught, l.officer, bad); yield* s.say(i % 2 ? 'm710' : 'm709'); }
+      else if (honest(l)) { s.mood([id], 'joy'); s.mood([l.officer], 'sad'); s.play('honest'); plus(gold, id, W.sorry); plus(gold, l.officer, -W.sorry); plus(innocent, id, 1); yield* s.say(innocent.size > 1 ? 'm711' : 'k706'); } else { s.mood([id], 'calm'); s.play('silly'); yield* s.say('k707'); }
+    }
+    // The others are through, and now they can laugh.
+    const free = smugglers.filter(id => !opened.includes(id)); for (const id of free) { const l = loads.get(id)!; show[id] = l.crates; plus(gold, id, worth(l, false) + worth(l, true) - l.offer); plus(gold, l.officer, l.offer); plus(through, id, worth(l, true)); }
+    if (free.length) { s.play('through', { who: null, crates: { ...show } }); const lucky = free.filter(id => worth(loads.get(id)!, true)); s.mood(lucky, 'joy'); s.mood(free.filter(id => !lucky.includes(id)), 'calm'); yield 1; yield* s.say(lucky.length ? 'k708' : 'k709'); } else s.play('through', { who: null });
+    s.tags(null); if (many > 1) { sorted = [...officers].sort((a, b) => caught.get(b)! - caught.get(a)!); if (caught.get(sorted[0]!)! > caught.get(sorted[1]!)!) { plus(gold, sorted[0]!, W.catch); yield* s.say('m713'); } } for (const [id, g] of gold) { const now = Math.min(g, limit - (earned.get(id) ?? 0)); gold.set(id, now); plus(earned, id, now); } yield* s.pay(gold, 3);
+  }
+
+  s.play('stamp', { officers: [], lines: [], crates: {}, seized: [], who: null }); s.mood('all', 'relief'); s.dismiss(); yield 1; yield* s.say('m714');
+  const crew = s.crew.map(m => m.name); if (s.crew.length > 1) { night.medal('customs', 'Meisterschmuggler', 'hat die wertvollste Ladung durch den Zoll gebracht', through, 0); night.medal('customs', 'Unschuldslamm', 'war beim Zoll ehrlich und wurde trotzdem durchsucht', innocent, 0); }
+  const [top] = [...through].filter(([id, v]) => v > 0 && real.includes(id)).sort((a, b) => b[1] - a[1]); if (top) night.remember('Wer hat am meisten durch den Zoll geschmuggelt?', s.name(top[0]), crew); if (first) night.remember('Wer wurde beim Zoll zuerst erwischt?', first, crew); night.remember('Was hat im Marinehafen gefehlt?', 'Eine Aushilfe beim Zoll', ['Das Wasser', 'Der Leuchtturm', 'Ein Papagei', 'Der gute Rum']);
+  s.play('sail'); s.mood('all', 'joy'); yield .8; yield* s.say('k710'); yield* s.leave();
+}
+export type { Line };

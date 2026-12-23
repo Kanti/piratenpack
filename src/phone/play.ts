@@ -1,6 +1,9 @@
 // The panels for games in real time: the finger does something again and again, and the server counts it.
 import { GOAL, START, shoreOf } from '../games/fog/bay.ts';
 import type { Move } from '../shared/show.ts';
+import { COLORS } from '../shared/protocol.ts';
+import { iconUrl } from '../stage/icons.ts';
+import '../games/customs/wares.ts';
 import { motion } from './motion.ts';
 import { addKind, buzz, el, type Maker } from './panel.ts';
 
@@ -103,3 +106,21 @@ const deck: Maker<'deck'> = (box, send, first) => {
   };
 };
 addKind('deck', deck);
+
+// ---------------------------------------------------------------- The customs: the secret crates, and the stamp
+const image = (name: string, size = 160): HTMLImageElement => { const e = el<HTMLImageElement>('img'); e.alt = ''; e.src = iconUrl(name, size); return e; };
+const load: Maker<'load'> = (box, send, first) => {
+  let mine = first.chosen; const row = el('div', 'crates'), list = el('div', 'options claims'); box.append(row, list);
+  for (const c of first.crates) { const e = el('div', `paper crate${c.bad ? ' bad' : ''}`), n = el('span', 'coins', String(c.worth)); e.append(image(c.icon), el('b', '', c.name), n); row.append(e); }
+  const B = first.options.map((o, i) => { const b = el<HTMLButtonElement>('button', 'paper'); b.append(el('b', '', o.text)); b.onclick = () => { buzz(20); mine = i; send(i); mark(); }; list.append(b); return b; }), mark = () => { B.forEach((b, i) => b.setAttribute('aria-pressed', String(mine === i))); };
+  return { update(p) { mine = p.chosen ?? mine; mark(); } };
+};
+/** A tap changes the stamp. Everybody goes through, until the officer wants to see the crates. */
+const stamp: Maker<'stamp'> = (box, send, first) => {
+  let p = first, open: number[] = [...first.done ?? []]; const list = el('div', 'people'), note = el('p', 'paper hint'), go = el<HTMLButtonElement>('button', 'paper go', 'Stempeln!'); box.append(note, list, go);
+  const B = first.people.map((q, i) => { const b = el<HTMLButtonElement>('button', 'paper person'), words = el('div'), mark = el('span', 'mark'), gold = el('span', 'coins', String(q.offer)); b.style.setProperty('--own', COLORS[q.color % COLORS.length]!); words.append(el('b', '', q.name), el('small', '', q.claim)); if (!q.offer) gold.classList.add('none'); b.append(words, gold, mark);
+    b.onclick = () => { if (p.done) return; buzz(35); open = open.includes(i) ? open.filter(k => k !== i) : [...open, i].slice(-p.most); show(); }; list.append(b); return b; });
+  const show = () => { B.forEach((b, i) => { const s = open.includes(i), m = b.querySelector<HTMLElement>('.mark')!; if (b.getAttribute('aria-pressed') !== String(s)) { b.setAttribute('aria-pressed', String(s)); m.textContent = s ? 'Öffnen' : 'Durch'; m.style.animation = 'none'; void m.offsetWidth; m.style.animation = ''; } b.disabled = !!p.done; }); go.disabled = !open.length || !!p.done; go.textContent = p.done ? 'Gestempelt' : 'Stempeln!'; note.textContent = p.note ?? ''; note.hidden = !p.note; };
+  go.onclick = () => { buzz([60, 40, 120]); send(open); }; return { update(q) { p = q; if (q.done) open = [...q.done]; show(); } };
+};
+addKind('load', load); addKind('stamp', stamp);

@@ -122,3 +122,21 @@ test('Phones that never answer sink the ship, but the evening goes on', () => { 
 test('The phone counts strong moves, but not a still hand', () => {
   const at = (a: (t: number) => number) => { const S = new Strokes(); let n = 0; for (let t = 0; t < 3000; t += 16) if (S.feel(a(t), t)) n++; return n; }; assert.equal(at(() => 9.8), 0); assert.equal(at(t => 9.8 + Math.sin(t / 90) * 2), 0); const n = at(t => Math.abs(9.8 + Math.sin(t / 1000 * Math.PI * 2 * 3) * 14)); assert.ok(n >= 8 && n <= 10, `${n}`);
 });
+
+test('The customs works with one player, with a few and with ten, and everybody can become the customs', () => {
+  for (const n of [1, 2, 3, 6, 7, 10]) for (let seed = 1; seed < 6; seed++) {
+    const r = run('customs', n, seed, { real: seed % 2 === 0 }), { night } = r.evening, caps = r.states.map(s => s.data.officers as string[] ?? []).filter(L => L.length); checkLines(r); assert.ok(r.seconds < 260, `${r.seconds} s`); assert.equal(r.beats.filter(b => b === 'cap').length, n === 3 ? 3 : 2);
+    for (const L of caps) assert.equal(L.length, n >= 7 ? 2 : 1); if (n === 3) assert.equal(new Set(caps.flat()).size, 3, 'each one wears the cap'); for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) >= 0);
+  }
+});
+test('At the customs only the liar loses the goods, and nobody sees the crates of the others', () => {
+  let stamps = 0; const r = run('customs', 4, 6, { real: true, before: e => { for (let i = 0; i < 4; i++) e.night.purse.add(`p${i}`, 300); }, look: s => {
+    for (const id of s.ids) { const p = s.panel(id), o = (s.view().data.officers as string[] ?? []).includes(id); if (p?.kind === 'load') assert.ok(!o); if (p?.kind === 'stamp') { assert.ok(o); stamps++; if (p.done) continue; s.act(id, p.key, []); s.act(id, p.key, [0, 0]); s.act(id, p.key, [0, 1, 2]); s.act(id, p.key, [7]); assert.equal((s.panel(id) as { done: unknown }).done, null, 'wrong answers do not count'); } }
+  } }); assert.ok(stamps);
+  for (const s of r.states) { const open = s.data.crates as Record<string, string[]> | undefined ?? {}; if (['cap', 'load', 'bribe', 'check'].includes(s.beat)) assert.deepEqual(open, {}); for (const id of s.data.seized as string[] ?? []) assert.ok(open[id]!.some(w => ['rum', 'powder', 'beards', 'cards'].includes(w))); }
+});
+test('The eyepatch makes its owner the first officer, and it shows one crate', () => {
+  let seen = ''; const r = run('customs', 4, 3, { real: true, before: e => e.night.give('p2', 'eyepatch'), look: s => { const p = s.panel('p2'); if (p?.kind === 'secret') seen = p.text; if (p?.kind === 'stamp') assert.equal(p.note, seen); } });
+  assert.deepEqual(r.states.find(s => s.beat === 'cap')!.data.officers, ['p2']); assert.match(seen, /^In einer Kiste von Pirat/); assert.ok(!r.evening.night.has('p2', 'eyepatch'));
+});
+test('Phones that never answer do not stop the customs', () => { for (const n of [1, 3]) { const r = run('customs', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 330, `${r.seconds} s`); } });

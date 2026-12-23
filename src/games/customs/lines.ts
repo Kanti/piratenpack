@@ -1,0 +1,28 @@
+// All sentences at the customs. k: Krakeel, m: the harbour master.
+export const LINES = {
+  m701: 'Halt! Hier ist der Marinehafen. Ein Riss im Segel macht zwölf Formulare.',
+  m702: 'Halt! Hier ist der Marinehafen. Krumme Masten sind bei uns verboten!',
+  m703: 'Halt! Hier ist der Marinehafen. Ist das ein Schiff oder ein Aquarium?',
+  k701: 'Wir brauchen nur Ersatzteile. Los, guckt alle ganz normal!',
+  m704: 'Ganz normal. So so. So normal guckt nur einer mit Rum in der Hose.',
+  m705: 'Mir fehlt eine Aushilfe beim Zoll. Du da! Mütze auf!',
+  m706: 'Mir fehlen zwei Aushilfen beim Zoll. Ihr da! Mützen auf!',
+  k702: 'Alle anderen haben drei Kisten auf dem Handy. Sagt dem Zoll, was drin ist. Lügen ist erlaubt!',
+  k703: 'Steckt dem Zoll heimlich Dublonen zu! Er behält sie nur, wenn er euch durchlässt.',
+  m707: 'Aushilfe! Lass mindestens einen die Kisten öffnen. Aber ist er ehrlich, dann zahlst du!',
+  k704: 'Jetzt redet mit dem Zoll! Bettelt, schwört, weint!',
+  m708: 'So lange dauert kein Stempel! Dann suche ich einen aus.',
+  k705: 'Aufmachen! Aufmachen!',
+  m709: 'Aha! Alles gelogen! Das ist beschlagnahmt!',
+  m710: 'Schmuggelware! Ich habe es an den Ohren gesehen.',
+  k706: 'Ehrlich? In unserer Crew? Das muss der Zoll bezahlen!',
+  m711: 'Alles in Ordnung? Das ist mir ja noch nie passiert.',
+  k707: 'Gelogen, und dann ist nichts Verbotenes drin? Wer macht denn so was!',
+  k708: 'Und jetzt zeigt mal, was der Zoll nicht gesehen hat!',
+  k709: 'Die sind ja wirklich alle ehrlich. Ich bin enttäuscht.',
+  m712: 'Die nächste Ladung! Und die Mütze bekommt ein anderer.',
+  m713: 'Der bessere Fang bekommt eine Prämie von der Marine!',
+  m714: 'Stempel drauf, die Ersatzteile sind an Bord. Und jetzt weg, bevor ich nachzähle!',
+  k710: 'Das Schiff ist wieder heil! Schnell weg, bevor er seine Uhr vermisst.',
+} as const;
+export type Line = keyof typeof LINES;

@@ -11,6 +11,8 @@ export function fit(e: HTMLElement): void { e.style.width = ''; const r = docume
 /** So long the TV shows how much gold each one gets */
 const GOLD_SHOWS = 3;
 
+/** Somebody who is not in the picture gets no tag at its edge */
+const inside = (x: number): boolean => x > -.02 && x < 1.02;
 export class BoardView {
   private box = el('div'); private heads = el('div'); private shown = ''; private tags = new Map<string, { e: HTMLElement; text: string; at: string }>(); private names = '';
   constructor() { this.box.id = 'board'; this.heads.id = 'tags'; this.box.hidden = true; document.body.append(this.heads, this.box); }
@@ -18,11 +20,11 @@ export class BoardView {
   draw(show: ShowState | null, clock: number, crew: readonly PlayerInfo[], at: readonly { id: string; x: number; y: number }[]): void {
     const b = show?.board ?? null, people = crew.map(c => `${c.id}${c.color}`).join(), text = b ? JSON.stringify(b) + people : ''; if (text !== this.shown) { this.shown = text; this.paint(b, crew); }
     const g = show?.gold, u = g ? clock - g.at : 9, gold = g && u > .4 && u < GOLD_SHOWS ? Object.fromEntries(g.list.map(([id, n]): [string, Tag] => [id, { text: `${n > 0 ? '+' : ''}${n}`, tone: n > 0 ? 'gold' : 'bad' }])) : null, all = gold ?? show?.tags ?? {};
-    for (const [id, q] of this.tags) if (!all[id] || !at.some(h => h.id === id)) { q.e.remove(); this.tags.delete(id); }
+    for (const [id, q] of this.tags) if (!all[id] || !at.some(h => h.id === id && inside(h.x))) { q.e.remove(); this.tags.delete(id); }
     // In a large crew some stand behind others. Then their papers hang higher.
     const e = Math.min(innerWidth / 100, innerHeight * .017778), hung: { x: number; y: number; half: number }[] = [];
     for (const h of [...at].sort((a, b) => b.y - a.y)) {
-      const t = all[h.id]; if (!t) continue; const half = e * (1.3 + t.text.length * .55), x = Math.max(half, Math.min(innerWidth - half, h.x * innerWidth)); let y = h.y * innerHeight; for (let i = 0; i < hung.length; i++) { const q = hung[i]!; if (Math.abs(q.x - x) < half + q.half && Math.abs(q.y - y) < e * 3.6) { y = q.y - e * 3.7; i = -1; } } hung.push({ x, y, half }); let q = this.tags.get(h.id); const words = `${t.text} ${t.tone ?? ''}`; if (!q) { const e = el('div', 'tag'); e.append(el('span')); this.heads.append(e); this.tags.set(h.id, q = { e, text: '', at: '' }); }
+      const t = all[h.id]; if (!t || !inside(h.x)) continue; const half = e * (1.3 + t.text.length * .55), x = Math.max(half, Math.min(innerWidth - half, h.x * innerWidth)); let y = h.y * innerHeight; for (let i = 0; i < hung.length; i++) { const q = hung[i]!; if (Math.abs(q.x - x) < half + q.half && Math.abs(q.y - y) < e * 3.6) { y = q.y - e * 3.7; i = -1; } } hung.push({ x, y, half }); let q = this.tags.get(h.id); const words = `${t.text} ${t.tone ?? ''}`; if (!q) { const e = el('div', 'tag'); e.append(el('span')); this.heads.append(e); this.tags.set(h.id, q = { e, text: '', at: '' }); }
       if (q.text !== words) { q.text = words; const s = q.e.firstChild as HTMLElement; s.textContent = t.text; s.className = `paper ${t.tone ?? ''}`; s.style.animation = 'none'; void s.offsetWidth; s.style.animation = ''; }
       const to = `${x.toFixed(1)}px ${y.toFixed(1)}px`; if (q.at !== to) { q.at = to; q.e.style.translate = to; }
     }

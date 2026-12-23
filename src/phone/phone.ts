@@ -104,7 +104,7 @@ function showTexts(): void {
   words(big!, small!);
 }
 /** In a chapter that the server directs: the panel, or else some words next to the own pirate */
-const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'deck', cave: 'bench', treasure: 'bench', finale: 'market' };
+const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'deck', customs: 'market', cave: 'bench', treasure: 'bench', finale: 'market' };
 function showPanel(s: NonNullable<typeof state>): void {
   const p = s.panel; if (p && p.kind !== 'look') { view.show('bench'); show('play'); panel.show(p); return; }   // The fuse only burns on a page that is on the screen.
   show('ride'); for (const k of ['change', 'go', 'skip']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? '');

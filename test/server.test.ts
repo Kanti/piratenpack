@@ -94,7 +94,7 @@ test('Two phones race, one drops out for a moment and gets its place back', asyn
   b.ws.terminate(); while (room.infos().find(s => s.id === wb.id)!.here) await new Promise(ok => setTimeout(ok, 10));
   forward(.1); assert.equal(room.state, 'race', 'nobody waits for a phone that is gone');
   const b2 = new Wire(); b2.send({ t: 'hello', room: r, key: k, device: G2, name: 'Ben' }); assert.equal((await b2.until(m => m.t === 'welcome')).id, wb.id);
-  for (let i = 0; i < 300 * 60 && room.state !== 'lobby'; i++) room.advance(1 / 60); assert.equal(room.state, 'lobby');
+  for (let i = 0; i < 3000 * 60 && room.state !== 'lobby'; i++) room.advance(1 / 60); assert.equal(room.state, 'lobby');
   a.ws.close(); b2.ws.close();
 });
 
@@ -110,7 +110,7 @@ test('One evening: tavern, intro, shipyard, shows, film, practice, race, ending,
   room.addBot(); room.go(null); assert.equal(room.state, 'intro'); forward(END - .1); assert.equal(room.state, 'intro'); assert.equal(last.w.boats.length, 0); forward(1, 'yard'); assert.equal(room.state, 'yard'); assert.equal(yards.at(-1)!.step, 'draw'); forward(400, 'show'); assert.equal(room.state, 'show'); forward(3000, 'film'); assert.deepEqual([...new Set(yards.map(y => y.step))], ['draw', 'nails', 'build', 'launch']); assert.equal(Object.keys(ships.at(-1)!).length, 4, 'the ship is ready'); assert.equal(room.state, 'film'); forward(1); assert.equal(last.w.boats.length, 1, 'one alone is enough');
   forward(60, 'race'); assert.ok(last.clock >= RACE_FROM && last.clock < RACE_FROM + .3, `race from ${last.clock}`); assert.ok(last.w.distance > 13);
   forward(200, 'ending'); assert.equal(result.length, 1); assert.equal(result[0]!.place, 1); room.go(null); assert.equal(room.state, 'ending');
-  forward(11); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'show'); assert.equal(room.state, 'show', 'the storm on the deck'); forward(300, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['tavern', 'intro', 'yard', 'show', 'film', 'practice', 'race', 'ending', 'show', 'lobby']);
+  forward(11); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'show'); assert.equal(room.state, 'show', 'the storm on the deck, then the harbour of the navy'); forward(3000, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['tavern', 'intro', 'yard', 'show', 'film', 'practice', 'race', 'ending', 'show', 'lobby']);
   room.go(null); assert.equal(room.state, 'film', 'the next race starts from the ship, without the intro and the shipyard'); assert.equal(Object.keys(ships.at(-1)!).length, 4); room.shutDown();
 });
 
