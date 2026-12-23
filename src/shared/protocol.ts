@@ -5,14 +5,16 @@ import type { ReefWorld } from '../games/reef-slalom/rules.ts';
 import type { PhoneYard, YardState } from '../games/shipyard/rules.ts';
 import type { Drawing, ShipParts } from './drawing.ts';
 import type { Parts } from './latency.ts';
+import type { GameId, Panel, Purse, ShowState } from './show.ts';
 import type { GpuTimes } from '../stage/gpu-clock.ts';
 
 /**
  * A party starts in the tavern, where everybody enlists and chooses a figure. The intro leads from there to the ship, which is a wreck.
- * In the shipyard (yard) the crew paints its parts. Then comes one chapter without a break: film, practice, race, ending, and after it the lobby on the ship.
+ * In the shipyard (yard) the crew paints its parts. After it one chapter follows the other. Most of them are a show: a script on the server, see show.ts.
+ * The reef has its own phases: film, practice, race, ending. At the end of the evening comes the lobby on the ship.
  * In the practice all can steer, but nothing counts. The race starts when everybody has steered once. No screen shows this moment.
  */
-export type Phase = 'tavern' | 'intro' | 'yard' | 'lobby' | 'film' | 'practice' | 'race' | 'ending';
+export type Phase = 'tavern' | 'intro' | 'yard' | 'show' | 'lobby' | 'film' | 'practice' | 'race' | 'ending';
 
 /** Work of a phone. fps: pictures per second, js: milliseconds of code for each picture, busy: percent of the time that code runs, worst: the longest pause between two pictures in ms, lines: height of the picture in real pixels */
 export interface Load { fps: number; js: number; busy: number; worst: number; lines: number }
@@ -65,13 +67,14 @@ export type FromPhone =
   | { t: 'undo'; round: number }
   | { t: 'ready'; round: number; done: boolean }
   | { t: 'vote'; round: number; on: number }
+  | { t: 'act'; key: string; v: unknown }   // the answer to the panel with this key
   | { t: 'ping'; z: number }
   | { t: 'latency'; ms: number; ms95: number; server: number; picture: number }
   | ({ t: 'load' } & Load);
 
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string; outfit: string; dressed: boolean }
-  | { t: 'state'; phase: Phase; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null }
+  | { t: 'state'; phase: Phase; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null; /** what this player can do in a show */ game: GameId | null; panel: Panel | null; purse: Purse | null }
   | { t: 'sheet'; round: number; strokes: Drawing }   // what this phone has painted so far, after it was away
   | { t: 'mood'; m: Mood }         // the face of the own pirate
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
@@ -83,8 +86,9 @@ export type ToPhone =
 
 export type FromTv =
   | { t: 'tv'; room?: string; host?: string }   // the party that this page showed before. Without it a new one starts.
-  | { t: 'go' }
+  | { t: 'go'; from?: string }   // from: starts with this chapter, for a test
   | { t: 'skip' }
+  | { t: 'staged'; n: number }   // the stage for show number n stands, so it can begin
   | { t: 'bot' }
   | { t: 'testPhone' }
   | { t: 'seen'; id: string; n: number; picture: number; back: number }
@@ -104,6 +108,9 @@ export type ToTv =
   | { t: 'drafts'; drafts: Drawing[] }
   | { t: 'ship'; parts: ShipParts }   // what the crew has painted, for the whole evening
   | { t: 'world'; clock: number; w: ReefWorld; n: Record<string, number> }
+  /** n: the number of the show in this party. Each show has its own clock from 0. */
+  | { t: 'show'; n: number; show: ShowState }
+  | { t: 'live'; clock: number; live: unknown }   // what moves in a show, many times in a second
   | { t: 'pong'; z: number }
   | { t: 'end' }
   | { t: 'version'; f: string }   // id of the page, on a new one it reloads itself

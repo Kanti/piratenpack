@@ -17,7 +17,7 @@ async function selfTest(box: Partybox): Promise<void> {
   for (let i = 0; i < 2; i++) { r.addTestPhone(a); r.addBot(); await pause(400); }
   await waitFor('Die Testhandys kommen nicht herein.', () => phones().length === 2, 30);
   await waitFor('Es kommen keine Messwerte an. Ist das TV-Fenster sichtbar?', () => phones().every(s => s.ms !== null), 60);
-  for (let round = 0; round < 2; round++) { r.go(null); await pause(2000); r.skip(null); if (!round) { await waitFor('Die Werft beginnt nicht.', () => r.state === 'yard', 20); await pause(2000); r.skip(null); } await waitFor('Das Rennen endet nicht.', () => r.state === 'ending', 280); await waitFor('Die Lobby kommt nicht zurück.', () => r.state === 'lobby', 40); await pause(1000); }
+  for (let round = 0; round < 2; round++) { r.go(null); await pause(2000); r.skip(null); if (!round) { await waitFor('Die Werft beginnt nicht.', () => r.state === 'yard', 20); await pause(2000); r.skip(null); for (let k = 0; k < 20 && r.state === 'show'; k++) { await pause(1500); r.skip(null); } } await waitFor('Das Rennen endet nicht.', () => r.state === 'ending', 280); await waitFor('Die Lobby kommt nicht zurück.', () => r.state === 'lobby', 40); await pause(1000); }
   note('Selbsttest fertig.'); console.log('  Selbsttest fertig. Die Werte stehen in measurements.txt.\n');
 }
 

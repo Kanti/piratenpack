@@ -5,12 +5,13 @@ import type { ReefView } from '../games/reef-slalom/stage.ts';
 import { Ping } from '../shared/latency.ts';
 import { Sound } from '../stage/sound.ts';
 import { Meter } from './meter.ts';
+import { BoardView } from './board.ts';
 import { openPicture, type Picture } from './pictures.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null, reef: reefFor(3) };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
-let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {};
+let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {}, show: ReefView['show'] = null, shows = 0, live: unknown = null;
 let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [] };
 let version = '', room = '', host = '';
 // The party of this tab, or else the last party of this browser. From the start page always a new one.
@@ -22,8 +23,11 @@ const send = (m: FromTv) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m
 
 // ---------------------------------------------------------------- The clock of the server
 // Messages come a little early or late. The TV uses the average delay, so the picture runs smoothly between them.
-let delay = 0; const seconds = () => performance.now() / 1000, serverClock = () => seconds() - delay;
+let delay = 0; const seconds = () => performance.now() / 1000, serverClock = () => still ?? seconds() - delay;
 function setClock(clock: number): void { const d = seconds() - clock; delay = Math.abs(d - delay) > .4 ? d : delay + (d - delay) * .04; }
+/** A show waits until its stage stands. Then its clock stands still. */
+let still: number | null = null, lastShow = -1;
+function showClock(clock: number): void { if (clock === lastShow) still = clock; else { if (still !== null) { still = null; delay = seconds() - clock; } setClock(clock); } lastShow = clock; }
 
 /** The world at this moment: the last one of the server, moved on by the time since then */
 function worldNow(): ReefWorld {
@@ -56,30 +60,33 @@ function showSpeed(): void {
   $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS · ${picture?.lines ?? 0}p`;
 }
 function updateButtons(): void {
-  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
+  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
   $('bot').hidden = full || crew.filter(c => c.bot).length >= 4; $('test').hidden = full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
 }
 /** The party waits for the command: in the tavern, or later on the ship */
 const waits = () => phase.phase === 'tavern' || phase.phase === 'lobby';
 function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
-let text = '', place = '', across = 0;
+let text = '', place = '', across = 0, wide = 0;
 /** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
 function showCaption(p: Picture): void {
-  const c = $('caption'); if (p.caption !== text) { text = p.caption; c.hidden = !text; if (text) c.textContent = text; } if (!text) return;
+  const c = $('caption'); if (p.caption !== text) { text = p.caption; c.hidden = !text; if (text) { c.textContent = text; wide = c.offsetWidth; } } if (!text) return;
   const lobby = waits(), x = Math.max(.12, Math.min(.88, p.speakerX)); c.classList.toggle('low', phase.phase === 'lobby'); c.classList.toggle('inn', phase.phase === 'tavern');
   // It follows him only by a transform. A new left or right would make the browser paint the text again in each picture.
   const side = lobby ? 'low' : x < .5 ? 'left' : 'right'; if (side !== place) { place = side; c.style.left = side === 'left' ? '0' : ''; c.style.right = side === 'right' ? '0' : ''; }
-  const to = lobby ? 0 : Math.round((side === 'left' ? x + .06 : x - 1.06) * innerWidth); if (to !== across) { across = to; c.style.translate = `${to}px 0`; }
+  const room = Math.max(0, innerWidth * .985 - wide), to = lobby ? 0 : side === 'left' ? Math.min(room, Math.round((x + .06) * innerWidth)) : Math.max(-room, Math.round((x - 1.06) * innerWidth)); if (to !== across) { across = to; c.style.translate = `${to}px 0`; }
 }
 
-$('go').onclick = () => send({ t: 'go' });
+const board = new BoardView();
+/** ?from=name starts the evening with this chapter. That is for tests. */
+const from = new URLSearchParams(location.search).get('from') ?? undefined, go = () => send({ t: 'go', from });
+$('go').onclick = go;
 $('skip').onclick = () => send({ t: 'skip' });
 $('bot').onclick = () => send({ t: 'bot' });
 $('test').onclick = () => send({ t: 'testPhone' });
 $('end').onclick = () => { if (confirm('Party beenden? Alle Handys gehen zurück zur Startseite.')) send({ t: 'end' }); };
 $('again').onclick = () => { location.hash = 'new'; location.reload(); };
 $('buttons').addEventListener('click', e => { if (e.detail) (document.activeElement as HTMLElement | null)?.blur(); });   // After a mouse click, Enter must give the command and not press this button again.
-addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) send({ t: 'go' }); if (e.key === 'm') { measuring = !measuring; showCrew(); showSpeed(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
+addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) go(); if (e.key === 'm') { measuring = !measuring; showCrew(); showSpeed(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
 
 // The button for the impatient shows only when somebody moves the mouse.
 let awake = 0; addEventListener('pointermove', () => { document.body.classList.add('awake'); clearTimeout(awake); awake = window.setTimeout(() => document.body.classList.remove('awake'), 2500); });
@@ -97,13 +104,15 @@ setInterval(() => send({ t: 'ping', z: performance.now() }), 700);
 let known: () => void; const firstPhase = new Promise<void>(ok => { known = ok; });
 function connect(): void {
   const s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?r=${encodeURIComponent(room)}`);
-  s.onopen = () => { attempt = 0; told = false; ping.clear(); s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
+  s.onopen = () => { attempt = 0; told = false; staged = 0; ping.clear(); s.send(JSON.stringify({ t: 'tv', room, host } satisfies FromTv)); };
   s.onmessage = e => {
     const m = JSON.parse(e.data as string) as ToTv;
     if (m.t === 'world') { for (const id in m.n) if (inputs[id] !== m.n[id]) arrived.set(id, performance.now()); world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
     else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
-    else if (m.t === 'phase') { phase = m; known(); setClock(m.clock); showCrew(); }
+    else if (m.t === 'phase') { phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; known(); } setClock(m.clock); showCrew(); }
+    else if (m.t === 'show') { show = m.show; shows = m.n; known(); }
+    else if (m.t === 'live') { live = m.live; showClock(m.clock); }
     else if (m.t === 'yard') yard = m.yard;
     else if (m.t === 'drafts') drafts = m.drafts;
     else if (m.t === 'ship') ship = m.parts;
@@ -117,6 +126,9 @@ function connect(): void {
 connect();
 
 // ---------------------------------------------------------------- Frame loop
+/** The show that the TV has told the server that its stage stands */
+let staged = 0;
+const view = (): ReefView => ({ clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew: show?.guests.length ? [...crew, ...show.guests] : crew, winner: phase.ranking[0]?.id ?? null, yard, drafts, ship, show, shows, live });
 const reported = new Map<string, { n: number; t: number }>(); let picture: Picture | null = null, before = 0, pending: [string, number, number][] = [], count = 0, countSince = 0;
 function frame(now: number): void {
   requestAnimationFrame(frame); if (!picture) return;
@@ -125,8 +137,7 @@ function frame(now: number): void {
   const start = performance.now(), dt = before ? (now - before) / 1000 : .016; before = now; count++;
   if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
   if (now - speedSince > 5000) { speedSince = now; report(picture); }
-  const view: ReefView = { clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew, winner: phase.ranking[0]?.id ?? null, yard, drafts, ship };
-  picture.draw(view, dt); showCaption(picture);
+  const v = view(); picture.draw(v, dt); showCaption(picture); board.draw(v.show && picture.staged === shows ? v.show : null, v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows) send({ t: 'staged', n: staged = shows });
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n, arrived.get(id) ?? now]); } }
   const { stage, draw } = picture.times; meter.frame(dt * 1000, stage, draw, performance.now() - start - stage - draw);
 }
@@ -139,6 +150,6 @@ function report(p: Picture): void {
 // The invitation is on the screen at once. The paper theatre needs some seconds, then the light goes on behind it.
 // It builds the stage for the place where the party is now.
 void Promise.all([document.fonts.load('27px "Londrina Solid"').catch(() => []), Promise.race([firstPhase, new Promise(ok => setTimeout(ok, 5000))])]).then(() => setTimeout(() => {
-  const view = $<HTMLCanvasElement>('view'); picture = openPicture(view, sound, phase.phase); let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(() => picture?.resize(), 150); });
+  picture = openPicture($<HTMLCanvasElement>('view'), sound, view()); let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(() => picture?.resize(), 150); });
   sound.start(); setTimeout(updateButtons, 500); requestAnimationFrame(frame);
 }, 60));

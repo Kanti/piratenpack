@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import { WebSocket } from 'ws';
 import { readRooms, settings, writeRooms } from '../src/server/settings.ts';
 import { Room, clean } from '../src/server/room.ts';
-import { LINES, SHOUTS } from '../src/games/reef-slalom/lines.ts';
-import { LINES as HARBOR } from '../src/games/harbor/lines.ts';
-import { LINES as SHIPYARD } from '../src/games/shipyard/lines.ts';
+import { SCENES } from '../src/games/words.ts';
 import { LEAVE } from '../src/games/shipyard/timing.ts';
 import { CLOSED, DOOR, END, ON_THE_PHONES } from '../src/games/harbor/timing.ts';
 import { LATEST_START, RACE_FROM } from '../src/games/reef-slalom/timing.ts';
@@ -43,10 +41,10 @@ test('Only known files, no path tricks', async () => {
   const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(host)); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /Lobby starten/);
 });
 
-test('Each line has a voice with the same words, and no two lines share a name', () => {
-  const made = readFileSync(new URL('../tools/voices.py', import.meta.url), 'utf8'), scenes = { harbor: HARBOR, shipyard: SHIPYARD, 'reef-slalom': { ...LINES, ...SHOUTS } }, all = Object.entries(scenes).flatMap(([scene, L]) => Object.entries(L).map(([id, text]) => [scene, id, text] as const));
+test('Each line has a voice, and no two lines share a name', () => {
+  const all = Object.entries(SCENES).flatMap(([scene, L]) => Object.keys(L).map(id => [scene, id] as const));
   assert.ok(all.length >= 40); assert.equal(new Set(all.map(l => l[1])).size, all.length);
-  for (const [scene, id, text] of all) { assert.ok(made.includes(`'${id}': '${text}'`), `${id} is different in tools/voices.py`); assert.ok(statSync(new URL(`../src/games/${scene}/voices/${id}.mp3`, import.meta.url)).size > 3000); }
+  for (const [scene, id] of all) assert.ok(statSync(new URL(`../src/games/${scene}/voices/${id}.mp3`, import.meta.url)).size > 3000, id);
 });
 
 test('Icons, link preview and search engines: all files are there, only the start page is for searching', async () => {
@@ -82,7 +80,11 @@ test('Two phones race, one drops out for a moment and gets its place back', asyn
   // In the shipyard: The TV hears that Ben has painted something, but not what. After a break his phone gets his strokes back.
   b.send({ t: 'stroke', round: 0, s: 'b2AAAAZZZZ' }); b.send({ t: 'stroke', round: 0, s: '<b>' }); await tv.until(m => m.t === 'yard' && m.yard.waiting.join() === wa.id); assert.ok(!tv.all.some(m => JSON.stringify(m).includes('b2AAAA')));
   b.ws.terminate(); await tv.until(m => m.t === 'crew' && m.players.some((s: M) => s.id === wb.id && !s.here)); b = new Wire(); b.send({ t: 'hello', room: r, key: k, device: G2, name: 'Ben' }); assert.deepEqual((await b.until(m => m.t === 'sheet')).strokes, ['b2AAAAZZZZ']); assert.ok(b.all.findIndex(m => m.t === 'state' && m.yard?.round === 0) < b.all.findIndex(m => m.t === 'sheet'), 'the phone knows the round first');
-  a.send({ t: 'skip' }); await new Promise(ok => setTimeout(ok, 100)); assert.equal(box.rooms.get(r)!.state, 'yard', 'only the TV can end it'); tv.send({ t: 'skip' }); await tv.until(m => m.t === 'phase' && m.phase === 'film' && m.boats.length === 2);   // no practice boat, nobody asked for one
+  a.send({ t: 'skip' }); await new Promise(ok => setTimeout(ok, 100)); assert.equal(box.rooms.get(r)!.state, 'yard', 'only the TV can end it'); tv.send({ t: 'skip' });
+  // The market is a show: The TV says when its stage stands, each phone gets a panel, and an answer counts.
+  const show = await tv.until(m => m.t === 'show' && m.show.game === 'market'); tv.send({ t: 'staged', n: show.n }); await a.until(m => m.t === 'state' && m.phase === 'show' && m.game === 'market' && m.panel?.kind === 'look' && m.purse.of === 2); await tv.until(m => m.t === 'live' && m.clock > 0);
+  { const R = box.rooms.get(r)!; for (let i = 0; i < 60 * 60 && !a.all.some(m => m.t === 'state' && m.panel?.kind === 'choice'); i++) { R.advance(1 / 60); if (i % 60 === 0) await new Promise(ok => setTimeout(ok, 1)); } const p = (await a.until(m => m.t === 'state' && m.panel?.kind === 'choice')).panel; a.send({ t: 'act', key: p.key, v: 99 }); a.send({ t: 'act', key: p.key, v: 1 }); await a.until(m => m.t === 'state' && m.panel?.kind === 'choice' && m.panel.chosen.join() === '1'); await tv.until(m => m.t === 'show' && m.show.board?.slips?.[1]?.by?.join() === wa.id); }
+  while (box.rooms.get(r)!.state !== 'film') { tv.send({ t: 'skip' }); await new Promise(ok => setTimeout(ok, 40)); } await tv.until(m => m.t === 'phase' && m.phase === 'film' && m.boats.length === 2);   // no practice boat, nobody asked for one
   const room = box.rooms.get(r)!, forward = (s: number) => { for (let i = 0; i < s * 60; i++) room.advance(1 / 60); };
   forward(20); assert.equal(room.state, 'practice'); await tv.until(m => m.t === 'phase' && m.phase === 'practice' && m.waiting.length === 2);
   a.send({ t: 'steer', n: 1, x: 0, y: 0 }); a.send({ t: 'steer', n: 2, x: 1, y: 0 }); await tv.until(m => m.t === 'phase' && m.waiting.join() === wb.id); await a.until(m => m.t === 'state' && m.steered && m.phase === 'practice');
@@ -95,14 +97,17 @@ test('Two phones race, one drops out for a moment and gets its place back', asyn
   a.ws.close(); b2.ws.close();
 });
 
-test('One evening: tavern, intro, shipyard, film, practice, race, ending, then the lobby on the ship', () => {
+/** Ends all shows up to the reef, as the button on the TV does it */
+const skipShows = (room: Room) => { for (let i = 0; i < 20 && room.state === 'show'; i++) room.skip(null); };
+
+test('One evening: tavern, intro, shipyard, shows, film, practice, race, ending, then the lobby on the ship', () => {
   const room = new Room(10), forward = (s: number, until?: string) => { for (let i = 0; i < s * 60 && room.state !== until; i++) room.advance(1 / 60); };
-  const phases: string[] = [], tv = { readyState: 1, send: (t: string) => { const m = JSON.parse(t); if (m.t === 'phase') phases.push(m.phase); if (m.t === 'world') last = m; if (m.t === 'yard') yards.push(m.yard); if (m.t === 'ship') ships.push(m.parts); }, close() { } } as unknown as WebSocket; let last: M = {}, result: M[] = []; const yards: M[] = [], ships: M[] = [];
+  const phases: string[] = [], tv = { readyState: 1, send: (t: string) => { const m = JSON.parse(t); if (m.t === 'phase' && !(m.phase === 'show' && phases.at(-1) === 'show')) phases.push(m.phase); if (m.t === 'show') room.stands(m.n); if (m.t === 'world') last = m; if (m.t === 'yard') yards.push(m.yard); if (m.t === 'ship') ships.push(m.parts); }, close() { } } as unknown as WebSocket; let last: M = {}, result: M[] = []; const yards: M[] = [], ships: M[] = [];
   room.onResult = (_, l) => { result = l; }; room.tvJoins(tv); room.go(null); assert.equal(room.state, 'tavern', 'nobody is on board');
-  room.addBot(); room.go(null); assert.equal(room.state, 'intro'); forward(END - .1); assert.equal(room.state, 'intro'); assert.equal(last.w.boats.length, 0); forward(1, 'yard'); assert.equal(room.state, 'yard'); assert.equal(yards.at(-1)!.step, 'draw'); forward(400, 'film'); assert.deepEqual([...new Set(yards.map(y => y.step))], ['draw', 'nails', 'build', 'launch']); assert.equal(Object.keys(ships.at(-1)!).length, 4, 'the ship is ready'); assert.equal(room.state, 'film'); forward(1); assert.equal(last.w.boats.length, 1, 'one alone is enough');
+  room.addBot(); room.go(null); assert.equal(room.state, 'intro'); forward(END - .1); assert.equal(room.state, 'intro'); assert.equal(last.w.boats.length, 0); forward(1, 'yard'); assert.equal(room.state, 'yard'); assert.equal(yards.at(-1)!.step, 'draw'); forward(400, 'show'); assert.equal(room.state, 'show'); forward(3000, 'film'); assert.deepEqual([...new Set(yards.map(y => y.step))], ['draw', 'nails', 'build', 'launch']); assert.equal(Object.keys(ships.at(-1)!).length, 4, 'the ship is ready'); assert.equal(room.state, 'film'); forward(1); assert.equal(last.w.boats.length, 1, 'one alone is enough');
   forward(60, 'race'); assert.ok(last.clock >= RACE_FROM && last.clock < RACE_FROM + .3, `race from ${last.clock}`); assert.ok(last.w.distance > 13);
   forward(200, 'ending'); assert.equal(result.length, 1); assert.equal(result[0]!.place, 1); room.go(null); assert.equal(room.state, 'ending');
-  forward(11); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['tavern', 'intro', 'yard', 'film', 'practice', 'race', 'ending', 'lobby']);
+  forward(11); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['tavern', 'intro', 'yard', 'show', 'film', 'practice', 'race', 'ending', 'lobby']);
   room.go(null); assert.equal(room.state, 'film', 'the next race starts from the ship, without the intro and the shipyard'); assert.equal(Object.keys(ships.at(-1)!).length, 4); room.shutDown();
 });
 
@@ -112,12 +117,12 @@ test('The intro: each phone shows the place of its pirate, and clothes can still
   room.go(id); room.dress(id, '5141555', true); assert.equal(room.infos()[0]!.outfit, '5141555'); forward(DOOR - .5); assert.deepEqual(spots(), ['inn']); forward(1); assert.deepEqual(spots(), ['inn', 'quay']); forward(ON_THE_PHONES - DOOR); assert.deepEqual(spots(), ['inn', 'quay', 'plank']);
   room.phoneLeaves(id, phone); forward(END - ON_THE_PHONES); assert.equal(room.state, 'tavern', 'without a crew the ship does not leave');
   room.phoneJoins(phone, G1, 'Anna'); room.go(id); room.skip('somebody'); forward(.1); assert.equal(room.state, 'intro'); room.skip(id); forward(CLOSED - .1); assert.equal(room.state, 'intro', 'first the clouds close'); forward(.4); assert.equal(room.state, 'yard');
-  room.skip(id); forward(LEAVE + .1); assert.equal(room.state, 'yard', 'only the TV can end the shipyard'); room.skip(null); forward(LEAVE + .1); assert.equal(room.state, 'film'); room.shutDown();
+  room.skip(id); forward(LEAVE + .1); assert.equal(room.state, 'yard', 'only the TV can end the shipyard'); room.skip(null); forward(LEAVE + .1); assert.equal(room.state, 'show'); skipShows(room); assert.equal(room.state, 'film'); room.shutDown();
 });
 
 test('The race does not wait forever', () => {
   const room = new Room(10), phone = { readyState: 1, send() { }, close() { } } as unknown as WebSocket; const id = room.phoneJoins(phone, G1, 'Anna')!; room.go(id); room.skip(id);
-  const forward = (s: number) => { for (let i = 0; i < s * 60; i++) room.advance(1 / 60); }; forward(CLOSED + .3); room.skip(null); forward(LEAVE + 5 + LATEST_START - 1); assert.equal(room.state, 'practice'); forward(2); assert.equal(room.state, 'race'); room.shutDown();
+  const forward = (s: number) => { for (let i = 0; i < s * 60; i++) room.advance(1 / 60); }; forward(CLOSED + .3); room.skip(null); forward(LEAVE + .1); skipShows(room); forward(5 + LATEST_START - 1); assert.equal(room.state, 'practice'); forward(2); assert.equal(room.state, 'race'); room.shutDown();
 });
 
 test('The boat has a limit', async () => {

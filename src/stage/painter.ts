@@ -1,5 +1,5 @@
 // Paints the drawings of the figures in a second thread, for the TV and for the phones. So no picture waits for a brush.
-import { BERTA_DRAWINGS, PIRATE_DRAWINGS, PARROT_DRAWINGS, artistOf, hardEdge, type Artist, type Order } from './cutout.ts';
+import { PARROT_DRAWINGS, PIRATE_DRAWINGS, TALKERS, TALKER_DRAWINGS, artistOf, hardEdge, type Artist, type Order } from './cutout.ts';
 import { setScale, useStyle } from './paintbox.js';
 import { forgetParts } from './crew.ts';
 
@@ -16,7 +16,7 @@ useStyle(1);
 const jobs: Job[] = []; let busy = false;
 /** The job is over. Its parts go too, because a player in the tavern tries many looks. */
 function close(i: number): void { const [j] = jobs.splice(i, 1); if (j && !jobs.some(q => q.order.look === j.order.look)) forgetParts(j.order.look); }
-const all = (look: string): number[] => Array.from({ length: look === 'parrot' ? PARROT_DRAWINGS : look === 'berta' ? BERTA_DRAWINGS : PIRATE_DRAWINGS }, (_, n) => n);
+const all = (look: string): number[] => Array.from({ length: look === 'parrot' ? PARROT_DRAWINGS : look in TALKERS ? TALKER_DRAWINGS : PIRATE_DRAWINGS }, (_, n) => n);
 function begin(id: number, order: Order): Job { setScale(order.scale ?? 1.5); return { id, order, list: order.only ?? all(order.look), done: 0, artist: artistOf(order) }; }
 /** All figures get their first drawings first. */
 async function work(): Promise<void> {

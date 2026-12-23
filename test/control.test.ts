@@ -26,7 +26,7 @@ test('In an update the race ends on the old server, and its party moves to the n
     assert.equal(((await say(next.box.port, room.code, hello, 'welcome')) as M).t, 'refused', 'Without an update the phone gets the reason');
 
     assert.equal(await old.ask('/racing'), 'no');
-    const party = old.box.rooms.get(room.code)!; party.addBot(); party.go(null); assert.equal(party.state, 'intro');
+    const party = old.box.rooms.get(room.code)!; party.tvJoins({ readyState: 1, send() { }, close() { } } as unknown as Parameters<typeof party.tvJoins>[0]); party.addBot(); party.go(null); assert.equal(party.state, 'intro');
     assert.equal(await old.ask('/racing'), 'yes');
 
     assert.equal(await next.ask('/rooms', await old.ask('/rooms')), 'ok');

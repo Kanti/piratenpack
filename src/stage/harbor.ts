@@ -1,12 +1,14 @@
 // The harbour at night: the tavern as an open doll's house on a wooden quay, the town behind it, and the ship as a wreck.
 // Left is -x, and the quay goes to the right. Its boards are at y = 0.
 import * as THREE from 'three';
-import { INK, PALETTES, TAU, barrel, beam, crate, ell, form, house, mix, paperPalm, reseed, rgba, rr, sp, type G2, type Palette, type Point, type Tones } from './paintbox.js';
+import { INK, PALETTES, SEA, TAU, barrel, beam, crate, ell, form, house, mix, paperPalm, reseed, rgba, rr, sp, type G2, type Palette, type Point, type Tones } from './paintbox.js';
 import { Card, drawing, lambert, mesh, piece, textureOf, toColor } from './cardboard.ts';
 import { WOODS, boards, lampLight, lantern, mug, nightWindow, notice, shelf } from './inn.ts';
 import { buildShip, surface, type Ship } from './ship.ts';
 
 export const NIGHT: Palette = PALETTES[1]!.night!;
+/** The same harbour in the morning, when the sun comes up */
+export const DAWN: Palette = { ...NIGHT, sky: ['#6a6a9a', '#8c7ca0', '#b88a98', '#e0a08c', '#f0b880', '#f8cf90', '#ffe6b0'], orb: ['#fff5d0', '#ffe9a8', '#ffd670'], spot: '#fff5d0', halo: '#ffe2a0', cl: [['#e8b0a0', '#c08a9a', '#8c7ca0'], ['#ffe2b8', '#f0b890', '#c98a8a']], sea: SEA(['#f0c8a0', '#a890a8', '#7c84ac', '#5a6a98', '#3a4a80'], ['#ffdca8', '#b89aa8', '#7c84ac', '#5a6a98', '#3a4a80']), crest: '#ffe9c8', star: 0 };
 /** The inside of the tavern */
 export const ROOM = { left: -9.6, right: 7.6, back: -3.2, front: 3.6, high: 6.9 };
 export const SEA_LEVEL = -1.75;
@@ -94,17 +96,18 @@ const cardFrom = (c: HTMLCanvasElement, map: THREE.CanvasTexture): Card => { con
 
 // ---------------------------------------------------------------- Behind the harbour: town, lighthouse
 export interface Shore { all: THREE.Group; beam: THREE.Mesh }
-export function buildShore(): Shore {
-  const all = new THREE.Group(), LAND: Tones = ['#28508a', '#1c2f5c', '#101a3a'], ROCK: Tones = ['#3a4a80', '#28305a', '#141a3a'], add = (m: Card, x: number, z: number) => { m.position.set(x, SEA_LEVEL - .6, z); all.add(m); };
+/** dawn: The same town in the first light of the morning */
+export function buildShore(dawn = false): Shore {
+  const all = new THREE.Group(), LAND: Tones = dawn ? ['#8c7ca0', '#6d6a9a', '#4a4a80'] : ['#28508a', '#1c2f5c', '#101a3a'], ROCK: Tones = dawn ? ['#a08aa0', '#7c7298', '#4f4a80'] : ['#3a4a80', '#28305a', '#141a3a'], HOUSE = dawn ? ['#d8a08a', '#a87a8c', '#5a4a78'] : ['#3a4a80', '#28305a', '#1b1836'], add = (m: Card, x: number, z: number) => { m.position.set(x, SEA_LEVEL - .6, z); all.add(m); };
   add(piece(2300, 900, 1150, 880, g => {
     form(g, sp([[-1120, 10, 1], [-900, -90], [-640, -130], [-420, -290], [-120, -330], [180, -270], [420, -160], [760, -100], [1120, 10, 1]]), { c: LAND }); paperPalm(g, -820, -100, 230, -40); paperPalm(g, 700, -110, 210, 44);
-    reseed(9); for (const [x, y, w, h, t] of [[-560, -130, 120, 150, -.03], [-420, -230, 130, 190, .02], [-270, -290, 120, 170, -.02], [-120, -300, 150, 250, .02], [50, -270, 130, 180, -.03], [190, -230, 140, 220, .03], [350, -160, 120, 150, .02], [-490, -60, 130, 130, .03], [-330, -120, 140, 160, -.02], [-160, -140, 130, 150, .02], [20, -120, 150, 160, .02], [220, -90, 130, 140, -.03]] as const) house(g, x, y, w, h, t, ['#3a4a80', '#28305a', '#1b1836'], '#ffd670');
+    reseed(9); for (const [x, y, w, h, t] of [[-560, -130, 120, 150, -.03], [-420, -230, 130, 190, .02], [-270, -290, 120, 170, -.02], [-120, -300, 150, 250, .02], [50, -270, 130, 180, -.03], [190, -230, 140, 220, .03], [350, -160, 120, 150, .02], [-490, -60, 130, 130, .03], [-330, -120, 140, 160, -.02], [-160, -140, 130, 150, .02], [20, -120, 150, 160, .02], [220, -90, 130, 140, -.03]] as const) house(g, x, y, w, h, t, HOUSE as unknown as Tones, '#ffd670');
   }, { d: .5, n: 2, k: .7, cast: false, recv: false, glow: .12 }), 6, -42);
   add(piece(520, 1000, 260, 980, g => {
     form(g, sp([[-240, 10, 1], [-190, -120], [-100, -230], [30, -250], [130, -190], [220, -60], [250, 10, 1]]), { c: ROCK }); cut(g, [[-62, -210, 1], [-40, -760, 1], [48, -760, 1], [70, -210, 1]], ['#fbf0d6', '#f3cda6', '#a08aa0'], { in: (q: G2) => { q.fillStyle = '#bd3b3a'; for (const y of [-690, -520, -350]) q.fillRect(-90, y, 190, 84); } }); cut(g, box(-66, -786, 138, 30), IRON); cut(g, box(-36, -868, 78, 84), LIGHT); cut(g, [[-58, -864, 1], [3, -950, 1], [66, -864, 1]], RED);
   }, { d: .5, n: 2, k: .7, cast: false, recv: false, glow: .25 }), 31, -50);
   const g = surface([0, .5, 0, 60, 6.5, 0, 60, -6.5, 0, 0, .5, 0, -60, 6.5, 0, -60, -6.5, 0], [0, 2, 1, 3, 4, 5]); g.setAttribute('color', new THREE.Float32BufferAttribute([.5, .44, .26, 0, 0, 0, 0, 0, 0, .5, .44, .26, 0, 0, 0, 0, 0, 0], 3));
-  const light = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); light.position.set(31, SEA_LEVEL + 7.7, -49.4); light.renderOrder = 3; all.add(light); return { all, beam: light };
+  const light = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); light.position.set(31, SEA_LEVEL + 7.7, -49.4); light.renderOrder = 3; light.visible = !dawn; all.add(light); return { all, beam: light };
 }
 
 // ---------------------------------------------------------------- The ship, before anybody repairs it

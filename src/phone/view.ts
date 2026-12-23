@@ -2,15 +2,15 @@
 import { COLORS } from '../shared/protocol.ts';
 import { pictureDone, work } from './load.ts';
 import { forgetParts, lookName } from '../stage/crew.ts';
-import { artistOf, bertaDrawing, blinkAt, hardEdge, parrotDrawing, parrotState, pirateDrawing, type Artist, type Order, type Pose } from '../stage/cutout.ts';
+import { artistOf, blinkAt, hardEdge, parrotDrawing, parrotState, pirateDrawing, talkerDrawing, type Artist, type Order, type Pose } from '../stage/cutout.ts';
 import { secondThread, type Ask } from '../stage/second-thread.ts';
 import { boards, barrel, lampLight, lantern, mug, nightWindow, shelf } from '../stage/inn.ts';
 import { Pace } from '../stage/pace.ts';
 import { Oars } from '../games/reef-slalom/oars.ts';
 import { TAU, form, lerp, mix, reseed, rr, sat, setScale, sheet, sp, useStyle, type G2, type Point, type Sheet } from '../stage/paintbox.js';
 
-/** home: the ship at sea. counter: Berta in her tavern. wardrobe: the own pirate, big. inn: the own pirate waits in the tavern. quay: at the harbour at night. plank: the same with a plank in the hands. start: Krakeel on the rail. deck: the own pirate at the rail. boat: in the own boat. wreck: in the water. */
-export type Place = 'home' | 'counter' | 'wardrobe' | 'inn' | 'quay' | 'plank' | 'bench' | 'start' | 'deck' | 'boat' | 'wreck';
+/** home: the ship at sea. counter: Berta in her tavern. wardrobe: the own pirate, big. inn: the own pirate waits in the tavern. quay: at the harbour at night. plank: the same with a plank in the hands. market: at the harbour by day. start: Krakeel on the rail. deck: the own pirate at the rail. boat: in the own boat. wreck: in the water. */
+export type Place = 'home' | 'counter' | 'wardrobe' | 'inn' | 'quay' | 'plank' | 'market' | 'bench' | 'start' | 'deck' | 'boat' | 'wreck';
 /** The paper of the picture by day and by night. sky: rings from the middle to the outside, clouds: from the back to the front */
 const DAY = { sky: ['#fbf0d6', '#e6ead2', '#c4e2d6', '#9ccfca', '#7cbcc4'], sea: ['#9ccfca', '#5a94b4', '#3f82a8', '#28508a', '#1c2f5c'], crest: '#fbf0d6', clouds: ['#5a94b4', '#9ccfca', '#e6ead2', '#c4e2d6'] };
 const NIGHT: typeof DAY = { sky: ['#c4e2d6', '#7cbcc4', '#3f82a8', '#28508a', '#1c2f5c'], sea: ['#7cbcc4', '#3f82a8', '#28508a', '#1c2f5c', '#16264e'], crest: '#c4e2d6', clouds: ['#28508a', '#3f82a8', '#7cbcc4', '#3f82a8'] };
@@ -101,8 +101,8 @@ export class PhoneView {
   /** The face of the pirate. The server knows how it feels. */
   mood = 'calm'; private oars = new Oars();
   /** So many planks are left at the stern */
-  set planks(n: number) { if (n < this.left) this.hitAt = this.last / 1000; this.left = n; }
-  private left = PLANKS_LEFT; private hitAt = -9;
+  set planks(n: number) { if (n < this.left) this.hitAt = this.last / 1000; else if (n > this.left) this.most = Math.max(PLANKS_LEFT, n); this.left = n; }
+  private left = PLANKS_LEFT; private most = PLANKS_LEFT; private hitAt = -9;
   show(place: Place, cheers = false): void { if (place !== this.place) { this.place = place; this.since = this.last / 1000; } this.cheers = cheers; }
   /** x: -1 is left, 1 is right. y: 1 is forward. */
   steer(x: number, y: number): void { this.toX = x; this.toY = y; }
@@ -181,7 +181,7 @@ export class PhoneView {
     }
     const cy = H - this.counter.height / k, behind = (top: number, tall: number) => Math.min(1.22 * u, (cy + 78 * u - top) / tall); if (this.place === 'counter') {
       this.berta ??= new Drawings(SIZE.berta, { look: 'berta', i: 0, k: k * Math.min(1.3, u), scale: k, only: [1, 4, 5, 6, 7, 0, 2, 3] });
-      g.save(); g.translate(cx, cy + 78 * u); const s = behind(this.wide ? 6 : 268, 285) /* under the notice with the name */; g.scale(s, s); this.berta.put(g, bertaDrawing(t, { op: t < this.talk ? Math.abs(Math.sin(t * 11)) : 0 })); g.restore();
+      g.save(); g.translate(cx, cy + 78 * u); const s = behind(this.wide ? 6 : 268, 285) /* under the notice with the name */; g.scale(s, s); this.berta.put(g, talkerDrawing(t, { op: t < this.talk ? Math.abs(Math.sin(t * 11)) : 0 })); g.restore();
     } else if (P) { const fall = u0 < .5 ? Math.sin(u0 / .5 * Math.PI) * 22 * u : 0; g.save(); g.translate(cx, cy + 78 * u - fall); const s = behind(6, 325); g.scale(s, s); this.pose(P, t, seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9), mood: this.mood }); g.restore(); }
     g.drawImage(this.counter, 0, cy, W, this.counter.height / k); if (this.boat && this.place === 'inn') { g.save(); g.translate(cx, cy + 52 * u); g.scale(u, u); put(g, this.boat.ribbon); g.restore(); } g.save(); g.translate(cx + 112 * u, cy + 20 * u); g.scale(u * 1.1, u * 1.1); put(g, this.mug ??= picture(80, 80, 40, 68, k * Math.min(1.4, u * 1.1), q => { setScale(k); mug(q, 0, 0); })); g.restore();
   }
@@ -220,7 +220,7 @@ export class PhoneView {
     const strip = (r: (typeof this.rows)[number]) => { const P = PERIOD * r.s, off = ((this.slide * r.s + Math.sin(t * .55 + r.j * 1.3) * 16 * r.s) % P + P) % P; g.drawImage(r.c, -off, r.y + Math.sin(t * 1.15 + r.j * .8) * 5 * r.s, r.c.width / k, r.c.height / k); };
     g.setTransform(this.sharp, 0, 0, this.sharp, 0, 0); g.drawImage(this.back, 0, 0, W, this.back.height / k); const front = ROWS - 3; for (const r of this.rows) if (r.j <= front) strip(r);
     const cx = W * (this.wide ? .27 : .5), u0 = t - this.since, fall = u0 < 1 ? (1 - sat(u0 / .42)) ** 1.5 * 260 + Math.abs(Math.sin(sat((u0 - .42) / .55) * Math.PI)) * 14 * (1 - u0) : 0, breeze = Math.sin(t * .9);
-    if (night) return this.drawQuay(t);
+    if (night || this.place === 'market') return this.drawQuay(t);
     const rail = this.place === 'start' || this.place === 'deck' ? this.rail ??= this.buildRail() : null;
     if (this.place === 'start' && rail) { const ry = H - rail.height / k; this.krakeel(t, cx, ry + 12 * u); g.drawImage(rail, 0, ry, W, rail.height / k); }
     else if (this.place === 'home') { const p = this.ship, q = p.height / Math.max(1, p.width), w = this.wide ? Math.min(W * .56, H * .80 / Math.max(.1, q)) : Math.min(W * 1.02, H * .42 / Math.max(.1, q)), h = w * q, deep = this.wide ? 6 : 4; if (p.complete && h) { g.save(); g.translate(this.wide ? W * .70 : W * .5, this.rows[deep]!.y + 46 * this.rows[deep]!.s + Math.sin(t * 1.15) * 4 * u); g.rotate(Math.sin(t * .75) * .012); g.drawImage(p, -w / 2, -h, w, h); g.restore(); } for (const r of this.rows) if (r.j > deep && r.j <= front) strip(r); }
@@ -233,7 +233,7 @@ export class PhoneView {
         g.rotate(x * .30 + breeze * .02); put(g, B.bow); g.save(); g.translate(0, 16 - fall); g.scale(x < -.1 ? -1 : 1, 1); this.pose(P, t, B.seed, { cheer: this.cheers, row: this.oars.body, mood: this.mood }); g.restore(); this.oars.row(dt, x, y);
         for (const d of [1, -1]) { const o = d > 0 ? 1 : 0, row = this.oars.phase[o], far = this.oars.reach(o) / .4; g.save(); g.scale(d, 1); g.translate(88, -78); g.rotate(.42 - Math.max(0, Math.cos(row)) * .34 * Math.min(1, far + .2) - Math.sin(row) * .20 * far); g.scale(.88 + Math.sin(row) * .10 * far, 1); put(g, B.oar); g.restore(); } put(g, B.stern);
         // The planks at the stern. The one that broke flies away.
-        const uh = t - this.hitAt; for (let i = 0; i < PLANKS_LEFT; i++) { const gone = i >= this.left, now = i === this.left && uh < .9; if (gone && !now) continue; g.save(); g.translate(now ? uh * 150 : 0, (i - 1) * 19 + 5 + (now ? 460 * uh * uh - 260 * uh : 0)); if (now) g.rotate(uh * 6); put(g, B.plank); g.restore(); }
+        const uh = t - this.hitAt; for (let i = 0; i < this.most; i++) { const gone = i >= this.left, now = i === this.left && uh < .9; if (gone && !now) continue; g.save(); g.translate(now ? uh * 150 : 0, (i - 1) * 19 + 5 + (now ? 460 * uh * uh - 260 * uh : 0)); if (now) g.rotate(uh * 6); put(g, B.plank); g.restore(); }
         g.translate(0, -56); put(g, B.ribbon);
       } else {
         const a = Math.min(1, u0 / .6), hop = u0 < .8 ? Math.max(0, 540 * u0 - 1100 * u0 * u0) : 0; g.save(); g.translate(0, 112 - hop); g.rotate(Math.sin(t * 1.7) * .06); this.pose(P, t, B.seed, { mood: u0 < .9 ? 'fear' : 'sad' }); g.restore();

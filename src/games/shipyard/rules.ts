@@ -45,6 +45,8 @@ export class Shipyard {
   undo(id: string, round: unknown): boolean { if (this.step !== 'draw' || round !== this.round) return false; const q = this.sheet(id); q.drawing = undone(q.drawing); q.done = false; return !isPainted(q.drawing); }
   ready(id: string, round: unknown, done: boolean): boolean { const q = this.sheets.get(id); if (this.step !== 'draw' || round !== this.round || !q || q.done === done || (done && !isPainted(q.drawing))) return false; q.done = done; return true; }
   vote(id: string, round: unknown, on: unknown): boolean { const d = typeof on === 'number' ? this.drafts[on] : undefined; if (this.step !== 'vote' || round !== this.round || !d || d.id === id || this.votes.get(id) === on) return false; this.votes.set(id, on as number); return true; }
+  /** What each one has done for the ship: parts that are on it, and nails in the own drafts */
+  scores(ids: readonly string[]): { id: string; wins: number; praise: number }[] { return ids.map(id => ({ id, wins: this.wins.get(id) ?? 0, praise: this.praise.get(id) ?? 0 })); }
   drawing(id: string): Drawing { return this.sheets.get(id)?.drawing ?? []; }
   /** Ends everything. What is on the ship stays there. */
   leave(): boolean { if (this.step === 'leave' || (this.step === 'launch' && this.clock - this.at > LAUNCH.curtain - .5)) return false; this.go('leave'); return true; }

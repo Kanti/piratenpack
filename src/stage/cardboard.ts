@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ART, CREW, PART, Puppet, lerp, paintParts, placePictures, sat, setScale, sheet, useStyle, type G2, type Sheet } from './paintbox.js';
 import { needParts } from './crew.ts';
-import { BERTA_DRAWINGS, PARROT_DRAWINGS, PIRATE_DRAWINGS, berta, bertaCutout, bertaDrawing, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, type Cutout, type Order, type ParrotState, type Pose, type Temper } from './cutout.ts';
+import { PARROT_DRAWINGS, PIRATE_DRAWINGS, TALKERS, TALKER_DRAWINGS, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, talker, talkerCutout, talkerDrawing, type Cutout, type Order, type ParrotState, type Pose, type Temper } from './cutout.ts';
 export { blinkAt, parrotState };
 
 export const EDGE_COLOR = 0xd9c49c, BACK_COLOR = 0xb79f78;
@@ -40,7 +40,7 @@ export const drawing = (w: number, h: number, fn: (g: G2) => void, k = 1.4): She
 export const piece = (w: number, h: number, ax: number, ay: number, fn: (g: G2) => void, o: CardOptions = {}): Card => cardboard(drawing(w, h, g => { g.translate(ax, ay); fn(g); }, o.k || 1.4), w, h, ax, ay, o);
 
 /** Paints the crew in the paper style. Everything else needs this first. */
-export function openPaintbox(): void { useStyle(1); setScale(1.5); for (const id in CREW) PART[id] = paintParts(CREW[id]!); ART.places = placePictures(); }
+export function openPaintbox(): void { useStyle(1); setScale(1.5); for (const id in CREW) if (id === 'berta' || id === 'ironTooth' || !(id in TALKERS || Object.values(TALKERS).includes(id))) PART[id] = paintParts(CREW[id]!); ART.places = placePictures(); }
 
 // ---------------------------------------------------------------- Moving puppets
 /** Somebody who paints the drawings of a figure in the background. take gets each one when it is ready. The answer stops the work. */
@@ -106,13 +106,13 @@ export class Parrot extends Figure {
   act(o: ParrotState): void { const inner = this.G.inner; inner.scale.x = Math.abs(inner.scale.x) * o.dir; inner.rotation.z = -o.turn * o.dir; this.turnTo(parrotDrawing(o)); }
   constructor(k?: number) { const s = parrotState(); super(parrotCutout(s, k), { look: 'parrot', i: 0, k }); this.s = s; this.G.inner.scale.setScalar(.44); this.G.inner.position.multiplyScalar(.44); }
 }
-/** Berta behind her counter */
-export class Innkeeper extends Figure {
+/** Somebody who speaks: Berta behind her counter, the trader, Ironteeth. look: a name in TALKERS */
+export class Talker extends Figure {
   private who: { p: Puppet };
-  protected override drawings = BERTA_DRAWINGS;
-  constructor(k?: number) { const who = { p: berta(0) }; super(bertaCutout(() => who.p, k), { look: 'berta', i: 0, k }); this.who = who; }
-  protected override setUp(n: number): void { this.who.p = berta(n); }
-  /** She has only few drawings, so the stage paints them itself before the curtain opens. */
-  override prepare(): void { for (let n = 0; n < this.drawings; n++) this.turnTo(n); }
-  act(t: number, o: Temper): void { this.turnTo(bertaDrawing(t, o)); }
+  protected override drawings = TALKER_DRAWINGS;
+  constructor(readonly look: string, k?: number) { const who = { p: talker(look, 0) }; super(talkerCutout(() => who.p, k), { look, i: 0, k }); this.who = who; }
+  protected override setUp(n: number): void { this.who.p = talker(this.look, n); }
+  act(t: number, o: Temper): void { this.turnTo(talkerDrawing(t, o)); }
 }
+/** Berta has only few drawings, and she is there from the first moment. So the stage paints them itself before the curtain opens. */
+export class Innkeeper extends Talker { constructor(k?: number) { super('berta', k); } override prepare(): void { for (let n = 0; n < this.drawings; n++) this.turnTo(n); } }

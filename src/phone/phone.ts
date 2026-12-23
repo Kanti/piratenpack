@@ -4,7 +4,9 @@ import type { PhoneYard } from '../games/shipyard/rules.ts';
 import { LatencyMeter } from '../shared/latency.ts';
 import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
 import { load, work } from './load.ts';
-import { PhoneView } from './view.ts';
+import { PhoneView, type Place } from './view.ts';
+import { PanelView, PurseView } from './panel.ts';
+import type { GameId } from '../shared/show.ts';
 import { PaintSheet } from './sheet.ts';
 import { Wardrobe } from './wardrobe.ts';
 import { Sound } from '../stage/sound.ts';
@@ -24,7 +26,8 @@ let ws: WebSocket | null = null, version = '', name = '', over = false, attempt 
 const send = (m: FromPhone) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'counter' : 'home'); let color = 0, outfit = '', dressed = false;
 view.onResize = () => { if (state) { view.player(color, name); view.wear(color, outfit); } };
-const show = (id: 'home' | 'start' | 'dress' | 'draw' | 'vote' | 'ride' | 'over') => { for (const k of ['home', 'start', 'dress', 'draw', 'vote', 'ride', 'over']) $(k).hidden = k !== id; sheet.visible = id === 'draw'; };
+const show = (id: 'home' | 'start' | 'dress' | 'draw' | 'vote' | 'play' | 'ride' | 'over') => { if (id !== 'play') panel.show(null); for (const k of ['home', 'start', 'dress', 'draw', 'vote', 'play', 'ride', 'over']) $(k).hidden = k !== id; sheet.visible = id === 'draw'; };
+const panel = new PanelView($('play'), (key, v) => send({ t: 'act', key, v })), purse = new PurseView($('purse'));
 const sheet = new PaintSheet(m => send(m));
 const wardrobe = new Wardrobe(word => view.wear(color, outfit = word), (word, done) => { outfit = store('outfit', word); dressed = done; send({ t: 'outfit', outfit, done }); if (done) showTexts(); });
 const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; view.show('start'); show('over'); };
@@ -75,6 +78,7 @@ const SWIM_MS = SWIM * 1000; let swimUntil = 0;
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
   const s = state; if (!s) return; if (s.phase === 'yard' && s.yard) return showYard(s.yard); $('more').hidden = true; const lost = s.racing && s.out, wins = s.place === 1, waits = s.phase === 'lobby' || s.phase === 'tavern', atSea = !waits && s.racing;
+  purse.show(s.phase === 'show' || s.phase === 'ending' || (s.phase === 'lobby' && !!s.purse?.gold) ? s.purse : null); if (s.phase === 'show') return showPanel(s);
   // Before the ship leaves, everybody can change the clothes.
   if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
   show('ride'); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('skip').hidden = !(s.leader && s.phase === 'intro');
@@ -86,12 +90,18 @@ function showTexts(): void {
     : s.phase === 'intro' ? s.spot === 'inn' ? ['Schau nach vorn!', ''] : s.spot === 'quay' ? ['Rausgeflogen!', ''] : ['Deine Planke!', 'Halt sie gut fest. Die Möwe braucht sie.']
     : s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : !atSea ? ['Gleich bist du dran', 'Diese Fahrt läuft schon. Bei der nächsten bist du dabei.']
-    : s.phase === 'film' ? ['Schau nach vorn!', '']
+    : s.phase === 'film' ? ['Schau nach vorn!', s.planks > 3 ? 'Der Rum macht dein Boot stark: Es hat eine Planke mehr.' : '']
     : s.phase === 'race' && lost ? swims ? ['Gekracht!', `Du bist ${s.way} m weit gekommen.`] : ['Wieder an Bord!', s.outOf > 1 ? 'Die Möwe hat dich herausgefischt. Feuere die anderen an!' : 'Die Möwe hat dich herausgefischt.']
     : s.phase === 'ending' ? s.outOf < 2 ? [lost ? 'Knapp vorbei!' : 'Riffkönig!', `${s.way} m weit gekommen.${lost ? '' : ' Dafür gibt es Dublonen.'}`]
       : [wins ? 'Riffkönig!' : s.place === s.outOf ? 'Landratte!' : `Platz ${s.place}`, `${s.way} m weit gekommen.${wins ? ' Am weitesten von allen, dafür gibt es Dublonen.' : ` Platz ${s.place} von ${s.outOf}.`}`]
     : ['', ''];
   words(big!, small!);
+}
+/** In a chapter that the server directs: the panel, or else some words next to the own pirate */
+const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'market', cave: 'bench', treasure: 'bench', finale: 'market' };
+function showPanel(s: NonNullable<typeof state>): void {
+  const p = s.panel; if (p && p.kind !== 'look') { view.show('bench'); show('play'); panel.show(p); return; }   // The fuse only burns on a page that is on the screen.
+  show('ride'); for (const k of ['change', 'go', 'skip']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? '');
 }
 /** In the shipyard: paint, choose, and look at the TV for everything else */
 let told = 0, wonAt = -1;

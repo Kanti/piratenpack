@@ -58,6 +58,15 @@ export class Sound {
   /** Something small arrives: a sheet on the line, a flame on the candle. */
   pop(): void { const s = this.now; if (s === null) return; this.pluck(s, 76 + Math.random() * 5, .10, .16, 'triangle', 3000); this.burst(s, .05, 2600, .10, 1.6); }
   whoosh(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 4; i++) this.burst(s + i * .09, .2, 700 + i * 480, .13, 1.1); }
+  /** Somebody reads a text that has no recording: short sounds without words. rate: how high the voice is */
+  mumble(seconds: number, rate = 1): void {
+    const s = this.now; if (s === null) return; const ac = this.ac!; for (let t = 0; t < seconds;) { const d = .07 + Math.random() * .09, f = (105 + Math.random() * 45) * rate, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, s + t); o.frequency.linearRampToValueAtTime(f * (.86 + Math.random() * .3), s + t + d); g.gain.setValueAtTime(0, s + t); g.gain.linearRampToValueAtTime(.22, s + t + .02); g.gain.linearRampToValueAtTime(0, s + t + d); for (const [fq, q] of [[420 + Math.random() * 380, 6], [1050 + Math.random() * 900, 9]] as const) { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = fq * rate ** .3; b.Q.value = q; o.connect(b).connect(g); } g.connect(this.out!); o.start(s + t); o.stop(s + t + d + .02); t += d + (Math.random() < .16 ? .16 : .02); }
+  }
+  /** A pirate roars. v: how loud, from 0 to 1 */
+  roar(v: number, rate = 1): void {
+    const s = this.now; if (s === null) return; const ac = this.ac!, d = .5 + v * .9; for (const [k, part] of [[1, .5], [1.013, .4], [.5, .45]] as const) { const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(), m = ac.createOscillator(), mg = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(150 * rate * k, s); o.frequency.linearRampToValueAtTime(235 * rate * k, s + d * .3); o.frequency.linearRampToValueAtTime(120 * rate * k, s + d); m.frequency.value = 31; mg.gain.value = 26; m.connect(mg).connect(o.frequency); f.type = 'bandpass'; f.frequency.setValueAtTime(620, s); f.frequency.linearRampToValueAtTime(980, s + d * .3); f.frequency.linearRampToValueAtTime(520, s + d); f.Q.value = 1.3; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(part * (.35 + v * .6), s + .06); g.gain.setValueAtTime(part * (.35 + v * .6), s + d * .7); g.gain.linearRampToValueAtTime(0, s + d); o.connect(f).connect(g).connect(this.out!); o.start(s); o.stop(s + d + .05); m.start(s); m.stop(s + d + .05); }
+    this.burst(s, d, 1400, .12 * v, .7);
+  }
   win(): void { const s = this.now; if (s === null) return; [62, 69, 74, 78, 81].forEach((m, i) => this.pluck(s + i * .09, m, .15, 1.2)); }
   thunder(): void { const s = this.now; if (s === null) return; this.burst(s, 2.6, 320, .9, .4, 'lowpass', 45); this.drum(s, .9, 70); }
 

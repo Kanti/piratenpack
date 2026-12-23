@@ -1,0 +1,81 @@
+// All chapters that the server directs line by line: what the TV shows, and what each phone can do.
+// The server runs the clock. TV and phones get this state when it changes, and draw everything from it.
+import type { Mood } from '../games/reef-slalom/mood.ts';
+import type { PlayerInfo } from './protocol.ts';
+
+export type GameId = 'market' | 'yarn' | 'guess' | 'wheel' | 'fog' | 'storm' | 'customs' | 'glitter' | 'spy' | 'duel' | 'oracle' | 'cave' | 'treasure' | 'finale';
+/** Who speaks on the stage */
+export type Who = 'krakeel' | 'berta' | 'trader' | 'ironTooth' | 'master' | 'aunt' | 'oracle' | 'ghost' | 'guest';
+/** line: the name of a recording. Without one, the text has a name in it that no recording can know. */
+export interface Say { n: number; at: number; who: Who; line: string | null; text: string }
+
+export type Tone = 'gold' | 'good' | 'bad' | 'dim';
+/** One paper of a board. by: the players that belong to it */
+export interface Slip { text: string; small?: string; by?: readonly string[]; tone?: Tone; icon?: string }
+/** The papers in the upper part of the picture. The figures stand under them. */
+export interface Board { big?: string; small?: string; icon?: string; slips?: readonly Slip[]; across?: number }
+/** A small paper above the head of a player */
+export interface Tag { text: string; tone?: Tone }
+export interface Gold { n: number; at: number; list: readonly (readonly [id: string, amount: number])[] }
+
+export interface ShowState {
+  game: GameId;
+  /** What happens now, and since when. The stage moves its camera and its figures by this name. */
+  beat: string; at: number;
+  say: Say | null; board: Board | null; tags: Record<string, Tag>;
+  /** So long the players have time. Something on the stage shows it, never a number. */
+  time: { from: number; to: number } | null;
+  /** They have not answered yet. */
+  waiting: string[];
+  gold: Gold | null; captain: string | null;
+  /** Faces of the crew. The ones who are not in the list are calm. */
+  moods: Record<string, Mood>;
+  /** Figures that only help in this chapter, because the crew is too small */
+  guests: PlayerInfo[];
+  /** The chapter is over, and the picture closes since this time. */
+  closes: number | null;
+  /** The show after this one, if the evening knows it already */
+  next: GameId | null;
+  /** Everything else that only this chapter knows */
+  data: Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------- The phone
+export interface Option { text: string; small?: string; icon?: string; off?: boolean }
+interface Common {
+  /** Another key is another question. An answer for an old one does nothing. */
+  key: string; title: string; small?: string;
+  /** seconds until the end, and the whole time. A fuse burns down on the phone. */
+  left?: number; long?: number;
+}
+export type Panel = Common & (
+  /** Nothing to do. The own pirate stands there, and the phone says some words. */
+  | { kind: 'look'; glad?: boolean }
+  /** One tap. chosen: what this player has taken. fixed: it cannot be changed any more. picks: so many are possible */
+  | { kind: 'choice'; options: readonly Option[]; chosen: readonly number[]; picks?: number; fixed?: boolean }
+  /** A number on a slider. curved: small numbers have more space than large ones. */
+  | { kind: 'number'; min: number; max: number; step: number; start: number; unit?: string; curved?: boolean; done: number | null; send: string }
+  | { kind: 'text'; most: number; done: string | null; note?: string; hint?: string }
+  /** The microphone. Without it the player hits the screen. */
+  | { kind: 'shout'; done: number | null }
+  /** Circles with a finger. go: they count now */
+  | { kind: 'spin'; go: boolean }
+  /** Draws a way on a map with the size 100 x 100 */
+  | { kind: 'path'; done: boolean }
+  /** Strokes with the oar, at the beat of the drum. side: -1 left, 1 right */
+  | { kind: 'row'; side: -1 | 1; every: number; from: number }
+  /** The work on the deck: own actions, and an order for somebody else */
+  | { kind: 'deck'; actions: readonly string[]; order: string; for: string; lean: number }
+  | { kind: 'cannon'; load: number; out: number; aim: number }
+  | { kind: 'buzzer'; armed: boolean }
+  /** Shows a colour, and the camera looks for it */
+  | { kind: 'camera'; color: string; name: string; n: number; of: number; skip: boolean }
+  | { kind: 'shake'; done: number | null; faces: number }
+  /** A secret that only this player may see */
+  | { kind: 'secret'; text: string; more: string; icon?: string; tone?: Tone }
+  /** For the film scenes: small things to throw */
+  | { kind: 'react' }
+);
+/** Seconds until the picture is closed at the end of a chapter */
+export const CLOSES = 1.1;
+export interface Purse { gold: number; place: number; of: number; /** what came in last */ plus: number }

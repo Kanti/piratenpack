@@ -8,7 +8,7 @@ export class Speaker<Line extends string, Shout extends string = never> {
   caption = '';
   /** Its name, when it has a recording */
   line: Line | null = null;
-  private queue: { line: Line | null; text: string; until: number }[] = []; private now = 0; private since = -9; private length = 0; private shoutEnd = 0; private lastShout = -9; private shouts = 0;
+  private queue: { line: Line | null; text: string; until: number; bird?: boolean }[] = []; private now = 0; private since = -9; private length = 0; private shoutEnd = 0; private lastShout = -9; private shouts = 0;
   constructor(private sound: Sound, private lines: Record<Line, string>) { }
 
   /** Call it first in each picture. now: seconds of a clock that only goes forward */
@@ -16,8 +16,8 @@ export class Speaker<Line extends string, Shout extends string = never> {
   get quiet(): boolean { return !this.caption && !this.queue.length && this.now >= this.shoutEnd; }
   /** wait: so many seconds this line may come later */
   say(line: Line, wait = 0): void { if (!this.queue.some(q => q.line === line)) this.queue.push({ line, text: this.lines[line], until: this.now + wait }); this.next(); }
-  /** A line with a name. No recording can know the name, so Krakeel screeches, and the text shows it. */
-  call(text: string, wait = 0): void { this.queue.push({ line: null, text, until: this.now + wait }); this.next(); }
+  /** A line with a name. No recording can know the name, so Krakeel screeches, and the text shows it. bird: Without it a human mumbles. */
+  call(text: string, wait = 0, bird = true): void { this.queue.push({ line: null, text, until: this.now + wait, bird }); this.next(); }
   /** A pirate shouts something, but only when nobody else speaks. The next sentence waits until it is over. rate: how high this voice is. over: also while somebody speaks */
   shout(words: readonly Shout[], rate: number, pause = 0, over = false): void {
     if (!(over ? this.now >= this.shoutEnd : this.quiet) || this.now - this.lastShout < pause) return; const k = words[this.shouts++ % words.length]!;
@@ -32,7 +32,7 @@ export class Speaker<Line extends string, Shout extends string = never> {
     if (this.now < this.shoutEnd) return;
     while (this.queue.length && this.queue[0]!.until < this.now) this.queue.shift();
     const q = this.queue.shift(); if (!q) return; this.line = q.line; this.caption = q.text; this.since = this.now;
-    if (q.line) { this.length = (this.sound.seconds(q.line) ?? .5 + q.text.length * .055) + .2; this.sound.voice(q.line); } else { this.length = 1.6 + q.text.length * .055; this.sound.squawk(); }
+    if (q.line) { this.length = (this.sound.seconds(q.line) ?? .5 + q.text.length * .055) + .2; this.sound.voice(q.line); } else { this.length = 1.6 + q.text.length * .055; if (q.bird) this.sound.squawk(); else this.sound.mumble(this.length - .5); }
   }
   /** How far the mouth is open now, from 0 to 1. It follows the loudness of the recording. */
   get mouth(): number { const u = this.now - this.since, E = this.line && this.sound.loudness[this.line]; if (!this.caption) return 0; if (E) return u < E.length / 30 ? sat(E[Math.floor(u * 30)]! * 3.4) : 0; return u < Math.min(1.8, this.length) ? .5 + .5 * Math.sin(u * 19) : 0; }

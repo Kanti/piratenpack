@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import QRCode from 'qrcode';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { SCENES } from '../games/words.ts';
 import type { Placing, PlayerInfo, FromPhone, FromTv } from '../shared/protocol.ts';
 import { randomKey, readShort, type RoomKey, type Settings } from './settings.ts';
 import { Room, send } from './room.ts';
@@ -16,6 +17,8 @@ import { wifiNetwork, type Network } from './wifi.ts';
 const fromHere = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const same = (a: string, b: string) => { const h = (s: string) => createHash('sha256').update(s).digest(); return timingSafeEqual(h(a), h(b)); };
 
+/** All recordings are mp3 files with the same 56 kbit in each second. So the size tells the length. */
+const VOICE_BYTES = 7000;
 interface FileEntry { type: string; content: Buffer }
 
 /** What is in src/site/: icons, the picture for link previews, and what search engines ask for. */
@@ -33,7 +36,7 @@ async function files(address: string | null): Promise<Map<string, FileEntry>> {
   m.set('/', { type: html, content: Buffer.from(withAddress(await readFile(fromHere('../phone/index.html'), 'utf8'), address)) });
   m.set('/tv', { type: html, content: await readFile(fromHere('../tv/index.html')) });
   m.set('/londrina.woff2', { type: 'font/woff2', content: await readFile(fileURLToPath(import.meta.resolve('@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2'))) });
-  for (const scene of ['harbor', 'shipyard', 'reef-slalom']) { const voices = fromHere(`../games/${scene}/voices/`); for (const f of await readdir(voices)) m.set(`/voices/${f}`, { type: 'audio/mpeg', content: await readFile(voices + f) }); }
+  for (const scene of Object.keys(SCENES)) { const voices = fromHere(`../games/${scene}/voices/`); for (const f of await readdir(voices).catch(() => [])) m.set(`/voices/${f}`, { type: 'audio/mpeg', content: await readFile(voices + f) }); }
   const site = fromHere('../site/'); for (const f of await readdir(site)) { const type = SITE_TYPES[extname(f)]; if (type) m.set(`/${f}`, { type, content: await readFile(site + f) }); }
   m.set('/health', { type: 'text/plain; charset=utf-8', content: Buffer.from('ahoi') });
   return m;
@@ -63,7 +66,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Permissions-Policy', 'accelerometer=(self), gyroscope=(self), screen-wake-lock=(self), camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'accelerometer=(self), gyroscope=(self), screen-wake-lock=(self), camera=(self), microphone=(self), geolocation=()');
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (path === '/speed' && req.method === 'GET') { const n = Number(new URL(req.url!, 'http://x').searchParams.get('n')) || 60; res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).end(speed.read(Math.min(1000, Math.max(1, n)))); return; }
     if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Hier ist nur Wasser.'); return; }
@@ -105,7 +108,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   const remove = (r: Room) => { r.shutDown({ t: 'end' }); rooms.delete(r.code); box.onRooms(); };
   const newRoom = (owner: string, fixed?: RoomKey): Room => {
     let r = new Room(e.maxPlayers, owner, fixed); while (!fixed && byShort(r.short)) { r.shutDown(); r = new Room(e.maxPlayers, owner); }
-    r.onResult = (s, l) => box.onResult(s, l, r.picture); rooms.set(r.code, r); box.onRooms(); return r;
+    r.onResult = (s, l) => box.onResult(s, l, r.picture); r.seconds = line => (pages.get(`/voices/${line}.mp3`)?.content.length ?? 14_000) / VOICE_BYTES; rooms.set(r.code, r); box.onRooms(); return r;
   };
   /** Anybody can start a lobby. When there is no more space, the oldest empty one goes away. A party with people in it always stays. */
   const newLobby = (owner: string): Room | null => {
@@ -164,7 +167,8 @@ export async function startServer(e: Settings): Promise<Partybox> {
 
       if (isTv) {
         if (room.tv !== ws) return;
-        if (m.t === 'go') room.go(null);
+        if (m.t === 'go') room.go(null, 'from' in m ? m.from : undefined);
+        else if (m.t === 'staged') room.stands(m.n);
         else if (m.t === 'skip') room.skip(null);
         else if (m.t === 'bot') room.addBot();
         else if (m.t === 'testPhone') room.addTestPhone(box.address);
@@ -184,6 +188,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'undo') room.undo(id, m.round);
         else if (m.t === 'ready') room.handIn(id, m.round, m.done === true);
         else if (m.t === 'vote') room.vote(id, m.round, m.on);
+        else if (m.t === 'act') room.act(id, m.key, m.v);
         else if (m.t === 'go') room.go(id);
         else if (m.t === 'skip') room.skip(id);
       }

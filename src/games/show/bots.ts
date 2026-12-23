@@ -1,0 +1,19 @@
+// What a practice pirate or a simulated phone answers when a chapter has no better idea for it.
+import type { Panel } from '../../shared/show.ts';
+
+const WORDS = ['ein Fass voll Rum', 'sein Holzbein', 'den Schiffskoch', 'eine alte Socke', 'drei nasse Hühner', 'das Meer', 'einen Kürbis', 'Seetang'];
+/** The answer to this panel, or undefined when there is nothing to answer */
+export function answerOf(p: Panel, random: () => number): unknown {
+  if (p.kind === 'choice') { const L = p.options.flatMap((o, i) => o.off ? [] : [i]); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [L[i], L[j]] = [L[j]!, L[i]!]; } return p.picks ? L.slice(0, p.picks) : L[0]; }
+  if (p.kind === 'number') return numberAt(p, random());
+  if (p.kind === 'text') return WORDS[Math.floor(random() * WORDS.length)]!.slice(0, p.most);
+  if (p.kind === 'shout' || p.kind === 'shake') return .3 + random() * .7;
+  return undefined;
+}
+/** The number at this place of the slider. k: from 0 to 1 */
+export function numberAt(p: { min: number; max: number; step: number; curved?: boolean }, k: number): number {
+  const q = p.curved ? k ** 2.4 : k, step = p.curved ? Math.max(p.step, niceStep(p.min + q * (p.max - p.min)) * p.step) : p.step; return Math.min(p.max, Math.max(p.min, Math.round((p.min + q * (p.max - p.min)) / step) * step));
+}
+/** The other way round */
+export const placeOf = (p: { min: number; max: number; curved?: boolean }, n: number): number => { const q = Math.min(1, Math.max(0, (n - p.min) / (p.max - p.min || 1))); return p.curved ? q ** (1 / 2.4) : q; };
+const niceStep = (n: number): number => n < 30 ? 1 : n < 100 ? 5 : n < 500 ? 10 : n < 2000 ? 50 : 100;

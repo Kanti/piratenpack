@@ -11,6 +11,7 @@ import { moveSun, type Shot } from '../../stage/renderer.ts';
 import type { Sound } from '../../stage/sound.ts';
 import type { Drawing, ShipParts } from '../../shared/drawing.ts';
 import { COLORS, type Phase, type PlayerInfo } from '../../shared/protocol.ts';
+import type { ShowState } from '../../shared/show.ts';
 import type { YardState } from '../shipyard/rules.ts';
 import { PLANKS, edgeAt, type ReefWorld } from './rules.ts';
 import { VOICES, type Voice } from '../lines.ts';
@@ -20,7 +21,7 @@ import { Oars } from './oars.ts';
 import { ALONE, ANCHOR_DOWN, ANCHOR_UP, CALL_EVERY, CUES, DARK, FILM_FROM, FIRST_CALL, LIGHTNING, LINE_UP, PUSH_OFF, THROUGH, filmTime } from './timing.ts';
 
 /** clock: seconds of the chapter. at: the clock when the phase started. boats: the players in the race, from left to right. */
-export interface ReefView { clock: number; phase: Phase; at: number; world: ReefWorld; boats: readonly string[]; waiting: readonly string[]; crew: readonly PlayerInfo[]; winner: string | null; /** The shipyard: its state, the drafts on the line, and what the crew has put on the ship */ yard: YardState | null; drafts: readonly Drawing[]; ship: ShipParts }
+export interface ReefView { clock: number; phase: Phase; at: number; world: ReefWorld; boats: readonly string[]; waiting: readonly string[]; crew: readonly PlayerInfo[]; winner: string | null; /** The shipyard: its state, the drafts on the line, and what the crew has put on the ship */ yard: YardState | null; drafts: readonly Drawing[]; ship: ShipParts; /** The chapter that the server directs line by line, its number, and what moves in it */ show: ShowState | null; shows: number; live: unknown }
 
 const V0 = 9 * Q, B0 = -44, THRUST = .5 * V0 * (LINE_UP - PUSH_OFF), AX = CATHEAD.z, AZ = -CATHEAD.x;
 

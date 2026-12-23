@@ -70,12 +70,13 @@ export class ReefSlalom implements Game<ReefWorld> {
   private edge(d = 0): number { return edgeAt(this.reef, this.distance + d); }
 
   /** Practice: The boats get up to speed on free water. Everybody can steer, nothing can go wrong. */
-  start(players: string[], seed: number): void {
+  /** extra: these boats have one more plank */
+  start(players: string[], seed: number, extra: ReadonlySet<string> = new Set()): void {
     this.r = random(seed); this.practice = true; this.warmUp = 0; this.origin = 0;
     this.time = 0; this.distance = 0; this.nextRow = 0; this.gap = 0; this.nextId = 0; this.obs = []; this.finished = false; this.exit = this.lostAt = null; this.safeUntil = 0; this.gaps = [];
     const n = players.length; this.reef = reefFor(n); const spacing = Math.min(2.4, (this.reef.wide * 2 - 1.8) / Math.max(1, n - 1));
     this.boats = players.map((id, i) => ({
-      id, x: (i - (n - 1) / 2) * spacing, d: i % 2 ? .9 : 0, v: 0, f: 0, steer: 0, thrust: 0, planks: PLANKS, out: null, near: null, hit: null, way: 0,
+      id, x: (i - (n - 1) / 2) * spacing, d: i % 2 ? .9 : 0, v: 0, f: 0, steer: 0, thrust: 0, planks: PLANKS + (extra.has(id) ? 1 : 0), out: null, near: null, hit: null, way: 0,
     }));
   }
 
