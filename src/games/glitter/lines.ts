@@ -24,7 +24,7 @@ export const LINES = {
   k806: 'Einer sucht noch. Keine Sorge, wir sehen alle nur zu.',
   a808: 'Halt! Mein Nest ist voll. So viel Müll hatte ich noch nie. Wunderbar!',
   k807: 'Seht mal, was ihr meiner Tante angedreht habt!',
-  k808: 'Wer schnell war, bekommt viele Dublonen. Die anderen bekommen auch etwas.',
+  k808: 'Wer schnell war, bekommt viel Ruhm. Die anderen bekommen auch etwas.',
   a810: 'Eins noch. Er schreibt ja nie. Also frage ich euch: Was ist aus meinem Neffen geworden?',
   k810: 'Ein Held! Sagt es ihr! Ein Held!',
   a811: 'Ein Held? Bei Gewitter saß er immer unter meinem Flügel. Aber schön, dass es einmal jemand sagt.',

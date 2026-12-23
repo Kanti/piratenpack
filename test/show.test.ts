@@ -6,7 +6,7 @@ import { LINES } from '../src/games/words.ts';
 import { answerOf, movesOf } from '../src/games/show/bots.ts';
 import { DEBATE, SETTLES, Show, type Mate } from '../src/games/show/engine.ts';
 import { GOAL, START, SHIP, costOf, makeBay, readCourse, touches } from '../src/games/fog/bay.ts';
-import { byPlace, together } from '../src/games/show/purse.ts';
+import { START_GOLD, byPlace, together } from '../src/games/show/purse.ts';
 import { ENOUGH, PHOTO, TINTS, fits, isPhoto, shareOf, type TintName } from '../src/games/glitter/colors.ts';
 import type { Find } from '../src/games/glitter/rules.ts';
 import type { Ball, LiveDuel } from '../src/games/duel/rules.ts';
@@ -71,7 +71,7 @@ test('Real phones can bid, but never more than they have', () => {
   const r = run('market', 3, 9, { real: true, look: s => { const p = s.panel('p1'); if (p?.kind === 'number') { assert.ok(p.max <= 150); s.act('p1', p.key, 9999); s.act('p1', p.key, -5); s.act('p1', p.key, 1.5); } } }); checkLines(r);
 });
 
-test('The shares of the gold are fair', () => {
+test('The shares of the fame are fair', () => {
   const four = byPlace([{ id: 'a', score: 9 }, { id: 'b', score: 5 }, { id: 'c', score: 5 }, { id: 'd', score: 0 }], 1), sum = [...four.values()].reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(sum - 400) < 6, `${sum}`); assert.equal(four.get('b'), four.get('c')); assert.ok(four.get('a')! > four.get('b')! && four.get('c')! > four.get('d')! && four.get('d')! >= 40);
   const pot = (how: 'done' | 'close' | 'failed') => [...together([{ id: 'a', score: 3 }, { id: 'b', score: 1 }], 1, how).values()].reduce((a, b) => a + b, 0); for (const [how, n] of [['done', 200], ['close', 150], ['failed', 100]] as const) assert.ok(Math.abs(pot(how) - n) < 3, `${how} ${pot(how)}`);
@@ -80,7 +80,7 @@ test('The shares of the gold are fair', () => {
 test('The stories in the tavern work with one player, with a few and with ten', () => {
   for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
     const r = run('yarn', n, seed), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 260, `${r.seconds} s`); assert.equal(r.beats.filter(b => b === 'choose').length, 3); assert.equal(r.show.view().guests.length, 0, 'The sailors go again.');
-    const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g >= 35 && g <= 100 * 2.5 + 3, `${g}`); if (n > 2) assert.ok(Math.abs(all.reduce((a, b) => a + b, 0) - 100 * n) < 3 * n + 3, `${all}`);
+    const all = Array.from({ length: n }, (_, i) => night.fame.of(`p${i}`)); for (const g of all) assert.ok(g >= 35 && g <= 100 * 2.5 + 3, `${g}`); if (n > 2) assert.ok(Math.abs(all.reduce((a, b) => a + b, 0) - 100 * n) < 3 * n + 3, `${all}`);
     for (const s of r.states) if (s.beat === 'choose' && s.board?.slips) { const L = s.board.slips.map(q => q.text); assert.ok(L.length >= 4 && L.length <= 11); assert.equal(new Set(L).size, L.length); }
   }
 });
@@ -88,7 +88,7 @@ test('Who writes the truth has the points at once, writes a lie too, and does no
   let tried = 0, waits = 0; const r = run('yarn', 3, 4, { real: true, mine: 'p1', look: s => {
     const p = s.panel('p1'), Y = YARNS.find(y => p && 'small' in p && p.small === y.text); if (p?.kind === 'text' && p.done === null) { if (!p.note) { s.act('p1', p.key, `  ${Y!.truth.toUpperCase()}! `); const q = s.panel('p1') as typeof p; assert.equal(q.done, null); assert.ok(q.note); tried++; } else s.act('p1', p.key, 'mein kleiner Trick'); }
     if (s.beat === 'choose') { assert.notEqual(p?.kind, 'choice'); waits++; }
-  } }); assert.equal(tried, 3); assert.ok(waits > 0); checkLines(r); assert.ok(r.evening.night.medals.some(m => m.title === 'Wahrsager' && m.id === 'p1')); assert.ok(r.evening.night.purse.of('p1') > r.evening.night.purse.of('p0'));
+  } }); assert.equal(tried, 3); assert.ok(waits > 0); checkLines(r); assert.ok(r.evening.night.medals.some(m => m.title === 'Wahrsager' && m.id === 'p1')); assert.ok(r.evening.night.fame.of('p1') > r.evening.night.fame.of('p0'));
 });
 test('Nobody can choose the own lie', () => {
   let own = 0; run('yarn', 3, 4, { real: true, mine: 'p1', look: s => {
@@ -104,8 +104,8 @@ test('The truth is found with a typing mistake too, but a lie stays a lie', () =
 test('Phones that never answer do not stop the tavern', () => { for (const g of ['yarn', 'guess'] as const) for (const n of [1, 3]) { const r = run(g, n, 4, { real: true, silent: true }); assert.ok(r.seconds < 420, `${g} ${r.seconds} s`); } });
 test('Berta asks with one player, with a few and with ten', () => {
   for (const n of [1, 2, 3, 5, 6, 10]) for (let seed = 1; seed < 6; seed++) {
-    const r = run('guess', n, seed, { real: seed % 2 === 0, before: e => { e.night.liar = 'p0'; } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 330, `${r.seconds} s`); assert.ok(r.beats.includes('water')); const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g >= 30 && g <= 278, `${n}: ${all}`);
-    assert.equal(r.beats.filter(b => b === 'truth').length, n < 6 ? 3 : 2); if (n > 2) assert.ok(Math.abs(all.reduce((a, b) => a + b, 0) - (night.choices.berta === 'gold' ? 125 : 100) * n) < 3 * n + 3, `${all}`);
+    const r = run('guess', n, seed, { real: seed % 2 === 0, before: e => { e.night.liar = 'p0'; } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 330, `${r.seconds} s`); assert.ok(r.beats.includes('water')); const all = Array.from({ length: n }, (_, i) => night.fame.of(`p${i}`)); for (const g of all) assert.ok(g >= 30 && g <= 278, `${n}: ${all}`);
+    assert.equal(r.beats.filter(b => b === 'truth').length, n < 6 ? 3 : 2); if (n > 2) assert.ok(Math.abs(all.reduce((a, b) => a + b, 0) - 100 * n) < 3 * n + 3, `${all}`); for (let i = 0; i < n; i++) assert.equal(night.purse.of(`p${i}`), START_GOLD + (night.choices.berta === 'gold' ? 25 : 0));
   }
 });
 test('Only the one who is asked sees the secret question', () => { run('guess', 4, 7, { real: true, look: s => { if (s.beat !== 'question') return; const T = s.view().data.target; for (const m of s.crew) { const p = s.panel(m.id); if (p?.kind === 'number') assert.equal(p.title === 'Nur du siehst das!', m.id === T); } } }); });
@@ -136,7 +136,7 @@ test('Only a course from the ship to the gap counts', () => {
 test('The crew rows through the fog with one player, with a few and with ten', () => {
   for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
     const r = run('fog', n, seed, { real: seed % 2 === 0, before: e => e.night.give('p0', 'telescope') }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 200, `${r.seconds} s`); assert.ok(!night.has('p0', 'telescope')); assert.ok(r.beats.includes('row') && r.beats.at(-1) !== 'row');
-    const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g > 0 && g <= 251, `${n}: ${all}`); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Adlerauge')); assert.ok(!all.some(Number.isNaN)); assert.ok(r.show.ids.every(k => !k.startsWith('guest-')));
+    const all = Array.from({ length: n }, (_, i) => night.fame.of(`p${i}`)); for (const g of all) assert.ok(g > 0 && g <= 251, `${n}: ${all}`); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Adlerauge')); assert.ok(!all.some(Number.isNaN)); assert.ok(r.show.ids.every(k => !k.startsWith('guest-')));
   }
 });
 test('In the fog nobody needs a beat: many fast strokes are as good as some long ones', () => {
@@ -145,10 +145,10 @@ test('In the fog nobody needs a beat: many fast strokes are as good as some long
 });
 test('Phones that never answer do not stop the fog', () => { for (const n of [1, 3]) { const r = run('fog', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); } });
 
-test('The storm works with one player, with a few and with ten, and everybody gets gold', () => {
+test('The storm works with one player, with a few and with ten, and everybody gets fame', () => {
   const ends = new Set<string>(); for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
     const r = run('storm', n, seed, { real: seed % 2 === 0 }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 220, `${r.seconds} s`); assert.deepEqual(r.beats, ['', 'enter', 'throws', 'storm', 'calm', 'port'].filter(b => r.beats.includes(b))); assert.ok(night.choices.storm); ends.add(night.choices.storm!);
-    const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g > 0 && g <= 252, `${n}: ${all}`); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Sturmbezwinger')); assert.ok(r.show.ids.every(k => !k.startsWith('guest-')));
+    const all = Array.from({ length: n }, (_, i) => night.fame.of(`p${i}`)); for (const g of all) assert.ok(g > 0 && g <= 252, `${n}: ${all}`); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Sturmbezwinger')); assert.ok(r.show.ids.every(k => !k.startsWith('guest-')));
   }
   assert.ok(ends.has('done'), [...ends].join());
 });
@@ -169,7 +169,7 @@ test('An order in the storm is always for somebody else, and only the right one 
     s.act('p1', me.key, { did: 5 }); s.act('p1', me.key, 'no'); s.act('p1', me.key, null);
   } }); assert.ok(orders > 100 && waves > 10); checkLines(r);
 });
-test('Phones that never answer sink the ship, but the evening goes on', () => { for (const n of [1, 3]) { const r = run('storm', n, 4, { real: true, silent: true, before: e => e.night.give('p0', 'oilskin') }), { night } = r.evening; assert.ok(r.seconds < 190, `${r.seconds} s`); if (n === 3) { assert.equal(night.choices.storm, 'failed'); assert.ok(!night.has('p0', 'oilskin'), 'The oilskin has done one order.'); } assert.ok(night.purse.of('p0') > 0); } });
+test('Phones that never answer sink the ship, but the evening goes on', () => { for (const n of [1, 3]) { const r = run('storm', n, 4, { real: true, silent: true, before: e => e.night.give('p0', 'oilskin') }), { night } = r.evening; assert.ok(r.seconds < 190, `${r.seconds} s`); if (n === 3) { assert.equal(night.choices.storm, 'failed'); assert.ok(!night.has('p0', 'oilskin'), 'The oilskin has done one order.'); } assert.ok(night.fame.of('p0') > 0); } });
 test('The phone counts strong moves, but not a still hand', () => {
   const at = (a: (t: number) => number) => { const S = new Strokes(); let n = 0; for (let t = 0; t < 3000; t += 16) if (S.feel(a(t), t)) n++; return n; }; assert.equal(at(() => 9.8), 0); assert.equal(at(t => 9.8 + Math.sin(t / 90) * 2), 0); const n = at(t => Math.abs(9.8 + Math.sin(t / 1000 * Math.PI * 2 * 3) * 14)); assert.ok(n >= 8 && n <= 10, `${n}`);
 });
@@ -210,7 +210,7 @@ test('The glitter tribute works with one player, with a few and with ten', () =>
   for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
     const lists = new Map<string, TintName[]>(), r = run('glitter', n, seed, { real: seed % 2 === 0, look: s => { for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'camera' && p.go) { const L = lists.get(id) ?? []; L[p.n] = p.tint; lists.set(id, L); assert.equal(p.of, Math.max(3, Math.min(6, n))); } } } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 260, `${r.seconds} s`);
     const L = [...lists.values()].filter(q => q.length === Math.max(3, Math.min(6, n))).map(q => [...q].sort().join()); assert.equal(new Set(L).size, 1, 'All look for the same colours.'); if (n > 1) assert.ok(new Set([...lists.values()].map(q => q[0])).size > 1, 'The first colour is not the same for all.');
-    for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) > 0); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Spätzünder')); for (const s of r.states) assert.ok((s.data.carried as Find[] | undefined ?? []).length <= 12);
+    for (let i = 0; i < n; i++) assert.ok(night.fame.of(`p${i}`) > 0); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Spätzünder')); for (const s of r.states) assert.ok((s.data.carried as Find[] | undefined ?? []).length <= 12);
   }
 });
 test('Only the next colour counts, a photo goes to the TV, and parrot food skips one colour', () => {
@@ -220,13 +220,13 @@ test('Only the next colour counts, a photo goes to the TV, and parrot food skips
     if (n === 1) { assert.ok(p.skip); s.act('p1', p.key, { n, skip: true }); if ((s.panel('p1') as { n: number }).n === 2) fed++; } else s.act('p1', p.key, { n, photo: n ? 'data:text/html,no' : photo });
   } }); assert.equal(fed, 1); assert.ok(false_ > 10); assert.ok(!r.evening.night.has('p1', 'parrotFood')); assert.deepEqual([...r.show.pictures.keys()].filter(k => k.startsWith('p1')), ['p1 0']); assert.equal((r.states.at(-1)!.data.finds as Find[] ?? []).filter(f => f.id === 'p1').length, 3);
 });
-test('Phones that never answer do not stop the glitter tribute', () => { for (const n of [1, 3, 10]) { const r = run('glitter', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); assert.ok(r.evening.night.purse.of('p0') > 0); } });
+test('Phones that never answer do not stop the glitter tribute', () => { for (const n of [1, 3, 10]) { const r = run('glitter', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); assert.ok(r.evening.night.fame.of('p0') > 0); } });
 
 test('The spy works with one player, with a few and with ten', () => {
   let found = 0, lost = 0; for (const n of [1, 2, 3, 4, 6, 8, 10]) for (let seed = 1; seed < 7; seed++) {
     const r = run('spy', n, seed, { real: seed % 2 === 0, before: e => { e.night.choices.stranger = (['chase', 'watch', 'ignore', undefined] as const)[seed % 4]!; if (seed > 3) e.night.give('p0', 'sabre'); } }), { night } = r.evening, C = night.choices, all = Math.max(3, n); checkLines(r); assert.ok(r.seconds < 250, `${r.seconds} s`);
     assert.equal(C.spies!.length, n >= 8 ? 2 : 1); assert.equal(r.beats.filter(b => b === 'open').length, all <= 7 ? 3 : 4); if (C.spyFound) { found++; assert.ok(C.spyFate); assert.ok(r.beats.includes('torn')); } else { lost++; assert.equal(C.spyFate, undefined); assert.ok(r.beats.includes('laugh')); assert.ok(r.beats.includes('splash')); }
-    for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) >= 30, 'everybody gets some gold');
+    for (let i = 0; i < n; i++) assert.ok(night.fame.of(`p${i}`) >= 30, 'everybody gets some fame');
   } assert.ok(found > 3 && lost > 3, `${found} found, ${lost} not found`);
 });
 test('Only the spy knows the spy, and all phones look the same', () => {
@@ -244,16 +244,16 @@ test('The sabre shows its owner one of the packers, and the dark hides the names
   let seen = ''; for (let seed = 1; seed < 9 && !seen; seed++) run('spy', 4, seed, { real: true, before: e => e.night.give('p1', 'sabre'), look: s => { const p = s.panel('p1'); if (p?.kind === 'card' && p.icon === 'sabre') { seen = p.text; assert.ok(!s.night.has('p1', 'sabre')); } for (const id of s.ids) if (id !== 'p1') { const q = s.panel(id); assert.ok(!(q?.kind === 'card' && q.icon === 'sabre')); } } }); assert.match(seen, /^Pirat \d: (Fauler Fisch!|Gutes Essen)$/);
   const r = run('spy', 5, 3, { before: e => { e.night.choices.stranger = 'ignore'; } }), last = r.states.at(-1)!.data.crates as Crate[]; assert.deepEqual(last.map(c => c.packers === null), [false, true, false]); assert.ok(r.states.some(s => s.data.dark === true && (s.data.packers as string[]).length === 0));
 });
-test('A spy without any fish gets no gold from IronTooth', () => {
+test('A spy without any fish does not get famous', () => {
   const r = run('spy', 4, 3, { real: true, look: s => { const spy = s.night.choices.spies![0]!; for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'choice' && p.key.startsWith('pack')) s.act(id, p.key, p.options.findIndex(o => o.text === 'Gutes Essen')); if (p?.kind === 'choice' && p.key === 'vote' && id !== spy) { const L = p.options.map(o => o.text); s.act(id, p.key, [L.findIndex(t => t !== s.name(spy))]); } } } });
-  if (!r.evening.night.choices.spyFound) for (let i = 0; i < 4; i++) assert.equal(r.evening.night.purse.of(`p${i}`), 50); assert.ok((r.states.at(-1)!.data.crates as Crate[]).every(c => c.fish === 0));
+  if (!r.evening.night.choices.spyFound) for (let i = 0; i < 4; i++) assert.equal(r.evening.night.fame.of(`p${i}`), 50); assert.ok((r.states.at(-1)!.data.crates as Crate[]).every(c => c.fish === 0));
 });
 test('Phones that never answer do not stop the spy', () => { for (const n of [1, 3, 10]) { const r = run('spy', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 320, `${r.seconds} s`); } });
 
 test('The fight against IronTooth works with one player, with a few and with ten', () => {
   let won = 0; for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
     const r = run('duel', n, seed, { real: seed % 2 === 0, before: e => { const C = e.night.choices; C.spyFound = seed % 3 > 0; C.telescope = (['shout', 'trip', 'ignore'] as const)[seed % 3]!; if (seed === 4) C.spyFate = 'double'; if (seed > 2) e.night.give('p0', 'powder'); } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 240, `${r.seconds} s`);
-    if (night.choices.duel === 'won') { won++; assert.ok(!r.beats.includes('boast')); } else assert.ok(r.beats.includes('boast')); assert.ok(!night.has('p0', 'powder')); assert.equal(r.beats.at(-1), 'rock'); for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) >= 30, `${night.purse.of(`p${i}`)}`);
+    if (night.choices.duel === 'won') { won++; assert.ok(!r.beats.includes('boast')); } else assert.ok(r.beats.includes('boast')); assert.ok(!night.has('p0', 'powder')); assert.equal(r.beats.at(-1), 'rock'); for (let i = 0; i < n; i++) assert.ok(night.fame.of(`p${i}`) >= 30, `${night.fame.of(`p${i}`)}`);
   } assert.ok(won > 12, `${won}`);
 });
 /** Runs the fight. p1 does what hand says. */
@@ -275,8 +275,8 @@ test('Phones that never answer lose the fight, but the evening goes on', () => {
 
 test('The oracle works with one player, with a few and with ten', () => {
   for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
-    const r = run('oracle', n, seed, { real: seed % 2 === 0, before: e => { for (let i = 0; i < n; i++) e.night.purse.add(`p${i}`, 60); if (seed > 2) { e.night.remember('Wer war der Spitzel an Bord?', 'Bö', ['Mia', 'Jo']); e.night.remember('Was war in der Taverne wahr? Kühe haben ___ Mägen.', 'vier', ['neun', 'keine']); } } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 420, `${r.seconds} s`);
-    const v = r.states.at(-1)!; assert.equal(v.beat, 'rolls'); assert.ok(night.choices.offering); for (let i = 0; i < n; i++) { const g = night.purse.of(`p${i}`); assert.ok(g >= 90, `${g}`); }
+    const r = run('oracle', n, seed, { real: seed % 2 === 0, before: e => { for (let i = 0; i < n; i++) e.night.fame.add(`p${i}`, 60); if (seed > 2) { e.night.remember('Wer war der Spitzel an Bord?', 'Bö', ['Mia', 'Jo']); e.night.remember('Was war in der Taverne wahr? Kühe haben ___ Mägen.', 'vier', ['neun', 'keine']); } } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 420, `${r.seconds} s`);
+    const v = r.states.at(-1)!; assert.equal(v.beat, 'rolls'); assert.ok(night.choices.offering); for (let i = 0; i < n; i++) { const g = night.fame.of(`p${i}`); assert.ok(g >= 90, `${g}`); }
     if (seed > 2) assert.ok(r.states.some(s => s.board?.big === LINES.o1201 && s.board.small?.includes('Kühe')), 'the story is on the board');
   }
 });
@@ -286,7 +286,7 @@ function asks(offer: number, hand: (s: Show, p: Panel, right: string | undefined
 }
 test('Who knows the answer gets a point and gives a curse to somebody else. The challenge pays double', () => {
   let asked = 0; const r = asks(2, (_, p, right, act) => { if (p.kind === 'buzzer' && p.state === 'go') act(true); if (p.kind !== 'choice') return; const i = p.options.findIndex(o => o.text === right); if (i >= 0) { asked++; act(i); } else if (p.key.startsWith('curse')) act(p.options.findIndex(o => o.text !== 'p1')); }), { night } = r.evening;
-  assert.ok(asked >= 6, `${asked}`); assert.equal(night.cursed('p1'), 0); assert.ok(['p0', 'p2', 'p3'].reduce((a, id) => a + night.cursed(id), 0) >= 6); assert.equal(night.medals.find(m => m.title === 'Rätselknacker')!.id, 'p1'); assert.equal(night.choices.offering, 'challenge'); assert.ok(night.purse.of('p1') > 300, `${night.purse.of('p1')}`);
+  assert.ok(asked >= 6, `${asked}`); assert.equal(night.cursed('p1'), 0); assert.ok(['p0', 'p2', 'p3'].reduce((a, id) => a + night.cursed(id), 0) >= 6); assert.equal(night.medals.find(m => m.title === 'Rätselknacker')!.id, 'p1'); assert.equal(night.choices.offering, 'challenge'); assert.ok(night.fame.of('p1') > 300, `${night.fame.of('p1')}`);
 });
 test('A wrong answer is a curse for yourself, and the amulet stops the first one', () => {
   const r = asks(1, (_, p, right, act) => { if (p.kind === 'buzzer' && p.state === 'go') act(true); if (p.kind === 'choice' && p.key.startsWith('answer')) act(p.options.findIndex(o => o.text !== right)); }, e => e.night.give('p1', 'amulet')), { night } = r.evening; assert.equal(night.cursed('p1'), 5); assert.ok(!night.has('p1', 'amulet')); assert.ok(r.beats.includes('guard')); assert.equal(night.medals.find(m => m.title === 'Fluchmagnet')!.id, 'p1');
@@ -303,7 +303,7 @@ test('Every question about the evening has a recording, and every riddle has one
 test('The cave works with one player, with a few and with ten', () => {
   for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 7; seed++) {
     const r = run('cave', n, seed, { real: seed % 2 === 0, silent: seed === 6, before: e => { for (let k = 0; k < seed % 4; k++) e.night.curse('p0'); } }), { night } = r.evening, v = r.states.at(-1)!; checkLines(r); assert.ok(r.seconds < 400 + (seed === 6 ? 4 * DEBATE : 0), `${r.seconds} s`);
-    assert.equal(v.beat, 'smoke'); assert.ok(night.choices.ironTooth); assert.equal(r.beats.filter(b => b === 'win' || b === 'lose').length, placesFor(n) + 1); for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) >= 30, `${night.purse.of(`p${i}`)}`);
+    assert.equal(v.beat, 'smoke'); assert.ok(night.choices.ironTooth); assert.equal(r.beats.filter(b => b === 'win' || b === 'lose').length, placesFor(n) + 1); for (let i = 0; i < n; i++) assert.ok(night.fame.of(`p${i}`) >= 30, `${night.fame.of(`p${i}`)}`);
   }
 });
 test('Everybody in the cave knows something else, and together they know the best way', () => {
@@ -321,7 +321,7 @@ test('The lockpick tells one more thing at the last door, and only once', () => 
   const words = new Map<number, string>(), r = alone(e => e.night.give('p0', 'lockpick'), (s, p) => { if (s.beat === 'tells' && p.kind === 'secret') words.set(s.view().data.at as number, p.text); }), long = (t: string) => t.split(/(?<=[.!])\s/).length; assert.ok(!r.evening.night.has('p0', 'lockpick')); const L = [...words.values()]; assert.equal(L.length, 4); assert.ok(long(L[3]!) > Math.max(...L.slice(0, 3).map(long)) || long(L[3]!) >= 3, L.join(' | '));
 });
 test('Who robs IronTooth has gold at once, and shaking ends the throw early', () => {
-  let shaken = 0; const r = alone(() => { }, (s, p, act) => { if (p.key === 'ironTooth') act(2); if (p.kind === 'shake' && p.done === null) { shaken++; act(.7); } }); assert.equal(r.evening.night.choices.ironTooth, 'rob'); assert.ok(shaken >= 4 && shaken < 12, `${shaken}`); assert.ok(r.states.some(v => v.gold?.list[0]?.[1] === 20 && v.beat === 'rob'));
+  let shaken = 0; const r = alone(() => { }, (s, p, act) => { if (p.key === 'ironTooth') act(2); if (p.kind === 'shake' && p.done === null) { shaken++; act(.7); } }); assert.equal(r.evening.night.choices.ironTooth, 'rob'); assert.ok(shaken >= 4 && shaken < 12, `${shaken}`); assert.ok(r.states.some(v => v.paid?.kind === 'gold' && v.paid.list[0]?.[1] === 20 && v.beat === 'rob'));
 });
 test('Every hint of the cave makes sense', () => {
   for (const p of [...PLACES, DOOR]) { assert.equal(new Set(p.ways.map(w => w.text)).size, 3); for (const w of p.ways) for (const k of Object.keys(SKILLS) as Skill[]) for (const how of ['good', 'fair', 'bad'] as const) { const t = hintOf(k, w, how); assert.ok(!t.includes('{') && t.length < 75, t); assert.match(t, /^[A-ZÄÖÜ].*[.!]$/); } } assert.equal(successOf(0, 4), 'done'); assert.equal(successOf(1, 5), 'done'); assert.equal(successOf(2, 4), 'close'); assert.equal(successOf(4, 5), 'failed');
@@ -330,7 +330,7 @@ test('Every hint of the cave makes sense', () => {
 // ---------------------------------------------------------------- The bet on the treasure
 test('The bet on the treasure works with every crew, also with silent phones', () => {
   for (const n of [1, 2, 3, 8, 10]) for (let seed = 1; seed < 7; seed++) {
-    const gold = (i: number) => seed === 5 ? 0 : 300 + i * 50, r = run('treasure', n, seed, { real: seed % 2 === 0, silent: seed === 6, before: e => { e.night.choices.ironTooth = (['save', 'leave', 'rob'] as const)[seed % 3]; for (let i = 0; i < n; i++) e.night.purse.add(`p${i}`, gold(i)); } }), v = r.states.at(-1)!, { count, tips, places, back } = v.data as { count: number; tips: Record<string, number>; places: Record<string, number>; back: Record<string, number> }; checkLines(r);
+    const gold = (i: number) => seed === 5 ? 0 : 300 + i * 50, r = run('treasure', n, seed, { real: seed % 2 === 0, silent: seed === 6, before: e => { e.night.choices.ironTooth = (['save', 'leave', 'rob'] as const)[seed % 3]; for (let i = 0; i < n; i++) e.night.fame.add(`p${i}`, gold(i)); } }), v = r.states.at(-1)!, { count, tips, places, back } = v.data as { count: number; tips: Record<string, number>; places: Record<string, number>; back: Record<string, number> }; checkLines(r);
     assert.ok(r.seconds < 245 + (seed === 6 ? DEBATE : 0), `${r.seconds} s`); assert.equal(v.beat, 'bye'); assert.ok(count >= LEAST && count <= MOST); assert.equal(Object.keys(tips).length, n); if (seed === 6) assert.ok(Object.values(tips).every(t => t === MIDDLE)); if (n > 1) assert.ok(Object.values(back).includes(2)); assert.equal(Math.min(...Object.values(places)), 1); for (let i = 0; i < n; i++) assert.ok(r.evening.night.purse.of(`p${i}`) > Math.floor(count * (v.data.worth as number) / n * .8) - 1);
   }
 });
@@ -339,7 +339,16 @@ test('The nearest guess doubles the pledge, the second one gets it back, and the
   assert.deepEqual([1, 2, 3].map(p => backFor(p, 5, 0)), [2, 1, 0]); assert.deepEqual([1, 2, 3, 4].map(p => backFor(p, 8, 0)), [2, 1, 1, 0]); assert.deepEqual([1, 2].map(p => backFor(p, 2, 0)), [2, 0]); assert.deepEqual([.05, .2, .5].map(o => backFor(1, 1, o)), [2, 1, 0]);
   assert.deepEqual(pledges(1000, false), { least: 200, most: 400 }); assert.deepEqual(pledges(1000, true), { least: 200, most: 600 }); assert.deepEqual(pledges(0, false), { least: 20, most: 40 });
 });
-test('The treasure is about so large as all the gold of the crew, also for a rich one', () => {
+test('Fame comes from the games, and gold only from loot', () => {
+  assert.ok(START_GOLD === 50 && LINES.k236.includes('Fünfzig'), 'Krakeel says how much gold everybody has at the start');
+  for (const game of ['yarn', 'wheel', 'fog', 'storm', 'glitter', 'spy', 'duel', 'oracle', 'cave'] as const) for (const s of run(game, 3, 5, { real: true }).states) if (s.paid?.list.length) assert.ok(s.paid.kind === 'fame' || s.paid.list.every(q => Math.abs(q[1]) <= 25), `${game}: ${s.beat}`);
+  const r = run('customs', 4, 6, { real: true }), { night } = r.evening; for (const id of r.show.ids) assert.equal(night.fame.of(id), 0); assert.ok(r.show.ids.some(id => night.purse.of(id) > START_GOLD));
+});
+test('At the end the loot brings some more fame, the most for the best loot', () => {
+  const r = run('treasure', 4, 3, { real: true, before: e => { for (let i = 0; i < 4; i++) { e.night.fame.add(`p${i}`, 1000); e.night.purse.add(`p${i}`, i * 40); } } }), last = r.states.filter(s => s.beat === 'loot' && s.paid?.kind === 'fame').at(-1)!, L = new Map(last.paid!.list); assert.equal(L.size, 4);
+  for (let i = 1; i < 4; i++) assert.ok(L.get(`p${i}`)! > L.get(`p${i - 1}`)!, `${[...L]}`); for (const id of r.show.ids) assert.ok(r.evening.night.purse.of(id) > 500, 'the treasure is large');
+});
+test('The treasure is about so large as all that the crew has, also for a good one', () => {
   for (const n of [1, 3, 5, 10]) for (const gold of [800, 1500, 3000]) for (const count of [LEAST, 590, MOST]) { const part = count * worthOf(count, gold * n) / n; assert.ok(part > gold * .7 && part < gold * (n === 1 ? 2.3 : 1.45), `${n} ${gold} ${count} ${part}`); } assert.equal(worthOf(500, 0), 2);
 });
 test('Curses close the keyhole early, and a piece of the map holds it open', () => {
@@ -364,15 +373,15 @@ test('Each title that a chapter gives has its own line at the end', () => {
 });
 test('The end works with every crew, with silent phones and with each choice for the ship', () => {
   const seen = new Set<string>(); for (const [n, seed] of [[1, 1], [2, 2], [3, 3], [5, 4], [8, 5], [10, 6], [3, 7], [3, 8], [3, 9]] as const) {
-    const gold = (i: number) => seed === 5 ? 0 : 300 + (i * 37) % 90, r = run('finale', n, seed, { real: seed % 2 === 0, silent: seed === 8, before: e => { e.night.choices.ironTooth = (['save', 'leave', 'rob'] as const)[seed % 3]; for (let i = 0; i < n; i++) e.night.purse.add(`p${i}`, gold(i)); e.night.medal('yard', 'Meisterkritzler', 'hat gemalt', [['p0', 3], ['p1', 1]]); } }), { night } = r.evening, d = r.states.at(-1)!.data as { king: string; given: string[]; awards: Record<string, { title: string }>; saved: Record<string, unknown> };
+    const gold = (i: number) => seed === 5 ? 0 : 300 + (i * 37) % 90, r = run('finale', n, seed, { real: seed % 2 === 0, silent: seed === 8, before: e => { e.night.choices.ironTooth = (['save', 'leave', 'rob'] as const)[seed % 3]; for (let i = 0; i < n; i++) e.night.fame.add(`p${i}`, gold(i)); e.night.medal('yard', 'Meisterkritzler', 'hat gemalt', [['p0', 3], ['p1', 1]]); } }), { night } = r.evening, d = r.states.at(-1)!.data as { king: string; given: string[]; awards: Record<string, { title: string }>; saved: Record<string, unknown> };
     checkLines(r); assert.ok(r.seconds < 260, `${n}: ${r.seconds} s`); assert.equal(night.crowned, d.king); for (let i = 0; i < n; i++) assert.ok(gold(i) <= gold(+d.king.slice(1)), 'nobody has more than the honorary captain');
     assert.equal(Object.keys(d.awards).length, n, 'everybody goes home with something'); assert.equal(d.given.length, n === 1 ? 1 : n - 1); if (n > 1) { assert.equal(d.awards[d.king]!.title, KING); assert.ok(!d.given.includes(d.king)); } assert.equal(d.saved.future, night.choices.future); assert.ok(!JSON.stringify(d.saved).includes('data:'), 'no photo stays'); seen.add(night.choices.future!);
     const fate = { sail: ['sail'], sell: ['sell', 'sold'], sink: ['sink', 'float'] }[night.choices.future!]; for (const b of fate) assert.ok(r.beats.includes(b), b); assert.deepEqual(r.beats.slice(-2), ['stage', 'bow']);
   } assert.ok(seen.size > 1, [...seen].join());
 });
 test('At the end each phone shows its own poster, and the evening ends when all have seen it', () => {
-  const last: Record<string, Panel> = {}, r = run('finale', 3, 4, { real: true, before: e => { for (let i = 0; i < 3; i++) e.night.purse.add(`p${i}`, 100 + i); }, look: s => { for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'poster') last[id] = p; } } }); assert.equal(r.show.finished, true);
-  for (let i = 0; i < 3; i++) { const p = last[`p${i}`]; assert.ok(p?.kind === 'poster' && p.done && p.name === `Pirat ${i}` && p.gold === 100 + i && p.award && p.why); } assert.ok(last.p2?.kind === 'poster' && last.p2.award === KING);
+  const last: Record<string, Panel> = {}, r = run('finale', 3, 4, { real: true, before: e => { for (let i = 0; i < 3; i++) e.night.fame.add(`p${i}`, 100 + i); }, look: s => { for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'poster') last[id] = p; } } }); assert.equal(r.show.finished, true);
+  for (let i = 0; i < 3; i++) { const p = last[`p${i}`]; assert.ok(p?.kind === 'poster' && p.done && p.name === `Pirat ${i}` && p.fame === 100 + i && p.gold === START_GOLD && p.award && p.why); } assert.ok(last.p2?.kind === 'poster' && last.p2.award === KING);
 });
 test('The TV has the voices for now and for the next chapter, but never all of them', () => {
   const all = Object.keys(LINES).length; for (const phase of ['tavern', 'intro', 'yard', 'film', 'race', 'ending'] as const) { const L = recordingsFor(phase, null, 'market'); assert.ok(L.includes('s1') && L.length < all / 2, phase); for (const k of recordingsOf('market')) assert.ok(L.includes(k)); }
@@ -435,28 +444,28 @@ test('Without the market Captain IronTooth comes to the tavern, and he remembers
 });
 
 // ---------------------------------------------------------------- The chart
-test('The chart comes before each station that the ship must sail to, and it shows the way and the gold', () => {
+test('The chart comes before each station that the ship must sail to, and it shows the way and the fame', () => {
   for (const [route, n] of [['north', 1], ['south', 4], ['around', 10]] as const) {
-    const e = new Evening(), legs: { to: string; way: string[] }[] = []; let gold: Record<string, number> = {}, was = ''; e.charts = true; e.night.meet(crew(n)); e.night.choices.route = route;
+    const e = new Evening(), legs: { to: string; way: string[] }[] = []; let fame: Record<string, number> = {}, was = ''; e.charts = true; e.night.meet(crew(n)); e.night.choices.route = route;
     for (let g = e.next(), after: GameId | null = null; g; g = e.next()) {
-      if (g !== 'chart') { if (was === 'chart') assert.equal(g, legs.at(-1)!.to); if (after) assert.equal(g, after); was = g; after = e.after; for (const id of crew(n).map(c => c.id)) e.night.purse.add(id, 10 + (Number(id.slice(1)) * 7 + legs.length * 3) % 11); continue; }
-      assert.notEqual(was, 'chart'); was = g; after = e.after; const r = run('chart', n, legs.length + 1, { evening: e }), D = r.show.view().data as unknown as { way: string[]; to: string; gold: Record<string, number>; was: Record<string, number> }; checkLines(r); assert.ok(r.seconds < (legs.length ? 13.5 : 20), `${r.seconds} s`); assert.ok(r.states.some(s => s.closes !== null));
-      if (legs.length) for (const id in gold) assert.equal(D.was[id], gold[id]); else assert.ok(Object.values(D.was).every(q => q === 0)); for (const id in D.gold) assert.equal(D.gold[id], e.night.purse.of(id)); gold = D.gold; legs.push({ to: D.to, way: D.way }); assert.equal(r.states.filter(s => s.say?.line === 'k1701').length > 0, legs.length === 1);
+      if (g !== 'chart') { if (was === 'chart') assert.equal(g, legs.at(-1)!.to); if (after) assert.equal(g, after); was = g; after = e.after; for (const id of crew(n).map(c => c.id)) e.night.fame.add(id, 10 + (Number(id.slice(1)) * 7 + legs.length * 3) % 11); continue; }
+      assert.notEqual(was, 'chart'); was = g; after = e.after; const r = run('chart', n, legs.length + 1, { evening: e }), D = r.show.view().data as unknown as { way: string[]; to: string; fame: Record<string, number>; was: Record<string, number> }; checkLines(r); assert.ok(r.seconds < (legs.length ? 13.5 : 20), `${r.seconds} s`); assert.ok(r.states.some(s => s.closes !== null));
+      if (legs.length) for (const id in fame) assert.equal(D.was[id], fame[id]); else assert.ok(Object.values(D.was).every(q => q === 0)); for (const id in D.fame) assert.equal(D.fame[id], e.night.fame.of(id)); fame = D.fame; legs.push({ to: D.to, way: D.way }); assert.equal(r.states.filter(s => s.say?.line === 'k1701').length > 0, legs.length === 1);
     }
     assert.deepEqual(legs.map(l => l.to), ['wheel', ...{ north: ['fog'], south: ['reef'], around: ['storm'] }[route], 'customs', 'glitter', 'spy', 'cave']); for (const l of legs) { assert.ok(!l.way.includes(l.to)); assert.equal(l.way.includes('fog'), route === 'north' && l.to !== 'wheel' && l.to !== 'fog'); }
   }
 });
-test('Krakeel says who has the most gold now, but only when it is somebody new', () => {
-  const e = new Evening(), names = (r: Run) => new Set(r.states.map(s => s.say).filter(s => s && !s.line).map(s => s!.text)); e.charts = true; e.jump('customs'); e.next(); e.night.meet(crew(3)); e.night.purse.add('p0', 50); assert.equal(e.next(), 'chart'); assert.equal(names(run('chart', 3, 1, { evening: e })).size, 0);
-  e.night.purse.add('p2', 90); e.next(); assert.equal(e.next(), 'chart'); assert.deepEqual([...names(run('chart', 3, 1, { evening: e }))], [`${e.night.names.get('p2')} hat jetzt die meisten Dublonen!`]); e.next(); e.jump('oracle'); e.next(); assert.equal(e.next(), 'chart'); assert.equal(names(run('chart', 3, 1, { evening: e })).size, 0);
+test('Krakeel says who has the most fame now, but only when it is somebody new', () => {
+  const e = new Evening(), names = (r: Run) => new Set(r.states.map(s => s.say).filter(s => s && !s.line).map(s => s!.text)); e.charts = true; e.jump('customs'); e.next(); e.night.meet(crew(3)); e.night.fame.add('p0', 50); assert.equal(e.next(), 'chart'); assert.equal(names(run('chart', 3, 1, { evening: e })).size, 0);
+  e.night.fame.add('p2', 90); e.next(); assert.equal(e.next(), 'chart'); assert.deepEqual([...names(run('chart', 3, 1, { evening: e }))], [`${e.night.names.get('p2')} hat jetzt den meisten Ruhm!`]); e.next(); e.jump('oracle'); e.next(); assert.equal(e.next(), 'chart'); assert.equal(names(run('chart', 3, 1, { evening: e })).size, 0);
 });
 
-test('Without the chart Krakeel flies ahead to the same stations, and his banner shows who has the most gold', () => {
+test('Without the chart Krakeel flies ahead to the same stations, and his banner shows who has the most fame', () => {
   for (const route of ['north', 'south', 'around'] as const) {
-    const e = new Evening(), to: string[] = []; e.night.meet(crew(4)); e.night.choices.route = route; for (let g = e.next(), after: GameId | null = null; g; g = e.next()) { if (g !== 'flight') { if (after) assert.equal(g, after); after = null; continue; } after = e.after; e.night.purse.add('p2', 40); const r = run('flight', 4, to.length + 1, { evening: e }); checkLines(r); assert.ok(r.seconds < 8, `${r.seconds} s`); assert.equal(r.states.filter(s => s.say?.line).length > 0, true); assert.ok(r.states.some(s => s.closes !== null)); const D = r.show.view().data as { to: string; banner: string[] }; to.push(D.to); assert.equal(D.banner[0], 'Pirat 2 führt!'); }
+    const e = new Evening(), to: string[] = []; e.night.meet(crew(4)); e.night.choices.route = route; for (let g = e.next(), after: GameId | null = null; g; g = e.next()) { if (g !== 'flight') { if (after) assert.equal(g, after); after = null; continue; } after = e.after; e.night.fame.add('p2', 40); const r = run('flight', 4, to.length + 1, { evening: e }); checkLines(r); assert.ok(r.seconds < 8, `${r.seconds} s`); assert.equal(r.states.filter(s => s.say?.line).length > 0, true); assert.ok(r.states.some(s => s.closes !== null)); const D = r.show.view().data as { to: string; banner: string[] }; to.push(D.to); assert.equal(D.banner[0], 'Pirat 2 führt!'); }
     assert.deepEqual(to, ['wheel', ...{ north: ['fog'], south: ['reef'], around: ['storm'] }[route], 'customs', 'glitter', 'spy', 'cave']);
   }
-  const all = new Map([['a', 'Ada'], ['b', 'Bo']]); assert.deepEqual(bannerOf(all, {}), ['Leinen los!', '']); assert.deepEqual(bannerOf(all, { a: 5, b: 5 }), ['Gleichstand!', '5 Dublonen']); assert.deepEqual(bannerOf(all, { a: 5, b: 1234 }), ['Bo führt!', '1.234 Dublonen']); assert.deepEqual(bannerOf(new Map([['a', 'Ada']]), { a: 7 }), ['Ada', '7 Dublonen']);
+  const all = new Map([['a', 'Ada'], ['b', 'Bo']]); assert.deepEqual(bannerOf(all, {}), ['Leinen los!', '']); assert.deepEqual(bannerOf(all, { a: 5, b: 5 }), ['Gleichstand!', '5 Ruhm']); assert.deepEqual(bannerOf(all, { a: 5, b: 1234 }), ['Bo führt!', '1.234 Ruhm']); assert.deepEqual(bannerOf(new Map([['a', 'Ada']]), { a: 7 }), ['Ada', '7 Ruhm']);
 });
 
 // ---------------------------------------------------------------- What the crew throws
@@ -477,15 +486,15 @@ test('In each station somebody comes later, falls asleep and wakes up, and the e
       const t = i / 30; mates = all.slice(0, t > 8 * seed ? 5 : 4).map(m => ({ ...m, here: !(m.id === 'p1' && t > 5 * seed && t < 5 * seed + 45) && !(m.id === 'p0' && t > 50 && t < 60) })); show.update(1 / 30, mates); const line = show.view().say?.line; if (line) said.add(line);
       for (const m of mates) { const p = show.panel(m.id); if (!p || !m.here) continue; checkPanel(p); if (p.left !== undefined && p.left < (p.long ?? 9) - 2 && !done.has(m.id + p.key)) { done.add(m.id + p.key); show.act(m.id, p.key, answerOf(p, random)); } const v = movesOf(p, 1 / 30, random); if (v !== undefined) show.act(m.id, p.key, v); }
     }
-    assert.ok(show.finished, `${game}, seed ${seed}, stays at ${show.beat}`); assert.ok(evening.night.purse.has('p4') || show.clock < 8 * seed, game); if (game === 'market') assert.ok(said.has('k1605') && said.has('k1606') && said.has('k1607'), [...said].join(' '));
+    assert.ok(show.finished, `${game}, seed ${seed}, stays at ${show.beat}`); assert.ok(evening.night.fame.has('p4') || show.clock < 8 * seed, game); if (game === 'market') assert.ok(said.has('k1605') && said.has('k1606') && said.has('k1607'), [...said].join(' '));
   }
 });
 test('Krakeel greets nobody at the start of the evening, and each new pirate only once', () => {
   assert.ok(!run('market', 4, 2).states.some(s => /k160[567]/.test(s.say?.line ?? '')));
   const evening = new Evening(); evening.night.welcome([{ id: 'p0' }, { id: 'p1' }]); const r = run('market', 3, 2, { evening }), greets = new Set(r.states.filter(s => s.say?.line === 'k1605').map(s => s.say!.n)); assert.equal(greets.size, 1); assert.ok(r.states.some(s => s.say?.text === 'Willkommen an Bord, Pirat 2!')); assert.ok(!run('customs', 3, 2, { evening }).states.some(s => s.say?.line === 'k1605'));
 });
-test('Who wins a round alone cheers with the own cry, when the gold is there and nobody speaks', () => {
+test('Who wins a round alone cheers with the own cry, when the fame is there and nobody speaks', () => {
   const evening = new Evening(); evening.night.cries.add('p0').add('p1').add('p2'); const seen = new Map<number, { id: string; at: number; best: string[] }>();
-  for (const game of ['yarn', 'customs', 'storm', 'glitter'] as const) { seen.clear(); for (const seed of [6, 7, 8]) for (const s of run(game, 3, seed, { evening }).states) if (s.cry && !seen.has(s.cry.n)) { const L = s.gold!.list, most = Math.max(...L.map(q => q[1])); seen.set(s.cry.n, { id: s.cry.id, at: s.cry.at, best: L.filter(q => q[1] === most).map(q => q[0]) }); if (s.say?.line) assert.ok(s.cry.at - s.say.at > 2.4, 'the sentence is over'); } assert.ok(seen.size, game); for (const c of seen.values()) assert.deepEqual(c.best, [c.id]); }
+  for (const game of ['yarn', 'customs', 'storm', 'glitter'] as const) { seen.clear(); for (const seed of [6, 7, 8]) for (const s of run(game, 3, seed, { evening }).states) if (s.cry && !seen.has(s.cry.n)) { const L = s.paid!.list, most = Math.max(...L.map(q => q[1])); seen.set(s.cry.n, { id: s.cry.id, at: s.cry.at, best: L.filter(q => q[1] === most).map(q => q[0]) }); if (s.say?.line) assert.ok(s.cry.at - s.say.at > 2.4, 'the sentence is over'); } assert.ok(seen.size, game); for (const c of seen.values()) assert.deepEqual(c.best, [c.id]); }
   assert.ok(!run('yarn', 3, 6).states.some(s => s.cry), 'without a recording nothing happens');
 });

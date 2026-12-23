@@ -22,7 +22,7 @@ export const LINES = {
   k612: 'Der Sturm ist vorbei! Und wir haben nur einen kleinen Riss im Segel.',
   k613: 'Das war knapp. Der Mast ist krumm, und in meinem Nest liegt ein Fisch.',
   k614: 'Im Schiff ist jetzt mehr Wasser als darunter. Aber wir schwimmen noch.',
-  k615: 'Jeder erledigte Befehl bringt Dublonen. Und lautes Rufen auch.',
+  k615: 'Jeder erledigte Befehl bringt Ruhm. Und lautes Rufen auch.',
   k616: 'Da vorne ist ein Hafen, da gibt es Ersatzteile! Dumm nur, dass er der Marine gehört.',
 } as const;
 export type Line = keyof typeof LINES;

@@ -18,7 +18,7 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
   // The rock opens its eye.
   s.play('rock'); s.mood('all', 'fear'); yield 1.6; yield* s.say('k1101'); s.play('opens'); yield 1.8; yield* s.say('o1102', 'k1103');
   yield* s.say('o1104');
-  s.play('offer'); const offering = (['loot', 'story', 'challenge'] as const)[yield* s.decide('offering', 'Was bekommt das Auge?', [{ text: 'Beute geben', small: `Jeder zahlt ${LOOT} Dublonen, die Fragen sind leicht`, icon: 'loot' }, { text: 'Geschichte erzählen', small: 'Einer erzählt laut etwas Peinliches', icon: 'tale' }, { text: 'Herausfordern', small: 'Schwere Fragen, doppelte Dublonen', icon: 'dare' }])]!; night.choices.offering = offering; s.set({ offering });
+  s.play('offer'); const offering = (['loot', 'story', 'challenge'] as const)[yield* s.decide('offering', 'Was bekommt das Auge?', [{ text: 'Beute geben', small: `Jeder zahlt ${LOOT} Dublonen, die Fragen sind leicht`, icon: 'loot' }, { text: 'Geschichte erzählen', small: 'Einer erzählt laut etwas Peinliches', icon: 'tale' }, { text: 'Herausfordern', small: 'Schwere Fragen, doppelter Ruhm', icon: 'dare' }])]!; night.choices.offering = offering; s.set({ offering });
   if (offering === 'loot') { s.play('loot'); yield* s.pay(new Map(real.map(id => [id, -LOOT])), 2); yield* s.say('o1105'); }
   else if (offering === 'story') {
     const L = s.active.filter(m => real.includes(m.id)), teller = (L.find(m => m.id === night.teased) ?? s.one(L.length ? L : s.crew)).id; s.play('story', { teller }); s.tags({ [teller]: { text: 'Du!', tone: 'gold' } }); s.mood([teller], 'fear'); yield* s.say('o1106');
@@ -57,7 +57,7 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
 
   // The eye has seen enough.
   s.panel = () => watch(); s.tags(null); s.play('end', { step: null, victim: null }); s.mood('all', 'relief'); yield* s.say('o1125'); const who = real.filter(id => s.ids.includes(id)), double = offering === 'challenge', pot = byPlace(who.map(id => ({ id, score: points.get(id)! * 10 - wrongs.get(id)! })), WEIGHT.late * (double ? 2 : 1));
-  s.play('gold'); s.mood('all', 'joy'); yield* s.say(double ? 'k1127' : 'k1126'); yield* s.pay(pot);
+  s.play('gold'); s.mood('all', 'joy'); yield* s.say(double ? 'k1127' : 'k1126'); yield* s.praise(pot);
   const own = (M: ReadonlyMap<string, number>) => [...M].filter(([id]) => who.includes(id)); if (who.length > 1) { night.medal('oracle', 'Rätselknacker', 'wusste beim Orakel am meisten', own(points), 0); night.medal('oracle', 'Fluchmagnet', 'hat die meisten Flüche abbekommen', own(got), 0); }
   s.mood('all', 'calm'); yield* answer(s); s.play('out'); yield 1; yield* s.say('o1128', 'o1133', 'k1134'); s.play('rolls'); yield 1.6; yield* s.say('k1129'); yield .6; yield* s.leave();
 }

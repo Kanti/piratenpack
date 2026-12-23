@@ -4,6 +4,10 @@ import type { Gear } from '../show/night.ts';
 export const LINES = {
   k201: 'Sie schwimmt! Ich habe nie daran gezweifelt.',
   k202: 'Aber der Laderaum ist leer. Da wohnt nur eine Ratte.',
+  k235: 'Also holen wir uns, was uns fehlt: Ruhm und Dublonen!',
+  k237: 'Ruhm gibt es für alles, was ihr schafft. Wer am Ende den meisten hat, wird unser Ehrenkapitän.',
+  k236: 'Und die Dublonen müsst ihr erbeuten. Fünfzig davon hat jeder noch im Stiefel.',
+  k238: 'Passt gut auf sie auf! Die Beute zählen wir ganz am Schluss.',
   k203: 'Pssst! Wer schleicht da um unser Schiff herum?',
   k204: 'Weg ist er! Der rennt schneller als eine Ratte.',
   k205: 'Er schreibt etwas in ein kleines Buch. Merkt euch seinen Mantel!',

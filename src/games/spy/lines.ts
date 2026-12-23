@@ -35,9 +35,9 @@ export const LINES = {
   k930: 'Einer stimmt. Aber da fehlt noch der zweite Spitzel!',
   k931: 'Moment. Wer lacht denn da?',
   k932: 'Da ist der Spitzel! Und Eisenzahn weiß alles über uns!',
-  k933: 'Ohne Spitzel teilt ihr euch die Beute. Wer ihn erkannt hat, bekommt mehr.',
-  k934: 'Eisenzahn bezahlt seinen Spitzel gut. Für euch bleibt nur ein kleiner Rest.',
-  k935: 'Der Spitzel hat gar keinen Fisch genommen. Dafür zahlt Eisenzahn nichts!',
+  k933: 'Den Ruhm teilt ihr euch. Wer den Spitzel erkannt hat, bekommt mehr.',
+  k934: 'Er hat uns alle hereingelegt! So etwas spricht sich herum. Für euch bleibt nur ein kleiner Rest vom Ruhm.',
+  k935: 'Der Spitzel hat gar keinen Fisch genommen. Damit wird man nicht berühmt!',
   k936: 'Hört ihr das Nebelhorn? Das ist Eisenzahn! Er greift an!',
 } as const;
 export type Line = keyof typeof LINES;

@@ -20,7 +20,7 @@ export class Cast {
   private drop(a: Actor): void { a.pirate.dispose(); a.pirate.G.removeFromParent(); a.pirate.G.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); o.material.dispose(); o.customDepthMaterial?.dispose(); } }); if (![...this.all.values()].some(q => q.look === a.look || q.next?.look === a.look)) forgetParts(a.look); }
 }
 
-/** The place above each head on the screen, from 0 to 1. The names and the gold hang there. */
+/** The place above each head on the screen, from 0 to 1. The names, the fame and the gold hang there. */
 export function headsOf(L: Iterable<readonly [id: string, G: THREE.Object3D, /** where the figure stands, without its hops */ at?: THREE.Vector3]>, cam: THREE.Camera): { id: string; x: number; y: number }[] {
   return [...L].filter(([, G]) => G.visible).map(([id, G, at = G.position]) => { AIM.set(at.x, at.y + 2.95 * G.scale.y, at.z).project(cam); return { id, x: AIM.x / 2 + .5, y: .5 - AIM.y / 2 }; });
 }

@@ -44,7 +44,7 @@ function* tell(s: Show, tales: readonly Yarn[], last: boolean): Script {
     for (const [id, v] of picks) papers[v]!.votes.push(id); const seen = s.ids.filter(id => knows.has(id)); for (const id of seen) { papers.find(p => p.true)!.votes.push(id); seers.set(id, (seers.get(id) ?? 0) + 1); }
     yield* reveal(s, Y, papers, fooled, naive, seen);
     const score = new Map(s.ids.map(id => [id, 0])); for (const p of papers) for (const id of p.votes) { if (p.true) score.set(id, score.get(id)! + TRUTH); else for (const liar of p.by) score.set(liar, score.get(liar)! + FOOLED); } for (const id of seen) score.set(id, score.get(id)! + SEER);
-    yield* s.pay(byPlace([...score].map(([id, n]) => ({ id, score: n })), WEIGHT.early / rounds)); s.board(null); s.tags(null); s.mood('all', 'calm');
+    yield* s.praise(byPlace([...score].map(([id, n]) => ({ id, score: n })), WEIGHT.early / rounds)); s.board(null); s.tags(null); s.mood('all', 'calm');
   }
   const crew = s.crew.filter(m => !m.id.startsWith('guest-')); night.liar = [...fooled].filter(([id]) => !id.startsWith('guest-')).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   if (crew.length > 1) {
@@ -104,7 +104,7 @@ function* ask(s: Show, questions: readonly Question[], sum: boolean): Script {
     for (const id of L) off.set(id, (off.get(id) ?? 0) + Math.min(3, miss(id) / Math.max(1, truth))); if (!sum) far.set(who, wide.length / L.length);
     // The one with the secret beats everybody who is far away.
     const rank = [...L].sort((a, b) => miss(a) - miss(b)), score = new Map(L.map(id => [id, -rank.findIndex(o => miss(o) === miss(id))])); if (!sum) score.set(who, -(L.length - wide.length) + .5 - (wide.length ? 0 : 1));
-    yield* s.pay(byPlace([...score].map(([id, x]) => ({ id, score: x })), WEIGHT.early / n)); s.board(null); s.tags(null);
+    yield* s.praise(byPlace([...score].map(([id, x]) => ({ id, score: x })), WEIGHT.early / n)); s.board(null); s.tags(null);
   }
   s.mood('all', 'calm'); if (real.length > 1) { night.medal('guess', 'Menschenkenner', 'kennt die Crew am besten', [...off].map(([id, x]) => [id, -x] as const)); if (sum) night.medal('guess', 'Schaumschläger', 'hat am weitesten danebengeschätzt', off); else night.medal('guess', 'Pokergesicht', 'hat die Crew am besten getäuscht', far, 0); } s.dismiss();
 

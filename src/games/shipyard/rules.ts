@@ -31,7 +31,7 @@ interface Sheet { drawing: string[]; done: boolean }
 export class Shipyard {
   /** Who has painted the parts that are on the ship */
   makers: [part: Part, id: string][] = [];
-  /** So many rounds have paid their gold. */
+  /** So many rounds have paid their fame. */
   paid = 0;
   round = 0; step: Step = 'draw'; at = 0; ship: ShipParts = {}; captain: string | null = null; drafts: { id: string | null; drawing: Drawing }[] = [];
   private lit: number | null = null; private out: number | null = null; private sheets = new Map<string, Sheet>(); private votes = new Map<string, number>(); private nails: Nail[] = []; private tie: YardState['tie'] = null; private winner: number | null = null;
@@ -44,7 +44,7 @@ export class Shipyard {
   resume(clock: number, crew: readonly Mate[]): void { this.clock = clock; this.crew = crew; this.go(this.step); if (this.step === 'draw' && this.lit !== null) this.light(); }
   get part(): Part { return PARTS[this.round]!; }
   get rounds(): number { return this.last + 1; }
-  /** It is time for the gold of this round. */
+  /** It is time for the fame of this round. */
   get pays(): boolean { return this.step === 'build' && this.paid <= this.round && this.clock - this.at >= BUILD.paid; }
   get finished(): boolean { return this.clock - this.at >= (this.step === 'launch' ? LAUNCH.end : this.step === 'leave' ? LEAVE : Infinity); }
 
@@ -120,7 +120,7 @@ export function yardMood(id: string, y: YardState, clock: number): Mood {
   const t = clock - y.at, won = y.winner !== null && y.authors[y.winner] === id;
   if (y.step === 'draw') return y.out !== null && y.out - clock < WARNING && !y.done.includes(id) ? 'fear' : y.round && t < 2 ? 'joy' : 'calm';
   if (y.step === 'nails') { const r = revealAt(y.nails.length, !!y.tie); return t < r ? t > .6 && y.drafts > 1 ? 'grim' : 'calm' : won ? 'joy' : t < r + 1.8 && y.authors.includes(id) ? 'sad' : 'calm'; }
-  if (y.step === 'build') return won && t > BUILD.there ? 'joy' : t > BUILD.gold && t < BUILD.gold + 1.8 ? 'grim' : 'calm';   // Nobody likes to see the gold of somebody else.
+  if (y.step === 'build') return won && t > BUILD.there ? 'joy' : t > BUILD.fame && t < BUILD.fame + 1.8 ? 'grim' : 'calm';   // Nobody likes to see the fame of somebody else.
   if (y.step === 'launch') return t < LAUNCH.name ? 'joy' : t < LAUNCH.smash ? 'calm' : t < LAUNCH.smash + 1 ? 'fear' : t > LAUNCH.slide && t < LAUNCH.plash + .5 ? 'fear' : 'joy';
   return 'calm';
 }

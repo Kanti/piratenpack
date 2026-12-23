@@ -46,7 +46,7 @@ export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
 
   // The chamber with the treasure
   const how = successOf(fails, way.length), who = all.filter(id => s.ids.includes(id)); s.play('chamber', { at: way.length, roller: null, way: null, how }); s.mood('all', 'joy'); yield WALK.leaves + WALK.arrives; yield* s.say(how === 'done' ? 'k1251' : how === 'close' ? 'k1252' : 'k1253');
-  s.play('gold'); yield* s.say('k1254'); yield* s.pay(together(who.map(id => ({ id, score: points.get(id) ?? 0 })), WEIGHT.late, how));
+  s.play('gold'); yield* s.say('k1254'); yield* s.praise(together(who.map(id => ({ id, score: points.get(id) ?? 0 })), WEIGHT.late, how));
   if (who.length > 1) { const own = [...throws].filter(([id]) => who.includes(id)); night.medal('cave', 'Höhlenfuchs', 'hat die eigene Fähigkeit am besten genutzt', who.map(id => [id, points.get(id) ?? 0] as const), 0); if (own.length > 1) night.medal('cave', 'Pechvogel', 'hatte die schlechtesten Würfe', own.map(([id, L]) => [id, -L.reduce((a, b) => a + b, 0) / L.length] as const)); }
   s.play('smoke'); s.mood('all', 'fear'); yield 1.4; yield* s.say('k1255'); yield .5; yield* s.leave();
 }

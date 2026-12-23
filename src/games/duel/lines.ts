@@ -39,8 +39,8 @@ export const LINES = {
   e1020: 'Moment. War das gerade mein eigener Mast?',
   k1021: 'Er hat sich selbst getroffen. So viel Glück haben wir gar nicht verdient.',
   e1022: 'Lacht nur! Beim Orakel werdet ihr alle scheitern!',
-  k1023: 'Jetzt hat er sich auch noch im Seil verheddert! Für jeden Treffer bekommt ihr Dublonen.',
-  k1024: 'Jetzt hat er sich auch noch im Seil verheddert! Ein paar Dublonen fischen wir aus dem Wasser.',
+  k1023: 'Jetzt hat er sich auch noch im Seil verheddert! Für jeden Treffer gibt es Ruhm.',
+  k1024: 'Jetzt hat er sich auch noch im Seil verheddert! Nur diesen Teil erzählen wir weiter. Der bringt wenigstens etwas Ruhm.',
   k1025: 'Der Rauch zieht ab. Und was ist das da hinten? Das muss der Felsen mit dem Auge sein!',
 } as const;
 export type Line = keyof typeof LINES;

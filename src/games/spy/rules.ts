@@ -75,16 +75,16 @@ export function* spy(s: Show, least = 3): Script {
 
   if (found) {
     s.mood(spies, 'sad'); s.mood(innocent, 'joy'); yield* s.say(many > 1 ? 'k920' : 'k919'); s.play('debt'); yield .4; s.mood(innocent, 'calm'); yield* s.say(many > 1 ? 'k922' : 'k921'); s.play('torn'); s.mood(spies, 'relief'); yield 1.5;
-    s.play('judge'); s.start(many > 1 ? 'k924' : 'k923'); const fate = (['plank', 'mercy', 'double'] as const)[yield* s.decide('fate', many > 1 ? 'Was passiert mit den beiden?' : 'Was passiert mit dem Spitzel?', [{ text: 'Über die Planke', small: `Kostet ${PLANK} Dublonen` }, { text: 'Verzeihen', small: 'Alles ist vergessen' }, { text: 'Doppelagent', small: 'Spioniert jetzt für uns' }])]!; night.choices.spyFate = fate; s.set({ fate });
+    s.play('judge'); s.start(many > 1 ? 'k924' : 'k923'); const fate = (['plank', 'mercy', 'double'] as const)[yield* s.decide('fate', many > 1 ? 'Was passiert mit den beiden?' : 'Was passiert mit dem Spitzel?', [{ text: 'Über die Planke', small: `Kostet ${PLANK} Ruhm` }, { text: 'Verzeihen', small: 'Alles ist vergessen' }, { text: 'Doppelagent', small: 'Spioniert jetzt für uns' }])]!; night.choices.spyFate = fate; s.set({ fate });
     if (fate === 'plank') { yield* dive(spies); s.play('back'); yield* s.say('k939'); s.trust(-1); } else { s.play(fate); s.mood(spies, 'joy'); if (fate === 'mercy') s.mood(innocent, 'calm'); yield .5; yield* s.say(fate === 'mercy' ? 'k927' : 'k928'); if (fate === 'mercy') s.trust(1); s.play('back'); }
     // The crew shares the pot. Whoever has known it gets more.
     const points = innocent.map(id => ({ id, k: 1 + (chosen.get(id) ?? []).filter(isSpy).length / many })), all = points.reduce((a, q) => a + q.k, 0), rest = pot - base * n, most = MOST * pot / n; const says = s.start('k933'); s.mood('all', 'relief');
-    yield* s.pay(new Map([...points.map(q => [q.id, Math.min(most, base + rest * q.k / all)] as const), ...spies.map(id => [id, base - (fate === 'plank' ? PLANK : 0)] as const)]), Math.max(3, says));
+    yield* s.praise(new Map([...points.map(q => [q.id, Math.min(most, base + rest * q.k / all)] as const), ...spies.map(id => [id, base - (fate === 'plank' ? PLANK : 0)] as const)]), Math.max(3, says));
   } else {
     if (right.length) { s.mood(right, 'sad'); yield* s.say('k930'); } else { s.mood(wrong, 'sad'); yield* s.say('k929'); }
     yield* dive(wrong); const laughs = spies.filter(id => !right.includes(id)); s.play('laugh', { laughs }); s.mood('all', 'fear'); s.mood(laughs, 'joy'); yield .8; yield* s.say('k931'); s.play('shown'); yield .4; yield* s.say('k932'); s.play('back');
-    // IronTooth pays only for fish. The double of the average goes to a spy who has worked for it.
-    const worked = spies.filter(id => fishBy.get(id)), says = s.start(worked.length ? 'k934' : 'k935'); yield* s.pay(new Map(s.ids.map(id => [id, worked.includes(id) ? 2 * pot / n : base])), Math.max(3, says));
+    // Only fish makes a spy famous. The double of the average goes to a spy who has worked for it.
+    const worked = spies.filter(id => fishBy.get(id)), says = s.start(worked.length ? 'k934' : 'k935'); yield* s.praise(new Map(s.ids.map(id => [id, worked.includes(id) ? 2 * pot / n : base])), Math.max(3, says));
   }
 
   const names = real.map(id => s.name(id)), mine = (id: string) => real.includes(id); if (real.length > 1) {

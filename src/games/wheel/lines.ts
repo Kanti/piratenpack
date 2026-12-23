@@ -9,7 +9,7 @@ export const LINES = {
   k406: 'Halt! Alle Finger weg vom Steuer!',
   k407: 'Der Hut passt! Wir haben einen Kapitän.',
   k408: 'Und wer ganz hinten steht: Arme ausschütteln, nicht weinen.',
-  k409: 'Für jede Runde gibt es Dublonen. Wer mehr gekurbelt hat, bekommt mehr.',
+  k409: 'Für jede Runde gibt es Ruhm. Wer mehr gekurbelt hat, bekommt mehr.',
   k410: 'Kapitän, jetzt entscheidest du ganz allein. In den Nebel oder in die Riffe?',
   k411: 'Hart nach links! Wir fahren in den Nebel. Ich sehe schon jetzt nichts mehr.',
   k412: 'Hart nach rechts! Wir fahren in die Riffe. Zieht schon mal die Bäuche ein.',

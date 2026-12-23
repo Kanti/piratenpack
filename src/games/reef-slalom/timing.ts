@@ -25,11 +25,11 @@ export const filmTime = (clock: number): number => {
  * One boat has found the way. The ship was right behind the boats all the time, and now it comes into the picture.
  * All times count from the start of the ending.
  */
-export const THROUGH = { say: .5, gold: 4.4, boarding: 7.8, storm: 9.6, end: 17.0 };
+export const THROUGH = { say: .5, fame: 4.4, boarding: 7.8, storm: 9.6, end: 17.0 };
 /**
  * All boats are broken. First it is quiet and sad. Then the ship comes, takes everybody on board and must get through alone.
  * say, ship, brave, sail: seconds after the last crash. The other times count from the start of the ending.
  */
-export const ALONE = { say: 1.8, ship: 3.2, brave: 5.0, sail: 7.0, done: .7, gold: 3.6, storm: 8.2, end: 15.6 };
+export const ALONE = { say: 1.8, ship: 3.2, brave: 5.0, sail: 7.0, done: .7, fame: 3.6, storm: 8.2, end: 15.6 };
 export const DARK = 2.6;          // so long after the start of the storm Krakeel sees it
 export const LIGHTNING = [4.9, 5.35] as const;   // also after the start of the storm

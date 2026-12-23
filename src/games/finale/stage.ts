@@ -8,7 +8,7 @@ import { DAWN } from '../../stage/harbor.ts';
 import { paintIcon } from '../../stage/icons.ts';
 import { Poster } from '../../stage/poster.ts';
 import { ease, easeMore, type V3 } from '../../stage/path.ts';
-import { buildOpenSea, buildRibbon, buildSky, coinPicture, h1, splashPicture, spring } from '../../stage/reef.ts';
+import { buildOpenSea, buildRibbon, buildSky, h1, splashPicture, spring, starMesh } from '../../stage/reef.ts';
 import { AFTERDECK, DECK, buildShip } from '../../stage/ship.ts';
 import { ShowStage, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
 import type { Mood as Music } from '../../stage/sound.ts';
@@ -20,7 +20,7 @@ import { HAT, WORTH } from './rules.ts';
 const cut = (g: G2, P: readonly (readonly number[])[], c: Tones, ink = 5) => form(g, sp(P as readonly Point[]), { c, ink, n: 14 });
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
 const PAPER: Tones = ['#fffdf2', '#fbf0d6', '#d9c49c'], GLASS: Tones = keepTones('#a8e0b8', '#5ab890', '#1f6a60'), WOOD: Tones = ['#dcae80', '#b98258', '#7e4732'];
-/** The ship, the figures on it, the rope with the posters, and how many coins fall on them */
+/** The ship, the figures on it, the rope with the posters, and how many stars fall on them */
 const SHIP = 1.05, SIZE = .86, ROPE = { y: 9.5, z: 2.9 }, SHOWER = 130;
 const put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D, size = 1): T => { m.position.set(x, y, z); m.scale.setScalar(size); into.add(m); return m; };
 
@@ -45,7 +45,7 @@ export class FinaleStage extends ShowStage {
     this.signs = [sign('ZU VERKAUFEN', '100 Dublonen'), sign('ZU VERKAUFEN', '3 Dublonen'), sign('ZU VERKAUFEN', 'Geschenkt!')].map(p => { const m = put(piece(400, 250, 200, 150, p, { d: .1, k: 1.7 }), 0, 0, 0, sc, 1.15); m.visible = false; return m; });
     this.add('ironTooth', 'ironTooth', 1.3); this.tub = put(piece(320, 300, 160, 280, g => { reseed(4); barrel(g, 0, 0, 236, 250); }, { d: .5, n: 4 }), 0, 0, 0, sc, .8); this.oar = put(piece(60, 420, 30, 210, g => { cut(g, box(-8, -190, 16, 280), WOOD, 5); cut(g, [[-9, 74], [-23, 110], [-19, 184], [19, 184], [23, 110], [9, 74]], WOOD, 5); }, { d: .1 }), 0, 0, 0, sc, 1.1); this.flask = put(piece(110, 220, 55, 120, bottle, { d: .16, k: 1.8, glow: .12 }), 0, 0, 0, sc); this.note = put(piece(290, 340, 145, 170, letter, { d: .04, k: 1.6, glow: .12 }), 0, 0, 0, sc); this.note.visible = false;
     { const c = piece(300, 260, 150, 236, () => { }, { d: .04, n: 1 }); c.show(textureOf(splashPicture())); this.splashes = Array.from({ length: 9 }, () => { const m = twin(c); m.visible = false; sc.add(m); return { m, from: -9, size: 1 }; }); }
-    const face = lambert({ map: textureOf(coinPicture()), emissive: toColor('#ffd670'), emissiveIntensity: .25 }); this.shower = new THREE.InstancedMesh(new THREE.CylinderGeometry(.21, .21, .05, 18), [lambert({ color: toColor('#b07838') }), face, face], SHOWER); this.shower.frustumCulled = false; this.shower.castShadow = true; this.shower.count = 0; sc.add(this.shower);
+    this.shower = starMesh(.3, SHOWER); sc.add(this.shower);
     for (const m of this.gulls) this.theatre.hang(m, .3); sc.add(this.thing); this.theatre.hang(this.thing, 0);
   }
 
@@ -91,7 +91,7 @@ export class FinaleStage extends ShowStage {
   }
   private splash(x: number, z: number, size: number): void { const q = this.splashes[this.count++ % this.splashes.length]!; q.m.position.set(x, .05, z); q.from = this.w; q.size = size; }
 
-  // ---------------------------------------------------------------- The posters: the gold of each one is the reward
+  // ---------------------------------------------------------------- The posters: the fame of each one is the reward
   private movePosters(): void {
     const t = this.t, crew = this.v.crew, n = crew.length, S = this.sound, k = this.is('king') ? 1 - ease((t - 1.5) / .9) : this.is('posters', 'worth') ? 1 : 0; this.rope.visible = k > .001; const worth = this.data.worth as Record<string, number> | undefined; if (!worth) return;
     // One new poster in each picture, before the camera goes up
@@ -102,8 +102,8 @@ export class FinaleStage extends ShowStage {
       const best = king && !this.is('posters', 'worth') ? this.is('king') ? spring(sat((t - .15) / .7)) : 1 : 0; q.position.set(x, ROPE.y - .4 + (x / 10) ** 2 * .5 - 1.75 * size, ROPE.z + best * .5); q.scale.setScalar(size * Math.max(.001, on) * (1 + best * .12)); q.rotation.z = Math.sin(this.w * 1.2 + i * 1.7) * .025 * (1 - best); q.frame.visible = best > .3; if (king && this.is('king') && this.once(.2)) { S.win(); S.boom(.4); }
       q.show(this.kit.cast.get(c), c.id); const now = Math.round((worth[c.id] ?? 0) * (1 - (1 - fills) ** 2)); if (fills === 1 || fills === 0 || Math.floor(this.w * 14) !== Math.floor((this.w - .017) * 14)) q.price(fills ? now : null);
     });
-    // Gold falls past them.
-    let m = 0; if (this.is('worth')) { const wide = Math.max(3, n * gap); for (let i = 0; i < SHOWER; i++) { const u = (t - h1(i + 9) * (WORTH - .4)) / 1.25; if (u <= 0 || u >= 1) continue; D.position.set(.4 + (h1(i * 3.3) - .5) * wide, 12.6 - u * u * 11, ROPE.z + .5 + h1(i * 7.1) * 1.1); D.rotation.set(t * 7 + i, i, t * 5 + i * 2); D.scale.setScalar(1); D.updateMatrix(); this.shower.setMatrixAt(m++, D.matrix); } for (let i = 0; i < 26; i++) if (this.once(.25 + i * .16)) S.coin(i); } this.shower.count = m; this.shower.instanceMatrix.needsUpdate = true;
+    // Stars fall past them.
+    let m = 0; if (this.is('worth')) { const wide = Math.max(3, n * gap); for (let i = 0; i < SHOWER; i++) { const u = (t - h1(i + 9) * (WORTH - .4)) / 1.25; if (u <= 0 || u >= 1) continue; D.position.set(.4 + (h1(i * 3.3) - .5) * wide, 12.6 - u * u * 11, ROPE.z + .5 + h1(i * 7.1) * 1.1); D.rotation.set(0, t * 5 + i, Math.sin(t * 4 + i) * .4); D.scale.setScalar(1); D.updateMatrix(); this.shower.setMatrixAt(m++, D.matrix); } for (let i = 0; i < 26; i++) if (this.once(.25 + i * .16)) S.star(i); } this.shower.count = m; this.shower.instanceMatrix.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- The hat and the medals

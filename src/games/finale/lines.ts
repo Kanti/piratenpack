@@ -2,7 +2,7 @@
 export const LINES = {
   k1401: 'Wir haben den Schatz! Und wir leben noch! Beides hätte ich nie gedacht.',
   k1402: 'Schaut mal nach oben! Da hängen eure neuen Steckbriefe.',
-  k1403: 'Je mehr Gold ihr habt, desto mehr seid ihr wert.',
+  k1403: 'Je mehr Ruhm ihr habt, desto mehr seid ihr wert.',
   k1404: 'Ab heute bist du unser Ehrenkapitän!',
   k1405: 'Du hast alles allein geschafft. Ab heute bist du unser Ehrenkapitän!',
   k1406: 'Und weil hier sonst jemand beleidigt ist, bekommt jeder einen Titel.',

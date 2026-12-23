@@ -67,6 +67,8 @@ export class Sound {
   /** Boots on wood */
   step(v = 1): void { const s = this.now; if (s === null) return; this.drum(s, .3 * v, 120 + Math.random() * 30); this.burst(s, .05, 500 + Math.random() * 300, .16 * v, 2); }
   coin(i: number): void { const s = this.now; if (s === null) return; this.pluck(s, 88 + (i * 5) % 12, .12, .5, 'sine', 6000); this.pluck(s + .03, 95 + (i * 7) % 9, .06, .4, 'sine', 6000); }
+  /** Fame: a small bell, brighter with each star */
+  star(i: number): void { const s = this.now; if (s === null) return; this.pluck(s, 79 + [0, 4, 7, 12, 7, 4][i % 6]!, .13, .6, 'triangle', 5200); this.pluck(s + .02, 91 + [0, 4, 7, 12, 7, 4][i % 6]!, .05, .5, 'sine', 7000); }
   /** Something small arrives: a sheet on the line, a flame on the candle. */
   pop(): void { const s = this.now; if (s === null) return; this.pluck(s, 76 + Math.random() * 5, .10, .16, 'triangle', 3000); this.burst(s, .05, 2600, .10, 1.6); }
   /** Too much rum: the voice jumps up and breaks off. */

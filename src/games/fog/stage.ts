@@ -20,7 +20,7 @@ const U = .34, X = (x: number): number => (x - 50) * U, Z = (y: number): number 
 /** The view from above. The cards of the fog and of the rocks lean back to face it. */
 const TOP: Pose = { p: [0, 38, 28.5], b: [0, 0, 2.4] }, LEANS = -.72, FOG_Y = 3.4, /** From above, a cloud hides the water that is so far behind it. */ BEHIND = 2.3;
 /** The camera behind the ship looks down like TOP, but from this distance. The ship is so far below the middle, because the crew must see what comes. */
-const CHASE = 12.6, AHEAD = 1.9, SMALL = .27, /** the size of a pirate who rows, and of one who gets gold on deck */ ROWER = .44, SAILOR = .27;
+const CHASE = 12.6, AHEAD = 1.9, SMALL = .27, /** the size of a pirate who rows, and of one who gets fame on deck */ ROWER = .44, SAILOR = .27;
 const mixed = (a: Pose, b: Pose, k: number): Pose => ({ p: [0, 1, 2].map(i => lerp(a.p[i]!, b.p[i]!, k)) as [number, number, number], b: [0, 1, 2].map(i => lerp(a.b[i]!, b.b[i]!, k)) as [number, number, number], move: 0, push: 0 });
 const LOOKS: Record<string, Pose> = { enter: { p: [0, 3.6, 24.4], b: [0, 2.5, 8], push: .1 }, rise: { ...TOP, move: 2.6 }, dark: { p: [0, 4.6, -5], b: [0, 5.4, -26], move: 2.2 } };
 interface Patch { x: number; y: number; z: number; size: number; kind: number; open: number; late: number }
@@ -53,7 +53,7 @@ export class FogStage extends ShowStage {
   private get live(): LiveFog | null { return this.v.live as LiveFog | null; }
   /** From 0 (the crew stands around the bay) to 1 (the crew is on the ship) */
   private get aboard(): number { return this.is('', 'enter', 'row', 'through', 'dark') ? 1 : this.is('rise') ? 1 - ease((this.t - .5) / 1.5) : this.is('seats') ? ease((this.t - .2) / 1.7) : 0; }
-  /** Behind the gap the ship turns its side to the camera, and everybody gets gold. */
+  /** Behind the gap the ship turns its side to the camera, and everybody gets fame. */
   private get broad(): number { return this.is('through') ? easeMore((this.t - .9) / 2.6) : this.is('dark') ? 1 - ease(this.t / 1.8) : 0; }
   /** A point on the deck, in the room. x: from the stern to the bow, z: from the left to the right */
   private onDeck(x: number, y: number, z: number): THREE.Vector3 { return SPOT.set(x, y, z).applyEuler(this.ship.rotation).multiplyScalar(SMALL).add(this.ship.position); }
@@ -65,7 +65,7 @@ export class FogStage extends ShowStage {
   protected place(i: number, n: number, id: string): Place {
     const S = this.data.side as Record<string, 1 | -1> | undefined, side = S?.[id] ?? (i % 2 ? 1 : -1), mates = S ? this.v.crew.filter(c => (S[c.id] ?? 1) === side).map(c => c.id) : null, k = mates ? mates.indexOf(id) : i >> 1, m = mates ? mates.length : Math.ceil((n - (side > 0 ? 1 : 0)) / 2), two = m > 3, lines = two ? Math.ceil(m / 2) : m, line = two ? k >> 1 : k, rows = this.is('seats', 'row'), pull = this.pulls.get(id), u = pull ? this.w - pull.at : 9, on = this.aboard, big = two ? 2.05 : 2.5;
     const shore: Place = { x: side * (two ? k % 2 ? 25.4 : 21 : 22.6), y: .95, z: 1.5 + (line - (lines - 1) / 2) * 7 + (two && k % 2 ? -1.6 : 0), turn: -side, size: big, tilt: LEANS, row: rows ? (u < .7 ? u / .7 : 0) * TAU : undefined, lean: rows && u < .7 ? side * Math.sin(u / .7 * Math.PI) * .2 : 0, cheer: this.is('through') && this.data.success !== 'failed', speed: 9 }; if (!on) return shore;
-    // On the ship each side has its own row. For the gold all stand in two rows, one behind the other.
+    // On the ship each side has its own row. For the fame all stand in two rows, one behind the other.
     const wide = this.broad, many = mates ? m : Math.ceil(n / 2), seat = mates ? k : i >> 1, gap = Math.min(1.5, 6.2 / many), P = this.onDeck(lerp(1.1 + (seat - (many - 1) / 2) * gap, 1 + (i - (n - 1) / 2) * Math.min(1.1, 7.2 / n), wide), DECK, lerp(side * 1.15, i % 2 ? 1.2 : .3, wide)), hop = Math.sin(on * Math.PI) * 7;
     return { ...shore, x: lerp(shore.x, P.x, on), y: lerp(shore.y!, P.y, on) + hop, z: lerp(shore.z, P.z, on), size: lerp(big, lerp(ROWER, SAILOR, wide), on), tilt: LEANS * (this.is('enter', 'dark', '') ? 0 : 1 - wide), jump: true };
   }

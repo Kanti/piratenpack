@@ -35,7 +35,8 @@ export const LINES = {
   k1309: 'Schnell, guckt noch einmal ins Schlüsselloch! Es ist auf eurem Handy.',
   k1310: 'Wie viele Münzen sind in der Truhe? Schätzt die Zahl!',
   e1311: 'Hört mal her! Ihr habt mich gerettet. Also verrate ich euch etwas. Ich habe heimlich mitgezählt.',
-  g1312: 'Wie sicher seid ihr? Jeder gibt mir jetzt ein paar Dublonen als Pfand.',
+  g1312: 'Wie sicher seid ihr? Jeder gibt mir jetzt etwas von seinem Ruhm als Pfand.',
+  g1354: 'Gold habe ich selbst. Aber die Welt hat mich vergessen.',
   k1313: 'Wer am nächsten dran ist, bekommt sein Pfand doppelt zurück. Der Zweite bekommt es einfach zurück. Alles andere behält Margarete.',
   k1314: 'Wer am nächsten dran ist, bekommt sein Pfand doppelt zurück. Der Zweite und der Dritte bekommen es einfach zurück. Alles andere behält Margarete.',
   k1315: 'Wer näher dran ist, bekommt sein Pfand doppelt zurück. Das andere Pfand behält Margarete.',
@@ -49,6 +50,8 @@ export const LINES = {
   g1323: 'Und jetzt teile ich meinen Schatz mit euch.',
   g1325: 'Meine alten Münzen sind besonders kostbar. Schaut mal, was sie wert sind!',
   g1326: 'Und jeder von euch bekommt gleich viel.',
+  k1353: 'Und jetzt zählt eure Beute! Wer die meisten Dublonen hat, bekommt dafür noch einmal den meisten Ruhm.',
+  k1354: 'Und jetzt zähl deine Beute! Für die Dublonen gibt es noch einmal Ruhm.',
   g1352: 'Und grüßt mir Berta. Sagt ihr, sie soll sich selbst ans Fenster setzen. Und passt gut auf Krakeel auf.',
   g1324: 'Passt gut auf Krakeel auf. Und glaubt ihm kein Wort!',
 } as const;

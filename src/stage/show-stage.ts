@@ -1,11 +1,11 @@
-// The base of all stages that the server directs line by line. It moves the crew, Krakeel, everybody who speaks, the camera and the gold.
+// The base of all stages that the server directs line by line. It moves the crew, Krakeel, everybody who speaks, the camera, the fame and the gold.
 // A chapter only says where they are in each beat, and adds its own things.
 import * as THREE from 'three';
 import { lerp, sat } from './paintbox.js';
 import { Figure, Talker, blinkAt, parrotState, textureOf, toColor, type Parrot, type Pirate } from './cardboard.ts';
 import { headsOf, type Cast } from './cast.ts';
 import { ease, easeMore, type V3 } from './path.ts';
-import { Sky, coinPicture, h1 } from './reef.ts';
+import { Sky, coinPicture, h1, starMesh } from './reef.ts';
 import { moveSun, type Shot } from './renderer.ts';
 import type { Mood as Music, Sound } from './sound.ts';
 import { VOICES, type Voice } from '../games/lines.ts';
@@ -40,12 +40,12 @@ export abstract class ShowStage {
   protected actors = new Map<string, Actor>(); protected talkers: Partial<Record<Who, Talker>> = {};
   protected amb = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.9); protected sun = new THREE.DirectionalLight(0xffffff, 2);
   private bird = parrotState(); private birdAt = new THREE.Vector3(); private birdFrom = new THREE.Vector3(); private birdTo = new THREE.Vector3(NaN); private birdFlies = 9; private from: { p: P3; b: P3; fov: number } | null = null; private now: { p: P3; b: P3; fov: number } = { p: [0, 5, 15], b: [0, 3, 0], fov: 38 }; private pose: Pose | null = null; private posed = 0;
-  private shakes = -9; private shakeSize = 1; private said = 0; private coins: THREE.InstancedMesh; private gold = 0; private goldAt = -99; private pays: { id: string; from: number; out: boolean }[] = []; private known = false; private reactions: Reactions; private struck: Partial<Record<Who, number>> = {}; private aim = new THREE.Vector3(); private cried = 0;
+  private shakes = -9; private shakeSize = 1; private said = 0; private coins: THREE.InstancedMesh; private fames = starMesh(.42, COINS); private paid = 0; private paidAt = -99; private fame = false; private pays: { id: string; from: number; out: boolean }[] = []; private known = false; private reactions: Reactions; private struck: Partial<Record<Who, number>> = {}; private aim = new THREE.Vector3(); private cried = 0;
   protected get cam(): THREE.PerspectiveCamera { return this.kit.camera; } protected get sound(): Sound { return this.kit.sound; } protected get voice(): Voice { return this.kit.voice; } protected get parrot(): Parrot { return this.kit.parrot; }
 
   constructor(protected kit: Kit) {
     const S = this.sun; S.castShadow = true; Object.assign(S.shadow.camera, { left: -24, right: 24, top: 22, bottom: -24, near: 1, far: 100 }); S.shadow.mapSize.set(1536, 1536); S.shadow.bias = -.001; S.shadow.normalBias = .1; this.scene.add(this.amb, S, S.target);
-    const side = new THREE.MeshLambertMaterial({ color: toColor('#b07838') }), face = new THREE.MeshLambertMaterial({ map: textureOf(coinPicture()), emissive: toColor('#ffd670'), emissiveIntensity: .25 }), g = new THREE.CylinderGeometry(.33, .33, .07, 22); this.coins = new THREE.InstancedMesh(g, [side, face, face], COINS); this.coins.frustumCulled = false; this.coins.castShadow = true; this.coins.count = 0; this.scene.add(this.coins); this.reactions = new Reactions(this.scene, kit.sound);
+    const side = new THREE.MeshLambertMaterial({ color: toColor('#b07838') }), face = new THREE.MeshLambertMaterial({ map: textureOf(coinPicture()), emissive: toColor('#ffd670'), emissiveIntensity: .25 }), g = new THREE.CylinderGeometry(.33, .33, .07, 22); this.coins = new THREE.InstancedMesh(g, [side, face, face], COINS); this.coins.frustumCulled = false; this.coins.castShadow = true; this.coins.count = 0; this.scene.add(this.coins, this.fames); this.reactions = new Reactions(this.scene, kit.sound);
   }
   /** Somebody who speaks on this stage */
   protected add(who: Who, look: string, size = 1.2, k = 1.6): Talker { const T = this.talkers[who] = new Talker(look, k); T.G.scale.setScalar(size); T.prepare(); T.act(0, { op: 0 }); this.scene.add(T.G); return T; }
@@ -159,18 +159,18 @@ export abstract class ShowStage {
     if (this.birdTo.distanceTo(goal) > .9) { this.birdFrom.copy(this.birdAt); this.birdFlies = 0; } this.birdTo.copy(goal); const far = this.birdFrom.distanceTo(goal), long = Math.min(2.2, .7 + far * .07), k = easeMore(this.birdFlies / long); this.birdFlies += dt; const flies = this.birdFlies < long; if (flies) { this.birdAt.copy(this.birdFrom).lerp(goal, k).y += Math.sin(k * Math.PI) * Math.min(2.6, far * .22); } else this.birdAt.copy(goal);
     S.t = this.w; S.op = speaks ? this.voice.mouth : 0; S.blink = blinkAt(this.w, 9); S.head = 0; S.flight = flies || to.fly ? 1 : 0; S.turn = flies ? .14 : 0; S.dir = flies ? (goal.x > this.birdFrom.x ? 1 : -1) : to.turn ?? -1; G.position.copy(this.birdAt); if (to.fly) G.position.y += Math.sin(this.w * 3) * .12; G.scale.setScalar(to.size ?? 1.35); G.rotation.z = reel(this.w - (this.struck.krakeel ?? -9)) * 1.6; G.rotation.x = to.tilt ?? 0; this.turnTo(G); this.parrot.act(S); if (speaks) this.speakerX = this.across(G.position.x, G.position.y + .5, G.position.z);
   }
-  /** Gold falls from above into the pockets. When somebody must pay, it flies away. */
+  /** Gold and stars of fame fall from above on their owners. When somebody must pay, they fly away. */
   private poseCoins(): void {
-    const g = this.v.show.gold; if (g && g.n !== this.gold) { this.gold = g.n; this.goldAt = this.w - Math.min(9, Math.max(0, this.v.clock - g.at)); this.pays = []; const most = Math.max(1, ...g.list.map(q => Math.abs(q[1]))), each = Math.max(1, Math.floor(COINS / Math.max(1, g.list.length))); g.list.forEach(([id, n], i) => { const k = Math.min(each, Math.max(1, Math.round(Math.abs(n) / most * 7))); for (let j = 0; j < k; j++) this.pays.push({ id, from: i * .07 + j * .13, out: n < 0 }); }); }
-    const u = this.w - this.goldAt; let n = 0; if (u < 4) for (const [i, c] of this.pays.entries()) {
-      const a = this.actors.get(c.id), q = (u - c.from) / .62; if (!a || q <= 0 || n >= COINS) continue; if (q >= 1) { if (q - .03 < 1 && i % 2 === 0) this.sound.coin(i); continue; }
-      const P = a.pirate.G.position, S = Math.min(1, a.pirate.G.scale.y), side = (h1(i + 5) - .5) * 1.5, k = c.out ? 1 - q : q; DUMMY.position.set(P.x + side * (1 - k) * S, P.y + (1.3 + (1 - k * k) * 6.4) * S, P.z + .5 * S); DUMMY.rotation.set(Math.PI / 2 + u * 9 + i, u * 5 + i, 0); DUMMY.scale.setScalar(S); DUMMY.updateMatrix(); this.coins.setMatrixAt(n++, DUMMY.matrix); if (q < .05) a.hop = this.w - .02;
+    const g = this.v.show.paid; if (g && g.n !== this.paid) { this.paid = g.n; this.fame = g.kind === 'fame'; this.paidAt = this.w - Math.min(9, Math.max(0, this.v.clock - g.at)); this.pays = []; const most = Math.max(1, ...g.list.map(q => Math.abs(q[1]))), each = Math.max(1, Math.floor(COINS / Math.max(1, g.list.length))); g.list.forEach(([id, n], i) => { const k = Math.min(each, Math.max(1, Math.round(Math.abs(n) / most * 7))); for (let j = 0; j < k; j++) this.pays.push({ id, from: i * .07 + j * .13, out: n < 0 }); }); }
+    const u = this.w - this.paidAt, M = this.fame ? this.fames : this.coins; let n = 0; if (u < 4) for (const [i, c] of this.pays.entries()) {
+      const a = this.actors.get(c.id), q = (u - c.from) / .62; if (!a || q <= 0 || n >= COINS) continue; if (q >= 1) { if (q - .03 < 1 && i % 2 === 0) this.sound[this.fame ? 'star' : 'coin'](i); continue; }
+      const P = a.pirate.G.position, S = Math.min(1, a.pirate.G.scale.y), side = (h1(i + 5) - .5) * 1.5, k = c.out ? 1 - q : q; DUMMY.position.set(P.x + side * (1 - k) * S, P.y + (1.3 + (1 - k * k) * 6.4) * S, P.z + .5 * S); if (this.fame) DUMMY.rotation.set(0, u * 5 + i, Math.sin(u * 4 + i) * .4); else DUMMY.rotation.set(Math.PI / 2 + u * 9 + i, u * 5 + i, 0); DUMMY.scale.setScalar(S); DUMMY.updateMatrix(); M.setMatrixAt(n++, DUMMY.matrix); if (q < .05) a.hop = this.w - .02;
     }
-    this.coins.count = n; this.coins.instanceMatrix.needsUpdate = true;
+    this.coins.count = this.fames.count = 0; M.count = n; M.instanceMatrix.needsUpdate = true;
   }
   /** Frees the memory. The figures of the players and the parrot go on in the next scene. */
   dispose(): void {
-    for (const a of this.actors.values()) if (a.pirate.G.parent === this.scene) a.pirate.G.removeFromParent(); if (this.parrot.G.parent === this.scene) this.parrot.G.removeFromParent(); for (const T of Object.values(this.talkers)) T.dispose(); this.sun.shadow.map?.dispose(); this.coins.dispose(); this.reactions.dispose();
+    for (const a of this.actors.values()) if (a.pirate.G.parent === this.scene) a.pirate.G.removeFromParent(); if (this.parrot.G.parent === this.scene) this.parrot.G.removeFromParent(); for (const T of Object.values(this.talkers)) T.dispose(); this.sun.shadow.map?.dispose(); this.coins.dispose(); this.fames.dispose(); this.reactions.dispose();
     this.scene.traverse(o => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); for (const m of [o.material, o.customDepthMaterial].flat() as (THREE.MeshLambertMaterial | undefined)[]) { if (!o.userData.borrowed) m?.map?.dispose(); m?.dispose(); } }); this.scene.clear();   // A poster only borrows the picture of its figure.
   }
 }

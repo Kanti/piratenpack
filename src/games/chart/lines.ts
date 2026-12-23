@@ -3,7 +3,7 @@ import type { Station } from '../evening.ts';
 
 export const LINES = {
   k1701: 'Das ist unsere Karte. Viel drauf ist nicht. Von da kam ja noch nie einer zurück!',
-  k1702: 'Und das sind eure Steckbriefe. Wer die meisten Dublonen hat, hängt ganz vorne!',
+  k1702: 'Und das sind eure Steckbriefe. Wer den meisten Ruhm hat, hängt ganz vorne!',
   k1703: 'Leinen los! Erst mal geradeaus. Da kann ja nichts passieren.',
   k1704: 'Kurs nach Norden, in den Nebel. Wer noch etwas beichten will: jetzt.',
   k1705: 'Kurs nach Süden, zu den Haien. Die freuen sich über Besuch.',

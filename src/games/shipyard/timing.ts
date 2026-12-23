@@ -33,8 +33,8 @@ export const nailsEnd = (nails: number, tie: boolean): number => revealAt(nails,
 /** So long the best part hangs alone in the picture, and Krakeel says the name. */
 export const NAMES_FOR = 3.8;
 
-/** The part flies to the ship, Krakeel puts it on, and the winner gets the gold. hoist: so long a flag climbs up the mast, the sails fall open, or the cannons roll. paid: Now the gold is in the purses, and the TV shows how much. */
-export const BUILD = { fly: .2, there: 1.6, hoist: 1.1, say: 2.6, gold: 5.25, paid: 5.7, end: 8.7 };
+/** The part flies to the ship, Krakeel puts it on, and the winner gets the most fame. hoist: so long a flag climbs up the mast, the sails fall open, or the cannons roll. paid: Now the TV shows how much each one gets. */
+export const BUILD = { fly: .2, there: 1.6, hoist: 1.1, say: 2.6, fame: 5.25, paid: 5.7, end: 8.7 };
 
 /** After the last part: The captain on trial throws a bottle against the bow, all go on board, and the ship slides into the water and leaves. */
 export const LAUNCH = { tada: .5, name: 4.1, throws: 8.5, smash: 9.2, say: 10.1, call: 14.0, board: 16.5, aboard: 18.7, slide: 19.0, plash: 20.1, go: 21.3, curtain: 26.9, end: 28.6 };

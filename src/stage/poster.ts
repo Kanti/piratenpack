@@ -1,14 +1,14 @@
-// A wanted poster on the TV: the figure, the name, and the gold as the reward. It hangs on the chart, and at the end of the evening on the rope.
+// A wanted poster on the TV: the figure, the name, and the fame as the reward. It hangs on the chart, and at the end of the evening on the rope.
 import * as THREE from 'three';
 import { lambert, piece, textureOf, type Card, type Pirate } from './cardboard.ts';
 import { chinOf } from './crew.ts';
 import { form, reseed, rr, sp, type G2, type Point, type Tones } from './paintbox.js';
 import { faces } from './photos.ts';
-import { coinPicture } from './reef.ts';
+import { starPicture } from './reef.ts';
 
 const cut = (g: G2, P: readonly Point[], c: Tones, ink = 5) => form(g, sp(P), { c, ink, n: 14 });
 const PAPER: Tones = ['#fffdf2', '#fbf0d6', '#d9c49c'], GOLD: Tones = ['#ffe28a', '#ffd670', '#b07838'];
-let coin: HTMLCanvasElement | null = null;
+let star: HTMLCanvasElement | null = null;
 
 /** Torn paper with a nail at the top */
 const sheet = (name: string) => (g: G2): void => {
@@ -32,6 +32,6 @@ export class Poster extends THREE.Group {
   }
   /** The reward. null: nobody knows it yet */
   price(n: number | null): void {
-    if (n === this.shown) return; this.shown = n; const g = this.ink; g.clearRect(0, 0, 320, 84); g.fillStyle = '#c4452e'; g.font = '600 66px "Barlow Semi Condensed"'; g.textAlign = 'center'; g.textBaseline = 'middle'; const text = n === null ? '?' : `${n}`, half = g.measureText(text).width / 2; g.fillText(text, n === null ? 160 : 188, 44); if (n !== null) g.drawImage(coin ??= coinPicture(), 188 - half - 66, 13, 56, 56); this.number.needsUpdate = true;
+    if (n === this.shown) return; this.shown = n; const g = this.ink; g.clearRect(0, 0, 320, 84); g.fillStyle = '#c4452e'; g.font = '600 66px "Barlow Semi Condensed"'; g.textAlign = 'center'; g.textBaseline = 'middle'; const text = n === null ? '?' : `${n}`, half = g.measureText(text).width / 2; g.fillText(text, n === null ? 160 : 188, 44); if (n !== null) g.drawImage(star ??= starPicture(), 188 - half - 66, 13, 56, 56); this.number.needsUpdate = true;
   }
 }

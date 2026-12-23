@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BW, HZ, PALETTES, SEA, TAU, cloudsS, ell, form, lerp, mix, reseed, rng, rr, sat, skyS, smooth, sp, type FormOptions, type Palette, type Point, type Tones } from './paintbox.js';
 import { Card, EDGE, cardboard, depthMaterial, drawing, flatColor, lambert, piece, textureOf, toColor } from './cardboard.ts';
 import { cover } from './renderer.ts';
+import { FAME, starOf } from './icons.ts';
 import { surface } from './ship.ts';
 
 export const Q = 1.7;
@@ -125,6 +126,13 @@ export function buildBoat(color: string | Tones, seed: number): Boat {
 }
 export const splashPicture = () => drawing(300, 260, g => { g.translate(150, 236); reseed(6); for (const [n, h, c] of [[7, 190, ['#c4e2d6', '#9ccfca', '#5a94b4']], [6, 130, ['#fffdf2', '#fbf0d6', '#c4e2d6']]] as const) { const P: number[][] = [[-130, 12, 1]]; for (let i = 0; i < n; i++) { const x = lerp(-104, 104, i / (n - 1)), q = h * (1 - Math.abs(x) / 180) * rr(.75, 1.1); P.push([x - 9, -q * .5], [x, -q], [x + 9, -q * .5]); if (i < n - 1) P.push([x + 104 / (n - 1), -q * .16]); } P.push([130, 12, 1]); form(g, sp(P), { raw: c[0] === '#fffdf2', c }); } }, 1.1);
 export const coinPicture = () => drawing(70, 70, g => { g.translate(35, 35); form(g, ell(0, 0, 28, 28, 0, 24), { c: ['#fff5bc', '#ffd670', '#f6a54e'] }); form(g, ell(0, 0, 19, 19, 0, 20), { c: ['#ffe28a', '#f6b84e', '#b07838'] }); }, 1.6);
+export const starPicture = () => drawing(70, 70, g => { g.translate(35, 37); form(g, sp(starOf(31)), { c: FAME, ink: 3, n: 14 }); }, 1.6);
+export const starCards = (n: number): Card[] => { const c = starPicture(), map = textureOf(c); return Array.from({ length: n }, () => cardboard(c, 70, 70, 35, 35, { map, d: .08, n: 3, glow: .35, edge: '#1f74ac', back: '#64c4ee' })); };
+/** A thick star that can turn in the air. face: with the picture of the star, side: its edge */
+export function starMesh(size: number, many: number): THREE.InstancedMesh {
+  const L = starOf(size * 31 / 35), shape = new THREE.Shape(L.map(q => new THREE.Vector2(q[0]!, -q[1]!))), geo = new THREE.ExtrudeGeometry(shape, { depth: size * .2, bevelEnabled: false }).translate(0, 0, -size * .1), at = geo.attributes.position!, uv = geo.attributes.uv!; for (let i = 0; i < at.count; i++) uv.setXY(i, .5 + at.getX(i) / size / 2, .5 + (at.getY(i) - size * 2 / 35) / size / 2);
+  const m = new THREE.InstancedMesh(geo, [lambert({ map: textureOf(starPicture()), emissive: 0x64c4ee, emissiveIntensity: .35 }), lambert({ color: 0x3f82a8 })], many); m.frustumCulled = false; m.castShadow = true; m.count = 0; return m;
+}
 /** A flag on a pole at the stern */
 export function hoistFlag(boat: Boat, text: string): void {
   const p = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 2.8, 6), lambert({ color: 0xdcae80 })); p.position.set(.62, 1.95, LENGTH * .42 - .1); p.castShadow = true;

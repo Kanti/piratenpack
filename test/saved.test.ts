@@ -26,11 +26,11 @@ const restart = (r: Room): { room: Room; saved: SavedRoom } => { const dir = mkd
 const join2 = (r: Room) => { const tv: M[] = [], a: M[] = [], b: M[] = []; r.tvJoins(socket(tv)); const ids = [r.phoneJoins(socket(a), A, 'Ada')!, r.phoneJoins(socket(b), B, 'Bo')!] as const; return { tv, a, b, ids, stage: () => r.stands(inside(r).shows) }; };
 
 test('Everything that the evening remembers survives as JSON', () => {
-  const e = new Evening('long'), n = e.night; e.clock = 77.5; n.meet([{ id: 'a', name: 'Ada', color: 1 }, { id: 'b', name: 'Bo', color: 2 }]); n.purse.add('a', 250); n.captain = n.crowned = 'a'; n.liar = n.teased = 'b'; n.patched = true; n.choices = { route: 'south', spies: ['b'], duel: 'won' };
+  const e = new Evening('long'), n = e.night; e.clock = 77.5; n.meet([{ id: 'a', name: 'Ada', color: 1 }, { id: 'b', name: 'Bo', color: 2 }]); n.fame.add('a', 700); n.purse.add('a', 200); n.captain = n.crowned = 'a'; n.liar = n.teased = 'b'; n.patched = true; n.choices = { route: 'south', spies: ['b'], duel: 'won' };
   for (const g of GEAR.slice(0, 3)) n.give('b', g); n.curse('a'); n.medal('market', 'T', 'w', [['a', 1]]); n.remember('q', 'Ada', ['Bo']); n.answered.add('k1606'); n.dropped.add('yarn'); n.cries.add('a'); n.aboard.set('a', 3); n.tales = ['p338']; n.trust = 2; n.clues.add('moon'); for (let i = 0; i < 4; i++) e.next();
   // Each field must be different from its first value. So a new field cannot be forgotten here.
   const empty = copy(new Night()) as M; for (const [k, v] of Object.entries(copy(n) as M)) assert.notDeepEqual(v, empty[k], `This test does not fill night.${k}`);
-  const back = refill(new Evening('short'), copy(e)); assert.deepEqual(copy(back), copy(e)); assert.ok(back.night instanceof Night); assert.equal(back.night.purse.of('a'), 250); assert.ok(back.night.has('b', 'compass')); assert.equal(back.next(), e.next());
+  const back = refill(new Evening('short'), copy(e)); assert.deepEqual(copy(back), copy(e)); assert.ok(back.night instanceof Night); assert.equal(back.night.purse.of('a'), 250); assert.equal(back.night.fame.of('a'), 700); assert.ok(back.night.has('b', 'compass')); assert.equal(back.next(), e.next());
 });
 test('An old file with missing or strange values does not break a new version', () => {
   const e = refill(new Evening('middle'), { clock: 'x', length: 'long', night: { purse: { gold: [1, 2] }, moments: null, choices: { route: 'north' }, gone: 1 } }); assert.equal(e.clock, 0); assert.equal(e.length, 'long'); assert.equal(e.night.purse.of('a'), 0); assert.deepEqual(e.night.moments, []); assert.equal(e.night.choices.route, 'north'); assert.ok(!('gone' in e.night)); assert.equal(refill(new Evening('middle'), null).clock, 0);
@@ -45,23 +45,28 @@ test('In the shipyard the finished parts and the unfinished drawings survive', (
   for (const id of [a, b]) room.handIn(id, 1, true); forward(room, 200, () => inside(room).yard.round === 2); assert.equal(Object.keys(inside(room).yard.ship).length, 2); room.skip(null); forward(room, LEAVE + 1, () => room.state === 'show'); assert.equal(room.state, 'show'); assert.ok(tv.length); room.shutDown();
 });
 
-test('In a show the chapter begins again, and nobody gets the gold twice', () => {
-  const old = new Room(10), { ids: [a, b], stage } = join2(old), e = inside(old).evening; old.go(null, 'wheel'); stage(); assert.equal(old.state, 'show'); e.night.purse.add(a, 500); forward(old, 20); const before = inside(old).show!.view().game, clock = e.clock, n = inside(old).shows; assert.ok(clock > 0);
+test('In a file from before the fame, the gold was the fame', () => {
+  const old = new Room(10), { ids: [a, b] } = join2(old); old.go(null, 'wheel'); inside(old).evening.night.meet([a, b].map((id, i) => ({ id, name: `${i}`, color: i }))); inside(old).evening.night.purse.add(a, 400); inside(old).goOn(); const night = (old.save().evening as M).night as M, had = (night.purse.gold as Map<string, number>).get(a)!; assert.equal(had, 450);
+  const saved = old.save(), { fame: _, ...before } = night; void _; old.shutDown(); const room = new Room(10, '', saved.room, { ...saved, evening: { ...saved.evening as M, night: before } }), n = inside(room).evening.night;
+  assert.equal(n.fame.of(a), had); assert.equal(n.fame.of(b), 50); assert.equal(n.purse.of(a), 50); room.shutDown();
+});
+test('In a show the chapter begins again, and nobody gets the fame twice', () => {
+  const old = new Room(10), { ids: [a, b], stage } = join2(old), e = inside(old).evening; old.go(null, 'wheel'); stage(); assert.equal(old.state, 'show'); e.night.fame.add(a, 500); forward(old, 20); const before = inside(old).show!.view().game, clock = e.clock, n = inside(old).shows; assert.ok(clock > 0);
   old.keep(b, 'cry', CRY); const { room } = restart(old), now = join2(room); assert.equal(room.state, 'lobby'); assert.deepEqual([...inside(room).evening.night.cries], [b]); assert.ok(Math.abs(inside(room).evening.clock - clock) < .1, 'The time of the evening goes on');
-  room.go(now.ids[1]); assert.equal(room.state, 'lobby', 'Only one phone gives the command'); room.go(now.ids[0]); assert.equal(room.state, 'show'); assert.equal(inside(room).show!.view().game, before); assert.ok(inside(room).shows > n, 'The TV must see that it is another show'); assert.equal(inside(room).evening.night.purse.of(a), 0, 'This gold came during the chapter');
-  // The next chapter keeps all gold of the one before.
-  inside(room).evening.night.purse.add(b, 300); inside(room).goOn(); const next = inside(room).show!.view().game, again = restart(room).room; join2(again); again.go(null); assert.equal(inside(again).show!.view().game, next); assert.equal(inside(again).evening.night.purse.of(b), 300); again.shutDown();
+  room.go(now.ids[1]); assert.equal(room.state, 'lobby', 'Only one phone gives the command'); room.go(now.ids[0]); assert.equal(room.state, 'show'); assert.equal(inside(room).show!.view().game, before); assert.ok(inside(room).shows > n, 'The TV must see that it is another show'); assert.equal(inside(room).evening.night.fame.of(a), 0, 'This fame came during the chapter');
+  // The next chapter keeps all fame of the one before.
+  inside(room).evening.night.fame.add(b, 300); inside(room).goOn(); const next = inside(room).show!.view().game, again = restart(room).room; join2(again); again.go(null); assert.equal(inside(again).show!.view().game, next); assert.equal(inside(again).evening.night.fame.of(b), 300); again.shutDown();
 });
 
-test('In the reef the race begins again. After the race its gold is safe', () => {
+test('In the reef the race begins again. After the race its fame is safe', () => {
   const old = new Room(10), { ids: [a] } = join2(old); old.go(null, 'reef'); assert.equal(old.state, 'film'); const { room } = restart(old); join2(room); room.go(null); assert.equal(room.state, 'film');
-  forward(room, 400, () => { room.steer(a, 1, Math.sin(performance.now()), 0); return room.state === 'ending'; }); assert.equal(room.state, 'ending'); const gold = inside(room).evening.night.purse.of(a); assert.ok(gold > 0); const { room: third } = restart(room); join2(third); third.go(null); assert.equal(third.state, 'show'); assert.equal(inside(third).evening.night.purse.of(a), gold); third.shutDown();
+  forward(room, 400, () => { room.steer(a, 1, Math.sin(performance.now()), 0); return room.state === 'ending'; }); assert.equal(room.state, 'ending'); const fame = inside(room).evening.night.fame.of(a); assert.ok(fame > 0); const { room: third } = restart(room); join2(third); third.go(null); assert.equal(third.state, 'show'); assert.equal(inside(third).evening.night.fame.of(a), fame); third.shutDown();
 });
 
 test('When all phones are away at the end of a chapter, the evening waits for them. But not forever', () => {
-  const room = new Room(10), tv: M[] = [], w = socket([]); room.tvJoins(socket(tv)); const a = room.phoneJoins(w, A, 'Ada')!; room.go(null, 'wheel'); inside(room).evening.night.purse.add(a, 500); room.keep(a, 'face', FACE); room.phoneLeaves(a, w); inside(room).goOn(); assert.equal(room.state, 'lobby'); forward(room, 60); room.go(null); assert.equal(room.state, 'lobby', 'Nobody is there');
-  room.phoneJoins(socket([]), A, 'Ada'); room.go(null); assert.equal(room.state, 'show'); assert.equal(inside(room).evening.night.purse.of(a), 500);
-  const last = inside(room).players[0]!.ws as WebSocket; room.phoneLeaves(a, last); inside(room).goOn(); forward(room, 31 * 60, () => room.state === 'tavern'); assert.equal(room.state, 'tavern'); assert.equal(inside(room).players[0]!.face, null); assert.equal(inside(room).evening.night.purse.of(a), 0); room.shutDown();
+  const room = new Room(10), tv: M[] = [], w = socket([]); room.tvJoins(socket(tv)); const a = room.phoneJoins(w, A, 'Ada')!; room.go(null, 'wheel'); inside(room).evening.night.fame.add(a, 500); room.keep(a, 'face', FACE); room.phoneLeaves(a, w); inside(room).goOn(); assert.equal(room.state, 'lobby'); forward(room, 60); room.go(null); assert.equal(room.state, 'lobby', 'Nobody is there');
+  room.phoneJoins(socket([]), A, 'Ada'); room.go(null); assert.equal(room.state, 'show'); assert.equal(inside(room).evening.night.fame.of(a), 500);
+  const last = inside(room).players[0]!.ws as WebSocket; room.phoneLeaves(a, last); inside(room).goOn(); forward(room, 31 * 60, () => room.state === 'tavern'); assert.equal(room.state, 'tavern'); assert.equal(inside(room).players[0]!.face, null); assert.equal(inside(room).evening.night.fame.of(a), 0); room.shutDown();
 });
 
 test('A file of another format brings back only the crew', () => {

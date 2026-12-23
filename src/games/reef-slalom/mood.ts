@@ -34,8 +34,8 @@ export function moodOf(id: string, m: Moment, crashed: number | null): Mood {
     return w.obstacles.some(h => h.d > b.d && h.d - b.d < 15 && Math.abs(h.x - b.x) < h.r + 2.4) ? 'grim' : 'calm';
   }
   if (m.phase === 'ending') {
-    const through = w.last?.lost === null, E = through ? THROUGH : ALONE, gold = since > E.gold && since < E.gold + 2.8; if (since > E.storm + DARK) return 'fear';
-    if (id === m.winner && gold) return 'joy'; if (gold) return 'grim';   // they do not like to see the gold of somebody else
+    const through = w.last?.lost === null, E = through ? THROUGH : ALONE, gold = since > E.fame && since < E.fame + 2.8; if (since > E.storm + DARK) return 'fear';
+    if (id === m.winner && gold) return 'joy'; if (gold) return 'grim';   // they do not like to see the fame of somebody else
     if (!through) return since < ALONE.done ? 'fear' : since < ALONE.done + 2.4 ? 'relief' : 'calm';
     return since > THROUGH.boarding && since < THROUGH.boarding + 2.2 ? 'joy' : since < THROUGH.say + 2.6 ? 'joy' : 'calm';
   }

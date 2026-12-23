@@ -6,7 +6,7 @@ import { Figure, Innkeeper, blinkAt, cardboard, parrotState, textureOf, toColor,
 import { headsOf, type Cast } from '../../stage/cast.ts';
 import { DOORWAY, LAMPS, NIGHT, PILE, POST, ROOM, SEA_LEVEL, buildPlanks, buildQuay, buildShore, buildTavern, buildWreck } from '../../stage/harbor.ts';
 import { ease, easeMore, pathAt, type Shots } from '../../stage/path.ts';
-import { buildOpenSea, buildSky, coinPicture, h1, splashPicture } from '../../stage/reef.ts';
+import { buildOpenSea, buildSky, coinPicture, h1, splashPicture, starCards } from '../../stage/reef.ts';
 import { moveSun, type Shot } from '../../stage/renderer.ts';
 import type { Sound } from '../../stage/sound.ts';
 import type { PlayerInfo } from '../../shared/protocol.ts';
@@ -36,7 +36,7 @@ export class HarborStage {
   readonly scene = new THREE.Scene();
   /** Place of the speaker on the screen, from 0 (left) to 1 (right) */
   speakerX = .6;
-  private tavern = buildTavern(); private quay = buildQuay(); private shore = buildShore(); private wreck = buildWreck(); private sea = buildOpenSea(NIGHT); private sky = buildSky(NIGHT); private berta = new Innkeeper(1.8); private planks = buildPlanks(10); private splash: Card; private coins: Card[];
+  private tavern = buildTavern(); private quay = buildQuay(); private shore = buildShore(); private wreck = buildWreck(); private sea = buildOpenSea(NIGHT); private sky = buildSky(NIGHT); private berta = new Innkeeper(1.8); private planks = buildPlanks(10); private splash: Card; private coins: Card[]; private stars = starCards(7);
   /** After the intro, everything that moves at the quay belongs to the shipyard. */
   private yard: YardStage;
   private amb; private sun; private fire; private lamp; private bird = parrotState(); private guests = new Map<string, Guest>(); private known = false; private greeted = 0; private lastGreeting = -99; private lastToast = 0;
@@ -46,11 +46,11 @@ export class HarborStage {
   constructor(private camera: THREE.PerspectiveCamera, private sound: Sound, private voice: Voice, private cast: Cast, private parrot: Parrot) {
     const sc = this.scene; sc.fog = new THREE.Fog(toColor('#28508a'), 46, 150); this.sea.position.y = SEA_LEVEL; this.sky.position.y = SEA_LEVEL; this.wreck.ship.position.set(SHIP.x, SHIP.y, SHIP.z); this.wreck.ship.scale.setScalar(SHIP.size); this.berta.G.scale.setScalar(1.22); this.berta.prepare(); this.berta.act(0, { op: 0 });
     { const c = splashPicture(); this.splash = cardboard(c, 300, 260, 150, 236, { d: .08, n: 2, recv: false }); this.splash.visible = false; }
-    { const c = coinPicture(), map = textureOf(c); this.coins = Array.from({ length: 7 }, () => cardboard(c, 70, 70, 35, 35, { map, d: .08, n: 3, glow: .4, edge: '#b07838', back: '#ffd670' })); for (const m of this.coins) m.visible = false; }
-    for (const m of this.planks) m.visible = false; sc.add(this.tavern, this.quay.all, this.shore.all, this.wreck.ship, this.sea, this.sky, this.berta.G, this.splash, ...this.planks, ...this.coins);
+    { const c = coinPicture(), map = textureOf(c); this.coins = Array.from({ length: 7 }, () => cardboard(c, 70, 70, 35, 35, { map, d: .08, n: 3, glow: .4, edge: '#b07838', back: '#ffd670' })); for (const m of [...this.coins, ...this.stars]) m.visible = false; }
+    for (const m of this.planks) m.visible = false; sc.add(this.tavern, this.quay.all, this.shore.all, this.wreck.ship, this.sea, this.sky, this.berta.G, this.splash, ...this.planks, ...this.coins, ...this.stars);
     this.amb = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); const S = this.sun = new THREE.DirectionalLight(0xffffff, 2); S.castShadow = true; Object.assign(S.shadow.camera, { left: -24, right: 24, top: 22, bottom: -24, near: 1, far: 90 }); S.shadow.mapSize.set(1536, 1536); S.shadow.bias = -.001; S.shadow.normalBias = .1;
     this.fire = new THREE.PointLight(0xffb060, 9, 15, 1.1); this.fire.position.set(1.4, 4.9, 1.9); this.lamp = new THREE.PointLight(0xffb868, 9, 13, 1.2); this.lamp.position.set(LAMPS[0]! + 1, 4.2, -.4); sc.add(this.amb, S, S.target, this.fire, this.lamp);
-    this.yard = new YardStage(sc, camera, sound, voice, this.wreck, parrot, this.coins, this.fire, SHIP);
+    this.yard = new YardStage(sc, camera, sound, voice, this.wreck, parrot, this.coins[0]!, this.stars, this.fire, SHIP);
   }
   /** Frees the memory. The figures of the players and the parrot go on in the next scene. */
   dispose(): void {

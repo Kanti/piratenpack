@@ -19,9 +19,9 @@ test('In the film Krakeel finishes each sentence before the next one starts', ()
 });
 
 test('In the ending each sentence is over before the next thing happens', () => {
-  fits(THROUGH.say, 'r7', THROUGH.gold, 'the gold'); fits(THROUGH.gold, 'r11', THROUGH.boarding, 'the jump back on the ship'); fits(THROUGH.gold, 'r11', THROUGH.storm, 'the storm'); fits(THROUGH.storm + DARK, 'r8', THROUGH.end, 'the end');
+  fits(THROUGH.say, 'r7', THROUGH.fame, 'the gold'); fits(THROUGH.fame, 'r11', THROUGH.boarding, 'the jump back on the ship'); fits(THROUGH.fame, 'r11', THROUGH.storm, 'the storm'); fits(THROUGH.storm + DARK, 'r8', THROUGH.end, 'the end');
   // Without a boat the ship needs some time through the last rocks. The clock of the ending starts long after it set sail.
-  fits(ALONE.say, 'r12', ALONE.brave, 'the next sentence'); fits(ALONE.brave, 'r23', ALONE.sail + 2.5 + ALONE.done, 'the next sentence'); fits(ALONE.done, 'r13', ALONE.gold, 'the gold'); fits(ALONE.gold, 'r11', ALONE.storm, 'the storm'); fits(ALONE.storm + DARK, 'r8', ALONE.end, 'the end');
+  fits(ALONE.say, 'r12', ALONE.brave, 'the next sentence'); fits(ALONE.brave, 'r23', ALONE.sail + 2.5 + ALONE.done, 'the next sentence'); fits(ALONE.done, 'r13', ALONE.fame, 'the gold'); fits(ALONE.fame, 'r11', ALONE.storm, 'the storm'); fits(ALONE.storm + DARK, 'r8', ALONE.end, 'the end');
 });
 
 test('In the intro Berta and Krakeel finish each sentence before the next thing happens', () => {
@@ -39,5 +39,5 @@ test('The film never stops and never jumps', () => {
 test('A pirate never shouts into the next sentence of the ending', () => {
   for (const k of Object.keys(SHOUTS)) assert.ok(shout(k) < 2.2, `${k} is too long for the race`);
   for (const E of [THROUGH, ALONE]) for (const k of ['s4', 's8', 's9']) assert.ok(E.storm - .9 + shout(k) < E.storm + DARK, k);
-  assert.ok(THROUGH.gold + seconds('r11') < THROUGH.storm - .9 && ALONE.gold + seconds('r11') < ALONE.storm - 1.2, 'Krakeel is quiet before the shout');
+  assert.ok(THROUGH.fame + seconds('r11') < THROUGH.storm - .9 && ALONE.fame + seconds('r11') < ALONE.storm - 1.2, 'Krakeel is quiet before the shout');
 });

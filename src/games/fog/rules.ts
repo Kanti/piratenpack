@@ -7,7 +7,7 @@ import { GOAL, SHIP, START, costOf, lengthOf, makeBay, placeOn, pointAt, readCou
 export const OPEN = 2, DRAWS = 32, ROWS = 100;
 /** After a stroke the arms need so many seconds until the next one is fully strong. So many fast strokes are as good as some long ones. */
 const REST = 1.3;
-/** Who rows this part of the time gets all the gold. So nobody loses gold when the own side must wait. */
+/** Who rows this part of the time gets all the fame. So nobody loses fame when the own side must wait. */
 const ROWED = .6;
 /** What the TV gets many times in a second. a: the course of the ship, 0 is up and more is to the right. left, right: how strong this side rows. hits: the rocks that the ship has touched */
 export interface LiveFog { x: number; y: number; a: number; left: number; right: number; hits: number[]; strokes: Record<string, number> }
@@ -46,10 +46,10 @@ export function* fog(s: Show): Script {
     },
   });
 
-  // How well it went. The gold depends on the strokes and on the course.
+  // How well it went. The fame depends on the strokes and on the course.
   const success: Success = through && hits.length <= 1 ? 'done' : hits.length <= 3 ? 'close' : 'failed', crew = s.crew.filter(m => real(m.id)), rate = (id: string) => { return Math.min(1, (good.get(id) ?? []).reduce((p, q) => p + q, 0) / Math.max(1, clock / REST * ROWED)); };
   s.panel = before; s.play('through', { success, hits: hits.length }); s.mood('all', success === 'failed' ? 'relief' : 'joy'); yield .8; yield* s.say(success === 'done' ? 'k511' : success === 'close' ? 'k512' : 'k513'); s.dismiss();
-  s.start('k514'); yield* s.pay(together(crew.map(m => ({ id: m.id, score: .25 + rate(m.id) + (m.id === best?.id ? .6 : 0) })), WEIGHT.middle, success), 5);
+  s.start('k514'); yield* s.praise(together(crew.map(m => ({ id: m.id, score: .25 + rate(m.id) + (m.id === best?.id ? .6 : 0) })), WEIGHT.middle, success), 5);
   if (crew.length > 1) {
     const last = L.at(-1)!, more = [...new Set([hits.length + 1, hits.length + 3, Math.max(0, hits.length - 2), hits.length + 5])].map(rocksText); night.medal('fog', 'Adlerauge', 'hat den besten Kurs durch den Nebel gezeichnet', L.map(q => [q.id, -q.cost] as const)); if (L.length > 1) { night.medal('fog', 'Blindfisch', 'hat den schiefsten Kurs gezeichnet', L.map(q => [q.id, q.cost] as const)); night.teased = last.id; }
     if (best) night.remember('Wer hat euch den Weg aus dem Nebel gezeigt?', s.name(best.id), crew.map(m => m.name)); night.remember('Wie viele Felsen habt ihr im Nebel gerammt?', rocksText(hits.length), more);

@@ -39,7 +39,7 @@ export class YardStage {
   private bench = new Bench(); private papers = new Map<string, Card>(); private line = new THREE.Group(); private drafts: Draft[]; private ropes: THREE.Mesh[]; private nails: { G: THREE.Group; color: string }[] = []; private ribbon: Card | null = null; private ribbonName = ''; private ribbonWide = 1; private bottle = buildBottle(); private bits = buildBits(26); private splashes: Card[]; private bird = parrotState();
   private eye = new THREE.Vector3(...WORK.p); private look = new THREE.Vector3(...WORK.b); private seen = false; private key = ''; private before = 0; private burst = { at: -9, x: 0, y: 0, z: 0 }; private hit = { at: -9, s: 0 }; private plash = -9; private seat = new THREE.Vector3(); private flying = 0;
 
-  constructor(private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sound: Sound, private voice: Voice, private wreck: Wreck, private parrot: Parrot, private coins: Card[], private lamp: THREE.PointLight, private berth: { x: number; y: number; z: number; turn: number; size: number }) {
+  constructor(private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sound: Sound, private voice: Voice, private wreck: Wreck, private parrot: Parrot, private coin: Card, private stars: Card[], private lamp: THREE.PointLight, private berth: { x: number; y: number; z: number; turn: number; size: number }) {
     const plates = numberPlates(10); this.drafts = Array.from({ length: 10 }, () => new Draft(plates)); this.bench.position.set(BENCH.x, 0, BENCH.z);
     { const P = Array.from({ length: 13 }, (_, i) => new THREE.Vector3(i / 12 - .5, -.018 * (1 - (i / 6 - 1) ** 2), 0)), g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 24, .0026, 5); this.ropes = Array.from({ length: 4 }, () => mesh(g, lambert({ color: toColor('#fbe0b4') }))); }
     { const c = splashPicture(), map = textureOf(c); this.splashes = Array.from({ length: 4 }, () => cardboard(c, 300, 260, 150, 236, { map, d: .08, n: 2, recv: false })); }
@@ -66,7 +66,7 @@ export class YardStage {
       if (isWood(y.part)) { for (const [d, s] of [[0, 1], [.32, .7], [.62, .7]] as const) if (now(BUILD.there + d)) { S.crash(s); hit(s * .7); if (!d) puff(); } }
       else if (y.part === 'cannon') { if (now(BUILD.there)) { S.crash(1); hit(.7); puff(); } if (now(BUILD.there + .3)) S.creak(1.6, .8); if (now(up)) { S.crash(.6); hit(.4); } }
       else { if (now(BUILD.there)) S.creak(1.4, 1.5); if (y.part === 'flag') { for (let i = 0; i < 4; i++) if (now(BUILD.there + .1 + i * .24)) S.throws(); } else for (let i = 0; i < 4; i++) if (now(BUILD.there + .15 + i * .16)) S.whoosh(); if (now(up)) { S.crash(.35); hit(.18); puff(); } }
-      if (now(BUILD.say) && author) V.say((['w12', 'w13', 'w14', 'w13', 'w21'] as const)[y.round]!, 3); if (author) for (let i = 0; i < this.coins.length; i++) if (now(BUILD.gold + .55 + i * .12)) S.coin(i);
+      if (now(BUILD.say) && author) V.say((['w12', 'w13', 'w14', 'w13', 'w21'] as const)[y.round]!, 3); if (author) for (let i = 0; i < this.stars.length; i++) if (now(BUILD.fame + .55 + i * .12)) S.star(i);
     } else if (y.step === 'launch') {
       if (now(LAUNCH.tada)) { V.say('w15', 3); S.win(); } if (now(LAUNCH.name)) { if (y.captain) V.call(`${name(y.captain)} tauft sie! Als Kapitän auf Probe.`, 3); else V.say('w17', 3); } if (now(LAUNCH.throws)) S.whoosh();
       if (now(LAUNCH.smash)) { S.crash(.9); S.coin(3); S.splash(.8); hit(.5); const q = this.world([8.3, 2.2, 1.0]); this.burst = { at: w, x: q.x, y: q.y, z: q.z }; } if (now(LAUNCH.say)) V.say('w16', 3); if (now(LAUNCH.call)) V.say('w18', 3);
@@ -102,7 +102,7 @@ export class YardStage {
 
   private moveCamera(y: YardState, t: number, w: number, dt: number, crew: readonly Mate[], first: boolean): void {
     const cam = this.camera, shows = y.step === 'vote' || y.step === 'nails', winner = y.step === 'build' ? crew.find(c => c.id === y.authors[y.winner ?? 0]) : undefined; let L: Look = WORK, speed = 1.5;
-    if (y.step === 'build') { L = CLOSE[y.part]; speed = 3.2; if (y.part === 'flag') { const low = (1 - ease(this.climbs(y, t))) * FLAG.climb * .8; L = { p: [L.p[0], L.p[1] - low, L.p[2]], b: [L.b[0], L.b[1] - low, L.b[2]] }; } if (t > BUILD.gold - .5) { const x = winner ? lerp(THANKS.b[0], winner.home[0], .55) : THANKS.b[0]; L = { p: [x, 4.3, THANKS.p[2]], b: [x, THANKS.b[1], THANKS.b[2]] }; speed = 3; } }
+    if (y.step === 'build') { L = CLOSE[y.part]; speed = 3.2; if (y.part === 'flag') { const low = (1 - ease(this.climbs(y, t))) * FLAG.climb * .8; L = { p: [L.p[0], L.p[1] - low, L.p[2]], b: [L.b[0], L.b[1] - low, L.b[2]] }; } if (t > BUILD.fame - .5) { const x = winner ? lerp(THANKS.b[0], winner.home[0], .55) : THANKS.b[0]; L = { p: [x, 4.3, THANKS.p[2]], b: [x, THANKS.b[1], THANKS.b[2]] }; speed = 3; } }
     if (y.step === 'launch') { L = t < LAUNCH.name ? TADA : t < LAUNCH.call - .3 ? BAPTISM : BOARDING; speed = 1.9; if (t > LAUNCH.go) { const k = ease((t - LAUNCH.go) / 5) * 7; L = { p: [BOARDING.p[0] + k, BOARDING.p[1], BOARDING.p[2] + 1.5], b: [BOARDING.b[0] + k * 1.6, BOARDING.b[1], BOARDING.b[2]] }; } }
     if (y.step === 'leave') L = { p: this.eye.toArray() as unknown as V3, b: this.look.toArray() as unknown as V3 }; const e = 1 - Math.exp(-dt * speed), narrow = cam.aspect < 1.25 ? .35 : 0, sway = Math.sin(w * .16) * .3;
     const to = new THREE.Vector3(...L.p), at = new THREE.Vector3(...L.b); if (y.step !== 'leave') { to.x += sway; at.x += sway * .4; } if (first && t > 1.5) { this.eye.copy(to); this.look.copy(at); } else if (first) { this.eye.set(38.6, 4.9, 17.4); this.look.set(38.6, 3.6, -2); } else { this.eye.lerp(to, e); this.look.lerp(at, e); }
@@ -139,7 +139,7 @@ export class YardStage {
     });
     // The same number of nails: A coin flies up, turns over and over, and lands on the part that it chooses.
     if (y.step === 'nails') {
-      const m = this.coins[0]!, d = y.winner === null ? undefined : this.drafts[y.winner], u = t - tieAt(y.nails.length) - COIN.from, long = COIN.lands - COIN.from, q = sat(u / long); m.visible = y.tie === 'coin' && !!d && u > 0 && out < .25;
+      const m = this.coin, d = y.winner === null ? undefined : this.drafts[y.winner], u = t - tieAt(y.nails.length) - COIN.from, long = COIN.lands - COIN.from, q = sat(u / long); m.visible = y.tie === 'coin' && !!d && u > 0 && out < .25;
       if (m.visible && d) { const s = Math.min(1.5, Math.max(.55, size * .4)), on = new THREE.Vector3(d.position.x, d.position.y - size * tall / 2, .5), from = new THREE.Vector3(0, -Y * 1.1, 1.1); from.lerp(on, ease(q)); from.y += Math.sin(q * Math.PI) * Y * .75; m.position.copy(L.localToWorld(from)); m.quaternion.copy(L.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler((1 - q) * long * 13, 0, 0))); m.scale.setScalar(s / .7 * (out > 0 ? 1 - out * 4 : 1 + Math.sin(sat((u - long) / .3) * Math.PI) * .2)); }
     }
     // The name of the painter
@@ -153,7 +153,7 @@ export class YardStage {
     const S = this.wreck.ship, launch = y.step === 'launch' ? t : -1, others = crew.filter(c => c.id !== y.captain);
     crew.forEach((c, i) => {
       const P = c.pirate.G, boss = c.id === y.captain, won = y.step === 'build' && y.authors[y.winner ?? 0] === c.id, done = y.step === 'draw' && y.done.includes(c.id), empty = y.waiting.includes(c.id), mood = yardMood(c.id, y, v.clock); let [x, z] = c.home, up = 0, dir = x < BENCH.x ? 1 : -1, look = Math.sin(w * .7 + i * 1.9), cheer = false; P.visible = true;
-      if (mood === 'joy') up = Math.abs(Math.sin(w * 6.5 + i)) * (won ? .4 : .16); if (won && t > BUILD.gold) { cheer = true; look = 0; }
+      if (mood === 'joy') up = Math.abs(Math.sin(w * 6.5 + i)) * (won ? .4 : .16); if (won && t > BUILD.fame) { cheer = true; look = 0; }
       if (launch >= 0) {
         // The captain goes to the bow and throws the bottle. Then all jump on board.
         if (boss) { const k = sat((launch - LAUNCH.name - .3) / 2.2), e = ease(k); x = lerp(x, AT_THE_BOW[0], e); z = lerp(z, AT_THE_BOW[1], e); if (k > 0 && k < 1) up = Math.abs(Math.sin(k * Math.PI * 8)) * .4; dir = 1; cheer = launch > LAUNCH.name + 2.6 && launch < LAUNCH.smash + .5; } else dir = launch < LAUNCH.name || x < AT_THE_BOW[0] ? 1 : -1;
@@ -164,8 +164,8 @@ export class YardStage {
       m.visible = show; if (!show) return; const since = this.lifted.get(c.id), h = done ? 1 : 0; if (since === undefined) this.lifted.set(c.id, h); const lift = lerp(this.lifted.get(c.id)!, h, .14); this.lifted.set(c.id, lift);
       const scribble = 1 - lift, H = this.reachOf(c), big = lerp(.62, .92, lift); m.position.set(P.position.x + dir * H.paint[0] * scribble, P.position.y + lerp(H.paint[1], H.hold[1] + .42, lift), z + lerp(.34, -.14, sat(lift * 2.4))); m.rotation.set(-.12 * scribble, P.rotation.y, Math.sin(w * 13 + i * 2) * .02 * scribble + Math.sin(w * 2.1 + i) * .025 * lift); m.scale.setScalar(big);
     });
-    // The gold for the winner
-    const winner = y.step === 'build' ? crew.find(c => c.id === y.authors[y.winner ?? 0]) : undefined; if (y.step !== 'nails') this.coins.forEach((m, i) => { const u = t - BUILD.gold - i * .12, H = 6.4; m.visible = !!winner && u > 0 && u < .75; if (!m.visible || !winner) return; m.position.set(winner.home[0] + (h1(i + 3) - .5) * 1.1, H - u * u * 8.4, winner.home[1] + .55); m.rotation.set(0, u * 11 + i, 0); m.scale.setScalar(1.15); });
+    // The fame for the winner
+    const winner = y.step === 'build' ? crew.find(c => c.id === y.authors[y.winner ?? 0]) : undefined; if (y.step !== 'nails') this.coin.visible = false; this.stars.forEach((m, i) => { const u = t - BUILD.fame - i * .12, H = 6.4; m.visible = !!winner && u > 0 && u < .75; if (!m.visible || !winner) return; m.position.set(winner.home[0] + (h1(i + 3) - .5) * 1.1, H - u * u * 8.4, winner.home[1] + .55); m.rotation.set(0, u * 11 + i, 0); m.scale.setScalar(1.15); });
     { const m = this.bottle, boss = crew.find(c => c.id === y.captain), k = sat((launch - LAUNCH.throws) / (LAUNCH.smash - LAUNCH.throws)), from = boss ? boss.pirate.G.position : this.seat; m.visible = launch > LAUNCH.name + (boss ? 2.6 : .6) && k < 1; if (m.visible) { const R = boss && this.reachOf(boss).raise, hold = new THREE.Vector3(from.x + (R ? R[0] + .02 : .3), from.y + (R ? R[1] + .24 : .9), from.z + (R ? -.1 : .3)); m.position.copy(hold).lerp(this.world([8.3, 2.2, 1.0]), k); m.position.y += Math.sin(k * Math.PI) * 1.3; m.rotation.z = -.2 + Math.sin(w * 3) * .12 * (1 - k) - k * 9; m.scale.setScalar(.95); } }
   }
   private reaches = new Map<string, ReturnType<typeof reachOf>>(); private reachOf(c: Mate): ReturnType<typeof reachOf> { const k = c.pirate.id; let r = this.reaches.get(k); if (!r) this.reaches.set(k, r = reachOf(k)); return r; }

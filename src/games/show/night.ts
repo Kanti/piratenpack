@@ -1,5 +1,5 @@
-// What the evening remembers: the gold, the things that the crew has bought, its decisions, and what happened to whom.
-import { Purse } from './purse.ts';
+// What the evening remembers: the fame, the gold, the things that the crew has bought, its decisions, and what happened to whom.
+import { Purse, START_GOLD } from './purse.ts';
 
 export const GEAR = ['compass', 'telescope', 'rum', 'oilskin', 'eyepatch', 'parrotFood', 'sabre', 'powder', 'amulet', 'lockpick', 'mapScrap'] as const;
 export type Gear = typeof GEAR[number];
@@ -21,7 +21,8 @@ export interface Choices {
 }
 
 export class Night {
-  purse = new Purse(); captain: string | null = null; /** wears the hat, because of the fight for the wheel. Before that, the captain is only on trial. */ crowned: string | null = null; /** has lied best in the tavern */ liar: string | null = null; /** has drawn the worst course, or has crashed first. Krakeel makes fun of this one. */ teased: string | null = null; choices: Choices = {}; moments: Moment[] = []; medals: Medal[] = [];
+  /** The fame decides who is in front. */
+  readonly fame = new Purse(); /** The gold. At the end, the loot brings some more fame. */ readonly purse = new Purse(START_GOLD); captain: string | null = null; /** wears the hat, because of the fight for the wheel. Before that, the captain is only on trial. */ crowned: string | null = null; /** has lied best in the tavern */ liar: string | null = null; /** has drawn the worst course, or has crashed first. Krakeel makes fun of this one. */ teased: string | null = null; choices: Choices = {}; moments: Moment[] = []; medals: Medal[] = [];
   /** How much Krakeel trusts the crew. It starts at 0. The last decision uses it. */
   trust = 0;
   /** The clues that the crew has found */
@@ -33,7 +34,10 @@ export class Night {
   /** Everybody who ever was in the crew. A phone that is away keeps its name. */
   names = new Map<string, string>(); colors = new Map<string, number>();
   private gear = new Map<string, Set<Gear>>(); private curses = new Map<string, number>();
-  meet(crew: readonly { id: string; name: string; color: number }[]): void { for (const m of crew) { if (!this.purse.has(m.id)) this.purse.open(m.id, crew.map(q => q.id)); this.names.set(m.id, m.name); this.colors.set(m.id, m.color); } }
+  meet(crew: readonly { id: string; name: string; color: number }[]): void { for (const m of crew) { for (const P of [this.fame, this.purse]) P.open(m.id, crew.map(q => q.id)); this.names.set(m.id, m.name); this.colors.set(m.id, m.color); } }
+
+  /** From a file that knows only gold: this gold was the fame. */
+  older(): void { for (const id of this.names.keys()) { const n = this.purse.of(id); this.fame.add(id, n); this.purse.add(id, START_GOLD - n); } }
 
   /** The test mode knows which stories come first in the tavern. */
   tales: readonly string[] = [];

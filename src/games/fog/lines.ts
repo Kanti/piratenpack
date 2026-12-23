@@ -14,7 +14,7 @@ export const LINES = {
   k511: 'Geschafft! Und das Schiff hat fast keinen Kratzer.',
   k512: 'Geschafft. Aber wir haben jetzt mehr Löcher als Planken.',
   k513: 'Geschafft! Fragt mich bitte nicht, wie.',
-  k514: 'Dublonen gibt es für jeden kräftigen Schlag. Und für den besten Kurs gibt es noch etwas extra.',
+  k514: 'Ruhm gibt es für jeden kräftigen Schlag. Und für den besten Kurs gibt es noch etwas extra.',
   k515: 'Da vorne wird es hell! Nein, halt. Das war ein Blitz.',
 } as const;
 export type Line = keyof typeof LINES;

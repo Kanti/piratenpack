@@ -3,7 +3,7 @@
 import { CRY } from '../../shared/keepsake.ts';
 import type { Mood } from '../reef-slalom/mood.ts';
 import type { PlayerInfo } from '../../shared/protocol.ts';
-import { CLOSES, type Board, type GameId, type Note, type Option, type Panel, type Reaction, type ShowState, type Tag, type Who } from '../../shared/show.ts';
+import { CLOSES, type Board, type GameId, type Note, type Option, type Paid, type Panel, type Reaction, type ShowState, type Tag, type Who } from '../../shared/show.ts';
 import { ANSWERS } from './lines.ts';
 import type { Night } from './night.ts';
 import { answerOf } from './bots.ts';
@@ -54,7 +54,7 @@ export class Show {
   clock = 0; finished = false;
   /** Something changed that TV or phones must know. */
   news = true;
-  private run: Script; private wakes = 0; private until: (() => boolean) | null = null; private count = 0; private golds = 0;
+  private run: Script; private wakes = 0; private until: (() => boolean) | null = null; private count = 0; private pays = 0;
   private state: ShowState;
   /** What this player can do now. A chapter sets it, or ask does it. */
   panel: (id: string) => Panel | null = () => null;
@@ -66,7 +66,7 @@ export class Show {
   crew: readonly Mate[] = [];
 
   constructor(game: GameId, chapter: Chapter, readonly night: Night, crew: readonly Mate[], readonly random: () => number = Math.random, private seconds: (line: string) => number = () => 2, private text: (line: string) => string = l => l) {
-    this.crew = crew; this.state = { game, beat: '', at: 0, say: null, board: null, tags: {}, time: null, waiting: [], gold: null, cry: null, captain: night.captain, patched: night.patched, moods: {}, guests: [], closes: null, next: null, needs: [], data: {} }; this.run = chapter(this); if (!night.aboard.size) night.welcome(crew);
+    this.crew = crew; this.state = { game, beat: '', at: 0, say: null, board: null, tags: {}, time: null, waiting: [], paid: null, cry: null, captain: night.captain, patched: night.patched, moods: {}, guests: [], closes: null, next: null, needs: [], data: {} }; this.run = chapter(this); if (!night.aboard.size) night.welcome(crew);
   }
 
   // ---------------------------------------------------------------- The clock
@@ -157,7 +157,7 @@ export class Show {
   name(id: string | null | undefined): string { return this.crew.find(m => m.id === id)?.name ?? this.night.names.get(id ?? '') ?? 'Jemand'; }
   one<T>(L: readonly T[]): T { return L[Math.floor(this.random() * L.length)]!; }
   mix<T>(L: readonly T[]): T[] { const M = [...L]; for (let i = M.length - 1; i > 0; i--) { const j = Math.floor(this.random() * (i + 1)); [M[i], M[j]] = [M[j]!, M[i]!]; } return M; }
-  /** Fills up the crew with sailors of the server, so that a game works that needs more people. They get no gold. */
+  /** Fills up the crew with sailors of the server, so that a game works that needs more people. They get no fame and no gold. */
   invite(least: number): void {
     const n = least - this.crew.length; if (n <= 0) return; const used = new Set(this.crew.map(m => m.color)), names = GUESTS.filter(q => !this.crew.some(m => m.name === q));
     this.state = { ...this.state, guests: Array.from({ length: n }, (_, i): PlayerInfo => { const color = [6, 5, 7, 3, 8, 2, 9, 4, 1, 0].find(c => !used.has(c)) ?? i; used.add(color); return { id: `guest-${i}`, name: names[i]!, color, outfit: '', dressed: true, here: true, bot: true, test: false, ms: null, ms95: null, parts: null, load: null }; }) };
@@ -200,13 +200,16 @@ export class Show {
     yield () => left() <= 0 || !!q.done?.(); this.time(null); this.onAct = () => { }; this.onTick = null; this.panel = before; this.news = true;
   }
 
-  // ---------------------------------------------------------------- Gold
-  /** The gold flies into the pockets. The TV shows how much each one gets. */
-  *pay(list: ReadonlyMap<string, number>, wait = 2.8): Script {
-    const all = [...list].filter(([id, n]) => !id.startsWith('guest-') && Math.round(n) !== 0).map(([id, n]) => [id, this.night.purse.add(id, n)] as const);
-    this.state = { ...this.state, gold: { n: ++this.golds, at: this.clock, list: all } }; this.news = true; if (all.length) yield wait;
+  // ---------------------------------------------------------------- Fame and gold
+  /** Fame for what the players have done. It decides the evening. The TV shows how much each one gets. */
+  *praise(list: ReadonlyMap<string, number>, wait = 2.8): Script { yield* this.give('fame', list, wait); }
+  /** Gold, only for real loot. It flies into the pockets. */
+  *pay(list: ReadonlyMap<string, number>, wait = 2.8): Script { yield* this.give('gold', list, wait); }
+  private *give(kind: Paid['kind'], list: ReadonlyMap<string, number>, wait: number): Script {
+    const to = kind === 'fame' ? this.night.fame : this.night.purse, all = [...list].filter(([id, n]) => !id.startsWith('guest-') && Math.round(n) !== 0).map(([id, n]) => [id, to.add(id, n)] as const);
+    this.state = { ...this.state, paid: { n: ++this.pays, at: this.clock, kind, list: all } }; this.news = true; if (all.length) yield wait;
     // Who has won this alone cheers with the own cry, as soon as nobody speaks any more.
-    const best = [...all].sort((a, b) => b[1] - a[1]), won = best[0]; if (won && won[1] > 0 && won[1] > (best[1]?.[1] ?? 0) && (all.length > 1 || this.ids.length < 2) && this.night.cries.has(won[0])) { this.state = { ...this.state, cry: { n: this.golds, at: this.clock, id: won[0] } }; this.news = true; yield CRY.most + CRY.pause; }
+    const best = [...all].sort((a, b) => b[1] - a[1]), won = best[0]; if (won && won[1] > 0 && won[1] > (best[1]?.[1] ?? 0) && (all.length > 1 || this.ids.length < 2) && this.night.cries.has(won[0])) { this.state = { ...this.state, cry: { n: this.pays, at: this.clock, id: won[0] } }; this.news = true; yield CRY.most + CRY.pause; }
   }
 }
 const GUESTS = ['Der lange Olaf', 'Bootsmaat Brandt', 'Smutje Trine', 'Der stille Tim', 'Witwe Thea'];

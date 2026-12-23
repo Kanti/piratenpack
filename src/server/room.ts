@@ -70,7 +70,7 @@ export class Room {
   private game = new ReefSlalom(); private felt = 0;
   /** The crew builds its ship only once. The painted parts stay on it for the whole evening. */
   private yard = newYard(); private sentDrafts: unknown = null; private sentShip: ShipParts = this.yard.ship;
-  /** Gold, gear and decisions of this evening, and the show that runs now */
+  /** Fame, gold, gear and decisions of this evening, and the show that runs now */
   private evening = new Evening('middle'); private show: Show | null = null; private shows = 0; private staged = false; private waited = 0; private sentState = new Map<string, string>();
   /** Length of a recording in seconds */
   seconds: (line: string) => number = () => 2;
@@ -107,7 +107,7 @@ export class Room {
   private restore(s: SavedRoom): void {
     this.players = s.players.slice(0, this.maxPlayers).map(q => ({ ...this.stranger(q.id, q.device), ...q, outfit: packOutfit(readOutfit(q.outfit) ?? firstOutfit(q.color)) })); for (const q of this.players) if (q.test) this.testDevices.add(q.device);
     this.shows = (Number(s.shows) || 0) + 1;   // The TV still knows the old number. The next show needs another one.
-    if (s.format === FORMAT) { refill(this.evening, s.evening); refill(this.yard, s.yard); if (s.place === 'yard' || s.place === 'evening') { this.paused = s.place; this.time = Number(s.time) || 0; this.phase = 'lobby'; } }
+    if (s.format === FORMAT) { refill(this.evening, s.evening); if (!(s.evening as { night?: { fame?: unknown } } | null)?.night?.fame) this.evening.night.older(); refill(this.yard, s.yard); if (s.place === 'yard' || s.place === 'evening') { this.paused = s.place; this.time = Number(s.time) || 0; this.phase = 'lobby'; } }
     if (s.tested) { this.trial = { done: s.tested, now: null }; if (this.phase === 'lobby') { this.paused = null; this.time = 0; this.phase = 'tavern'; this.evening = this.nextEvening(); this.yard = newYard(); } }
     const { cries } = this.evening.night; cries.clear(); for (const q of this.players) if (q.cry) cries.add(q.id);
   }
@@ -361,8 +361,8 @@ export class Room {
       else if (spotAt(this.time) !== spot) this.sendStates();
     } else if (this.phase === 'yard') {
       if (this.yard.update(this.time, this.mates)) this.yardNews();
-      const { yard } = this, ids = () => this.ready.map(s => s.id); if (yard.pays) { this.evening.night.meet(this.mates); const list = this.evening.payParts(yard.scoresNow(ids()), 1 / yard.rounds); yard.paid++; this.showGold(list); }
-      // Who ends it early still gets the rest of the gold.
+      const { yard } = this, ids = () => this.ready.map(s => s.id); if (yard.pays) { this.evening.night.meet(this.mates); const list = this.evening.payParts(yard.scoresNow(ids()), 1 / yard.rounds); yard.paid++; this.showFame(list); }
+      // Who ends it early still gets the rest of the fame.
       if (yard.finished) { const rest = yard.rounds - yard.paid; this.evening.night.meet(this.mates); if (rest > 0) this.evening.payParts(yard.scores(ids()), rest / yard.rounds); this.evening.leaveYard(yard.scores(ids()), yard.makers); this.goOn(); }
     } else if (this.phase === 'film' && this.time >= PUSH_OFF) { for (const s of this.players) { s.low = [Infinity, Infinity]; s.high = [-Infinity, -Infinity]; } this.switchTo('practice'); }
     else if (this.phase === 'practice') {
@@ -375,7 +375,7 @@ export class Room {
       this.game.step(dt);
       if (this.game.finished) { this.ranking = this.game.ranking(); this.owed = this.evening.payReef(this.ranking); this.remember(); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
       else if (this.planksLeft() !== before) this.sendStates();
-    } else if (this.phase === 'ending' && this.owed && this.time - this.phaseAt >= this.ends.gold + .5) { const list = this.owed; this.owed = null; this.showGold(list); }
+    } else if (this.phase === 'ending' && this.owed && this.time - this.phaseAt >= this.ends.fame + .5) { const list = this.owed; this.owed = null; this.showFame(list); }
     else if (this.phase === 'ending' && this.time - this.phaseAt >= this.ends.end) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.goOn(); }
     const world = this.game.world(), now = performance.now();
     if (now - this.felt > 90) { this.felt = now; this.sendMoods(world, now / 1000); }
@@ -387,10 +387,10 @@ export class Room {
     }
   }
 
-  private get ends(): { gold: number; end: number } { return this.game.world().last?.lost === null ? THROUGH : ALONE; }
-  /** Gold that is in the purses already, but nobody has seen it yet. It comes at the right moment of the film. */
+  private get ends(): { fame: number; end: number } { return this.game.world().last?.lost === null ? THROUGH : ALONE; }
+  /** Fame that the players have already, but nobody has seen it yet. It comes at the right moment of the film. */
   private owed: ReadonlyMap<string, number> | null = null;
-  private showGold(list: ReadonlyMap<string, number>): void { send(this.tv, { t: 'paid', gold: { n: 0, at: this.time, list: [...list] } }); this.sendStates(); }
+  private showFame(list: ReadonlyMap<string, number>): void { send(this.tv, { t: 'paid', paid: { n: 0, at: this.time, kind: 'fame', list: [...list] } }); this.sendStates(); }
 
   /** A show stands still when the TV is away, because nobody would see the story. It begins when its stage stands. */
   private play(dt: number): void {
@@ -414,14 +414,14 @@ export class Room {
   private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking, next: this.evening.after, length: this.length, charts: this.evening.charts, trial: this.trial }); }
 
   private sendStates(): void {
-    const leader = this.leader, { purse } = this.evening.night, ids = this.players.map(s => s.id);
+    const leader = this.leader, { fame, purse } = this.evening.night, ids = this.players.map(s => s.id);
     for (const s of this.players) {
       if (!s.ws) continue;
       const racing = this.racing.has(s.id), place = this.ranking.find(p => p.id === s.id)?.place ?? null;
       const m: ToPhone = {
         t: 'state', phase: this.phase, held: this.held && { ...this.held }, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), cried: !!s.cry, leader: leader?.id === s.id, leaderName: leader?.name ?? '', trial: this.nextTest, length: this.length, racing,
         planks: this.game.planks(s.id), out: racing && this.game.out(s.id), way: this.game.way(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length, yard: this.phase === 'yard' ? this.yard.phone(s.id) : null,
-        game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.figures(this.show?.panel(s.id) ?? null) : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id) - (this.owed?.get(s.id) ?? 0), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
+        game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.figures(this.show?.panel(s.id) ?? null) : null, boss: this.evening.night.crowned === s.id, purse: fame.has(s.id) ? { fame: fame.of(s.id) - (this.owed?.get(s.id) ?? 0), place: fame.place(s.id, ids), of: ids.length, gold: purse.of(s.id) } : null,
       };
       // In a show the news is often for somebody else. A clock that goes on is no news.
       const text = JSON.stringify(m, (k, v) => k === 'left' ? undefined : v as unknown); if (this.phase === 'show' && this.sentState.get(s.id) === text) continue; this.sentState.set(s.id, text); send(s.ws, m);

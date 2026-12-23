@@ -21,6 +21,8 @@ export function* market(s: Show, many = 5): Script {
 
   // The ship is in the water, and somebody watches it.
   s.play('arrive'); s.mood('all', 'joy'); yield 2.2; yield* s.say('k201'); s.mood('all', 'calm'); yield* s.say('k202');
+  const fame = { text: 'Ruhm', small: 'Für alles, was ihr schafft', icon: 'star', tone: 'fame' } as const, gold = { text: 'Dublonen', small: 'Nur für echte Beute', icon: 'coin', tone: 'gold' } as const;
+  yield* s.say('k235'); s.board({ slips: [fame] }); yield* s.say('k237'); s.board({ slips: [fame, gold] }); yield* s.say('k236', 'k238'); s.board(null);
   s.play('stranger'); yield 1.2; yield* s.say('k203');
   const stranger = (['chase', 'watch', 'ignore'] as const)[yield* s.decide('stranger', 'Was machen wir mit dem Fremden?', [{ text: 'Verjagen' }, { text: 'Beobachten' }, { text: 'Ignorieren' }])]!; night.choices.stranger = stranger;
   s.play(stranger); if (stranger === 'chase') { s.mood('all', 'joy'); yield .6; yield* s.say('k204'); } else if (stranger === 'watch') { yield .8; yield* s.say('k205'); s.play('slips'); yield 2; } else { yield .4; yield* s.say('k206'); yield* s.pay(new Map(s.ids.map(id => [id, FOUND])), 2); }

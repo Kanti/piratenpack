@@ -71,7 +71,7 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
   oracle: { name: 'Orakel', runs: [
     { name: 'Dublonen opfern', gear: 'amulet', todo: ['Opfer: Dublonen. Die Fragen sind leicht.', 'Antworte einmal falsch: Das Amulett hilft.', 'Drück einmal zu früh.', 'Eure Frage: Was verschweigt Krakeel?'] },
     { name: 'Peinliche Geschichte', todo: ['Opfer: Geschichte.', 'Antworte richtig und verfluch jemanden.', 'Eure Frage: Was sucht Eisenzahn?'] },
-    { name: 'Herausfordern', todo: ['Opfer: herausfordern. Schwere Fragen, doppelte Dublonen.', 'Lass eine Frage ganz verstreichen.', 'Eure Frage: Wie viel Gold ist es?'] },
+    { name: 'Herausfordern', todo: ['Opfer: herausfordern. Schwere Fragen, doppelter Ruhm.', 'Lass eine Frage ganz verstreichen.', 'Eure Frage: Wie viel Gold ist es?'] },
   ] },
   cave: { name: 'Höhle', runs: [
     { name: 'Retten, richtig wählen', gear: 'lockpick', todo: ['Eisenzahn: retten.', 'Folge dem Hinweis auf deinem Handy.', 'Letzte Tür: Der Dietrich gibt einen Hinweis mehr.'] },
@@ -95,9 +95,9 @@ export function runOf(key: unknown): { game: TrialGame; run: Run } | null { if (
 /** The first run that nobody has played yet, after this one. At the end it starts again at the top. */
 export function nextRun({ done }: TrialState, after: string | null): string | null { const L = TRIAL_GAMES.flatMap(g => TRIALS[g].runs.map((_, i) => `${g}/${i}`)), at = after ? L.indexOf(after) + 1 : 0; return [...L.slice(at), ...L.slice(0, at)].find(k => !done.includes(k)) ?? null; }
 
-/** What the crew brings along: some gold, and what the run says. who: the one who tests */
+/** What the crew brings along: some fame and gold, and what the run says. who: the one who tests */
 export function prepare(night: Night, run: Run, ids: readonly string[], who: string, game: TrialGame): void {
-  // So much gold as a crew usually has when it gets here
-  const gold = 90 * Math.max(1, TRIAL_GAMES.indexOf(game));
-  Object.assign(night.choices, run.choices); night.trust = run.trust ?? 0; ids.forEach((id, i) => { if (night.purse.of(id) < 1) night.purse.add(id, gold + i * 35 % 160); }); if (run.gear) night.give(who, run.gear); for (let k = 0; k < (run.curses ?? 0); k++) night.curse(who); night.tales = run.tales ?? [];
+  // So much as a crew usually has when it gets here. The customs come first, then there is real loot.
+  const looted = TRIAL_GAMES.indexOf(game) > TRIAL_GAMES.indexOf('customs'), fame = 90 * Math.max(1, TRIAL_GAMES.indexOf(game));
+  Object.assign(night.choices, run.choices); night.trust = run.trust ?? 0; ids.forEach((id, i) => { if (night.fame.of(id) < 1) { night.fame.add(id, fame + i * 35 % 160); if (looted) night.purse.add(id, 60 + i * 45 % 130); } }); if (run.gear) night.give(who, run.gear); for (let k = 0; k < (run.curses ?? 0); k++) night.curse(who); night.tales = run.tales ?? [];
 }

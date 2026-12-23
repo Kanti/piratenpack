@@ -1,4 +1,4 @@
-// The end of the evening. The richest one becomes the honorary captain, everybody else gets a medal, and the crew decides about the ship.
+// The end of the evening. The one with the most fame becomes the honorary captain, everybody else gets a medal, and the crew decides about the ship.
 import type { Script, Show } from '../show/engine.ts';
 import type { Panel, Slip } from '../../shared/show.ts';
 import type { Choices } from '../show/night.ts';
@@ -23,14 +23,14 @@ export function taleOf(C: Choices): Slip[] {
   ]; return L.filter(q => !!q);
 }
 export function* finale(s: Show): Script {
-  const { night } = s, { purse } = night, watch = (title = 'Schau nach vorn!', small?: string, glad?: boolean): Panel => ({ kind: 'look', key: `watch-${title}`, title, small, glad }), crew = s.crew.map(m => m.id), most = Math.max(...crew.map(id => purse.of(id)));
-  // When two have the same gold, the hat falls on one of them.
-  const king = s.one(crew.filter(id => purse.of(id) === most)), alone = crew.length === 1, others = alone ? crew : crew.filter(id => id !== king), won = awards(others, night.medals, L => s.mix(L)), all = new Map<string, Award>(won); if (!alone) all.set(king, { title: KING, why: 'hat die meisten Dublonen' });
-  s.panel = () => watch(); s.set({ worth: Object.fromEntries(crew.map(id => [id, purse.of(id)])), awards: Object.fromEntries([...all].map(([id, a]) => [id, { title: a.title, icon: a.title === KING ? 'crown' : titleOf(a.title).icon }])), given: [], king: null, ironTooth: night.choices.ironTooth ?? null });
+  const { night } = s, { fame, purse } = night, watch = (title = 'Schau nach vorn!', small?: string, glad?: boolean): Panel => ({ kind: 'look', key: `watch-${title}`, title, small, glad }), crew = s.crew.map(m => m.id), most = Math.max(...crew.map(id => fame.of(id)));
+  // When two have the same fame, the hat falls on one of them.
+  const king = s.one(crew.filter(id => fame.of(id) === most)), alone = crew.length === 1, others = alone ? crew : crew.filter(id => id !== king), won = awards(others, night.medals, L => s.mix(L)), all = new Map<string, Award>(won); if (!alone) all.set(king, { title: KING, why: 'hat den meisten Ruhm' });
+  s.panel = () => watch(); s.set({ worth: Object.fromEntries(crew.map(id => [id, fame.of(id)])), awards: Object.fromEntries([...all].map(([id, a]) => [id, { title: a.title, icon: a.title === KING ? 'crown' : titleOf(a.title).icon }])), given: [], king: null, ironTooth: night.choices.ironTooth ?? null });
 
-  // The sun comes up. Gold rains on the posters.
+  // The sun comes up. Stars rain on the posters.
   s.play('dawn'); s.mood('all', 'joy'); yield 2.4; yield* s.say('k1401'); s.mood('all', 'calm'); s.play('posters'); yield 1.1; yield* s.say('k1402'); s.play('worth'); s.start('k1403'); yield WORTH + 1;
-  s.play('king', { king }); yield HAT; s.captain(king); s.mood('all', 'joy'); s.panel = id => id === king ? watch(`${KING}!`, alone ? undefined : 'Du hast die meisten Dublonen.', true) : watch(); s.play('crown'); yield 1; if (!alone) yield* s.call(`${s.name(king)}!`); yield* s.say(alone ? 'k1405' : 'k1404'); yield .6;
+  s.play('king', { king }); yield HAT; s.captain(king); s.mood('all', 'joy'); s.panel = id => id === king ? watch(`${KING}!`, alone ? undefined : 'Du hast den meisten Ruhm.', true) : watch(); s.play('crown'); yield 1; if (!alone) yield* s.call(`${s.name(king)}!`); yield* s.say(alone ? 'k1405' : 'k1404'); yield .6;
 
   // One medal after the other
   const given: string[] = []; s.mood('all', 'calm'); if (!alone) { s.play('craft'); yield* s.say('k1406'); }
@@ -55,6 +55,6 @@ export function* finale(s: Show): Script {
 
   // The camera goes back until everybody sees how the theatre works. TV keeps what the crew has decided, for another evening.
   s.play('stage', { saved: { ...night.choices } }); s.mood('all', 'joy'); yield 4.6; yield* s.say('k1422'); yield 1.8; s.play('bow'); yield 2;
-  const poster = (id: string, done = false): Panel => { const a = all.get(id); return a ? { kind: 'poster', key: 'poster', title: done ? 'Bis zum nächsten Mal!' : 'Dein Steckbrief', name: s.name(id), award: a.title, why: a.why, icon: a.title === KING ? 'crown' : titleOf(a.title).icon, gold: purse.of(id), done } : watch('Bis zum nächsten Mal!'); };
+  const poster = (id: string, done = false): Panel => { const a = all.get(id); return a ? { kind: 'poster', key: 'poster', title: done ? 'Bis zum nächsten Mal!' : 'Dein Steckbrief', name: s.name(id), award: a.title, why: a.why, icon: a.title === KING ? 'crown' : titleOf(a.title).icon, fame: fame.of(id), gold: purse.of(id), done } : watch('Bis zum nächsten Mal!'); };
   yield* s.ask<true>({ seconds: KEEP, least: 9, once: true, read: v => v === true ? true : undefined, bot: () => true, panel: (id, a) => poster(id, a) }); s.panel = id => poster(id, true); yield .6; yield* s.leave();
 }

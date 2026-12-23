@@ -1,4 +1,4 @@
-// The gold of the evening. Each chapter shares out one pot, and no chapter alone decides the evening.
+// Two things to collect. Fame comes from each chapter: it shares out one pot, and no chapter alone decides the evening. Gold comes only from real loot.
 export interface Result { id: string; /** more is better */ score: number }
 export type Success = 'done' | 'close' | 'failed';
 /** The base share of the pot goes to everybody in equal parts. In a large crew it is larger, so nobody falls far behind. */
@@ -28,18 +28,20 @@ export function byPlace(L: readonly Result[], weight: number): Map<string, numbe
 /** The crew together: the pot depends on the success, and the share on what each one has done. score: the work of this player */
 export function together(L: readonly Result[], weight: number, success: Success): Map<string, number> { return share(L.map(r => r.id), new Map(L.map(r => [r.id, Math.max(0, r.score)])), 100 * L.length * weight * { done: 1, close: .75, failed: .5 }[success], baseShare(L.length), MOST_TOGETHER); }
 
+/** So much gold everybody has at the start */
+export const START_GOLD = 50;
+/** One for the fame and one for the gold. start: what the first players have */
 export class Purse {
-  private gold = new Map<string, number>(); private plus = new Map<string, number>();
+  /** The name comes from the first version, and old files of a party have it too. */
+  private gold = new Map<string, number>();
+  constructor(private start = 0) { }
   has(id: string): boolean { return this.gold.has(id); }
   of(id: string): number { return this.gold.get(id) ?? 0; }
-  /** What came in last. The phone shows it. */
-  last(id: string): number { return this.plus.get(id) ?? 0; }
   /** Nobody goes below 0. The answer is what really changed. */
-  add(id: string, n: number): number { const old = this.of(id), now = Math.max(0, old + Math.round(n)); this.gold.set(id, now); this.plus.set(id, now - old); return now - old; }
+  add(id: string, n: number): number { const old = this.of(id), now = Math.max(0, old + Math.round(n)); this.gold.set(id, now); return now - old; }
   /** A new player starts with the average of the others. */
-  open(id: string, others: readonly string[]): void { if (this.gold.has(id)) return; const L = others.filter(q => this.gold.has(q)); this.gold.set(id, L.length ? Math.round(L.reduce((a, q) => a + this.of(q), 0) / L.length) : 0); }
-  average(ids: readonly string[]): number { return ids.length ? ids.reduce((a, id) => a + this.of(id), 0) / ids.length : 0; }
-  /** From the richest to the poorest */
+  open(id: string, others: readonly string[]): void { if (this.gold.has(id)) return; const L = others.filter(q => this.gold.has(q)); this.gold.set(id, L.length ? Math.round(L.reduce((a, q) => a + this.of(q), 0) / L.length) : this.start); }
+  /** The one with the most comes first. */
   ranking(ids: readonly string[]): string[] { return [...ids].sort((a, b) => this.of(b) - this.of(a)); }
   place(id: string, ids: readonly string[]): number { return 1 + ids.filter(q => this.of(q) > this.of(id)).length; }
 }

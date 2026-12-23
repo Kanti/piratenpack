@@ -43,7 +43,7 @@ export const LINES = {
   k1251: 'Die Schatzkammer. Ihr wart gut. Das sage ich nur einmal.',
   k1252: 'Die Schatzkammer! Das war knapp, aber wir leben noch.',
   k1253: 'Die Schatzkammer! Wir sind nass und voller Beulen. Aber wir sind da!',
-  k1254: 'Hier liegen schon ein paar Dublonen herum. Wer am besten geholfen hat, bekommt am meisten.',
+  k1254: 'Davon wird man noch lange erzählen! Wer am besten geholfen hat, bekommt den meisten Ruhm.',
   k1255: 'Moment mal. Warum kommt da roter Rauch aus der Truhe?',
 } as const;
 export type Line = keyof typeof LINES;

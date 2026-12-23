@@ -1,5 +1,5 @@
 // The chart on the captain's table. The ship of the crew sails from station to station, the fog goes away in front of it, and what it finds stands up.
-// In front of the chart hang the posters. The first one has the most gold.
+// In front of the chart hang the posters. The first one has the most fame.
 import * as THREE from 'three';
 import { barrel, lerp, sat, type G2 } from '../../stage/paintbox.js';
 import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
@@ -83,19 +83,19 @@ export class ChartStage extends ShowStage {
   private poseDashes(to: number): void { const m = this.dashes; let n = 0; for (let s = .5; s < to - 1.1 && n < 90; s += .78) { const p = this.way.getPointAt(s / this.long, SPOT), t = this.way.getTangentAt(s / this.long, SIDEWAYS); DUMMY.position.set(p.x, .075, p.z); DUMMY.rotation.set(0, -Math.atan2(t.z, t.x), 0); DUMMY.scale.setScalar(1); DUMMY.updateMatrix(); m.setMatrixAt(n++, DUMMY.matrix); } m.count = n; m.instanceMatrix.needsUpdate = true; }
 
   // ---------------------------------------------------------------- The posters
-  /** The old order, until the coins are counted */
-  private get order(): string[] { const D = this.data, ids = this.v.crew.map(c => c.id), old = ranked(ids, D.was as Record<string, number> ?? {}); return this.counted < 1 ? old : ranked(old, D.gold as Record<string, number> ?? {}); }
+  /** The old order, until the stars are counted */
+  private get order(): string[] { const D = this.data, ids = this.v.crew.map(c => c.id), old = ranked(ids, D.was as Record<string, number> ?? {}); return this.counted < 1 ? old : ranked(old, D.fame as Record<string, number> ?? {}); }
   private get counted(): number { return this.is('', 'open', 'posters') ? 0 : this.is('worth') ? sat((this.t - .15) / COUNT) : 1; }
   private posePosters(dt: number): void {
-    const cam = this.cam, H = this.hung; H.position.copy(cam.position); H.quaternion.copy(cam.quaternion); H.updateMatrixWorld(); const high = Math.tan(cam.fov * Math.PI / 360) * NEAR, wide = high * cam.aspect, D = this.data, was = D.was as Record<string, number> ?? {}, gold = D.gold as Record<string, number> ?? {}, crew = this.v.crew, L = this.order, n = L.length, k = 1 - (1 - this.counted) ** 2;
+    const cam = this.cam, H = this.hung; H.position.copy(cam.position); H.quaternion.copy(cam.quaternion); H.updateMatrixWorld(); const high = Math.tan(cam.fov * Math.PI / 360) * NEAR, wide = high * cam.aspect, D = this.data, was = D.was as Record<string, number> ?? {}, fame = D.fame as Record<string, number> ?? {}, crew = this.v.crew, L = this.order, n = L.length, k = 1 - (1 - this.counted) ** 2;
     const first = this.stops.length < 3, comes = first ? this.is('', 'open') ? 0 : this.is('posters') ? this.t : 9 : this.is('', 'open') ? this.t - .3 : 9; for (const [id, q] of this.posters) if (!crew.some(c => c.id === id)) { q.m.removeFromParent(); this.posters.delete(id); }
     { const c = crew.find(q => !this.posters.has(q.id)); if (c) { const m = new Poster(c.name, false, .3); m.visible = false; H.add(m); this.posters.set(c.id, { m, x: NaN }); } }
     const size = Math.min(.56, (wide * 2 - .5) / n / 2.78), gap = 2.78 * size; let moved = false;
     L.forEach((id, i) => {
       const q = this.posters.get(id), c = crew.find(p => p.id === id); if (!q || !c) return; const x = (i - (n - 1) / 2) * gap, on = spring(sat((comes - i * .09) / .7)); if (Number.isNaN(q.x) || this.fresh) q.x = x; if (Math.abs(x - q.x) > .3) moved = true; q.x += (x - q.x) * (1 - Math.exp(-dt * 6)); const lifts = Math.min(1, Math.abs(x - q.x) / gap); if (comes > 0 && comes < 9 && this.first(id, comes - i * .09)) this.sound.pop();
-      q.m.visible = on > .01; q.m.position.set(q.x, -high + 1.85 * size + .1 - (1 - on) * 4 * size + lifts * .25 * size, -NEAR + (n - i) * .012 + lifts * .3); q.m.scale.setScalar(size); q.m.rotation.z = Math.sin(this.w * 1.1 + i * 1.7) * .018 + (h1(i + 2) - .5) * .05; q.m.frame.visible = i === 0 && n > 1 && this.counted >= 1; q.m.show(this.kit.cast.get(c), c.id); const now = Math.round(lerp(was[id] ?? 0, gold[id] ?? 0, k)); if (this.counted >= 1 || this.counted <= 0 || Math.floor(this.w * 14) !== Math.floor((this.w - dt) * 14)) q.m.price(now);
+      q.m.visible = on > .01; q.m.position.set(q.x, -high + 1.85 * size + .1 - (1 - on) * 4 * size + lifts * .25 * size, -NEAR + (n - i) * .012 + lifts * .3); q.m.scale.setScalar(size); q.m.rotation.z = Math.sin(this.w * 1.1 + i * 1.7) * .018 + (h1(i + 2) - .5) * .05; q.m.frame.visible = i === 0 && n > 1 && this.counted >= 1; q.m.show(this.kit.cast.get(c), c.id); const now = Math.round(lerp(was[id] ?? 0, fame[id] ?? 0, k)); if (this.counted >= 1 || this.counted <= 0 || Math.floor(this.w * 14) !== Math.floor((this.w - dt) * 14)) q.m.price(now);
     });
-    if (this.is('worth')) for (let i = 0; i < 9; i++) if (this.once(.15 + i * COUNT / 9)) this.sound.coin(i); if (moved && this.w > this.ticks) { this.ticks = this.w + 2; this.sound.whoosh(); }
+    if (this.is('worth')) for (let i = 0; i < 9; i++) if (this.once(.15 + i * COUNT / 9)) this.sound.star(i); if (moved && this.w > this.ticks) { this.ticks = this.w + 2; this.sound.whoosh(); }
   }
   /** The poster has just come in. */
   private shown = new Set<string>(); private first(id: string, t: number): boolean { if (t <= 0) { this.shown.delete(id); return false; } if (this.shown.has(id)) return false; this.shown.add(id); return true; }

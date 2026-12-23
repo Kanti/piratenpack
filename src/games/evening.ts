@@ -52,14 +52,14 @@ export class Evening {
   }
   /** The ship is on its way to this station. */
   private bound: Station | null = null; private jumped = false;
-  /** The gold on the last chart, and whether there was one */
+  /** The fame on the last chart, and whether there was one */
   private charted: Map<string, number> | null = null;
   /** The chart shows where the crew was, and what has changed since the last chart. */
   chart(): Chapter { return this.leg(chart); }
   flight(): Chapter { return this.leg(flight); }
   private leg(tell: (s: Show, leg: Leg) => Script): Chapter {
     const to = this.bound ?? 'wheel', until = WAY.indexOf(to), way = WAY.slice(0, until).filter(s => !this.skips(s)), was = this.charted ?? new Map<string, number>(), first = !this.charted, around = this.night.choices.route === 'around';
-    return s => { this.charted = new Map(s.ids.map(id => [id, this.night.purse.of(id)])); return tell(s, { way, to, around, first, was }); };
+    return s => { this.charted = new Map(s.ids.map(id => [id, this.night.fame.of(id)])); return tell(s, { way, to, around, first, was }); };
   }
   private skips(s: Station | undefined): boolean { if (s && this.night.dropped.has(s)) return true; const way = s && ROUTES[s], { route } = this.night.choices; return !!way && !!route && way !== route; }
   /** The show after this one, so that the TV can build its stage early */
@@ -75,18 +75,18 @@ export class Evening {
   /** So many rounds the next chapter gets. When the crew is slow, the later chapters become shorter. */
   rounds(now: Station | 'yard'): number { return roundsOf(now, this.later, MINUTES[this.length ?? 'middle'] * 60 - this.clock); }
 
-  // ---------------------------------------------------------------- Chapters without a script pay here.
-  /** The gold for some parts of the ship. wins: parts on the ship, praise: nails, share: so much of the gold of the whole shipyard */
-  payParts(scores: readonly { id: string; wins: number; praise: number }[], share: number): ReadonlyMap<string, number> { return this.pay(byPlace(scores.map(s => ({ id: s.id, score: s.wins * 100 + s.praise })), WEIGHT.early * share)); }
+  // ---------------------------------------------------------------- Chapters without a script give their fame here.
+  /** The fame for some parts of the ship. wins: parts on the ship, praise: nails, share: so much of the fame of the whole shipyard */
+  payParts(scores: readonly { id: string; wins: number; praise: number }[], share: number): ReadonlyMap<string, number> { return this.praise(byPlace(scores.map(s => ({ id: s.id, score: s.wins * 100 + s.praise })), WEIGHT.early * share)); }
   leaveYard(scores: readonly { id: string; wins: number; praise: number }[], makers: readonly (readonly [part: string, id: string])[] = []): void {
     if (scores.length < 2) return;
     this.night.medal('yard', 'Meisterkritzler', 'hat die meisten Schiffsteile gemalt', scores.map(s => [s.id, s.wins] as const), 0); this.night.medal('yard', 'Krummer Kiel', 'hat die wenigsten Stimmen bekommen', scores.map(s => [s.id, -s.praise] as const));
     const N = (id: string) => this.night.names.get(id) ?? 'Jemand'; for (const [part, id] of makers) if (part in PAINTED) this.night.remember(PAINTED[part]!, N(id), scores.map(s => N(s.id)));
   }
   payReef(ranking: readonly { id: string; place: number }[]): ReadonlyMap<string, number> {
-    const gold = this.pay(byPlace(ranking.map(r => ({ id: r.id, score: -r.place })), WEIGHT.middle)); if (ranking.length < 2) return gold;
+    const fame = this.praise(byPlace(ranking.map(r => ({ id: r.id, score: -r.place })), WEIGHT.middle)); if (ranking.length < 2) return fame;
     this.night.medal('reef', 'Riffkönig', 'ist am weitesten durch das Riff gekommen', ranking.map(r => [r.id, -r.place] as const)); this.night.medal('reef', 'Landratte des Abends', 'hat als Erster sein Boot versenkt', ranking.map(r => [r.id, r.place] as const));
-    const N = (id: string) => this.night.names.get(id) ?? 'Jemand', last = [...ranking].sort((a, b) => b.place - a.place)[0]!; this.night.teased = last.id; this.night.remember('Wer ist im Riff zuerst gekracht?', N(last.id), ranking.map(r => N(r.id))); return gold;
+    const N = (id: string) => this.night.names.get(id) ?? 'Jemand', last = [...ranking].sort((a, b) => b.place - a.place)[0]!; this.night.teased = last.id; this.night.remember('Wer ist im Riff zuerst gekracht?', N(last.id), ranking.map(r => N(r.id))); return fame;
   }
-  private pay(list: ReadonlyMap<string, number>): ReadonlyMap<string, number> { for (const [id, n] of list) this.night.purse.add(id, n); return list; }
+  private praise(list: ReadonlyMap<string, number>): ReadonlyMap<string, number> { for (const [id, n] of list) this.night.fame.add(id, n); return list; }
 }

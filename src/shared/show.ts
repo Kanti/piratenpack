@@ -15,16 +15,17 @@ export interface Say { n: number; at: number; who: Who; line: string | null; tex
 export const LENGTHS = ['short', 'middle', 'long'] as const;
 export type Length = typeof LENGTHS[number];
 export const LENGTH_NAMES: Record<Length, readonly [name: string, time: string]> = { short: ['Kurz', '45 Minuten'], middle: ['Mittel', '55 Minuten'], long: ['Lang', '75 Minuten'] };
-export type Tone = 'gold' | 'good' | 'bad' | 'dim';
+export type Tone = 'gold' | 'fame' | 'good' | 'bad' | 'dim';
 /** One paper of a board. by: the players that belong to it */
 export interface Slip { text: string; small?: string; by?: readonly string[]; tone?: Tone; icon?: string }
 /** The papers in the upper part of the picture. The figures stand under them. */
 export interface Board { big?: string; small?: string; icon?: string; slips?: readonly Slip[]; across?: number; /** half of the slips to the left and half to the right, so that the middle of the picture stays free */ split?: boolean }
 /** A small paper above the head of a player */
-export interface Tag { text: string; tone?: Tone }
+export interface Tag { text: string; tone?: Tone; /** a small picture in front of the text */ mark?: 'star' | 'coin' }
 /** One figure will remember what the crew has just done. */
 export interface Note { n: number; at: number; text: string; tone: 'good' | 'bad' | 'gold' }
-export interface Gold { n: number; at: number; list: readonly (readonly [id: string, amount: number])[] }
+/** Fame or gold that somebody has just got or lost */
+export interface Paid { n: number; at: number; kind: 'fame' | 'gold'; list: readonly (readonly [id: string, amount: number])[] }
 
 export interface ShowState {
   game: GameId;
@@ -37,7 +38,7 @@ export interface ShowState {
   waiting: string[];
   /** The last thing that a figure remembers */
   note?: Note;
-  gold: Gold | null; captain: string | null;
+  paid: Paid | null; captain: string | null;
   /** This player has won, and now everybody hears the own cry. */
   cry: { n: number; at: number; id: string } | null;
   /** The ship has patches. */
@@ -104,7 +105,7 @@ export type Panel = Common & (
   /** A look through the keyhole: it is open only while a finger is on it, and only for some seconds. n: coins in the chest */
   | { kind: 'peep'; n: number; seed: number; seconds: number }
   /** The end of the evening: the own wanted poster, as a picture to keep. done: this player is ready to go on */
-  | { kind: 'poster'; name: string; award: string; why: string; icon: string; gold: number; done: boolean }
+  | { kind: 'poster'; name: string; award: string; why: string; icon: string; fame: number; gold: number; done: boolean }
   /** A secret that only this player may see */
   | { kind: 'secret'; text: string; more: string; icon?: string; tone?: Tone }
   /** The same, but the card lies face down. It opens only while a finger is on it. seen: it was open once */
@@ -117,4 +118,5 @@ export type Reaction = typeof REACTIONS[number];
 export const TRIP = { walks: .95, foot: 1.75, falls: 2.2, lands: 2.75, back: 3.1, says: 3.5 } as const;
 /** Seconds until the picture is closed at the end of a chapter */
 export const CLOSES = 1.1;
-export interface Purse { gold: number; place: number; of: number; /** what came in last */ plus: number }
+/** What a player has, and the place in the crew. Only the fame counts for the place. */
+export interface Purse { fame: number; place: number; of: number; gold: number }

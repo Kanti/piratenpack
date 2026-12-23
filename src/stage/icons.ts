@@ -13,7 +13,12 @@ const turned = (g: G2, a: number, fn: () => void) => { g.save(); g.rotate(a); fn
 function telescope(g: G2, c: Tones, rim: Tones, dents = false): void {
   turned(g, -.5, () => { cut(g, box(-92, -17, 66, 34), rim); cut(g, box(-34, -23, 70, 46), c); cut(g, [[30, -28, 1], [84, -34, 1], [84, 34, 1], [30, 28, 1]], c); cut(g, box(80, -39, 16, 78), rim); cut(g, box(-40, -27, 12, 54), rim); cut(g, box(26, -32, 12, 64), rim); if (dents) { round(g, -4, 4, 13, 9, [c[1], c[2], INK], 3, .4); round(g, 56, -8, 11, 7, [c[1], c[2], INK], 3, -.3); line(g, [[6, -20], [14, -6], [4, 2]], INK, 4); } });
 }
+/** The star of the fame. It is cold and light, so nobody takes it for a coin. r: from the middle to a tip */
+export const FAME: Tones = ['#c4f2ff', '#64c4ee', '#1f74ac'];
+export const starOf = (r: number): Point[] => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .47 : r; return [Math.cos(a) * q, Math.sin(a) * q, 1]; });
 const ICONS: Record<string, (g: G2) => void> = {
+  star: g => { cut(g, starOf(92).map(([x, y]) => [x!, y! + 6, 1]), FAME, 8); },
+  coin: g => { round(g, 0, 0, 84, 84, GOLD, 6); round(g, 0, 0, 60, 60, ['#ffe28a', '#f6b84e', '#b07838'], 4); skullArt(g, 0, 2, 78); },
   compass: g => { round(g, 0, 8, 80, 80, GOLD); round(g, 0, 8, 62, 62, WHITE, 4); round(g, 0, -84, 14, 13, GOLD); cut(g, [[0, -46, 1], [15, 8, 1], [0, 18, 1], [-15, 8, 1]], RED, 3); cut(g, [[0, 62, 1], [15, 8, 1], [0, 0, 1], [-15, 8, 1]], BLUE, 3); round(g, 0, 8, 7, 7, GOLD, 3); },
   telescope: g => telescope(g, IRON, DARK, true), golden: g => { telescope(g, ['#ffe9a8', '#ffd670', '#b07838'], ['#fff5bc', '#f6a54e', '#9a6428']); for (const [x, y, s] of [[-60, -40, 16], [70, 30, 13], [20, -78, 11]] as const) cut(g, [[x, y - s, 1], [x + s * .28, y - s * .28, 1], [x + s, y, 1], [x + s * .28, y + s * .28, 1], [x, y + s, 1], [x - s * .28, y + s * .28, 1], [x - s, y, 1], [x - s * .28, y - s * .28, 1]], WHITE, 3); },
   rum: g => { cut(g, [[-42, 88, 1], [42, 88, 1], [44, -4], [17, -40], [17, -78, 1], [-17, -78, 1], [-17, -40], [-44, -4]], GLASS); cut(g, box(-20, -96, 40, 22), WOOD); cut(g, [[-42, 14, 1], [43, 10, 1], [42, 62, 1], [-42, 66, 1]], WHITE, 4); skullArt(g, 0, 38, 40); },

@@ -87,12 +87,15 @@ export class PanelView {
   close(): void { this.burns = ''; this.part?.end?.(); this.part = null; this.key = ''; this.box.replaceChildren(); }
 }
 
-/** The purse of the player. New gold jumps in. */
+/** What the player has: the fame with the place, and the gold. What is new jumps in. */
 export class PurseView {
-  private before = NaN; private n = el('b'); private place = el('small');
-  constructor(private root: HTMLElement) { const c = el('i'); root.append(c, this.n, this.place); }
+  private fame = { n: NaN, box: el('span', 'star'), b: el('b') }; private gold = { n: NaN, box: el('span', 'coin'), b: el('b') }; private place = el('small');
+  constructor(private root: HTMLElement) { this.fame.box.append(el('i'), this.fame.b, this.place); this.gold.box.append(el('i'), this.gold.b); root.append(this.fame.box, this.gold.box); }
   show(p: Purse | null): void {
-    this.root.hidden = !p; if (!p) return; this.n.textContent = String(p.gold); this.place.textContent = p.of > 1 ? `Platz ${p.place}` : ''; const more = p.gold - this.before; this.before = p.gold; if (!more || Number.isNaN(more)) return;
-    if (more > 0) buzz([25, 45, 25, 45, 25]); else buzz(160); const plus = el('span', more > 0 ? 'more' : 'less', `${more > 0 ? '+' : '−'}${Math.abs(more)}`); this.root.append(plus); setTimeout(() => plus.remove(), 2600); this.root.animate([{ scale: 1 }, { scale: 1.25 }, { scale: 1 }], 380);
+    this.root.hidden = !p; if (!p) return; this.place.textContent = p.of > 1 ? `Platz ${p.place}` : ''; this.put(this.fame, p.fame); this.put(this.gold, p.gold);
+  }
+  private put(q: { n: number; box: HTMLElement; b: HTMLElement }, now: number): void {
+    q.b.textContent = String(now); const more = now - q.n; q.n = now; if (!more || Number.isNaN(more)) return;
+    if (more > 0) buzz([25, 45, 25, 45, 25]); else buzz(160); const plus = el('em', more > 0 ? 'more' : 'less', `${more > 0 ? '+' : '−'}${Math.abs(more)}`); q.box.append(plus); setTimeout(() => plus.remove(), 2600); q.box.animate([{ scale: 1 }, { scale: 1.25 }, { scale: 1 }], 380);
   }
 }

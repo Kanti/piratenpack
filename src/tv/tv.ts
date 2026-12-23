@@ -1,5 +1,5 @@
 import { COLORS, type FromTv, type Held, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
-import { LENGTHS, LENGTH_NAMES, NAMES, type Gold, type Say, type Who } from '../shared/show.ts';
+import { LENGTHS, LENGTH_NAMES, NAMES, type Paid, type Say, type Who } from '../shared/show.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { recordingsFor, recordingsOf } from '../games/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
@@ -16,8 +16,8 @@ import { Trials } from './trials.ts';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null, reef: reefFor(3) };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
-/** The gold of the shipyard and the reef */
-let paid: Gold | null = null;
+/** The fame from the shipyard and the reef */
+let paid: Paid | null = null;
 let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {}, show: ReefView['show'] = null, shows = 0, live: unknown = null;
 let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null, length: 'middle', charts: false, trial: null };
 /** The server writes this in: a new value when a recording is new */
@@ -93,7 +93,7 @@ function updateButtons(): void {
   $('trial').hidden = phase.phase !== 'tavern'; $('trial').textContent = trial ? 'Testmodus beenden' : 'Testmodus'; if (trial) for (const id of ['go', 'bot', 'end']) $(id).hidden = true; trials.show(trial, lobby);
 }
 /** After a break the same sheet tells that nothing is lost, and who is missing can come back. */
-function showInvite(pause: boolean): void { for (const [id, text] of [['title', pause ? 'Kurze Flaute!' : 'Piratenpack'], ['ask', pause ? 'Euer Abend ist noch da, mit allen Dublonen. Wer fehlt, scannt den Code und tippt auf „Anheuern“.' : 'Scanne den Code mit der Handykamera und tippe auf „Anheuern“.']] as const) if ($(id).textContent !== text) $(id).textContent = text; }
+function showInvite(pause: boolean): void { for (const [id, text] of [['title', pause ? 'Kurze Flaute!' : 'Piratenpack'], ['ask', pause ? 'Euer Abend ist noch da, mit allem Ruhm und allen Dublonen. Wer fehlt, scannt den Code und tippt auf „Anheuern“.' : 'Scanne den Code mit der Handykamera und tippe auf „Anheuern“.']] as const) if ($(id).textContent !== text) $(id).textContent = text; }
 /** The party waits for the command: in the tavern, or later on the ship */
 /** After the evening only two things stay here: what the crew has decided, and how its ship looks. */
 let saved = -1; const remember = (choices: unknown) => { try { localStorage.setItem('voyage', JSON.stringify({ version: 1, choices, ship })); } catch { /* The next voyage starts without it. */ } };
@@ -161,7 +161,7 @@ function connect(): void {
     else if (m.t === 'live') { live = m.live; showClock(m.clock); }
     else if (m.t === 'hold') hold(m.held, m.clock);
     else if (m.t === 'yard') yard = m.yard;
-    else if (m.t === 'paid') paid = m.gold;
+    else if (m.t === 'paid') paid = m.paid;
     else if (m.t === 'drafts') drafts = m.drafts;
     else if (m.t === 'ship') ship = m.parts;
     else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; $('address').textContent = m.home; $('short').textContent = m.short; updateButtons(); }
@@ -178,7 +178,7 @@ connect();
 let staged = 0;
 const view = (): ReefView => ({ clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew: show?.guests.length ? [...crew, ...show.guests] : crew, winner: phase.ranking[0]?.id ?? null, yard, drafts, ship, show, shows, live, charts: phase.charts });
 /** What hangs in the picture as text */
-const papers = (v: ReefView) => v.show ? picture?.staged === shows ? v.show : null : paid && (v.phase === 'yard' || v.phase === 'ending') ? { gold: paid } : null;
+const papers = (v: ReefView) => v.show ? picture?.staged === shows ? v.show : null : paid && (v.phase === 'yard' || v.phase === 'ending') ? { paid } : null;
 const reported = new Map<string, { n: number; t: number }>(); let picture: Picture | null = null, before = 0, pending: [string, number, number][] = [], count = 0, countSince = 0;
 function frame(now: number): void {
   requestAnimationFrame(frame); if (!picture) return;
