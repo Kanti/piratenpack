@@ -22,7 +22,7 @@ export interface Kit { camera: THREE.PerspectiveCamera; sound: Sound; voice: Voi
 export interface Pose { p: V3; b: V3; move?: number; fov?: number; push?: number; range?: number; focus?: number }
 /** Where somebody stands. turn: 1 looks to the right, -1 to the left */
 export interface Place { x: number; y?: number; z: number; turn?: number; gone?: boolean; cheer?: boolean; /** goes there without steps */ jump?: boolean; speed?: number; lean?: number; /** leans back, so a camera from above sees more than a hat */ tilt?: number; size?: number; row?: number }
-export interface Perch { at: V3; tilt?: number; turn?: number; size?: number; gone?: boolean; fly?: boolean }
+export interface Perch { at: V3; tilt?: number; turn?: number; size?: number; gone?: boolean; fly?: boolean; /** is there without a flight */ jump?: boolean }
 interface Actor { id: string; color: number; pirate: Pirate; slot: number; /** since when the phone is away */ away: number | null; bed: Hammock | null; at: THREE.Vector3; way: number; hop: number; turn: number; seen: number; /** until this moment the figure shows what its player feels */ shows: number; feels: 'joy' | 'grim' }
 interface Speaking { who: Talker; at: THREE.Vector3 }
 const COINS = 70;
@@ -145,7 +145,7 @@ export abstract class ShowStage {
 
   /** He flies to each new perch on his own. */
   private poseParrot(dt: number): void {
-    const S = this.bird, G = this.parrot.G, to = this.perch(), speaks = this.speaks('krakeel'), goal = GOAL.set(...to.at); G.visible = !to.gone; if (Number.isNaN(this.birdTo.x)) { this.birdAt.copy(goal); this.birdTo.copy(goal); }
+    const S = this.bird, G = this.parrot.G, to = this.perch(), speaks = this.speaks('krakeel'), goal = GOAL.set(...to.at); G.visible = !to.gone; if (to.jump || Number.isNaN(this.birdTo.x)) { this.birdAt.copy(goal); this.birdTo.copy(goal); }
     if (this.birdTo.distanceTo(goal) > .9) { this.birdFrom.copy(this.birdAt); this.birdFlies = 0; } this.birdTo.copy(goal); const far = this.birdFrom.distanceTo(goal), long = Math.min(2.2, .7 + far * .07), k = easeMore(this.birdFlies / long); this.birdFlies += dt; const flies = this.birdFlies < long; if (flies) { this.birdAt.copy(this.birdFrom).lerp(goal, k).y += Math.sin(k * Math.PI) * Math.min(2.6, far * .22); } else this.birdAt.copy(goal);
     S.t = this.w; S.op = speaks ? this.voice.mouth : 0; S.blink = blinkAt(this.w, 9); S.head = 0; S.flight = flies || to.fly ? 1 : 0; S.turn = flies ? .14 : 0; S.dir = flies ? (goal.x > this.birdFrom.x ? 1 : -1) : to.turn ?? -1; G.position.copy(this.birdAt); if (to.fly) G.position.y += Math.sin(this.w * 3) * .12; G.scale.setScalar(to.size ?? 1.35); G.rotation.z = reel(this.w - (this.struck.krakeel ?? -9)) * 1.6; G.rotation.x = to.tilt ?? 0; this.turnTo(G); this.parrot.act(S); if (speaks) this.speakerX = this.across(G.position.x, G.position.y + .5, G.position.z);
   }

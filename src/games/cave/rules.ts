@@ -2,7 +2,7 @@
 import type { Script, Show } from '../show/engine.ts';
 import { WEIGHT, together, type Success } from '../show/purse.ts';
 import type { Panel, Tag } from '../../shared/show.ts';
-import { BONUS, DOOR, NEEDS, PLACES, SKILLS, hintOf, type Place, type Skill, type Way } from './places.ts';
+import { BONUS, DOOR, NEEDS, PLACES, SKILLS, WALK, hintOf, type Place, type Skill, type Way } from './places.ts';
 
 /** Seconds: for the first talk, for the next ones, and to throw the die. BOOTY: what everybody finds in the pockets of IronTooth */
 const TALK = 28, NEXT = 22, THROW = 10, BOOTY = 20, MOST_CURSES = 2, POINTS: Record<Way, number> = { good: 2, fair: 1, bad: 0 };
@@ -28,7 +28,7 @@ export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
   s.set({ skills: Object.fromEntries(s.ids.map(id => [id, skillOf(id)])) }); tags(); s.panel = id => { const k = SKILLS[skillOf(id)]; return { kind: 'secret', key: 'skill', title: 'Das bist du:', text: k.name, more: k.can, icon: skillOf(id) }; }; yield* s.say('k1208'); yield 2.6; s.tags(null);
 
   let fails = 0; for (const [i, p] of way.entries()) {
-    s.panel = () => watch(); s.mood('all', i ? 'calm' : 'fear'); s.play('walk', { at: i, roller: null, way: null, face: null, won: null }); yield i ? 3 : 3.6;
+    s.panel = () => watch(); s.mood('all', i ? 'calm' : 'fear'); s.play('walk', { at: i, roller: null, way: null, face: null, won: null }); yield i ? WALK.leaves + WALK.arrives : 3.6;
     const kinds = s.mix<Way>(['good', 'fair', 'bad']), hints = deal(s, kinds), told = (id: string) => (hints.get(id) ?? []).map(k => hintOf(skillOf(id), p.ways[k]!, kinds[k]!)).join(' ');
     s.play('tells'); s.panel = id => { const text = told(id); return text ? { kind: 'secret', key: `hint${i}`, title: 'Nur du weißt das:', text, more: SKILLS[skillOf(id)].name, icon: skillOf(id) } : watch(); }; yield* s.say(p.tells); if (!i) yield* s.say('k1209'); else if (i === 1) yield* s.say('k1212'); else yield 1;
 
@@ -45,7 +45,7 @@ export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
   }
 
   // The chamber with the treasure
-  const how = successOf(fails, way.length), who = all.filter(id => s.ids.includes(id)); s.play('chamber', { at: way.length, roller: null, way: null, how }); s.mood('all', 'joy'); yield 3; yield* s.say(how === 'done' ? 'k1251' : how === 'close' ? 'k1252' : 'k1253');
+  const how = successOf(fails, way.length), who = all.filter(id => s.ids.includes(id)); s.play('chamber', { at: way.length, roller: null, way: null, how }); s.mood('all', 'joy'); yield WALK.leaves + WALK.arrives; yield* s.say(how === 'done' ? 'k1251' : how === 'close' ? 'k1252' : 'k1253');
   s.play('gold'); yield* s.say('k1254'); yield* s.pay(together(who.map(id => ({ id, score: points.get(id) ?? 0 })), WEIGHT.late, how));
   if (who.length > 1) { const own = [...throws].filter(([id]) => who.includes(id)); night.medal('cave', 'Höhlenfuchs', 'hat die eigene Fähigkeit am besten genutzt', who.map(id => [id, points.get(id) ?? 0] as const), 0); if (own.length > 1) night.medal('cave', 'Pechvogel', 'hatte die schlechtesten Würfe', own.map(([id, L]) => [id, -L.reduce((a, b) => a + b, 0) / L.length] as const)); }
   s.play('smoke'); s.mood('all', 'fear'); yield 1.4; yield* s.say('k1255'); yield .5; yield* s.leave();

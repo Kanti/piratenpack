@@ -30,6 +30,8 @@ export const PLACES: readonly Place[] = [
 /** The last one, always */
 export const DOOR: Place = { id: 'door', title: 'Wohin mit dem Arm?', tells: 'k1239', win: 'k1240', lose: 'k1241', ways: [{ text: 'Beim Mond', at: 'Beim Mond', skill: 'ear' }, { text: 'Beim Stern', at: 'Beim Stern', skill: 'map' }, { text: 'Bei der Sonne', at: 'Bei der Sonne', skill: 'tinker' }] };
 export const hintOf = (skill: Skill, c: Choice, way: Way): string => SKILLS[skill].hints[way].replace('{W}', c.at).replace('{w}', c.at[0]!.toLowerCase() + c.at.slice(1));
+/** Seconds: the crew goes out through a door and the picture gets dark, and then it comes into the next room. */
+export const WALK = { leaves: 2, arrives: 2.4 } as const;
 /** The number that is necessary */
 export const NEEDS: Record<Way, number> = { good: 2, fair: 4, bad: 6 };
 export const BONUS = 2;
