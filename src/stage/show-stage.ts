@@ -63,6 +63,8 @@ export abstract class ShowStage {
   protected sky = toColor('#16264e');
   /** 0 is dark */
   protected light(): number { return 1; }
+  /** 0 has all colours, 1 is only grey */
+  protected grey(): number { return 0; }
   /** The place in the room where the sun shines */
   protected center(): THREE.Vector3 { return CENTER.set(this.now.b[0], 0, this.now.b[2]); }
   protected sunFrom = new THREE.Vector3(-12, 26, 22);
@@ -98,7 +100,7 @@ export abstract class ShowStage {
     if (s.cry && s.cry.n !== this.cried) { this.cried = s.cry.n; if (v.clock - s.cry.at < 1.5) this.voice.cry(s.cry.id, 1.2); }
     this.moveCamera(dt); this.play(dt); this.poseCrew(dt); this.poseParrot(dt); this.poseCoins(); this.reactions.update(dt, this.cam);
     moveSun(this.sun, this.sunFrom); this.sun.target.position.copy(this.center()); this.parrot.prepare(); for (const a of this.actors.values()) a.pirate.prepare(); for (const T of Object.values(this.talkers)) T.prepare();
-    this.sound.music(this.music()); const d = Math.hypot(...this.now.p.map((q, i) => q - this.now.b[i]!)); return { focus: this.pose?.focus ?? d, range: this.pose?.range ?? 2.6, sky: this.sky, light: this.light() };
+    this.sound.music(this.music()); const d = Math.hypot(...this.now.p.map((q, i) => q - this.now.b[i]!)); return { focus: this.pose?.focus ?? d, range: this.pose?.range ?? 2.6, sky: this.sky, light: this.light(), grey: this.grey() };
   }
   private moveCamera(dt: number): void {
     const to = this.camera(this.beat), key = JSON.stringify(to); if (JSON.stringify(this.pose) !== key) { this.from = this.known ? { p: [...this.now.p], b: [...this.now.b], fov: this.now.fov } : null; this.pose = to; this.posed = this.w; }

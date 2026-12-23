@@ -23,9 +23,10 @@ export function* glitter(s: Show, colors = colorsFor(s.crew.length)): Script {
   let go = false, start = 0, end = Infinity, long = 1, hurry = false, spoke = 0, said = 0, alone = false; const finds: Find[] = [], left = () => Math.max(0, end - s.clock), size = () => s.active.length;
   const lens = (id: string): Panel => {
     const h = of(id); if (h.done !== null) return { kind: 'look', key: 'ready', title: 'Alle Farben!', small: 'Das Nest glitzert.', glad: true }; const t = TINTS[h.list[h.k]!], hint = 'hint' in t ? t.hint : undefined;
-    return { kind: 'camera', key: 'camera', title: go ? `Such ${t.ask}!` : 'Mach deine Kamera bereit!', small: go ? hint : 'Gleich zeigt dir dein Handy eine Farbe.', go, tint: h.list[h.k]!, found: h.list.slice(0, h.k), n: h.k, of: count, skip: go && night.has(id, 'parrotFood'), ...(go && { left: left(), long, burn: hurry ? 'hurry' : 'hunt' }) };
+    return { kind: 'camera', key: 'camera', title: go ? `Such ${t.ask}!` : 'Mach deine Kamera bereit!', small: go ? hint : 'Gleich nennt dir dein Handy eine Farbe.', go, tint: h.list[h.k]!, found: h.list.slice(0, h.k), n: h.k, of: count, skip: go && night.has(id, 'parrotFood'), ...(go && { left: left(), long, burn: hurry ? 'hurry' : 'hunt' }) };
   };
-  s.play('rules'); s.panel = lens; yield* s.say('k803'); yield* s.say('a804');
+  s.play('rules'); s.panel = lens; yield* s.say('k803', 'k813'); s.set({ grey: true }); yield* s.say('a804');   // Nobody can take the colours from the TV or from the phone of somebody else.
+ 
   go = true; start = s.clock; long = Math.max(SHORTEST, count * EACH); end = start + long; s.play('hunt'); spoke = start + 6;
   const talk = (line: Line) => { spoke = s.clock + s.start(line) + TALKS_EVERY; }, CHAT: readonly Line[] = ['a805', 'k804', 'a806', 'a807'];
   const found = (id: string, photo?: string) => {
@@ -44,7 +45,7 @@ export function* glitter(s: Show, colors = colorsFor(s.crew.length)): Script {
     onTick: dt => { for (const m of s.active) if (m.bot) { const h = of(m.id); if (h.done === null && s.clock - Math.max(h.last, start) > 4 && s.random() < dt * (.09 + m.color % 4 * .02)) found(m.id); } },
   });
   s.panel = watch; for (const m of s.crew) of(m.id);
-  s.play('full'); s.mood('all', 'relief'); yield .4; yield* s.say('a808');
+  s.play('full', { grey: false }); s.mood('all', 'relief'); yield .4; yield* s.say('a808');
 
   // The parrots carry it all away, so everybody sees what the others have found.
   const shown = s.mix(finds.filter(f => s.pictures.has(f.key))), per = new Map<string, number>(), carried = [...shown, ...s.mix(finds.filter(f => !s.pictures.has(f.key)))].filter(f => { const k = (per.get(f.id) ?? 0) + 1; per.set(f.id, k); return k <= (s.crew.length > 4 ? 2 : 3); }).slice(0, 12);

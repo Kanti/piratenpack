@@ -59,7 +59,7 @@ interface Stage { readonly scene: THREE.Scene; readonly speakerX: number; update
 class Theatre implements Picture {
   private renderer: Renderer; private harbor: HarborStage | null = null; private reef: ReefStage | null = null; private shows = new Map<string, ShowStage>(); private last: Stage | null = null; private ready = new Set<object>(); private voice: Voice; private cast = new Cast(); private bird: Parrot; private clock = 0; private curtain: Curtain; private opens = false; readonly times = { stage: 0, draw: 0 }; machine: Machine | null = null;
   /** How far the clouds are closed, the show in the picture, and what the picture showed last */
-  private level = 0; private shown = 0; private old: ReefView | null = null; staged = 0;
+  private level = 0; private grey = false; private shown = 0; private old: ReefView | null = null; staged = 0;
   constructor(view: HTMLCanvasElement, private sound: Sound, first: ReefView) {
     const start = performance.now(), { phase } = first; startHelper(); openPaintbox(); this.curtain = new Curtain(); const { gl } = this.renderer = new Renderer(view); this.voice = newVoice(sound); this.bird = new Parrot(1.1);
     if (inHarbor(phase)) this.buildHarbor(); else if (phase === 'show' && first.show) { this.shown = first.shows; this.buildShow(first.show.game); } else this.buildReef(); const stage = this.harbor ?? this.reef ?? this.stageFor(first)!; this.renderer.resize(); const painted = performance.now();
@@ -99,7 +99,7 @@ class Theatre implements Picture {
   }
   private paint(v: ReefView, dt: number): void {
     const stage = this.stageFor(v); if (!stage) return; if (this.last !== stage) { this.last = stage as Stage; this.renderer.resize(); }
-    const start = performance.now(), { renderer } = this, step = Math.min(1, dt); this.voice.update(this.clock += dt); this.cast.keep(v.crew); this.dress(v); const shot = v.phase === 'show' ? (stage as ShowStage).update({ ...v, show: v.show! }, step) : (stage as Stage).update(v, step); for (const map of Figure.fresh.splice(0, 2)) renderer.gl.initTexture(map); const moved = performance.now();
+    const start = performance.now(), { renderer } = this, step = Math.min(1, dt); this.voice.update(this.clock += dt); this.cast.keep(v.crew); this.dress(v); const shot = v.phase === 'show' ? (stage as ShowStage).update({ ...v, show: v.show! }, step) : (stage as Stage).update(v, step); for (const map of Figure.fresh.splice(0, 2)) renderer.gl.initTexture(map); const moved = performance.now(); if (this.grey !== (shot.grey ?? 0) > .5) document.body.classList.toggle('grey', this.grey = !this.grey);   // The papers of the page too
     renderer.render(stage.scene, shot); renderer.watchSpeed(dt, v.phase !== 'race' && v.phase !== 'practice'); this.times.stage = moved - start; this.times.draw = performance.now() - moved;
   }
   /** Somebody in the crew cheers, boos or throws something. */

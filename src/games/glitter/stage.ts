@@ -80,6 +80,9 @@ export class GlitterStage extends ShowStage {
     this.chart = put(piece(600, 390, 300, 195, chart, { d: .06, k: 1.7 }), NEST.x, 5.4, 1.6); this.dashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(.2, .07), new THREE.MeshBasicMaterial({ color: toColor('#d8503c') }), 40); this.dashes.frustumCulled = false; this.dashes.position.z = .03; this.chart.add(this.dashes);
     this.thread = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 5), new THREE.MeshBasicMaterial({ color: toColor('#fffdf2') })); sc.add(this.thread);
   }
+  /** The aunt takes the colours out of the picture, and at the end they come back. */
+  private faded = 0; private gone = false;
+  protected override grey(): number { return ease(this.faded); }
   private get finds(): Find[] { return this.data.finds as Find[] ?? []; }
   private get crewWide(): number { return this.v.crew.length > 6 ? 10.4 : 9.4; }
   protected camera(beat: string): Pose {
@@ -103,6 +106,7 @@ export class GlitterStage extends ShowStage {
   protected music(): Music { const left = this.left; return { speed: this.is('hunt') ? 15 : 10, race: this.is('hunt'), ending: -1, storm: 0, film: false, hurry: left !== null ? 1 - left : .1, wood: .1 }; }
 
   protected play(dt: number): void {
+    { const gone = !!this.data.grey; if (gone !== this.gone) { this.gone = gone; if (gone) this.sound.whoosh(); else this.sound.win(); } this.faded = sat(this.faded + (gone ? dt / 1.5 : -dt / 1.2)); }
     const w = this.w, t = this.t, S = this.sound, X = this.cam.position.x, opened = !this.is('', 'sail'), off = this.is('off'); this.sea.move(w, this.cam.position.z); this.skyModel.position.x = X * .9; this.skyModel.clouds.forEach((m, i) => { m.position.x = (i ? 24 : -18) + Math.sin(w * (i ? .012 : .009) + i) * 14; });
     { const M = this.shipModel; M.wear(this.v.ship, this.v.show.patched); M.wave(w); M.position.set(SHIP.x + (this.is('', 'sail') ? -7 + Math.min(7, t * 1.5) : off ? 2.5 - t * .9 : 0), SEA + .16 + Math.sin(w * 1.1) * .07, SHIP.z + (off ? 1.5 : 0)); M.rotation.set(0, .08, Math.sin(w * .75) * .014); M.updateMatrixWorld(true); }
     // A pop-up book: each part comes up, one after the other, and it swings a little.
