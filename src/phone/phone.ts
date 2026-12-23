@@ -42,7 +42,10 @@ const panel = new PanelView($('play'), (key, v) => send({ t: 'act', key, v })), 
 const sheet = new PaintSheet(m => send(m));
 const wardrobe = new Wardrobe(word => view.wear(color, outfit = word), (word, done) => { outfit = store('outfit', word); dressed = done; if (done) posted = !Keepsakes.works; send({ t: 'outfit', outfit, done }); if (done) showTexts(); });
 /** After the clothes comes the own poster. posted: the player has seen it */
-let posted = true; const keepsakes = new Keepsakes(c => view.portrait(c), (what, data) => send({ t: 'keep', what, data }), () => { posted = true; showTexts(); }), poster = () => { view.show('bench'); if ($('wanted').hidden) { show('wanted'); keepsakes.open(name); } };
+let posted = true; const keepsakes = new Keepsakes(c => view.portrait(c), (what, data) => send({ t: 'keep', what, data }), () => { posted = true; showTexts(); }), poster = () => { view.show('bench'); if ($('wanted').hidden) { show('wanted'); keepsakes.open(name, !!state?.cried); } };
+/** The poster is never lost: this button brings it back. While a game runs, it comes only when the own cry is still missing. A game that needs the player closes the poster again. */
+let later = false; $('cry').onclick = () => { posted = false; later = true; showTexts(); };
+const offerCry = (s: NonNullable<typeof state>, on: boolean) => { $('cry').hidden = !on || !Keepsakes.works || (s.cried && s.phase === 'show'); $('cry').textContent = s.cried ? 'Steckbrief' : 'Schrei fehlt!'; $('cry').classList.toggle('missing', !s.cried); };
 watchKeyboard();
 const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; view.show('start'); show('over'); };
 
@@ -104,7 +107,7 @@ function showTexts(): void {
   // Before the ship leaves, everybody can change the clothes.
   if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
   if (waits && !posted) return poster();
-  show('ride'); $('react').hidden = true; showLength(s.leader && s.phase === 'tavern' ? s.length : null); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.trial ? 'Nächster Test' : s.phase === 'tavern' ? 'Alle da? Los!' : 'Weiter geht’s'; $('skip').hidden = !(s.leader && s.phase === 'intro');
+  show('ride'); $('react').hidden = true; showLength(s.leader && s.phase === 'tavern' ? s.length : null); $('change').hidden = !waits; offerCry(s, waits); $('go').hidden = !(s.leader && waits); $('go').textContent = s.trial ? 'Nächster Test' : s.phase === 'tavern' ? 'Alle da? Los!' : 'Weiter geht’s'; $('skip').hidden = !(s.leader && s.phase === 'intro');
   // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
   // After a crash the pirate swims for a moment, and then the ship picks this one up.
   const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(s.phase === 'tavern' || s.phase === 'intro' ? s.spot : swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins);
@@ -123,11 +126,11 @@ function showTexts(): void {
 /** In a chapter that the server directs: the panel, or else some words next to the own pirate */
 const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'deck', chart: 'deck', flight: 'deck', customs: 'market', cave: 'bench', treasure: 'bench', finale: 'market' };
 function showPanel(s: NonNullable<typeof state>): void {
-  const p = s.panel; if (p && p.kind !== 'look') { view.show('bench'); show('play'); panel.show(p); return; }   // The fuse only burns on a page that is on the screen.
+  const p = s.panel; if (p && p.kind !== 'look') { if (later) { posted = true; later = false; } view.show('bench'); show('play'); panel.show(p); return; }   // The fuse only burns on a page that is on the screen.
   // Who comes in the middle of the evening also gets clothes, as soon as there is nothing else to do.
   if (!dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
   if (!posted) return poster();
-  show('ride'); for (const k of ['change', 'go', 'skip', 'length']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? ''); showReactions();
+  show('ride'); for (const k of ['change', 'go', 'skip', 'length']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? ''); offerCry(s, true); showReactions();
 }
 /** While the TV tells the story, everybody can cheer, boo, throw a tomato and hold up a mug. */
 const REACTS: Record<Reaction, string> = { cheer: 'Hurra!', boo: 'Buh!', tomato: 'Tomate werfen', rum: 'Rum hochhalten' };
@@ -151,7 +154,7 @@ function showYard(y: PhoneYard): void {
   // The TV shows first who has won.
   clearTimeout(told); const secret = y.tells > 0; if (secret) told = window.setTimeout(() => { if (state?.yard === y && !state.held) { y.tells = 0; showTexts(); } }, y.tells * 1000 + 100);
   const known = !secret && (y.step === 'nails' || y.step === 'build'), won = known && y.winner !== null && y.winner === y.own, captain = y.step === 'launch' && !secret && y.captain; if (won && wonAt !== y.round) { wonAt = y.round; navigator.vibrate?.([60, 40, 60, 40, 140]); }
-  show('ride'); for (const k of ['change', 'go', 'skip', 'length', 'react']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); $('more').hidden = y.step !== 'draw'; view.show('quay', won || captain);
+  show('ride'); for (const k of ['change', 'cry', 'go', 'skip', 'length', 'react']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); $('more').hidden = y.step !== 'draw'; view.show('quay', won || captain);
   words(...(y.step === 'draw' ? ['Abgegeben!', 'Gleich hängt dein Teil an der Leine.'] : won ? ['Dein Teil gewinnt!', 'Es kommt ans Schiff. Dafür gibt es Dublonen.'] : captain ? ['Kapitän auf Probe!', 'Du hast die meisten Teile gebaut.'] : known && y.own !== null && y.drafts > 1 ? [y.nails === 0 ? 'Kein Nagel für dich' : y.nails === 1 ? 'Ein Nagel für dich' : `${y.nails} Nägel für dich`, y.last ? '' : 'Das nächste Teil wird deins!'] : ['Schau nach vorn!', '']) as [string, string]);
 }
 /** Who gives the command also says how long the evening is. null: there is nothing to choose now */

@@ -24,9 +24,9 @@ test('Only a small JPEG is a face, and only a short text is a cry', () => {
 
 const socket = (L: M[]) => ({ readyState: 1, send: (t: string) => { L.push(JSON.parse(t)); }, close() { } }) as unknown as WebSocket;
 test('The TV gets the photo and the cry, also after a reload, and after the evening both are gone', () => {
-  const room = new Room(10), tv: M[] = [], kept = (L: M[]) => L.filter(m => m.t === 'keep'); room.tvJoins(socket(tv)); const a = room.phoneJoins(socket([]), 'device-of-player-a', 'Ada')!, b = room.phoneJoins(socket([]), 'device-of-player-b', 'Bo')!;
+  const room = new Room(10), tv: M[] = [], kept = (L: M[]) => L.filter(m => m.t === 'keep'); room.tvJoins(socket(tv)); const phone: M[] = [], a = room.phoneJoins(socket([]), 'device-of-player-a', 'Ada')!, b = room.phoneJoins(socket(phone), 'device-of-player-b', 'Bo')!, cried = () => phone.filter(m => m.t === 'state').at(-1)!.cried; assert.equal(cried(), false, 'The phone reminds its player');
   room.keep(a, 'face', FACE_OK); room.keep(a, 'cry', CRY_OK); assert.equal(kept(tv).length, 1, 'not so fast'); room.keep(b, 'cry', CRY_OK); room.keep(b, 'name', 'x'); room.keep(b, 'face', '<b>'); room.keep('nobody', 'face', FACE_OK); assert.deepEqual(kept(tv).map(m => [m.id, m.what, m.fresh]), [[a, 'face', true], [b, 'cry', true]]);
-  const again: M[] = []; room.tvJoins(socket(again)); assert.deepEqual(kept(again).map(m => [m.id, m.what, m.fresh]), [[a, 'face', false], [b, 'cry', false]]);
+  assert.equal(cried(), true); const again: M[] = []; room.tvJoins(socket(again)); assert.deepEqual(kept(again).map(m => [m.id, m.what, m.fresh]), [[a, 'face', false], [b, 'cry', false]]);
   const { cries } = (room as unknown as { evening: { night: { cries: Set<string> } } }).evening.night; assert.deepEqual([...cries], [b]); room.keep(b, 'cry', null); assert.equal(cries.size, 0); assert.equal(kept(again).at(-1)!.data, null);
   (room as unknown as { startAgain(): void }).startAgain(); assert.deepEqual([kept(again).at(-1)!.id, kept(again).at(-1)!.data], [a, null]); const third: M[] = []; room.tvJoins(socket(third)); assert.equal(kept(third).length, 0); room.shutDown();
 });

@@ -1,28 +1,30 @@
-// The own wanted poster: here a player can take a photo and record an own cry. Both are only for this evening, and nobody must do it.
+// The own wanted poster: here a player signs on with an own cry and can take a photo. Both are only for this evening, and nobody must do it.
+// The page asks for one thing at a time: first the cry, then the photo.
 // The same tap also gets the permission for the camera and the microphone. So no question of the browser disturbs a game later.
 import { CRY, FACE, isFace, packCry, type Keepsake } from '../shared/keepsake.ts';
 import { loudness } from './shout.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const WAITS = 5, TIP = 'Nur wenn du magst: Foto machen und „Arrr!“ brüllen. Nach dem Abend ist beides wieder weg.';
+const WAITS = 5, SIGN = 'Piraten unterschreiben nicht, sie brüllen! Tipp auf „Arrr!“ und brüll los. Deinen Schrei hören alle, wenn du gewinnst.', SMILE = 'So klingt ein Sieger! Magst du noch ein Foto auf dem Steckbrief?', AGAIN = 'Das ist dein Steckbrief. Du kannst neu brüllen und dich neu knipsen.', QUIET = 'Magst du ein Foto auf dem Steckbrief? Morgen ist es wieder weg.';
 /** From dark ink to old paper. An old printing press knows only one colour. */
 const INK = [44, 30, 52], PAPER = [240, 221, 178];
 
 export class Keepsakes {
-  private stream: MediaStream | null = null; private context: AudioContext | null = null; private busy = false; private timer = 0; private photo = false; private video = $<HTMLVideoElement>('film'); private picture = $<HTMLCanvasElement>('own'); private turn = 0;
+  private stream: MediaStream | null = null; private context: AudioContext | null = null; private busy = false; private timer = 0; private photo = false; private cried = false; private video = $<HTMLVideoElement>('film'); private picture = $<HTMLCanvasElement>('own'); private turn = 0;
   /** portrait: paints the own pirate. send: null takes it back. done: the player goes on. */
   constructor(private portrait: (c: HTMLCanvasElement) => void, private send: (what: Keepsake, data: string | null) => void, done: () => void) {
     this.picture.width = FACE.w; this.picture.height = FACE.h; $('enough').onclick = () => { this.close(); done(); }; $('drop').onclick = () => { this.photo = false; this.send('face', null); this.show(); }; $('snap').onclick = () => { if (this.stream) this.take(); else void this.look(); }; $('arrr').onclick = () => void this.listen();
   }
   /** A phone without a secure address has neither a camera nor a microphone. There this page makes no sense. */
   static get works(): boolean { return !!navigator.mediaDevices?.getUserMedia; }
-  open(name: string): void { $('alias').textContent = name; $('snap').hidden = $('arrr').hidden = false; this.tip(TIP); this.show(); clearInterval(this.timer); this.timer = window.setInterval(() => { if (!this.photo && !this.stream) this.portrait(this.picture); }, 120); }
+  /** cried: the server has a cry of this player */
+  open(name: string, cried: boolean): void { this.cried = cried; $('alias').textContent = name; $('snap').hidden = $('arrr').hidden = false; this.tip(!cried ? SIGN : this.photo ? AGAIN : SMILE); this.show(); clearInterval(this.timer); this.timer = window.setInterval(() => { if (!this.photo && !this.stream) this.portrait(this.picture); }, 120); }
   /** Also stops the camera and the microphone. */
   close(): void { clearInterval(this.timer); this.timer = 0; this.turn++; this.busy = false; this.blind(); this.deaf(); }
   /** The evening is over, and the server has thrown everything away. */
-  forget(): void { this.photo = false; $('arrr').textContent = 'Arrr!'; }
+  forget(): void { this.photo = this.cried = false; }
   private tip(text: string): void { $('tip').textContent = text; }
-  private show(): void { $('mug').classList.toggle('films', !!this.stream); $('mug').classList.toggle('taken', this.photo && !this.stream); $('drop').hidden = !this.photo || !!this.stream; $('snap').textContent = this.stream ? 'Knips!' : this.photo ? 'Neues Foto' : 'Foto'; $('arrr').hidden ||= false; }
+  private show(): void { $('mug').classList.toggle('films', !!this.stream); $('mug').classList.toggle('taken', this.photo && !this.stream); $('drop').hidden = !this.photo || !!this.stream; $('snap').textContent = this.stream ? 'Knips!' : this.photo ? 'Neues Foto' : 'Foto'; const b = $('arrr'), silent = b.hidden; b.textContent = b.classList.contains('on') ? 'BRÜLL!' : this.cried ? 'Noch mal!' : 'Arrr!'; $('extras').dataset.next = !this.cried && !silent ? 'cry' : !this.photo ? 'face' : ''; $('enough').textContent = this.cried || this.photo ? 'Fertig' : 'Später'; }
 
   // ---------------------------------------------------------------- The photo
   private async look(): Promise<void> {
@@ -45,16 +47,16 @@ export class Keepsakes {
     try {
       const context = this.context = new AudioContext(); void context.resume(); const s = this.ears = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); if (turn !== this.turn) { this.deaf(); return; }
       // An old way to get the samples, but each browser has it, and it needs no file of its own.
-      const node = context.createScriptProcessor(2048, 1, 1), parts: Float32Array[] = [], rate = context.sampleRate; let heard = 0, all = 0; this.tip('Jetzt brüll: Arrr!'); b.classList.add('on');
+      const node = context.createScriptProcessor(2048, 1, 1), parts: Float32Array[] = [], rate = context.sampleRate; let heard = 0, all = 0; this.tip('Jetzt! Brüll, so laut du kannst!'); b.classList.add('on'); this.show();
       const x = await new Promise<Float32Array | null>(ok => {
         node.onaudioprocess = e => {
           const q = e.inputBuffer.getChannelData(0); if (turn !== this.turn) { node.onaudioprocess = null; return ok(null); } let sum = 0; for (const v of q) sum += v * v; const level = loudness(Math.sqrt(sum / q.length)); b.style.setProperty('--loud', String(level)); all += q.length / rate; parts.push(q.slice());
           // Before the first noise only a short moment stays, so that the start of the cry is not missing.
           if (!heard) { if (level > .3) heard = all; else if (parts.length > 6) parts.shift(); } if (heard ? all - heard > CRY.most : all > WAITS) { node.onaudioprocess = null; const L = new Float32Array(parts.length * 2048); parts.forEach((p, i) => L.set(p, i * 2048)); ok(L); }
         }; context.createMediaStreamSource(s).connect(node); node.connect(context.destination);
-      }); if (!x) return; const cry = heard ? packCry(x, rate) : null; if (cry) { navigator.vibrate?.([40, 30, 80]); this.send('cry', cry); b.textContent = 'Noch mal!'; this.tip('So klingt ein Sieger! Das hört man, wenn du gewinnst.'); } else this.tip('Ich habe nichts gehört. Trau dich!');
-    } catch { if (turn !== this.turn) return; b.hidden = true; this.tip('Ohne Mikrofon geht es auch. Dann jubelst du leise.'); }
-    this.deaf(); this.busy = false;
+      }); if (!x) return; const cry = heard ? packCry(x, rate) : null; if (cry) { navigator.vibrate?.([40, 30, 80]); this.send('cry', cry); this.cried = true; this.tip(this.photo ? 'So klingt ein Sieger! Das hören alle, wenn du gewinnst.' : SMILE); } else this.tip('Ich habe nichts gehört. Trau dich! Tipp noch einmal auf „Arrr!“.');
+    } catch { if (turn !== this.turn) return; b.hidden = true; this.tip(`Ohne Mikrofon jubelst du eben leise. ${QUIET}`); }
+    this.deaf(); this.busy = false; this.show();
   }
   private deaf(): void { for (const t of this.ears?.getTracks() ?? []) t.stop(); this.ears = null; void this.context?.close().catch(() => { /* already closed */ }); this.context = null; $('arrr').classList.remove('on'); $('arrr').style.setProperty('--loud', '0'); }
 }

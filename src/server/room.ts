@@ -209,7 +209,7 @@ export class Room {
   /** A photo for the poster, or an own cry. Nothing of it goes into a log. The file of the party has it only until the evening ends. */
   keep(id: string, what: unknown, data: unknown): void {
     const s = this.players.find(q => q.id === id), now = Date.now(); if (!s || (what !== 'face' && what !== 'cry') || !(data === null || (what === 'face' ? isFace(data) : isCry(data))) || (data && now - s.kept < KEEPS)) return; if (data) s.kept = now;
-    const kept = s[what] = data as string | null; send(this.tv, { t: 'keep', id, what, data: kept, fresh: true }); if (what === 'cry') { const { cries } = this.evening.night; if (data) cries.add(id); else cries.delete(id); } this.onChange(!data);
+    const kept = s[what] = data as string | null; send(this.tv, { t: 'keep', id, what, data: kept, fresh: true }); if (what === 'cry') { const { cries } = this.evening.night; if (data) cries.add(id); else cries.delete(id); this.sendStates(); } this.onChange(!data);
   }
   private sendKeepsakes(): void { for (const s of this.players) for (const what of ['face', 'cry'] as const) if (s[what]) send(this.tv, { t: 'keep', id: s.id, what, data: s[what], fresh: false }); }
   /** After the evening all photos and cries are gone. */
@@ -419,7 +419,7 @@ export class Room {
       if (!s.ws) continue;
       const racing = this.racing.has(s.id), place = this.ranking.find(p => p.id === s.id)?.place ?? null;
       const m: ToPhone = {
-        t: 'state', phase: this.phase, held: this.held && { ...this.held }, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', trial: this.nextTest, length: this.length, racing,
+        t: 'state', phase: this.phase, held: this.held && { ...this.held }, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), cried: !!s.cry, leader: leader?.id === s.id, leaderName: leader?.name ?? '', trial: this.nextTest, length: this.length, racing,
         planks: this.game.planks(s.id), out: racing && this.game.out(s.id), way: this.game.way(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length, yard: this.phase === 'yard' ? this.yard.phone(s.id) : null,
         game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.figures(this.show?.panel(s.id) ?? null) : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id) - (this.owed?.get(s.id) ?? 0), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
       };
