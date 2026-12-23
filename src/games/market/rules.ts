@@ -31,7 +31,7 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   s.play('stall'); yield 1.6; yield* s.say('k207', 't201', 'k208'); s.play('shout', { loud: {} }); s.mood('all', 'grim');
   const roars = yield* s.ask<number>({ seconds: SHOUTS, once: true, least: 1.5, panel: (_, a) => ({ kind: 'shout', key: 'shout', title: 'Brüll ihn an!', small: 'Halt das Handy vor den Mund und brüll, so laut und so lange du kannst.', done: a ?? null }), read: v => typeof v === 'number' && v >= 0 && v <= 1 ? v : undefined, bot: () => .25 + s.random() * .7, onAnswer: (id, v) => { loud.set(id, v); s.set({ loud: Object.fromEntries(loud), last: id }); } });
   for (const m of s.crew) fear.set(m.id, FEAR + Math.round(LOUD * (roars.get(m.id) ?? 0)));
-  s.play('scared', { fear: Object.fromEntries(fear) }); s.tags(Object.fromEntries([...fear].map(([id, n]) => [id, { text: String(n) }]))); s.mood('all', 'joy'); const best = Math.max(0, ...roars.values()); yield 1.4; yield* s.say(best > .45 ? 'k209' : 'k210'); s.mood('all', 'calm'); yield* s.say('k211');
+  s.play('scared', { fear: Object.fromEntries(fear) }); s.tags(Object.fromEntries([...fear].map(([id, n]) => [id, { text: String(n) }]))); s.mood('all', 'joy'); const best = Math.max(0, ...roars.values()); yield 1.4; yield* s.say(best > .45 ? 'k209' : 'k210'); s.mood('all', 'calm'); yield* s.say('k211', 'k218');
   if (roars.size) { const [first] = [...roars].sort((a, b) => b[1] - a[1])[0]!; night.medal('market', 'Lauteste Kehle', 'hat am lautesten gebrüllt', roars); if (best > 0) night.remember('Wer hat auf dem Markt am lautesten gebrüllt?', s.name(first), s.crew.map(m => m.name)); }
 
   // One thing after the other. All bids come at the same moment.
@@ -53,9 +53,14 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   // What the oracle can ask later
   const left = new Map(s.crew.map(m => [m.id, rest(m.id)])); night.medal('market', 'Geizhals', 'hat am wenigsten ausgegeben', left);
   for (const q of s.mix(sales.filter(q => q.winner)).slice(0, 2)) night.remember(`Wer hat ${ARTICLE[q.good]} ${GOODS[q.good].name} gekauft?`, s.name(q.winner), s.crew.map(m => m.name));
-  night.remember('Was hat Eisenzahn auf dem Markt mitgenommen?', 'Das goldene Fernrohr', ['Den Kompass', 'Das Mittagessen', 'Die Ratte', 'Schlotters Bart']);
+  // These answers are different in each evening.
+  const dear = [{ good: 'telescope' as Gear, bid: Math.max(0, ...bids.values()) }, ...sales.filter(q => q.winner).map(q => ({ good: q.good, bid: new Map(q.bids).get(q.winner!)! }))].sort((a, b) => b.bid - a.bid); if (dear[0] && dear[0].bid > (dear[1]?.bid ?? 0)) night.remember('Wofür hat auf dem Markt jemand am meisten geboten?', named(dear[0].good), s.mix(GEAR.filter(g => g !== dear[0]!.good)).slice(0, 4).map(named));
+  night.remember(...TOOTH(telescope));
   s.play('leave', { good: null }); s.mood('all', 'joy'); yield* s.say('k215'); yield* s.leave();
 }
+/** What the crew has done when IronTooth took the telescope. The oracle asks about it. */
+export const TOOTH = (did: 'shout' | 'trip' | 'ignore'): [string, string, string[]] => { const D = { shout: 'Ihm hinterhergerufen', trip: 'Ihm ein Bein gestellt', ignore: 'Gar nichts' }; return ['Was habt ihr gemacht, als Eisenzahn das Fernrohr nahm?', D[did], [...Object.values(D), 'Ihm die Hand geschüttelt']]; };
+const named = (g: Gear): string => { const a = ARTICLE[g]; return `${a[0]!.toUpperCase()}${a.slice(1)} ${GOODS[g].name}`; };
 const ARTICLE: Record<Gear, string> = { compass: 'den', telescope: 'das', rum: 'die', oilskin: 'den', eyepatch: 'die', parrotFood: 'das', sabre: 'den', powder: 'das', amulet: 'das', lockpick: 'den', mapScrap: 'den' };
 
 function bid(s: Show, good: Gear, i: number, rest: (id: string) => number): Script<Map<string, number>> {

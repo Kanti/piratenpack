@@ -10,6 +10,7 @@ export const LINES = {
   e1027: 'Was? Na gut, übt noch einmal. Das hilft euch auch nicht mehr!',
   k1007: 'Also, alle an die Kanonen! Kippt euer Handy, damit zielt ihr. Und wer tippt, der feuert!',
   k1008: 'Jetzt ist sie leer. Wischt die Kugel nach oben ins Rohr. Dann wischt zweimal nach unten, das stopft sie fest!',
+  k1031: 'Und wer das Fass Pulver hat, muss gar nicht stopfen. Das knallt auch so!',
   k1028: 'Und wenn er auf euch schießt: Drückt auf Ducken, und haltet den Finger drauf! Probiert es mal!',
   e1029: 'He! Das war doch nur die Übung!',
   k1030: 'So, wir können es! Feuert, bis sein Mast umfällt!',
@@ -29,6 +30,6 @@ export const LINES = {
   e1022: 'Lacht nur! Beim Orakel werdet ihr alle scheitern!',
   k1023: 'Jetzt hat er sich auch noch im Seil verheddert! Für jeden Treffer bekommt ihr Dublonen.',
   k1024: 'Jetzt hat er sich auch noch im Seil verheddert! Ein paar Dublonen fischen wir aus dem Wasser.',
-  k1025: 'Der Rauch zieht ab. Aber was ist das für ein Felsen?',
+  k1025: 'Der Rauch zieht ab. Und was ist das da hinten? Das muss der Felsen mit dem Auge sein!',
 } as const;
 export type Line = keyof typeof LINES;

@@ -7,5 +7,5 @@ export const THINGS: readonly Thing[] = [
   { name: 'Steuerrad', call: 'Ruder herum!', move: 'turn' }, { name: 'Laterne', call: 'Laterne schwenken!', move: 'turn' }, { name: 'Rumfass', call: 'Rumfass rollen!', move: 'turn' }, { name: 'Suppentopf', call: 'Suppe umrühren!', move: 'turn' }, { name: 'Hängematte', call: 'Hängematte schaukeln!', move: 'turn' },
   { name: 'Leck', call: 'Leck zunageln!', move: 'tap' }, { name: 'Kanone', call: 'Kanone festbinden!', move: 'tap' }, { name: 'Holzbein', call: 'Holzbein festschrauben!', move: 'tap' }, { name: 'Ratten', call: 'Ratten verjagen!', move: 'tap' }, { name: 'Fische', call: 'Fische rauswerfen!', move: 'tap' },
 ];
-/** What falls off the deck, one thing after each lost wave */
+/** What falls off the deck, one thing after each lost wave. The order is new in each evening. */
 export const CARGO = ['Das Klavier', 'Die Hühner', 'Das Frühstück', 'Die Badewanne'] as const;

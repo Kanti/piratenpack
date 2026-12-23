@@ -29,8 +29,8 @@ export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
 
   let fails = 0; for (const [i, p] of way.entries()) {
     s.panel = () => watch(); s.mood('all', i ? 'calm' : 'fear'); s.play('walk', { at: i, roller: null, way: null, face: null, won: null }); yield i ? WALK.leaves + WALK.arrives : 3.6;
-    const kinds = s.mix<Way>(['good', 'fair', 'bad']), hints = deal(s, kinds), told = (id: string) => (hints.get(id) ?? []).map(k => hintOf(skillOf(id), p.ways[k]!, kinds[k]!)).join(' ');
-    s.play('tells'); s.panel = id => { const text = told(id); return text ? { kind: 'secret', key: `hint${i}`, title: 'Nur du weißt das:', text, more: SKILLS[skillOf(id)].name, icon: skillOf(id) } : watch(); }; yield* s.say(p.tells); if (!i) yield* s.say('k1209'); else if (i === 1) yield* s.say('k1212'); else yield 1;
+    const kinds = s.mix<Way>(['good', 'fair', 'bad']), picked = i === way.length - 1 && !!night.owner('lockpick'), hints = deal(s, kinds), told = (id: string) => (hints.get(id) ?? []).map(k => hintOf(skillOf(id), p.ways[k]!, kinds[k]!)).join(' ');
+    s.play('tells'); s.panel = id => { const text = told(id); return text ? { kind: 'secret', key: `hint${i}`, title: 'Nur du weißt das:', text, more: SKILLS[skillOf(id)].name, icon: skillOf(id) } : watch(); }; yield* s.say(p.tells); if (picked) yield* s.say('k1213'); if (!i) yield* s.say('k1209'); else if (i === 1) yield* s.say('k1212'); else yield 1;
 
     s.mood('all', 'fear'); s.play('vote'); const at = yield* s.decide(`way${i}`, p.title, p.ways.map(c => ({ text: c.text })), i ? NEXT : TALK, { hint: told, bot: id => { const H = hints.get(id) ?? [], good = H.find(k => kinds[k] === 'good'), free = [0, 1, 2].filter(k => !H.some(h => h === k && kinds[h] === 'bad')); return good ?? s.one(free); } }), kind = kinds[at]!; for (const [id, v] of s.votes) add(id, POINTS[kinds[v]!]);
 

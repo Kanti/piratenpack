@@ -38,7 +38,10 @@ export function* storm(s: Show, each = EACH): Script {
     h.n++; h.ok = n > 0; s.news = true; if (!n) return; h.done++; h.score += n; orders += n; water = Math.max(.05, water - .032 * n / size()); tags();
   };
 
-  const watch = s.panel; s.play('storm'); s.start('k602'); spoke = 6;
+  const watch = s.panel, cargo = s.mix([0, 1, 2, 3]), GONE = ['k607', 'k608', 'k609', 'k622'] as const;
+  // First he explains it, and each phone shows its work. The storm waits so long.
+  s.panel = id => { const h = of(id); return { kind: 'deck', key: 'deck', things: mine(h).map(i => ({ name: THINGS[i]!.name, move: THINGS[i]!.move })), n: 0, ok: true, lean: 0, title: 'Das ist deine Arbeit!', small: 'Gleich geht es los.' }; };
+  s.play('storm', { cargo }); s.live = live; yield* s.say('k602', 'k621');
   yield* s.action({
     seconds: longest, clock: false, live, done: () => !wave && orders >= goal || water >= 1,
     panel: id => {
@@ -54,7 +57,7 @@ export function* storm(s: Show, each = EACH): Script {
         // While the wave comes, the orders wait.
         wave.t += dt; for (const m of s.active) { const h = of(m.id); if (m.bot) h.tilt = wave.t > .8 + (m.color % 5) * .3 ? -wave.dir * .8 : 0; if (h.tilt * -wave.dir > .35) h.held += dt; }
         if (wave.t < wave.long) return; const L = s.active.filter(m => of(m.id).held >= HELD), held = L.length >= s.active.length * NEEDED; for (const m of L) of(m.id).score += 1; wave = null; nextWave = clock + WAVES_EVERY; s.news = true;
-        if (held) { kept++; s.mood('all', 'relief'); } else { lost++; water += .11; s.mood('all', 'sad'); const line = (['k607', 'k608', 'k609'] as const)[lost - 1]; if (line) speak(line, -9); } tags(); return;
+        if (held) { kept++; s.mood('all', 'relief'); } else { lost++; water += .11; s.mood('all', 'sad'); const line = GONE[cargo[lost - 1] ?? -1]; if (line) speak(line, -9); } tags(); return;
       }
       if (clock > nextWave && orders < goal) { waves++; const says = s.start(waves === 1 ? 'k604' : waves % 2 ? 'k606' : 'k605'); wave = { dir: s.random() < .5 ? 1 : -1, t: 0, long: Math.max(WAVE, says + 1.4) }; for (const h of hands.values()) h.held = h.tilt = 0; s.mood('all', 'fear'); spoke = clock + 3; s.tags(null); return; }
       for (const m of s.active) { const h = of(m.id); if (!h.order && clock >= h.next && orders < goal) give(m.id, h); }
@@ -72,7 +75,7 @@ export function* storm(s: Show, each = EACH): Script {
   s.play('calm', { success, lost }); s.mood('all', success === 'failed' ? 'relief' : 'joy'); yield 2.2; yield* s.say(success === 'done' ? 'k612' : success === 'close' ? 'k613' : 'k614'); s.dismiss();
   const crew = s.crew.filter(m => real(m.id)); s.start('k615'); yield* s.pay(together(crew.map(m => ({ id: m.id, score: .5 + of(m.id).score })), WEIGHT.middle, success), 5);
   if (crew.length > 1) { const L = crew.map(m => [m.id, of(m.id).done] as const); night.medal('storm', 'Sturmbezwinger', 'hat im Sturm die meisten Befehle ausgeführt', L); night.medal('storm', 'Nasse Socke', 'hat im Sturm die wenigsten Befehle ausgeführt', L.map(([id, n]) => [id, -n] as const)); }
-  if (lost) night.remember('Was ist im Sturm zuerst über Bord gegangen?', CARGO[0], ['Der Anker', 'Das Steuerrad', ...CARGO.slice(1)]); const best = [...crew].sort((a, b) => of(b.id).done - of(a.id).done)[0]; if (best && crew.length > 2) night.remember('Wer hat im Sturm am meisten gearbeitet?', s.name(best.id), crew.map(m => s.name(m.id)));
+  if (lost) night.remember('Was ist im Sturm zuerst über Bord gegangen?', CARGO[cargo[0]!]!, ['Der Anker', ...CARGO]); const best = [...crew].sort((a, b) => of(b.id).done - of(a.id).done)[0]; if (best && crew.length > 2) night.remember('Wer hat im Sturm am meisten gearbeitet?', s.name(best.id), crew.map(m => s.name(m.id)));
   yield* port(s);
 }
 /** There is a harbour in front, but it belongs to the navy. */

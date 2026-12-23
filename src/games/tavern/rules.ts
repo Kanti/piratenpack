@@ -1,5 +1,6 @@
 // Two games at one table. First a guest tells a true story, and its last word is missing: Everybody invents one, then looks for the real one.
 // Then Berta asks for a number about somebody in the room. The others guess it, and that one may lie.
+import { TOOTH } from '../market/rules.ts';
 import type { Script, Show } from '../show/engine.ts';
 import { TRIP } from '../../shared/show.ts';
 import { WEIGHT, byPlace } from '../show/purse.ts';
@@ -55,7 +56,7 @@ export function* yarns(s: Show, rounds = 3, last = false): Script {
 /** The crew was not at the market. So Captain IronTooth takes the golden telescope from the wall of the tavern. */
 function* snatch(s: Show): Script {
   yield* s.say('b343'); s.play('ironTooth'); s.mood('all', 'fear'); yield 1.7; yield* s.say('k213'); s.play('takes'); yield .7; yield* s.say('e201');
-  const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit Bertas Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; s.night.choices.telescope = telescope;
+  const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit Bertas Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; s.night.choices.telescope = telescope; s.night.remember(...TOOTH(telescope));
   s.play(telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers', { tripper: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e301' : telescope === 'shout' ? 'e203' : 'e205');
   s.play('gone'); s.mood('all', 'calm'); yield .8; yield* s.say('k214');
 }
@@ -110,7 +111,7 @@ export function* guesses(s: Show, rounds = 3): Script {
 }
 /** Two papers, two ways. Who has lied best gets only water. */
 function* papers(s: Show): Script {
-  const { night } = s; s.play('notes', { target: null }); yield .8; yield* s.say('b340', 'k340'); if (night.liar && s.ids.includes(night.liar)) { s.play('water', { target: night.liar }); s.mood([night.liar], 'sad'); yield .5; yield* s.say('b341'); s.mood([night.liar], 'calm'); }
+  const { night } = s; s.play('notes', { target: null }); yield .8; yield* s.say('b344', 'k343', 'b340', 'k340'); if (night.liar && s.ids.includes(night.liar)) { s.play('water', { target: night.liar }); s.mood([night.liar], 'sad'); yield .5; yield* s.say('b341'); s.mood([night.liar], 'calm'); }
   s.play('leave', { target: null }); yield* s.say('k341'); yield* s.leave();
 }
 interface Result { truth: number; guess: Map<string, number> }
@@ -119,7 +120,7 @@ const usual = (s: Show, q: Question, most: number): number => { const a = Math.m
 /** One is asked. The answer and the guesses come at the same time, while the crew talks. */
 function* one(s: Show, q: Question, i: number, most: number, who: string): Script<Result> {
   const name = s.name(who), key = `guess${i}`, target = s.crew.find(m => m.id === who)!; let truth: number | null = null; s.play('ask', { target: who, round: i }); s.mood([who], 'fear'); yield .7; if (i) yield* s.say('b317'); s.board({ big: LINES[q.line], small: `Berta fragt ${name}` }); yield* s.say(q.line);
-  if (!i) yield* s.say('b312'); s.play('question'); s.mood([who], 'calm'); s.board({ big: LINES[q.line], small: `Fragt ${name} aus!` });
+  if (!i) yield* s.say('b312', 'b319'); s.play('question'); s.mood([who], 'calm'); s.board({ big: LINES[q.line], small: `Fragt ${name} aus!` });
   // A sailor of the server says something too. It is a lie, or not.
   if (target.bot) { truth = usual(s, q, most); const says = s.random() < .5 ? Math.min(most, Math.round(truth * (.85 + s.random() * .3))) : usual(s, q, most); s.tags({ [who]: { text: `„${s.one(['Nur', 'Bestimmt', 'Höchstens'])} ${says}!“` } }); }
   const answers = yield* s.ask<number>({

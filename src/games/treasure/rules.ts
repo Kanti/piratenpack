@@ -30,7 +30,7 @@ export function* treasure(s: Show): Script {
   const worth = worthOf(count, s.crew.reduce((a, m) => a + purse.of(m.id), 0)); s.set({ count, seed, worth, rain: RAIN, long: COUNT, tips: {}, places: {}, robbed });
 
   // The smoke gets a face.
-  s.play('smoke'); s.mood('all', 'fear'); yield 2.6; s.play('ghost'); yield* s.say('k1301', 'g1302'); s.play('friends'); yield* s.say('g1303', 'k1304'); s.mood('all', 'calm'); s.play('demand'); yield* s.say('g1305'); if (robbed) { s.mood('all', 'sad'); yield* s.say('g1306'); }
+  s.play('smoke'); s.mood('all', 'fear'); yield 2.6; s.play('ghost'); yield* s.say('k1301', 'g1302'); s.play('friends'); yield* s.say('g1303', 'k1304', 'k1327'); s.mood('all', 'calm'); s.play('demand'); yield* s.say('g1305'); if (robbed) { s.mood('all', 'sad'); yield* s.say('g1306'); }
 
   // Look into the chest
   s.mood('all', 'joy'); s.play('lid'); s.start('g1307'); yield 1.9; s.play('rain'); yield RAIN + open; s.play('shut'); yield .7; yield* s.say('g1308');

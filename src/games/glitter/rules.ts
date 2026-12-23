@@ -3,7 +3,7 @@ import type { Script, Show } from '../show/engine.ts';
 import type { Panel } from '../../shared/show.ts';
 import { WEIGHT, byPlace } from '../show/purse.ts';
 import { EASY, HARD, TINTS, colorsFor, isPhoto, type TintName } from './colors.ts';
-import type { Line } from './lines.ts';
+import { AUNTS, type Line } from './lines.ts';
 
 /** Something in the nest. key: the name of its photo */
 export interface Find { id: string; tint: TintName; key: string }
@@ -18,7 +18,7 @@ export function* glitter(s: Show, colors = colorsFor(s.crew.length)): Script {
   const of = (id: string): Hunter => { let h = hunters.get(id); if (!h) { const first = palette[hunters.size % count]!; hunters.set(id, h = { list: [first, ...s.mix(palette.filter(t => t !== first))], k: 0, done: null, last: 0 }); } return h; };
   s.play('sail', { finds: [], count }); s.mood('all', 'calm'); yield 1.4; yield* s.say('k801'); s.play('island'); yield 1.2; s.mood('all', 'joy'); yield 2.2;
   if (yield* s.skip('glitter', 'k810', 'Wie finden wir den Weg?', { text: 'An Land fragen', small: 'Da wohnt bestimmt jemand' }, { text: 'Einfach raten', small: 'Was soll schon passieren?' })) { s.play('off'); s.mood('all', 'calm'); yield .5; yield* s.say('k811', 'a810', 'k812'); return yield* s.leave(); }
-  s.play('aunt'); yield .8; yield* s.say('a801'); s.play('shy'); yield* s.say('k802'); s.play('wish'); yield* s.say('a802'); const pretty = s.one(s.active).id; s.play('pretty', { who: pretty }); s.mood([pretty], 'fear'); yield .5; yield* s.say('a803'); s.mood('all', 'grim');
+  s.play('aunt'); yield .8; yield* s.say('a801'); s.play('shy'); const [aunt, hello] = s.one(AUNTS); yield* s.say(hello); s.play('wish'); yield* s.say('a802'); const pretty = s.one(s.active).id; s.play('pretty', { who: pretty }); s.mood([pretty], 'fear'); yield .5; yield* s.say('a803'); s.mood('all', 'grim');
 
   let go = false, start = 0, end = Infinity, long = 1, hurry = false, spoke = 0, said = 0, alone = false; const finds: Find[] = [], left = () => Math.max(0, end - s.clock), size = () => s.active.length;
   const lens = (id: string): Panel => {
@@ -53,6 +53,6 @@ export function* glitter(s: Show, colors = colorsFor(s.crew.length)): Script {
   const L = s.crew.map(m => { const h = of(m.id); return { id: m.id, score: h.done !== null ? 1e6 - h.done : h.k * 1e3 - (h.last ? h.last - start : 0) }; }), ranked = [...L].sort((a, b) => b.score - a.score), names = s.crew.map(m => m.name);
   s.play('thanks'); const says = s.start('k808'); yield* s.pay(byPlace(L, WEIGHT.middle), Math.max(3, says));
   if (s.crew.length > 1) { night.medal('glitter', 'Elster', 'hatte als Erster alle Farben für das Nest', L.filter(r => of(r.id).done !== null).map(r => [r.id, r.score] as const)); night.medal('glitter', 'Spätzünder', 'hat für die Farben am längsten gebraucht', L.map(r => [r.id, -r.score] as const)); if (s.crew.length > 2) night.remember('Wer hatte zuerst alle Farben für das Nest?', s.name(ranked[0]!.id), names); }
-  night.remember('Wie heißt die Tante von Krakeel?', 'Kreischa', ['Berta', 'Margarete', 'Trude', 'Schnabelina']); night.remember('Wen findet Tante Kreischa so schön bunt?', s.name(pretty), names);
+  night.remember('Wie heißt die Tante von Krakeel?', aunt, s.mix(AUNTS).map(q => q[0]).filter(n => n !== aunt).slice(0, 4)); night.remember('Wen findet die Tante von Krakeel so schön bunt?', s.name(pretty), names);
   s.play('map'); s.mood('all', 'calm'); yield 1; yield* s.say('a809'); s.play('off'); yield .6; yield* s.say('k809'); yield* s.leave();
 }

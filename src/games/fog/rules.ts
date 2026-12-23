@@ -15,7 +15,7 @@ export interface LiveFog { x: number; y: number; a: number; left: number; right:
 export function* fog(s: Show): Script {
   const { night } = s, { rocks, free } = makeBay(s.random), real = (id: string) => !id.startsWith('guest-'), telescope = night.owner('telescope');
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }); s.play('enter', { rocks, open: OPEN + (telescope ? 1 : 0), telescope }); s.mood('all', 'fear'); yield 1.6; yield* s.say('k501');
-  s.play('rise'); s.mood('all', 'calm'); yield* s.say('k502'); if (telescope) night.use(telescope, 'telescope'); s.play('open'); yield .5 + OPEN + (telescope ? 1 : 0) + .4;
+  s.play('rise'); s.mood('all', 'calm'); yield* s.say('k502'); if (telescope) { night.use(telescope, 'telescope'); yield* s.say('k516'); } s.play('open'); yield .5 + OPEN + (telescope ? 1 : 0) + .4;
 
   // Everybody draws. A new line replaces the old one.
   s.play('draw'); const said = s.start('k503'), bot = (): Point[] => free.map(([x, y], i) => i === 0 || i === free.length - 1 ? [x, y] : [x + (s.random() - .5) * 22, y + (s.random() - .5) * 8]);
@@ -54,7 +54,7 @@ export function* fog(s: Show): Script {
   s.start('k514'); yield* s.pay(together(crew.map(m => ({ id: m.id, score: .25 + rate(m.id) + (m.id === best?.id ? .6 : 0) })), WEIGHT.middle, success), 5);
   if (crew.length > 1) {
     const last = L.at(-1)!, more = [...new Set([hits.length + 1, hits.length + 3, Math.max(0, hits.length - 2), hits.length + 5])].map(rocksText); night.medal('fog', 'Adlerauge', 'hat den besten Kurs durch den Nebel gezeichnet', L.map(q => [q.id, -q.cost] as const)); if (L.length > 1) { night.medal('fog', 'Blindfisch', 'hat den schiefsten Kurs gezeichnet', L.map(q => [q.id, q.cost] as const)); night.teased = last.id; }
-    if (best) night.remember('Wer hat euch den Weg durch den Nebel gezeigt?', s.name(best.id), crew.map(m => m.name)); night.remember('Wie viele Felsen habt ihr im Nebel gerammt?', rocksText(hits.length), more);
+    if (best) night.remember('Wer hat euch den Weg aus dem Nebel gezeigt?', s.name(best.id), crew.map(m => m.name)); night.remember('Wie viele Felsen habt ihr im Nebel gerammt?', rocksText(hits.length), more);
   }
   s.play('dark'); s.mood('all', 'fear'); yield 1; yield* s.say('k515'); yield* s.leave();
 }

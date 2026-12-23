@@ -23,7 +23,7 @@ export function* wheel(s: Show): Script {
 
   let order = s.mix(s.ids), changed = -9; const pace = new Map(s.crew.map(m => [m.id, 1.5 + s.random() * 1.5])), live = (): LiveWheel => ({ turns: Object.fromEntries(s.crew.map(m => [m.id, Math.round(of(m.id) * 100) / 100])), order });
   const panel = (go: boolean) => ({ kind: 'spin' as const, key: 'spin', title: go ? 'Kurbeln!' : 'Finger bereit!', go }), before = s.panel; s.panel = () => panel(false); s.live = live; s.play('grab'); yield* s.say('k404');
-  const compass = night.owner('compass'); if (compass) { night.use(compass, 'compass'); turns.set(compass, HEAD_START); }
+  const compass = night.owner('compass'); if (compass) { night.use(compass, 'compass'); turns.set(compass, HEAD_START); s.tags({ [compass]: { text: 'Kompass', tone: 'gold' } }); yield* s.say('k421'); s.tags(null); }
   let hurried = false; s.play('crank', { compass });
   yield* s.action({
     seconds: TURNS, panel: () => panel(true), live,

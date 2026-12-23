@@ -18,7 +18,7 @@ interface Load { crates: Ware[]; claim: Ware; offer: number; officer: string }
 export function* customs(s: Show, least = 2): Script {
   const { night } = s, rounds = Math.max(least, s.crew.length === 3 ? 3 : 2), rate = shareOf(rounds), W = Object.fromEntries(Object.entries(WORTH).map(([k, n]) => [k, Math.round(n * rate)])) as typeof WORTH, step = 5, bribe = Math.round(W.bribe / step) * step;
   const limit = Math.round(MOST * 100 * WEIGHT.middle), earned = new Map<string, number>();
-  const watch = (): Panel => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }), through = new Map<string, number>(), innocent = new Map<string, number>(); let first: string | null = null, sorted: string[] = []; s.panel = watch; const plus = (M: Map<string, number>, id: string, n: number) => { M.set(id, (M.get(id) ?? 0) + n); };
+  const watch = (): Panel => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }), through = new Map<string, number>(), innocent = new Map<string, number>(); let first: string | null = null, taken: Ware | null = null, sorted: string[] = []; s.panel = watch; const plus = (M: Map<string, number>, id: string, n: number) => { M.set(id, (M.get(id) ?? 0) + n); };
 
   // The navy looks at the ship, and then at each face.
   const state = night.choices.storm ?? 'done'; s.play('arrive', { state }); s.mood('all', 'calm'); yield 1.6; yield* s.say(state === 'done' ? 'm701' : state === 'close' ? 'm702' : 'm703', 'k701');
@@ -54,7 +54,7 @@ export function* customs(s: Show, least = 2): Script {
 
     for (const [i, id] of opened.entries()) {
       const l = loads.get(id)!, bad = worth(l, true); s.play('search', { who: id }); if (!i && !k) yield* s.say('k705'); else yield 1.3; show[id] = l.crates; s.play('open', { crates: { ...show } }); plus(gold, id, worth(l, false)); yield 1.2;
-      if (bad) { first ??= s.name(id); s.mood([id], 'sad'); s.mood([l.officer], 'joy'); seized.push(id); s.play('seized', { seized: [...seized] }); plus(gold, l.officer, bad); plus(caught, l.officer, bad); yield* s.say(i % 2 ? 'm710' : 'm709'); }
+      if (bad) { if (!first) { first = s.name(id); if (new Set(l.crates.filter(isBad)).size === 1) taken = l.crates.find(isBad)!; } s.mood([id], 'sad'); s.mood([l.officer], 'joy'); seized.push(id); s.play('seized', { seized: [...seized] }); plus(gold, l.officer, bad); plus(caught, l.officer, bad); yield* s.say(i % 2 ? 'm710' : 'm709'); }
       else if (honest(l)) { s.mood([id], 'joy'); s.mood([l.officer], 'sad'); s.play('honest'); plus(gold, id, W.sorry); plus(gold, l.officer, -W.sorry); plus(innocent, id, 1); yield* s.say(innocent.size > 1 ? 'm711' : 'k706'); } else { s.mood([id], 'calm'); s.play('silly'); yield* s.say('k707'); }
     }
     // The others are through, and now they can laugh.
@@ -65,7 +65,7 @@ export function* customs(s: Show, least = 2): Script {
 
   s.play('stamp', { officers: [], lines: [], crates: {}, seized: [], who: null }); s.mood('all', 'relief'); s.dismiss(); yield 1; yield* s.say('m714');
   const crew = s.crew.map(m => m.name); if (s.crew.length > 1) { night.medal('customs', 'Meisterschmuggler', 'hat die wertvollste Ladung durch den Zoll gebracht', through, 0); night.medal('customs', 'Unschuldslamm', 'war beim Zoll ehrlich und wurde trotzdem durchsucht', innocent, 0); }
-  const [top] = [...through].filter(([id, v]) => v > 0 && real.includes(id)).sort((a, b) => b[1] - a[1]); if (top) night.remember('Wer hat am meisten durch den Zoll geschmuggelt?', s.name(top[0]), crew); if (first) night.remember('Wer wurde beim Zoll zuerst erwischt?', first, crew); night.remember('Was hat im Marinehafen gefehlt?', 'Eine Aushilfe beim Zoll', ['Das Wasser', 'Der Leuchtturm', 'Ein Papagei', 'Der gute Rum']);
+  const [top] = [...through].filter(([id, v]) => v > 0 && real.includes(id)).sort((a, b) => b[1] - a[1]); if (top) night.remember('Wer hat am meisten am Zoll vorbei geschmuggelt?', s.name(top[0]), crew); if (first) night.remember('Wer wurde beim Zoll zuerst erwischt?', first, crew); if (taken) night.remember('Was hat der Zoll zuerst beschlagnahmt?', nameOf(taken), [...Object.values(FORBIDDEN), HARMLESS.soap]); if (many === 1 && real.includes(been[0]!)) night.remember('Wer hat beim Zoll zuerst die Mütze getragen?', s.name(been[0]!), crew);
   s.play('sail'); s.mood('all', 'joy'); yield .8; yield* s.say('k710'); yield* s.leave();
 }
 export type { Line };

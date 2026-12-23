@@ -5,7 +5,7 @@ export const LINES = {
   k903: 'Einer von euch ist ein Verräter! Einer von euch arbeitet für Eisenzahn!',
   k904: 'Zwei Unterschriften? Zwei! Zwei Verräter an Bord!',
   k905: 'Schaut auf euer Handy. Da steht heimlich, wer ihr seid. Zeigt es keinem!',
-  k906: 'Wir packen neue Kisten. Legt gutes Essen hinein. Nur der Verräter nimmt faulen Fisch.',
+  k906: 'Wir packen neue Kisten. Legt gutes Essen hinein. Nur der Verräter nimmt faulen Fisch. Merkt euch also, wer packt!',
   k907: 'So, die nächste Kiste!',
   k908: 'Deckel auf! Was ist drin?',
   k909: 'Oh nein, ein fauler Fisch! Das war der Verräter!',

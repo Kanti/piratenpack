@@ -59,7 +59,7 @@ export function* oracle(s: Show, many = questionsFor(s.crew.length)): Script {
   s.panel = () => watch(); s.tags(null); s.play('end', { step: null, victim: null }); s.mood('all', 'relief'); yield* s.say('o1125'); const who = real.filter(id => s.ids.includes(id)), double = offering === 'challenge', pot = byPlace(who.map(id => ({ id, score: points.get(id)! * 10 - wrongs.get(id)! })), WEIGHT.late * (double ? 2 : 1));
   s.play('gold'); s.mood('all', 'joy'); yield* s.say(double ? 'k1127' : 'k1126'); yield* s.pay(pot);
   const own = (M: ReadonlyMap<string, number>) => [...M].filter(([id]) => who.includes(id)); if (who.length > 1) { night.medal('oracle', 'Rätselknacker', 'wusste beim Orakel am meisten', own(points), 0); night.medal('oracle', 'Fluchmagnet', 'hat die meisten Flüche abbekommen', own(got), 0); }
-  s.mood('all', 'calm'); s.play('out'); yield 1; yield* s.say('o1128'); s.play('rolls'); yield 1.6; yield* s.say('k1129'); yield .6; yield* s.leave();
+  s.mood('all', 'calm'); s.play('out'); yield 1; yield* s.say('o1128', 'o1133', 'k1134'); s.play('rolls'); yield 1.6; yield* s.say('k1129'); yield .6; yield* s.leave();
 }
 
 /** Who presses first? The answer is null when nobody does. */

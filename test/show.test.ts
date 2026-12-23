@@ -141,7 +141,7 @@ test('The storm works with one player, with a few and with ten, and everybody ge
 test('An order in the storm is always for somebody else, and only the right one can do it', () => {
   let orders = 0, waves = 0; const r = run('storm', 4, 5, { real: true, mine: 'p1', look: s => {
     const P = s.crew.map(m => ({ id: m.id, p: s.panel(m.id) })), me = P.find(q => q.id === 'p1')!.p; for (const { p } of P) if (p?.kind === 'deck' && p.left !== undefined) { orders++; assert.ok(!p.things.some(t => THINGS.find(q => q.name === t.name)!.call === p.title), p.title); }
-    if (me?.kind !== 'deck') return; if (me.lean) { waves++; s.act('p1', me.key, { tilt: me.lean }); s.act('p1', me.key, { tilt: 7 }); return; }
+    if (me?.kind !== 'deck' || me.title === 'Das ist deine Arbeit!') return; if (me.lean) { waves++; s.act('p1', me.key, { tilt: me.lean }); s.act('p1', me.key, { tilt: 7 }); return; }
     for (const [i, t] of me.things.entries()) { const call = THINGS.find(q => q.name === t.name)!.call, wanted: boolean = P.some(({ id, p }) => id !== 'p1' && p?.kind === 'deck' && p.left !== undefined && p.title === call), n: number = me.n + i + 1; s.act('p1', me.key, { did: i }); const now = s.panel('p1') as Panel & { kind: 'deck' }; assert.equal(now.n, n); assert.equal(now.ok, wanted, call); }
     s.act('p1', me.key, { did: 5 }); s.act('p1', me.key, 'no'); s.act('p1', me.key, null);
   } }); assert.ok(orders > 100 && waves > 10); checkLines(r);
@@ -445,6 +445,6 @@ test('Krakeel greets nobody at the start of the evening, and each new pirate onl
 });
 test('Who wins a round alone cheers with the own cry, when the gold is there and nobody speaks', () => {
   const evening = new Evening(); evening.night.cries.add('p0').add('p1').add('p2'); const seen = new Map<number, { id: string; at: number; best: string[] }>();
-  for (const game of ['yarn', 'customs', 'storm', 'glitter'] as const) { seen.clear(); const r = run(game, 3, 6, { evening }); for (const s of r.states) if (s.cry && !seen.has(s.cry.n)) { const L = s.gold!.list, most = Math.max(...L.map(q => q[1])); seen.set(s.cry.n, { id: s.cry.id, at: s.cry.at, best: L.filter(q => q[1] === most).map(q => q[0]) }); if (s.say?.line) assert.ok(s.cry.at - s.say.at > 2.4, 'the sentence is over'); } assert.ok(seen.size, game); for (const c of seen.values()) assert.deepEqual(c.best, [c.id]); }
+  for (const game of ['yarn', 'customs', 'storm', 'glitter'] as const) { seen.clear(); for (const seed of [6, 7, 8]) for (const s of run(game, 3, seed, { evening }).states) if (s.cry && !seen.has(s.cry.n)) { const L = s.gold!.list, most = Math.max(...L.map(q => q[1])); seen.set(s.cry.n, { id: s.cry.id, at: s.cry.at, best: L.filter(q => q[1] === most).map(q => q[0]) }); if (s.say?.line) assert.ok(s.cry.at - s.say.at > 2.4, 'the sentence is over'); } assert.ok(seen.size, game); for (const c of seen.values()) assert.deepEqual(c.best, [c.id]); }
   assert.ok(!run('yarn', 3, 6).states.some(s => s.cry), 'without a recording nothing happens');
 });
