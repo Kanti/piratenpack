@@ -140,6 +140,6 @@ export abstract class ShowStage {
 }
 const CENTER = new THREE.Vector3(), GOAL = new THREE.Vector3(), DUMMY = new THREE.Object3D();
 /** Places side by side, in one or two rows. The middle is x, and nobody hides anybody. */
-export function rows(i: number, n: number, x: number, z: number, wide: number, deep = 1.5): { x: number; z: number } {
-  const back = n > 6 ? Math.floor(n / 2) : 0, front = n - back, inBack = i >= front, k = inBack ? i - front : i, m = inBack ? back : front, step = Math.min(2.0, wide / Math.max(1, m)); return { x: x + (k - (m - 1) / 2) * step + (inBack && back === front ? step / 2 : 0), z: z - (inBack ? deep : 0) };
+export function rows(i: number, n: number, x: number, z: number, wide: number, deep = 1.5, most = 2.0): { x: number; z: number } {
+  const back = n > 6 ? Math.floor(n / 2) : 0, front = n - back, inBack = i >= front, k = inBack ? i - front : i, m = inBack ? back : front, step = Math.min(most, wide / Math.max(1, m)); return { x: x + (k - (m - 1) / 2) * step + (inBack && back === front ? step / 2 : 0), z: z - (inBack ? deep : 0) };
 }

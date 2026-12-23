@@ -5,6 +5,7 @@ import { LatencyMeter } from '../shared/latency.ts';
 import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
 import { load, work } from './load.ts';
 import { PhoneView, type Place } from './view.ts';
+import { feelMotion, motion } from './motion.ts';
 import { PanelView, PurseView } from './panel.ts';
 import type { GameId } from '../shared/show.ts';
 import { PaintSheet } from './sheet.ts';
@@ -44,11 +45,12 @@ async function enableSensor(): Promise<void> {
   if (!D || !isSecureContext) return;                 // Without HTTPS, thus with the Wi-Fi code, no browser gives access to the sensor.
   // iPhones ask for permission, and only directly after a tap. The answer does not matter here: Without permission no event comes, and the finger steers.
   if (typeof D.requestPermission === 'function') { try { await D.requestPermission(); } catch { /* no permission */ } }
+  await feelMotion();
   addEventListener('deviceorientation', e => work(() => {
     if (e.beta === null || e.gamma === null) return;
     if (!sensor) { sensor = true; showTexts(); }
     const angle = screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0; if (angle !== turned) { turned = angle; forward.reset(); }
-    if (finger === null) setSteer(steerValue(tilt(e.beta, e.gamma, angle)), forward.value(slope(e.beta, e.gamma, angle), performance.now()));
+    motion.tilts = true; motion.tilt = steerValue(tilt(e.beta, e.gamma, angle)); if (finger === null) setSteer(motion.tilt, forward.value(slope(e.beta, e.gamma, angle), performance.now()));
   }));
 }
 // Without a sensor: a finger on the screen or the arrow keys

@@ -47,7 +47,11 @@ interface Common {
   key: string; title: string; small?: string;
   /** seconds until the end, and the whole time. A fuse burns down on the phone. */
   left?: number; long?: number;
+  /** Another word here starts the fuse again, also when the key stays the same. */
+  burn?: string;
 }
+/** What a hand does on the deck: move the phone up and down, swipe down, tilt to the side, tap */
+export type Move = 'pump' | 'pull' | 'turn' | 'tap';
 export type Panel = Common & (
   /** Nothing to do. The own pirate stands there, and the phone says some words. */
   | { kind: 'look'; glad?: boolean }
@@ -64,8 +68,8 @@ export type Panel = Common & (
   | { kind: 'path'; done: boolean }
   /** Strokes with the oar, at the beat of the drum. side: -1 left, 1 right */
   | { kind: 'row'; side: -1 | 1; /** it goes up with each beat */ beat: number; go: boolean; /** strokes so far, and how good the last one was */ n: number; last: number }
-  /** The work on the deck: own actions, and an order for somebody else */
-  | { kind: 'deck'; actions: readonly string[]; order: string; for: string; lean: number }
+  /** The work on the deck. The title is an order for somebody else, and things is what this player has. lean: everybody tilts to this side now. n: how often this player has worked, ok: somebody wanted the last one */
+  | { kind: 'deck'; things: readonly { name: string; move: Move }[]; lean: -1 | 0 | 1; n: number; ok: boolean }
   | { kind: 'cannon'; load: number; out: number; aim: number }
   | { kind: 'buzzer'; armed: boolean }
   /** Shows a colour, and the camera looks for it */

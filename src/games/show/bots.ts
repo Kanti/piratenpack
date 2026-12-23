@@ -15,6 +15,7 @@ export function answerOf(p: Panel, random: () => number): unknown {
 /** For games in real time: what a simulated phone sends again and again. dt: seconds since the last time */
 export function movesOf(p: Panel, dt: number, random: () => number): unknown {
   if (p.kind === 'spin') return p.go ? dt * (1.5 + random() * 2) : undefined;
+  if (p.kind === 'deck') return p.lean ? { tilt: p.lean * .8 } : random() < dt * .8 ? { did: Math.floor(random() * p.things.length) } : undefined;
   if (p.kind === 'row') return p.go && random() < dt * .9 ? .6 + random() * .4 : undefined;
   return undefined;
 }

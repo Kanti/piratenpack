@@ -7,6 +7,8 @@ import { answerOf, movesOf } from '../src/games/show/bots.ts';
 import { Show, type Mate } from '../src/games/show/engine.ts';
 import { GOAL, START, SHIP, costOf, makeBay, readCourse, touches } from '../src/games/fog/bay.ts';
 import { byPlace, together } from '../src/games/show/purse.ts';
+import { THINGS } from '../src/games/storm/things.ts';
+import { Strokes } from '../src/phone/motion.ts';
 import { YARNS } from '../src/games/tavern/lines.ts';
 import { plain } from '../src/games/tavern/rules.ts';
 import type { GameId, Panel, ShowState } from '../src/shared/show.ts';
@@ -100,3 +102,23 @@ test('The crew rows through the fog with one player, with a few and with ten', (
   }
 });
 test('Phones that never answer do not stop the fog', () => { for (const n of [1, 3]) { const r = run('fog', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); } });
+
+test('The storm works with one player, with a few and with ten, and everybody gets gold', () => {
+  const ends = new Set<string>(); for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
+    const r = run('storm', n, seed, { real: seed % 2 === 0 }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 220, `${r.seconds} s`); assert.deepEqual(r.beats, ['', 'enter', 'storm', 'calm', 'port'].filter(b => r.beats.includes(b))); assert.ok(night.choices.storm); ends.add(night.choices.storm!);
+    const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g > 0 && g <= 252, `${n}: ${all}`); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Sturmbezwinger')); assert.ok(r.show.ids.every(k => !k.startsWith('guest-')));
+  }
+  assert.ok(ends.has('done'), [...ends].join());
+});
+test('An order in the storm is always for somebody else, and only the right one can do it', () => {
+  let orders = 0, waves = 0; const r = run('storm', 4, 5, { real: true, mine: 'p1', look: s => {
+    const P = s.crew.map(m => ({ id: m.id, p: s.panel(m.id) })), me = P.find(q => q.id === 'p1')!.p; for (const { p } of P) if (p?.kind === 'deck' && p.left !== undefined) { orders++; assert.ok(!p.things.some(t => THINGS.find(q => q.name === t.name)!.call === p.title), p.title); }
+    if (me?.kind !== 'deck') return; if (me.lean) { waves++; s.act('p1', me.key, { tilt: me.lean }); s.act('p1', me.key, { tilt: 7 }); return; }
+    for (const [i, t] of me.things.entries()) { const call = THINGS.find(q => q.name === t.name)!.call, wanted: boolean = P.some(({ id, p }) => id !== 'p1' && p?.kind === 'deck' && p.left !== undefined && p.title === call), n: number = me.n + i + 1; s.act('p1', me.key, { did: i }); const now = s.panel('p1') as Panel & { kind: 'deck' }; assert.equal(now.n, n); assert.equal(now.ok, wanted, call); }
+    s.act('p1', me.key, { did: 5 }); s.act('p1', me.key, 'no'); s.act('p1', me.key, null);
+  } }); assert.ok(orders > 100 && waves > 10); checkLines(r);
+});
+test('Phones that never answer sink the ship, but the evening goes on', () => { for (const n of [1, 3]) { const r = run('storm', n, 4, { real: true, silent: true, before: e => e.night.give('p0', 'oilskin') }), { night } = r.evening; assert.ok(r.seconds < 190, `${r.seconds} s`); if (n === 3) { assert.equal(night.choices.storm, 'failed'); assert.ok(!night.has('p0', 'oilskin'), 'The oilskin has done one order.'); } assert.ok(night.purse.of('p0') > 0); } });
+test('The phone counts strong moves, but not a still hand', () => {
+  const at = (a: (t: number) => number) => { const S = new Strokes(); let n = 0; for (let t = 0; t < 3000; t += 16) if (S.feel(a(t), t)) n++; return n; }; assert.equal(at(() => 9.8), 0); assert.equal(at(t => 9.8 + Math.sin(t / 90) * 2), 0); const n = at(t => Math.abs(9.8 + Math.sin(t / 1000 * Math.PI * 2 * 3) * 14)); assert.ok(n >= 8 && n <= 10, `${n}`);
+});

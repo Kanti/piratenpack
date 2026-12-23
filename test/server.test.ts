@@ -7,6 +7,7 @@ import { Room, clean } from '../src/server/room.ts';
 import { SCENES } from '../src/games/words.ts';
 import { LEAVE } from '../src/games/shipyard/timing.ts';
 import { CLOSED, DOOR, END, ON_THE_PHONES } from '../src/games/harbor/timing.ts';
+import type { Evening } from '../src/games/evening.ts';
 import { LATEST_START, RACE_FROM } from '../src/games/reef-slalom/timing.ts';
 import { startServer, type Partybox } from '../src/server/server.ts';
 
@@ -100,14 +101,16 @@ test('Two phones race, one drops out for a moment and gets its place back', asyn
 /** Ends all shows up to the reef, as the button on the TV does it */
 const skipShows = (room: Room) => { for (let i = 0; i < 20 && room.state === 'show'; i++) room.skip(null); };
 
-test('One evening: tavern, intro, shipyard, shows, film, practice, race, ending, then the lobby on the ship', () => {
+test('One evening: tavern, intro, shipyard, shows, film, practice, race, ending, the storm, then the lobby on the ship', () => {
   const room = new Room(10), forward = (s: number, until?: string) => { for (let i = 0; i < s * 60 && room.state !== until; i++) room.advance(1 / 60); };
   const phases: string[] = [], tv = { readyState: 1, send: (t: string) => { const m = JSON.parse(t); if (m.t === 'phase' && !(m.phase === 'show' && phases.at(-1) === 'show')) phases.push(m.phase); if (m.t === 'show') room.stands(m.n); if (m.t === 'world') last = m; if (m.t === 'yard') yards.push(m.yard); if (m.t === 'ship') ships.push(m.parts); }, close() { } } as unknown as WebSocket; let last: M = {}, result: M[] = []; const yards: M[] = [], ships: M[] = [];
+  // The captain always takes the way through the reef.
+  Object.defineProperty((room as unknown as { evening: Evening }).evening.night.choices, 'route', { get: () => 'south', set() { } });
   room.onResult = (_, l) => { result = l; }; room.tvJoins(tv); room.go(null); assert.equal(room.state, 'tavern', 'nobody is on board');
   room.addBot(); room.go(null); assert.equal(room.state, 'intro'); forward(END - .1); assert.equal(room.state, 'intro'); assert.equal(last.w.boats.length, 0); forward(1, 'yard'); assert.equal(room.state, 'yard'); assert.equal(yards.at(-1)!.step, 'draw'); forward(400, 'show'); assert.equal(room.state, 'show'); forward(3000, 'film'); assert.deepEqual([...new Set(yards.map(y => y.step))], ['draw', 'nails', 'build', 'launch']); assert.equal(Object.keys(ships.at(-1)!).length, 4, 'the ship is ready'); assert.equal(room.state, 'film'); forward(1); assert.equal(last.w.boats.length, 1, 'one alone is enough');
   forward(60, 'race'); assert.ok(last.clock >= RACE_FROM && last.clock < RACE_FROM + .3, `race from ${last.clock}`); assert.ok(last.w.distance > 13);
   forward(200, 'ending'); assert.equal(result.length, 1); assert.equal(result[0]!.place, 1); room.go(null); assert.equal(room.state, 'ending');
-  forward(11); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['tavern', 'intro', 'yard', 'show', 'film', 'practice', 'race', 'ending', 'lobby']);
+  forward(11); assert.equal(room.state, 'ending', 'first the open sea, then the storm'); forward(9, 'show'); assert.equal(room.state, 'show', 'the storm on the deck'); forward(300, 'lobby'); forward(.1); assert.equal(last.w.boats.length, 0); assert.deepEqual(phases, ['tavern', 'intro', 'yard', 'show', 'film', 'practice', 'race', 'ending', 'show', 'lobby']);
   room.go(null); assert.equal(room.state, 'film', 'the next race starts from the ship, without the intro and the shipyard'); assert.equal(Object.keys(ships.at(-1)!).length, 4); room.shutDown();
 });
 
