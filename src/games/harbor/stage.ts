@@ -142,14 +142,14 @@ export class HarborStage {
   private poseWreck(w: number, t: number): void {
     const { ship, loose } = this.wreck; if (!ship.visible) return; ship.rotation.set(Math.sin(w * .9) * .012 - .02, SHIP.turn, Math.sin(w * .75 + 1) * .012 - .045); ship.position.y = SHIP.y + Math.sin(w * 1.1) * .06; ship.wave(w);
     const u = t - CRACK, f = Math.max(0, t - DROP), swing = u > 0 ? -1.42 * (1 - Math.cos(Math.min(u, 1.1) * 4.2) * Math.exp(-u * 1.9)) * sat(u * 9) : 0; loose.visible = f < 1.2; loose.rotation.z = swing - f * 1.2; loose.position.y = 2.15 - 5.2 * f * f; loose.position.z = 2.46 + f * .5;
-    this.quay.post.rotation.z = this.lean(t);
   }
   /** The old post does not like it when somebody lands on it. */
   private lean(t: number): number { const u = t - LANDS; return u < 0 ? .03 : .03 + .06 * (1 - Math.exp(-u * 3)) + Math.sin(u * 8) * .13 * Math.exp(-u * 1.5); }
 
   private poseParrot(w: number, t: number, turn: (G: THREE.Object3D, m?: number) => void): void {
     const S = this.bird, G = this.parrot.G, speaks = this.voice.line?.startsWith('h') ?? false; G.visible = t > KRAKEEL; S.t = w; S.op = speaks ? this.voice.mouth : 0; S.blink = blinkAt(w, 9); S.head = S.turn = S.flight = 0; if (!G.visible) return;
-    const lean = this.lean(t), top = new THREE.Vector3(POST.x - Math.sin(lean) * POST.high, Math.cos(lean) * POST.high + .06, POST.z + .12), from = new THREE.Vector3(27, 11, 4), rail = this.wreck.ship.localToWorld(new THREE.Vector3(-1.5, 2.72, 2.35)), a = easeMore((t - KRAKEEL) / (LANDS - KRAKEEL)), c = easeMore((t - TO_THE_SHIP) / (AT_THE_SHIP - TO_THE_SHIP));
+    // His claws stand on the cap, and his tail hangs behind the post.
+    const lean = this.quay.post.rotation.z = this.lean(t), top = new THREE.Vector3(POST.x - Math.sin(lean) * (POST.high + .16), Math.cos(lean) * (POST.high + .16), POST.z + .06), from = new THREE.Vector3(27, 11, 4), rail = this.wreck.ship.localToWorld(new THREE.Vector3(-1.5, 2.72, 2.35)), a = easeMore((t - KRAKEEL) / (LANDS - KRAKEEL)), c = easeMore((t - TO_THE_SHIP) / (AT_THE_SHIP - TO_THE_SHIP));
     G.position.copy(from).lerp(top, a).lerp(rail, c); G.position.y -= Math.sin(a * Math.PI) * 1.2; G.position.y += Math.sin(c * Math.PI) * 2.6; if (a < .97 || (c > .02 && c < .97)) { S.flight = 1; S.turn = .14; } S.dir = a < 1 ? -1 : t < TO_THE_SHIP ? -1 : c < .98 ? 1 : t > CRACK + .2 && t < PLASH + 1.6 ? 1 : t > TADA && t < TADA + 3.6 && Math.sin(t * 1.7) > 0 ? 1 : -1;
     G.scale.setScalar(lerp(1.35, 1.55, c)); G.rotation.z = -lean * (1 - c) * a; turn(G); this.parrot.act(S); if (speaks) this.speakerX = G.position.clone().project(this.camera).x / 2 + .5;
     // The gold that he dreams of
