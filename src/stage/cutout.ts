@@ -39,7 +39,7 @@ export const blinkAt = (t: number, s: number): number => { const q = (t + s * 1.
 
 // ---------------------------------------------------------------- Pirates
 /** mood: calm, grim, fear, sad, relief or joy. row: phase of the oar stroke, when the pirate sits in a boat. */
-export interface Pose { cheer?: boolean; look?: number; duck?: number; mood?: string; row?: number }
+export interface Pose { asleep?: boolean; cheer?: boolean; look?: number; duck?: number; mood?: string; row?: number }
 export const PIRATE_DRAWINGS = 27;
 export const pirateCutout = (p: Puppet, k?: number, read?: boolean): Cutout => new Cutout(330, 330, 165, 312, g => p.draw(g), { k, read });
 /**
@@ -54,7 +54,7 @@ export function setUpPirate(p: Puppet, n: number, i: number): void {
   });
 }
 export function pirateDrawing(t: number, i: number, o: Pose): number {
-  const u = t + i * 2.3, m = o.mood; if (o.duck) return 14; if (o.cheer || m === 'joy') return 10 + Math.floor(u * 17 / TAU * 4) % 4;
+  const u = t + i * 2.3, m = o.mood; if (o.asleep) return 9; if (o.duck) return 14; if (o.cheer || m === 'joy') return 10 + Math.floor(u * 17 / TAU * 4) % 4;
   if (m === 'fear') return 23 + Math.floor(u * 11) % 2; if (m === 'sad') return 25; if (m === 'relief') return 26;
   if (o.row !== undefined) { const step = Math.round(Math.sin(o.row) * 1.2) + 1; return m === 'grim' ? 19 + step : blinkAt(t, i) < 0 ? 18 : 15 + step; }
   return m === 'grim' ? 22 : blinkAt(t, i) < 0 ? 9 : (Math.round((o.look ?? 0) * 1.2) + 1) * 3 + Math.round(Math.sin(u * 2.3) * 1.2) + 1;

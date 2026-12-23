@@ -38,6 +38,8 @@ const WHO: Record<string, Who> = { k: 'krakeel', b: 'berta', t: 'trader', e: 'ir
 export const speakerOf = (line: string): Who => WHO[line[0]!] ?? 'krakeel';
 /** A line without a recording is as long as its text. */
 export const callSeconds = (text: string): number => 1.6 + text.length * .055;
+/** Seconds without a phone until Krakeel sees that somebody sleeps, and until it is worth a good morning */
+const NAP = 9, LONG_NAP = 25;
 /** After each sentence there is a short breath. */
 const BREATH = .35;
 /** So many seconds between two answers to the crew, so that the story goes on */
@@ -59,12 +61,12 @@ export class Show {
   crew: readonly Mate[] = [];
 
   constructor(game: GameId, chapter: Chapter, readonly night: Night, crew: readonly Mate[], readonly random: () => number = Math.random, private seconds: (line: string) => number = () => 2, private text: (line: string) => string = l => l) {
-    this.crew = crew; this.state = { game, beat: '', at: 0, say: null, board: null, tags: {}, time: null, waiting: [], gold: null, captain: night.captain, patched: night.patched, moods: {}, guests: [], closes: null, next: null, data: {} }; this.run = chapter(this);
+    this.crew = crew; this.state = { game, beat: '', at: 0, say: null, board: null, tags: {}, time: null, waiting: [], gold: null, captain: night.captain, patched: night.patched, moods: {}, guests: [], closes: null, next: null, data: {} }; this.run = chapter(this); if (!night.aboard.size) night.welcome(crew);
   }
 
   // ---------------------------------------------------------------- The clock
   update(dt: number, crew: readonly Mate[]): void {
-    this.crew = this.state.guests.length ? [...crew, ...this.guestMates] : crew; this.clock += dt; this.night.meet(crew); this.onTick?.(dt);
+    this.crew = this.state.guests.length ? [...crew, ...this.guestMates] : crew; this.clock += dt; this.night.meet(crew); this.watch(dt, crew); this.onTick?.(dt);
     // More than one step can be due. The limit is only there for a script that never waits.
     for (let i = 0; i < 200 && !this.finished; i++) {
       if (this.until) { if (!this.until()) return; } else if (this.clock < this.wakes) return;
@@ -101,7 +103,7 @@ export class Show {
 
   // ---------------------------------------------------------------- Speaking
   /** One sentence. The script goes on when it is over. */
-  *say(...lines: string[]): Script { for (const line of lines) { this.start(line); yield this.seconds(line) + BREATH; yield* this.answer(); } }
+  *say(...lines: string[]): Script { for (const line of lines) { this.start(line); yield this.seconds(line) + BREATH; yield* this.answer(); yield* this.greet(); } }
   /** Starts a sentence, and the script goes on at once. The answer is how long it takes. */
   start(line: string): number { this.speak(speakerOf(line), line, this.text(line)); return this.seconds(line) + BREATH; }
   /** Somebody in the crew cheers, boos or throws something. who: for this figure. The TV says it, because it knows who is in the picture. */
@@ -113,6 +115,16 @@ export class Show {
       const T = this.thrown.get(`${who} ${what}`), line = A[what]; if (!T || !line || T.at < this.state.say!.at || this.night.answered.has(line)) continue;
       this.night.answered.add(line); this.answered = this.clock; this.thrown.clear(); yield this.start(line); if (line === 'e1601') yield* this.call(`Das war ${this.name(T.id)}!`); return;
     }
+  }
+  /** Who was away for a long time, and is here again */
+  private woke = new Set<string>();
+  private watch(dt: number, crew: readonly Mate[]): void { const { aboard } = this.night; for (const m of crew) { const away = aboard.get(m.id); if (away === undefined) continue; if (!m.here) aboard.set(m.id, away + dt); else if (away) { if (away > LONG_NAP) this.woke.add(m.id); aboard.set(m.id, 0); } } }
+  /** Somebody is new on board, sleeps, or is awake again. Krakeel tells it between two sentences. */
+  private *greet(): Script {
+    if (this.state.time) return;   // A clock for the players runs. That can wait.
+    const { night } = this, real = this.crew.filter(m => !m.id.startsWith('guest-')), fresh = real.filter(m => m.here && !night.aboard.has(m.id)), woke = real.filter(m => m.here && this.woke.has(m.id)), L = fresh.length ? fresh : woke; night.welcome(fresh);
+    if (L.length) { if (!fresh.length) this.woke.clear(); const before = this.state.moods, ids = L.map(m => m.id), names = ids.length > 2 ? 'ihr Halunken' : ids.map(id => this.name(id)).join(' und '); this.mood(ids, 'joy'); yield this.start(fresh.length ? 'k1605' : 'k1607'); yield* this.call(fresh.length ? `Willkommen an Bord, ${names}!` : `Guten Morgen, ${names}!`); for (const id of ids) this.mood([id], before[id] ?? 'calm'); return; }
+    if (!night.answered.has('k1606') && real.some(m => m.here) && real.some(m => (night.aboard.get(m.id) ?? 0) > NAP)) { night.answered.add('k1606'); yield this.start('k1606'); }
   }
   /** A sentence with a name in it. It has no recording. */
   *call(text: string, who: Who = 'krakeel'): Script { this.speak(who, null, text); yield callSeconds(text) + BREATH; }

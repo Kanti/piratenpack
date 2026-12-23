@@ -13,6 +13,7 @@ import type { Shout } from '../games/reef-slalom/lines.ts';
 import type { ShipParts } from '../shared/drawing.ts';
 import type { PlayerInfo } from '../shared/protocol.ts';
 import type { Reaction, ShowState, Who } from '../shared/show.ts';
+import { Hammock } from './hammock.ts';
 import { Reactions } from './reactions.ts';
 
 export interface ShowView { clock: number; show: ShowState; live: unknown; crew: readonly PlayerInfo[]; ship: ShipParts }
@@ -22,9 +23,11 @@ export interface Pose { p: V3; b: V3; move?: number; fov?: number; push?: number
 /** Where somebody stands. turn: 1 looks to the right, -1 to the left */
 export interface Place { x: number; y?: number; z: number; turn?: number; gone?: boolean; cheer?: boolean; /** goes there without steps */ jump?: boolean; speed?: number; lean?: number; /** leans back, so a camera from above sees more than a hat */ tilt?: number; size?: number; row?: number }
 export interface Perch { at: V3; tilt?: number; turn?: number; size?: number; gone?: boolean; fly?: boolean }
-interface Actor { id: string; color: number; pirate: Pirate; slot: number; at: THREE.Vector3; way: number; hop: number; turn: number; seen: number; /** until this moment the figure shows what its player feels */ shows: number; feels: 'joy' | 'grim' }
+interface Actor { id: string; color: number; pirate: Pirate; slot: number; /** since when the phone is away */ away: number | null; bed: Hammock | null; at: THREE.Vector3; way: number; hop: number; turn: number; seen: number; /** until this moment the figure shows what its player feels */ shows: number; feels: 'joy' | 'grim' }
 interface Speaking { who: Talker; at: THREE.Vector3 }
 const COINS = 70;
+/** So many seconds after the phone has gone, the figure lies down. The hammock hangs above the heads of the others. */
+const AWAKE = 6, HANGS = 3.75, NAP_SIZE = .62;
 type P3 = [number, number, number];
 
 export abstract class ShowStage {
@@ -106,15 +109,20 @@ export abstract class ShowStage {
   }
   private poseCrew(dt: number): void {
     const crew = this.v.crew, n = crew.length;
-    for (const c of crew) { const pirate = this.kit.cast.get(c); let a = this.actors.get(c.id); if (!a) { const used = new Set([...this.actors.values()].map(q => q.slot)); let slot = 0; while (used.has(slot)) slot++; this.actors.set(c.id, a = { id: c.id, color: c.color, pirate, slot, at: new THREE.Vector3(NaN), way: 0, hop: -9, turn: 1, seen: this.w, shows: -9, feels: 'joy' }); } a.pirate = pirate; if (pirate.G.parent !== this.scene) this.scene.add(pirate.G); }
-    for (const [id, a] of this.actors) if (!crew.some(c => c.id === id)) { if (a.pirate.G.parent === this.scene) a.pirate.G.removeFromParent(); this.actors.delete(id); }
+    for (const c of crew) { const pirate = this.kit.cast.get(c); let a = this.actors.get(c.id); if (!a) { const used = new Set([...this.actors.values()].map(q => q.slot)); let slot = 0; while (used.has(slot)) slot++; this.actors.set(c.id, a = { id: c.id, color: c.color, pirate, slot, away: null, bed: null, at: new THREE.Vector3(NaN), way: 0, hop: -9, turn: 1, seen: this.w, shows: -9, feels: 'joy' }); } a.pirate = pirate; if (pirate.G.parent !== this.scene) this.scene.add(pirate.G); }
+    for (const [id, a] of this.actors) if (!crew.some(c => c.id === id)) { if (a.pirate.G.parent === this.scene) a.pirate.G.removeFromParent(); if (a.bed) a.bed.visible = false; this.actors.delete(id); }
     // The slots stay the same when somebody leaves. The places go from 0 to n - 1.
     [...this.actors.values()].sort((a, b) => a.slot - b.slot).forEach((a, i) => {
       const G = a.pirate.G, to = this.place(i, n, a.id), goal = GOAL.set(to.x, to.y ?? 0, to.z), shows = this.w < a.shows, mood = shows ? a.feels : this.v.show.moods[a.id] ?? 'calm', here = crew.find(c => c.id === a.id)?.here !== false; if (!this.known || Number.isNaN(a.at.x) || to.jump) a.at.copy(goal);
       const d = Math.hypot(goal.x - a.at.x, goal.z - a.at.z), speed = to.speed ?? Math.max(4.6, d * 1.5), step = Math.min(d, speed * dt), moves = d > .03; if (moves) { a.at.x += (goal.x - a.at.x) / d * step; a.at.z += (goal.z - a.at.z) / d * step; a.way += step; if (Math.abs(goal.x - a.at.x) > .15) a.turn = goal.x > a.at.x ? 1 : -1; } else { a.way = Math.ceil(a.way / 1.35 - .01) * 1.35; a.turn = to.turn ?? a.turn; } a.at.y += (goal.y - a.at.y) * (1 - Math.exp(-dt * 12));
       const joy = mood === 'joy' && !moves ? Math.abs(Math.sin(this.w * 6.5 + i)) * .16 : 0, hop = this.w - a.hop, jump = hop < .4 ? Math.sin(hop / .4 * Math.PI) * .6 : 0, foot = Math.sin(a.way / 1.35 * Math.PI);
       G.visible = !to.gone; G.position.set(a.at.x, a.at.y + (moves ? Math.abs(foot) * .42 : 0) + joy + jump, a.at.z); G.scale.setScalar(to.size ?? 1); a.pirate.act(this.w, { dir: a.turn, look: Math.sin(this.w * .8 + i * 1.9), cheer: to.cheer || (shows && a.feels === 'joy'), mood, row: to.row }); this.turnTo(G); G.rotation.x = to.tilt ?? 0; G.rotation.z = (moves ? foot * -.09 : 0) + (to.lean ?? 0) + (here ? 0 : .14);
-      if (moves && Math.floor(a.way / 1.35) !== Math.floor((a.way - step) / 1.35)) this.sound.step(.35);
+      // The hammock comes only when the phone is away for some time.
+      const sleeps = a.away !== null && this.w - a.away > AWAKE; if (here) a.away = null; else a.away ??= this.known ? this.w : -99; if (a.bed) a.bed.visible = sleeps && !to.gone;
+      if (sleeps) {
+        const bed = a.bed ??= this.scene.add(new Hammock()).children.at(-1) as Hammock, k = (to.size ?? 1) * NAP_SIZE, side = i % 2 ? 1 : -1; bed.position.set(a.at.x + Math.sin(this.w * .7 + i) * .1, a.at.y + HANGS * (to.size ?? 1), a.at.z - .5); bed.scale.setScalar(k); bed.act(this.w + i, side);
+        a.pirate.act(this.w, { asleep: true }); G.scale.setScalar(k); G.position.set(bed.position.x - side * 1.5 * k, bed.position.y - .1 * k, bed.position.z + .12 * k); G.rotation.set(0, 0, side * -1.5);
+      } else if (moves && Math.floor(a.way / 1.35) !== Math.floor((a.way - step) / 1.35)) this.sound.step(.35);
     }); this.known = true;
   }
   /** Is this point in the picture, and is a thing of this height there large enough to see it well? */

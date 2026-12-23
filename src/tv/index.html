@@ -31,6 +31,8 @@ button.primary{--sheet:var(--gold);font-size:1.35em}button.primary:hover{--sheet
 button:disabled{opacity:.55;cursor:default}
 #lobby{position:fixed;inset:calc(var(--e)*3) calc(var(--e)*3) auto;display:grid;grid-template-columns:auto 1fr;gap:calc(var(--e)*2.4);align-items:start}
 #invite{transform:rotate(-.6deg);width:max-content}
+/* The evening has begun. Who comes later finds the code when somebody moves the mouse. */
+#lobby.late{inset:auto auto calc(var(--e)*3) calc(var(--e)*2);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}.awake #lobby.late{opacity:1;visibility:visible}#lobby.late :is(h1,#how,#invite>p:not(#type),#crew,#latency){display:none}#lobby.late #type{max-width:calc(var(--e)*17);border:0;padding:0}#lobby.late :is(#qr,#qr svg){width:calc(var(--e)*12);height:calc(var(--e)*12);margin-top:0}
 #invite p{max-width:calc(var(--e)*26);line-height:1.15}#invite h1{font-size:calc(var(--e)*4.8)}
 #qr,#qr svg{display:block;width:calc(var(--e)*21);height:calc(var(--e)*21)}b{font-weight:400}#address{white-space:nowrap}#type{border-top:.12em solid rgba(27,24,54,.25);padding-top:.35em}#short{display:block;font-size:2.3em;line-height:1.05;letter-spacing:.16em}
 #qr{margin:calc(var(--e)*.9) auto 0}#qr:focus-visible{outline:4px solid var(--gold);outline-offset:3px}

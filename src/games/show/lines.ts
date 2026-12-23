@@ -1,4 +1,5 @@
 // What the figures answer when the crew throws tomatoes, cheers or boos. Each one comes only once in an evening.
+// And what Krakeel says when somebody comes later, falls asleep or wakes up.
 import type { Reaction, Who } from '../../shared/show.ts';
 export const LINES = {
   e1601: 'Wer hat die Tomate geworfen?!',
@@ -8,6 +9,9 @@ export const LINES = {
   k1602: 'Danke, danke! Autogramme gibt es später.',
   k1603: 'Wer buht, der putzt das Deck!',
   k1604: 'Prost! Und wo ist mein Krug?',
+  k1605: 'Kraaa! Ein blinder Passagier!',
+  k1606: 'Leise! Da schläft jemand in der Hängematte.',
+  k1607: 'Na so was! Da ist jemand wieder wach!',
   b1601: 'Wer mit Essen wirft, der wischt auch auf!',
   b1602: 'Prost, ihr Halunken! Aber bezahlt wird trotzdem!',
   t1601: 'Die Tomate kostet zwei Dublonen!',

@@ -12,6 +12,7 @@ import { ShowStage, rows, type Kit, type Perch, type Place, type Pose } from '..
 import type { Mood as Music } from '../../stage/sound.ts';
 import type { Crate } from './rules.ts';
 import './pictures.ts';
+import { hammockPicture } from '../../stage/hammock.ts';
 
 const cut = (g: G2, P: readonly (readonly number[])[], c: Tones, ink = 5) => form(g, sp(P as readonly Point[]), { c, ink, n: 14 });
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
@@ -29,7 +30,6 @@ const floor = (g: G2): void => { reseed(8); for (let y = 0, i = 0; y < 900; y +=
 /** The round window. Behind it is the night, or a red light. */
 const port = (g: G2): void => { form(g, ell(0, 0, 92, 92), { c: IRON, ink: 6, n: 4 }); form(g, ell(0, 0, 66, 66), { c: ['#28508a', '#1c2f5c', '#141a3c'], ink: 5, n: 2 }); form(g, ell(22, -20, 17, 17), { c: PAPER, ink: 0, n: 1 }); for (let i = 0; i < 8; i++) form(g, ell(Math.cos(i / 8 * TAU) * 79, Math.sin(i / 8 * TAU) * 79, 6, 6), { c: PALE, ink: 2, n: 1 }); };
 const sack = (g: G2): void => { cut(g, [[-90, 0, 1], [-104, -70], [-70, -138], [-30, -158], [40, -154], [84, -120], [104, -60], [88, 0, 1]], SACK); cut(g, [[-34, -152], [-46, -196, 1], [-8, -178, 1], [14, -204, 1], [28, -176, 1], [50, -190, 1], [36, -150]], SACK); g.strokeStyle = '#bd3b3a'; g.lineWidth = 12; g.beginPath(); g.moveTo(-38, -156); g.lineTo(42, -154); g.stroke(); };
-const hammock = (g: G2): void => { g.strokeStyle = '#dcae80'; g.lineWidth = 7; for (const d of [-1, 1]) for (const k of [0, 1, 2]) { g.beginPath(); g.moveTo(d * 250, -140); g.lineTo(d * 176, -20 + k * 18); g.stroke(); } cut(g, [[-186, -22], [-90, 44], [0, 60], [90, 44], [186, -22], [150, 40], [70, 92], [-70, 92], [-150, 40]], ['#7cbcc4', '#3f82a8', '#28508a']); };
 /** One side of the crate that they pack */
 const side = (g: G2): void => { cut(g, box(-155, -155, 310, 155), PALE); for (const y of [-104, -52]) { g.fillStyle = '#7e4732'; g.fillRect(-150, y, 300, 6); } for (const x of [-138, 104]) cut(g, box(x, -152, 34, 149), WOOD, 4); cut(g, [[-100, -18, 1], [-84, -4, 1], [102, -136, 1], [88, -150, 1]], WOOD, 4); for (const x of [-121, 121]) for (const y of [-134, -20]) form(g, ell(x, y, 5, 5), { c: IRON, ink: 2, n: 1 }); };
 /** The paper from the empty barrel. two: with two names under it */
@@ -54,7 +54,7 @@ export class SpyStage extends ShowStage {
     super(kit); const sc = this.scene, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D = this.hold): T => { m.position.set(x, y, z); into.add(m); return m; }; this.sky = toColor('#141028'); sc.fog = new THREE.Fog(toColor('#141028'), 60, 190); this.sunFrom.set(3, 24, 20); sc.add(this.hold, this.out); this.out.position.x = OUT;
     this.amb.color.set('#ffd8b0'); this.amb.groundColor.set('#5a3450'); this.sun.color.set('#ffd6a0');
     { const again = (map: THREE.Texture, x: number, y: number) => { map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping; map.repeat.set(x, y); map.offset.set((1 - x) / 2, 0); return lambert({ map }); }, back = put(new THREE.Mesh(new THREE.PlaneGeometry(60, 19.6), again(textureOf(drawing(3000, 980, hull, .62)), 2, 2)), 0, 9.8, -4.6), ground = put(new THREE.Mesh(new THREE.PlaneGeometry(60, 26), again(textureOf(drawing(3000, 900, floor, .5)), 2, 2)), 0, 0, 8.4); ground.rotation.x = -Math.PI / 2; back.receiveShadow = ground.receiveShadow = true; }
-    for (const x of [-9.2, 8.6]) put(piece(200, 200, 100, 100, port, { d: .1 }), x, 5.7, -4.4); put(piece(520, 260, 260, 150, hammock, { d: .1 }), -5.6, 5.2, -3.2); put(piece(520, 260, 260, 150, hammock, { d: .1 }), 5.2, 5.7, -3.5);
+    for (const x of [-9.2, 8.6]) put(piece(200, 200, 100, 100, port, { d: .1 }), x, 5.7, -4.4); put(piece(520, 260, 260, 150, hammockPicture, { d: .1 }), -5.6, 5.2, -3.2); put(piece(520, 260, 260, 150, hammockPicture, { d: .1 }), 5.2, 5.7, -3.5);
     for (const [x, z, k] of [[-10.6, -2.6, 1.2], [-8.7, -3.2, 1], [9.9, -2.8, 1.15], [11.4, -1.9, .95]] as const) put(piece(230, 230, 115, 214, sack, { d: .3 }), x, 0, z).scale.setScalar(k); for (const [x, z] of [[7.8, -3.3], [-12.2, -1.6]] as const) put(piece(180, 230, 90, 214, g => barrel(g, 0, 0, 142, 190), { d: .4 }), x, 0, z).scale.setScalar(1.25);
     this.barrel = put(piece(180, 230, 90, 214, g => barrel(g, 0, 0, 142, 190), { d: .4 }), 3.7, 0, .2); this.barrel.scale.setScalar(1.3);
 

@@ -404,3 +404,19 @@ test('The figures answer to tomatoes and applause: after the sentence, once in a
   const told1 = told[told.indexOf(answers[0]!) + 1]!; assert.equal(told1.line, null); assert.match(told1.text, /Pirat 1/, 'the parrot tells who it was');
   const quiet = run('market', 3, 4); assert.ok(!quiet.states.some(s => /^.16\d\d$/.test(s.say?.line ?? ''))); n = 0; told.length = 0; run('market', 3, 4, { evening, look }); assert.ok(!told.some(q => q.line === 'e1601'));
 });
+
+test('In each station somebody comes later, falls asleep and wakes up, and the evening goes on', () => {
+  const LIST: GameId[] = ['market', 'yarn', 'guess', 'wheel', 'chart', 'fog', 'storm', 'customs', 'glitter', 'spy', 'duel', 'oracle', 'cave', 'treasure', 'finale'];
+  for (const game of LIST) for (let seed = 1; seed < 5; seed++) {
+    const evening = new Evening(), random = seeded(seed), all = crew(5, false); let mates = all.slice(0, 4); evening.night.meet(mates); evening.night.captain = 'p0'; const show = new Show(game, evening.script(game), evening.night, mates, random, () => 2.4, l => (LINES as Record<string, string>)[l] ?? l), done = new Set<string>(), said = new Set<string>();
+    for (let i = 0; i < 30 * 700 && !show.finished; i++) {
+      const t = i / 30; mates = all.slice(0, t > 8 * seed ? 5 : 4).map(m => ({ ...m, here: !(m.id === 'p1' && t > 5 * seed && t < 5 * seed + 45) && !(m.id === 'p0' && t > 50 && t < 60) })); show.update(1 / 30, mates); const line = show.view().say?.line; if (line) said.add(line);
+      for (const m of mates) { const p = show.panel(m.id); if (!p || !m.here) continue; checkPanel(p); if (p.left !== undefined && p.left < (p.long ?? 9) - 2 && !done.has(m.id + p.key)) { done.add(m.id + p.key); show.act(m.id, p.key, answerOf(p, random)); } const v = movesOf(p, 1 / 30, random); if (v !== undefined) show.act(m.id, p.key, v); }
+    }
+    assert.ok(show.finished, `${game}, seed ${seed}, stays at ${show.beat}`); assert.ok(evening.night.purse.has('p4') || show.clock < 8 * seed, game); if (game === 'market') assert.ok(said.has('k1605') && said.has('k1606') && said.has('k1607'), [...said].join(' '));
+  }
+});
+test('Krakeel greets nobody at the start of the evening, and each new pirate only once', () => {
+  assert.ok(!run('market', 4, 2).states.some(s => /k160[567]/.test(s.say?.line ?? '')));
+  const evening = new Evening(); evening.night.welcome([{ id: 'p0' }, { id: 'p1' }]); const r = run('market', 3, 2, { evening }), greets = new Set(r.states.filter(s => s.say?.line === 'k1605').map(s => s.say!.n)); assert.equal(greets.size, 1); assert.ok(r.states.some(s => s.say?.text === 'Willkommen an Bord, Pirat 2!')); assert.ok(!run('customs', 3, 2, { evening }).states.some(s => s.say?.line === 'k1605'));
+});
