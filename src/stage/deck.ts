@@ -13,8 +13,8 @@ const part = (broken: number) => (g: G2): void => {
   reseed(broken * 9); const P: number[][] = [[-92, 0, 1]]; for (let i = 0; i <= 9; i++) P.push([-92 + i * 20.4, -(i % 2 ? rr(12, 40) : rr(34, i === 0 || i === 9 ? 112 : 72)), 1]); P.push([92, 0, 1]); cut(g, P, ['#4cb89c', '#1f9486', '#126068']); g.strokeStyle = '#dcae80'; g.lineWidth = 7; g.lineJoin = 'miter'; g.beginPath(); for (const [x, y] of P.slice(1, -1)) g.lineTo(x!, y! + 5); g.stroke(); cut(g, box(-92, -18, 184, 18), WOOD, 4);
 };
 /** Smoke made of cotton */
-const puff = (g: G2): void => { reseed(6); for (const [x, y, r] of [[-52, 16, 54], [44, 22, 58], [-6, -34, 64], [0, 34, 60], [66, -20, 38], [-72, -22, 36]] as const) form(g, ell(x, y, r, r * .92, 0, 30), { c: ['#e6ead2', '#c4c8d0', '#8c96b0'], ink: 0, n: 6 }); };
-export const cotton = (): Card => piece(260, 240, 130, 120, puff, { d: .08, n: 2, glow: .16, cast: false });
+const puff = (c: Tones) => (g: G2): void => { reseed(6); for (const [x, y, r] of [[-52, 16, 54], [44, 22, 58], [-6, -34, 64], [0, 34, 60], [66, -20, 38], [-72, -22, 36]] as const) form(g, ell(x, y, r, r * .92, 0, 30), { c, ink: 0, n: 6 }); };
+export const cotton = (c: Tones = ['#e6ead2', '#c4c8d0', '#8c96b0']): Card => piece(260, 240, 130, 120, puff(c), { d: .08, n: 2, glow: .16, cast: false });
 /** A second card with the same picture */
 export const twin = (c: Card): THREE.Group => { const G = new THREE.Group(), i = new THREE.Group(); i.position.copy(c.inner.position); for (const m of c.inner.children) i.add(m.clone()); G.add(i); return G; };
 

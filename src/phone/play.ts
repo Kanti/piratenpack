@@ -6,6 +6,7 @@ import { iconUrl } from '../stage/icons.ts';
 import '../games/customs/wares.ts';
 import '../games/spy/pictures.ts';
 import '../games/oracle/pictures.ts';
+import '../games/cave/pictures.ts';
 import { ENOUGH, PHOTO, TINTS, isPhoto, shareOf, type TintName } from '../games/glitter/colors.ts';
 import { motion } from './motion.ts';
 import { addKind, buzz, el, type Maker } from './panel.ts';
@@ -202,3 +203,20 @@ const buzzer: Maker<'buzzer'> = (box, send) => {
   return { update(p) { if (p.state === 'go' && state !== 'go' && state !== 'early') buzz(25); if (p.state === 'early' && state !== 'early') buzz([120, 50, 120]); state = p.state; b.dataset.state = p.state; b.disabled = p.state === 'out'; const n = Math.min(5, p.curses); if (row.childElementCount !== n + (p.points ? 1 : 0) || row.dataset.p !== String(p.points)) { row.dataset.p = String(p.points); row.replaceChildren(...(p.points ? [el('span', 'paper', `${p.points} richtig`)] : []), ...Array.from({ length: n }, () => { const i = el('i'); i.innerHTML = SVG('-104 -66 208 132', OPEN_EYE); return i; })); } } };
 };
 addKind('buzzer', buzzer);
+
+// ---------------------------------------------------------------- The die: shake the phone, or swipe over it
+const DOTS: readonly (readonly (readonly [number, number])[])[] = [[], [[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]];
+const dieArt = (n: number): string => SVG('-120 -120 240 240', `<rect x="-94" y="-94" width="188" height="188" rx="34" fill="#fbf0d6"/><path d="M-94 58V60A34 34 0 0 0 -60 94H60A34 34 0 0 0 94 60V58A34 34 0 0 1 60 78H-60A34 34 0 0 1 -94 58Z" fill="#d9c49c" stroke="none"/>${DOTS[n]!.map(([x, y]) => `<circle cx="${x * 48}" cy="${y * 48 - 4}" r="${n === 1 ? 25 : 17}" fill="${n === 1 ? '#d8503c' : '#1b1836'}" stroke="none"/>`).join('')}`);
+/** So many shakes are enough. */
+const SHAKES = 4;
+const shake: Maker<'shake'> = (box, send, first) => {
+  let p = first, n = 0, face = 5, sent = false, from: { x: number; y: number } | null = null; const b = el('div', 'die'), word = el('p', 'paper say'); b.innerHTML = dieArt(face); box.append(b, word);
+  const turn = () => { face = 1 + (face + Math.floor(Math.random() * 5)) % 6; b.innerHTML = dieArt(face); b.style.setProperty('--turn', `${(Math.random() - .5) * 70}deg`); b.style.setProperty('--x', `${(Math.random() - .5) * 26}%`); b.style.setProperty('--y', `${(Math.random() - .5) * 26}%`); };
+  const once = () => { if (sent || p.done !== null) return; n++; turn(); buzz(22); if (n >= SHAKES) { sent = true; send(Math.min(1, n / 8)); buzz([40, 40, 90]); } }; motion.onStroke = once;
+  b.onpointerdown = e => { b.setPointerCapture(e.pointerId); from = { x: e.clientX, y: e.clientY }; }; b.onpointermove = e => { if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > b.clientWidth * .22) { from = { x: e.clientX, y: e.clientY }; once(); } }; b.onpointerup = b.onpointercancel = () => { from = null; };
+  return { update(q) {
+    p = q; const done = q.done !== null; word.textContent = done ? (q.plus ? `${q.done} ${q.plus < 0 ? '−' : '+'} ${Math.abs(q.plus)} = ${Math.max(0, q.done! + q.plus)}` : `Eine ${q.done}!`) : motion.shakes ? 'Kräftig schütteln!' : 'Wisch hin und her!'; b.classList.toggle('done', done);
+    if (done) { b.innerHTML = dieArt(q.done!); for (const k of ['--turn', '--x', '--y']) b.style.removeProperty(k); }
+  }, end: () => { motion.onStroke = null; } };
+};
+addKind('shake', shake);

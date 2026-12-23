@@ -133,11 +133,13 @@ export class Show {
     };
     yield .5; this.time(null); this.onAct = () => { }; this.panel = before; this.waiting([]); return answers;
   }
+  /** Who has voted for what in the last decision */
+  votes: ReadonlyMap<string, number> = new Map();
   /** The crew decides by majority. When all are equal, the captain decides, or else luck. */
-  *decide(key: string, title: string, options: readonly Option[], seconds = 11): Script<number> {
+  *decide(key: string, title: string, options: readonly Option[], seconds = 11, more: { /** a secret for this one */ hint?: (id: string) => string | undefined; bot?: (id: string) => number } = {}): Script<number> {
     const show = (A: Map<string, number>, won?: number) => this.board({ big: title, slips: options.map((o, i) => ({ text: o.text, small: o.small, icon: o.icon, by: [...A].filter(([, v]) => v === i).map(([id]) => id), tone: won === undefined ? undefined : won === i ? 'gold' : 'dim' })), across: options.length });
     const A = new Map<string, number>(); show(A);
-    const answers = yield* this.ask<number>({ seconds, least: 2, panel: (_, a) => ({ kind: 'choice', key, title, options, chosen: a === undefined ? [] : [a] }), read: v => typeof v === 'number' && options[v] ? v : undefined, onAnswer: (id, v) => { A.set(id, v); show(A); } });
+    const answers = yield* this.ask<number>({ seconds, least: 2, panel: (id, a) => ({ kind: 'choice', key, title, options, chosen: a === undefined ? [] : [a], hint: more.hint?.(id) }), bot: more.bot, read: v => typeof v === 'number' && options[v] ? v : undefined, onAnswer: (id, v) => { A.set(id, v); show(A); } }); this.votes = answers;
     const n = options.map((_, i) => [...answers.values()].filter(v => v === i).length), most = Math.max(...n), best = n.flatMap((q, i) => q === most ? [i] : []), boss = answers.get(this.night.captain ?? ''), won = best.length === 1 ? best[0]! : boss !== undefined && best.includes(boss) ? boss : this.one(best);
     show(answers, won); yield 1.5; this.board(null); return won;
   }

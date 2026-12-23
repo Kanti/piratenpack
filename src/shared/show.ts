@@ -56,8 +56,8 @@ export type Move = 'pump' | 'pull' | 'turn' | 'tap';
 export type Panel = Common & (
   /** Nothing to do. The own pirate stands there, and the phone says some words. */
   | { kind: 'look'; glad?: boolean }
-  /** One tap. chosen: what this player has taken. fixed: it cannot be changed any more. picks: so many are possible */
-  | { kind: 'choice'; options: readonly Option[]; chosen: readonly number[]; picks?: number; fixed?: boolean }
+  /** One tap. chosen: what this player has taken. fixed: it cannot be changed any more. picks: so many are possible. hint: a secret that helps */
+  | { kind: 'choice'; options: readonly Option[]; chosen: readonly number[]; picks?: number; fixed?: boolean; hint?: string }
   /** A number on a slider. curved: small numbers have more space than large ones. */
   | { kind: 'number'; min: number; max: number; step: number; start: number; unit?: string; curved?: boolean; done: number | null; send: string }
   | { kind: 'text'; most: number; done: string | null; note?: string; hint?: string }
@@ -81,7 +81,8 @@ export type Panel = Common & (
   | { kind: 'buzzer'; state: 'wait' | 'go' | 'early' | 'out'; points: number; curses: number }
   /** Shows a colour, and the camera looks for it. n: this many are found, of: this many are necessary. skip: the player has food for the parrots */
   | { kind: 'camera'; go: boolean; tint: TintName; found: readonly TintName[]; n: number; of: number; skip: boolean }
-  | { kind: 'shake'; done: number | null; faces: number }
+  /** Throws the die by shaking the phone. done: the number that has come up. plus: what the skill adds, and what a curse takes away */
+  | { kind: 'shake'; done: number | null; plus: number }
   /** A secret that only this player may see */
   | { kind: 'secret'; text: string; more: string; icon?: string; tone?: Tone }
   /** The same, but the card lies face down. It opens only while a finger is on it. seen: it was open once */

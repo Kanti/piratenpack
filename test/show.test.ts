@@ -11,6 +11,8 @@ import { ENOUGH, PHOTO, TINTS, fits, isPhoto, shareOf, type TintName } from '../
 import type { Find } from '../src/games/glitter/rules.ts';
 import type { Ball, LiveDuel } from '../src/games/duel/rules.ts';
 import { RIDDLES, asked } from '../src/games/oracle/riddles.ts';
+import { DOOR, PLACES, SKILLS, hintOf, type Skill } from '../src/games/cave/places.ts';
+import { placesFor, successOf } from '../src/games/cave/rules.ts';
 import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
@@ -248,4 +250,31 @@ test('Every question about the evening has a recording, and every riddle has one
   for (const L of Object.values(RIDDLES)) { assert.ok(L.length > 10); for (const q of L) { assert.ok(q.line && q.line in LINES); assert.equal(new Set([q.right, ...q.wrong]).size, 4); for (const t of [q.right, ...q.wrong]) assert.ok(t.length < 30, t); } }
   const seen = new Set<string>(); for (let seed = 1; seed < 9; seed++) for (const g of ['market', 'yarn', 'wheel', 'fog', 'storm', 'customs', 'glitter', 'spy', 'duel'] as const) for (const m of run(g, seed % 2 ? 5 : 9, seed, { before: e => { if (g === 'fog') e.night.choices.route = 'north'; } }).evening.night.moments) seen.add(m.question);
   const e = new Evening(); e.night.meet(crew(3)); e.payYard([0, 1, 2].map(i => ({ id: `p${i}`, wins: i, praise: 0 })), [['sail', 'p1'], ['flag', 'p2'], ['figure', 'p2'], ['hull', 'p2']]); e.payReef([0, 1, 2].map(i => ({ id: `p${i}`, place: i + 1 }))); for (const m of e.night.moments) seen.add(m.question); assert.ok(seen.size > 25); for (const question of seen) assert.ok(asked({ question, answer: 'a', wrong: ['b'] }).line, question);
+});
+
+test('The cave works with one player, with a few and with ten', () => {
+  for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 7; seed++) {
+    const r = run('cave', n, seed, { real: seed % 2 === 0, silent: seed === 6, before: e => { for (let k = 0; k < seed % 4; k++) e.night.curse('p0'); } }), { night } = r.evening, v = r.states.at(-1)!; checkLines(r); assert.ok(r.seconds < 400, `${r.seconds} s`);
+    assert.equal(v.beat, 'smoke'); assert.ok(night.choices.ironTooth); assert.equal(r.beats.filter(b => b === 'win' || b === 'lose').length, placesFor(n) + 1); for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) >= 30, `${night.purse.of(`p${i}`)}`);
+  }
+});
+test('Everybody in the cave knows something else, and together they know the best way', () => {
+  for (const n of [1, 2, 3, 8]) for (let seed = 1; seed < 9; seed++) {
+    const seen = new Map<number, Set<string>>(), people = new Map<string, string>(); run('cave', n, seed, { real: true, look: s => { const at = s.view().data.at as number; if (s.beat !== 'tells') return; for (const id of s.ids) { const p = s.panel(id); if (p?.kind !== 'secret') continue; people.set(id, p.more); (seen.get(at) ?? seen.set(at, new Set()).get(at)!).add(p.text); } } });
+    assert.equal(new Set(people.values()).size, n, 'each one has an own skill'); assert.equal(seen.size, placesFor(n) + 1); if (n >= 3) for (const S of seen.values()) assert.equal(S.size, n);
+  }
+});
+/** One player in the cave. ways: always this way */
+const alone = (before: (e: Evening) => void, look: (s: Show, p: Panel, act: (v: unknown) => void) => void): Run => run('cave', 1, 3, { before, real: true, silent: true, look: s => { const p = s.panel('p0'); if (p) look(s, p, v => s.act('p0', p.key, v)); } });
+test('A curse takes something away from the first throw only', () => {
+  const plus: number[] = [], last = { key: '' }; alone(e => { for (let k = 0; k < 5; k++) e.night.curse('p0'); }, (_, p) => { if (p.kind === 'shake' && p.key !== last.key) { last.key = p.key; plus.push(p.plus); } }); assert.equal(plus.length, 4); assert.ok(plus[0] === -2 || plus[0] === 0, `${plus[0]}`); for (const q of plus.slice(1)) assert.ok(q === 0 || q === 2, `${q}`);
+});
+test('The lockpick tells one more thing at the last door, and only once', () => {
+  const words = new Map<number, string>(), r = alone(e => e.night.give('p0', 'lockpick'), (s, p) => { if (s.beat === 'tells' && p.kind === 'secret') words.set(s.view().data.at as number, p.text); }), long = (t: string) => t.split(/(?<=[.!])\s/).length; assert.ok(!r.evening.night.has('p0', 'lockpick')); const L = [...words.values()]; assert.equal(L.length, 4); assert.ok(long(L[3]!) > Math.max(...L.slice(0, 3).map(long)) || long(L[3]!) >= 3, L.join(' | '));
+});
+test('Who robs IronTooth has gold at once, and shaking ends the throw early', () => {
+  let shaken = 0; const r = alone(() => { }, (s, p, act) => { if (p.key === 'ironTooth') act(2); if (p.kind === 'shake' && p.done === null) { shaken++; act(.7); } }); assert.equal(r.evening.night.choices.ironTooth, 'rob'); assert.ok(shaken >= 4 && shaken < 12, `${shaken}`); assert.ok(r.states.some(v => v.gold?.list[0]?.[1] === 20 && v.beat === 'rob'));
+});
+test('Every hint of the cave makes sense', () => {
+  for (const p of [...PLACES, DOOR]) { assert.equal(new Set(p.ways.map(w => w.text)).size, 3); for (const w of p.ways) for (const k of Object.keys(SKILLS) as Skill[]) for (const how of ['good', 'fair', 'bad'] as const) { const t = hintOf(k, w, how); assert.ok(!t.includes('{') && t.length < 75, t); assert.match(t, /^[A-ZÄÖÜ].*[.!]$/); } } assert.equal(successOf(0, 4), 'done'); assert.equal(successOf(1, 5), 'done'); assert.equal(successOf(2, 4), 'close'); assert.equal(successOf(4, 5), 'failed');
 });
