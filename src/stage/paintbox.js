@@ -287,6 +287,7 @@ const PALETTES = [null,
 const stylePalette = (s, m) => PALETTES[s][m];
 // ---------------------------------------------------------------- Painting styles
 const KEPT = new Set(), keepColor = (...L) => { for (const c of L) KEPT.add(c); return L; };   // the paper style changes all other colours to its own paper
+const keepTones = (...c) => { keepColor(...c, mix(c[0], c[1], .55)); return c; };   // form paints with a colour between the first two
 function useStyle(id) {
   const S = STY[id]; STYLE = id; INK = S.ink; EDGE = S.edge || S.ink; OUT = S.out; FONT = S.font; SN = c => c; form = BASE.form; ink = BASE.ink; stroke = BASE.stroke; sp = BASE.sp; K = id === 4 ? 1 : KQ; if (!id) return; stroke = () => { };
   if (id === 1) {                                        // cut cardboard: one colour, drop shadow, bright cut edge
@@ -353,5 +354,5 @@ function cloudsS(p) {
 const reseed = s => { R = rng(s); }, setScale = k => { K = k; };
 export {
   TAU, lerp, sat, smooth, rng, rr, reseed, setScale, mix, rgba, sheet, sp, trace, box, form, ink, ell, lineP, swirl, HZ, BW, INK, WOOD, STONE, GREEN, RED, GOLD, CREAM, SEA, PALETTES, SK,
-  skyS, cloudsS, palm, paperPalm, house, crate, barrel, beam, bird, gullArt, skullArt, bandana, tricorn, strawHat, CREW, PART, ART, Puppet, paintParts, placePictures, parrotParts, useStyle, keepColor
+  skyS, cloudsS, palm, paperPalm, keepTones, house, crate, barrel, beam, bird, gullArt, skullArt, bandana, tricorn, strawHat, CREW, PART, ART, Puppet, paintParts, placePictures, parrotParts, useStyle, keepColor
 };

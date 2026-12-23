@@ -84,7 +84,7 @@ export class Room {
     this.tv = ws;
     this.crew();
     this.sentDrafts = this.sentShip = null!; this.sendYard();
-    this.sendPhase(); this.staged = false; this.waited = 0; this.sendShow();
+    this.sendPhase(); this.staged = false; this.waited = 0; if (this.show) this.show.fresh = [...this.show.pictures.keys()]; this.sendShow();
   }
 
   tvLeaves(ws: WebSocket): void { if (this.tv === ws) { this.tv = null; this.emptySince = Date.now(); } }
@@ -212,7 +212,8 @@ export class Room {
     const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l);
     this.shows++; this.staged = false; this.waited = 0; this.time = 0; this.switchTo('show'); this.sendShow();
   }
-  private sendShow(): void { if (this.show && this.phase === 'show') { this.show.news = false; send(this.tv, { t: 'show', n: this.shows, show: { ...this.show.view(), next: this.evening.after } }); this.sendStates(); } }
+  private sendPhotos(): void { const s = this.show!; for (const key of s.fresh.splice(0)) send(this.tv, { t: 'photo', key, url: s.pictures.get(key)! }); }
+  private sendShow(): void { if (this.show && this.phase === 'show') { this.show.news = false; this.sendPhotos(); send(this.tv, { t: 'show', n: this.shows, show: { ...this.show.view(), next: this.evening.after } }); this.sendStates(); } }
   act(id: string, key: unknown, v: unknown): void { if (this.phase === 'show') this.show?.act(id, key, v); }
   /** The TV has built the stage for this show. */
   stands(n: unknown): void { if (n === this.shows) this.staged = true; }

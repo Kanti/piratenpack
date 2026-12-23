@@ -78,7 +78,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   const who = (req: IncomingMessage) => String((e.mode === 'server' && req.headers['x-forwarded-for']) || '').split(',').pop()!.trim() || req.socket.remoteAddress || '?';
 
   const wss = new WebSocketServer({
-    server, path: '/ws', maxPayload: 2048, perMessageDeflate: false,
+    server, path: '/ws', maxPayload: 12_288, perMessageDeflate: false,
     verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }, answer: (ok: boolean, status?: number) => void) => {
       // Only our own pages can connect, not another website in the same browser.
       let own = false; try { own = !!origin && new URL(origin).host === req.headers.host; } catch { /* not an address */ }
@@ -134,6 +134,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
       if (binary) return;
       let m: FromPhone | FromTv;
       try { m = JSON.parse(String(raw)); } catch { return; }
+      if ((raw as Buffer).length > 4096 && !(id && m?.t === 'act')) { ws.close(1009); return; }   // Only a photo is larger.
       if (!m || typeof m !== 'object') return;
 
       if (!room) {

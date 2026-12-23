@@ -110,6 +110,8 @@ export type ToTv =
   | { t: 'world'; clock: number; w: ReefWorld; n: Record<string, number> }
   /** n: the number of the show in this party. Each show has its own clock from 0. */
   | { t: 'show'; n: number; show: ShowState }
+  /** A small photo from a phone. It comes before the show that uses it. */
+  | { t: 'photo'; key: string; url: string }
   | { t: 'live'; clock: number; live: unknown }   // what moves in a show, many times in a second
   | { t: 'pong'; z: number }
   | { t: 'end' }

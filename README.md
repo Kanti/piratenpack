@@ -15,6 +15,7 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Nebel | `src/games/fog/` | spielbar: Der Nebel reißt kurz auf, dann zeichnet jeder seinen Kurs aus dem Gedächtnis. Den besten rudert die Crew ab, halb links, halb rechts, im Takt der Trommel |
 | Alle Mann an Deck | `src/games/storm/` | spielbar: Auf jedem Handy steht ein Befehl, den ein anderer ausführen muss. Also brüllen alle, pumpen, reißen und kippen, und bei großen Wellen lehnen sich alle zusammen dagegen |
 | Der Zoll | `src/games/customs/` | spielbar: Einer trägt die Zollmütze, die anderen haben drei geheime Kisten. Sie lügen, bestechen und betteln, und der Zoll stempelt: durch oder öffnen. Ab sieben Spielern gibt es zwei Beamte |
+| Der Glitzer-Tribut | `src/games/glitter/` | spielbar: Das Handy ist eine Kamera. Alle suchen im Raum Dinge in den gezeigten Farben und machen Fotos. Wer zuerst alle Farben hat, gewinnt. Ohne Kamera wühlt man in einer Kiste voll Papier |
 | Riff-Slalom | `src/games/reef-slalom/` | spielbar im 3D-Papierlook, von der Abfahrt bis in den Sturm. Man fährt nach links, rechts, vor und zurück. Wer übrig bleibt, muss noch durch das letzte Stück Riff, dann kommt die offene See. Auf echten Laptops noch nicht gemessen |
 | Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | die Probeszene dazu, für einen Spieler ohne Handy |
 | Die Wende | `scenes/the-turn/` | Probeszene, 50 Sekunden Film |
@@ -27,7 +28,7 @@ Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server)
 2. Alle scannen den QR-Code auf dem Fernseher und tippen auf „Anheuern“. Dann zieht jeder auf dem Handy seinen Piraten an. Ohne Kamera geht es auch: auf der Startseite die vier Buchstaben eintippen, die unter dem QR-Code stehen.
 3. Wer zuerst angeheuert hat, startet mit „Alle da? Los!“. Am Laptop geht es auch mit der Eingabetaste. Der Film am Anfang dauert knapp eine Minute. Wer ihn schon kennt, tippt auf „Überspringen“, am Laptop erscheint der Knopf, sobald sich die Maus bewegt.
 4. In der Werft malt jeder auf dem Handy: erst den Rumpf, dann Segel, Flagge und Galionsfigur. Eine Runde dauert so lange, wie die Kerze brennt, oder bis alle auf „Fertig“ tippen. Danach hängen die Entwürfe am Fernseher, und jeder schlägt auf dem Handy einen Nagel in das beste fremde Teil. Bei gleich vielen Nägeln zählt der des Kapitäns doppelt, sonst entscheidet eine Münze. Die ganze Werft überspringt nur der Laptop.
-5. Auf dem Markt fragt das Handy einmal nach dem Mikrofon. Es misst nur, wie laut du brüllst, nimmt nichts auf und schickt nur eine Zahl. Ohne Mikrofon haust du stattdessen auf den Bildschirm.
+5. Auf dem Markt fragt das Handy einmal nach dem Mikrofon. Es misst nur, wie laut du brüllst, nimmt nichts auf und schickt nur eine Zahl. Ohne Mikrofon haust du stattdessen auf den Bildschirm. Beim Glitzer-Tribut fragt es nach der Kamera. Die Fotos sind winzig, gehen nur an den Fernseher eurer Runde und werden nirgends gespeichert.
 6. Alles Weitere sagt Krakeel. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach dem Sturm wartet die Crew an Deck, und „Leinen los“ startet das nächste Rennen. „Party beenden“ bringt den Fernseher und alle Handys zurück auf die Startseite.
 
 Allein geht es auch: Dann kommt nach einer Dreiviertelminute das offene Meer. Gegner ohne Handy gibt es nur auf Wunsch, mit „Übungspirat dazu“. Jedes Boot hat drei Planken, und jeder Treffer kostet eine. Wer am weitesten kommt, gewinnt. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links. Zu jedem Handy stehen dort auch FPS und JavaScript-Zeit pro Bild. Die Prozentzahl sagt, wie viel der Zeit das Handy rechnet, sie ist ein Maß für den Akku.
@@ -103,7 +104,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/harbor/` | der Start am Hafen: `timing.ts` der Ablauf, `lines.ts` die Sätze, `stage.ts` das Bild, `voices/` die Stimmen |
 | `src/games/market/` | der Markt: `rules.ts` das Drehbuch mit den Regeln, `lines.ts`, `stage.ts`, `voices/` |
 | `src/games/tavern/` | die Taverne am zweiten Abend: `lines.ts` auch mit den Geschichten und Fragen, `rules.ts`, `stage.ts`, `voices/` |
-| `src/games/wheel/`, `src/games/fog/`, `src/games/storm/`, `src/games/customs/` | Steuerrad, Nebel, Sturm und Zoll, aufgebaut wie der Markt. `bay.ts` ist die Karte der Bucht für Server, TV und Handy |
+| `src/games/wheel/`, `src/games/fog/`, `src/games/storm/`, `src/games/customs/`, `src/games/glitter/` | Steuerrad, Nebel, Sturm, Zoll und Glitzer-Tribut, aufgebaut wie der Markt. `bay.ts` ist die Karte der Bucht für Server, TV und Handy |
 | `src/games/show/` | die Regie für alle Stationen, die der Server Satz für Satz steuert: `engine.ts` Uhr, Fragen und Antworten, `purse.ts` die Dublonen, `night.ts` was die Crew über den Abend sammelt, `bots.ts` was Übungspiraten antworten |
 | `src/games/evening.ts` | die Reihenfolge der Stationen |
 | `src/shared/` | Protokoll, Kleiderschrank, die Zeichnungen als kurzer Text, Messung und das, was jedes Spiel erfüllen muss |

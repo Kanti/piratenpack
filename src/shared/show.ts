@@ -1,5 +1,6 @@
 // All chapters that the server directs line by line: what the TV shows, and what each phone can do.
 // The server runs the clock. TV and phones get this state when it changes, and draw everything from it.
+import type { TintName } from '../games/glitter/colors.ts';
 import type { Mood } from '../games/reef-slalom/mood.ts';
 import type { PlayerInfo } from './protocol.ts';
 
@@ -76,8 +77,8 @@ export type Panel = Common & (
   | { kind: 'stamp'; people: readonly { name: string; color: number; claim: string; offer: number }[]; most: number; done: readonly number[] | null; note?: string }
   | { kind: 'cannon'; load: number; out: number; aim: number }
   | { kind: 'buzzer'; armed: boolean }
-  /** Shows a colour, and the camera looks for it */
-  | { kind: 'camera'; color: string; name: string; n: number; of: number; skip: boolean }
+  /** Shows a colour, and the camera looks for it. n: this many are found, of: this many are necessary. skip: the player has food for the parrots */
+  | { kind: 'camera'; go: boolean; tint: TintName; found: readonly TintName[]; n: number; of: number; skip: boolean }
   | { kind: 'shake'; done: number | null; faces: number }
   /** A secret that only this player may see */
   | { kind: 'secret'; text: string; more: string; icon?: string; tone?: Tone }

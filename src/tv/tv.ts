@@ -2,6 +2,7 @@ import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/proto
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { RECORDINGS } from '../games/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
+import { forgetPhotos, photos } from '../stage/photos.ts';
 import { Ping } from '../shared/latency.ts';
 import { Sound } from '../stage/sound.ts';
 import { Meter } from './meter.ts';
@@ -110,8 +111,9 @@ function connect(): void {
     if (m.t === 'world') { for (const id in m.n) if (inputs[id] !== m.n[id]) arrived.set(id, performance.now()); world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
     else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
-    else if (m.t === 'phase') { phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; known(); } setClock(m.clock); showCrew(); }
+    else if (m.t === 'phase') { phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); }
     else if (m.t === 'show') { show = m.show; shows = m.n; known(); }
+    else if (m.t === 'photo') photos.set(m.key, m.url);
     else if (m.t === 'live') { live = m.live; showClock(m.clock); }
     else if (m.t === 'yard') yard = m.yard;
     else if (m.t === 'drafts') drafts = m.drafts;

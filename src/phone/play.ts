@@ -4,6 +4,7 @@ import type { Move } from '../shared/show.ts';
 import { COLORS } from '../shared/protocol.ts';
 import { iconUrl } from '../stage/icons.ts';
 import '../games/customs/wares.ts';
+import { ENOUGH, PHOTO, TINTS, isPhoto, shareOf, type TintName } from '../games/glitter/colors.ts';
 import { motion } from './motion.ts';
 import { addKind, buzz, el, type Maker } from './panel.ts';
 
@@ -124,3 +125,36 @@ const stamp: Maker<'stamp'> = (box, send, first) => {
   go.onclick = () => { buzz([60, 40, 120]); send(open); }; return { update(q) { p = q; if (q.done) open = [...q.done]; show(); } };
 };
 addKind('load', load); addKind('stamp', stamp);
+
+// ---------------------------------------------------------------- The parrots want all colours: the camera looks for one after the other
+const MISSED = ['Das passt noch nicht.', 'Näher ran!', 'Andere Farbe!', 'Mehr davon ins Bild!'];
+/** The rear camera, and how much of its middle has the right colour. It never sends a film, only one small photo for each colour. */
+class Lens {
+  readonly video = el<HTMLVideoElement>('video'); private stream: MediaStream | null = null; private over = false; private small = el<HTMLCanvasElement>('canvas'); private large = el<HTMLCanvasElement>('canvas'); private g: CanvasRenderingContext2D;
+  constructor(private ready: (ok: boolean) => void) { this.large.width = this.large.height = PHOTO.size; const v = this.video; v.muted = v.playsInline = v.autoplay = true; v.setAttribute('playsinline', ''); this.small.width = this.small.height = 24; this.g = this.small.getContext('2d', { willReadFrequently: true })!; void Promise.resolve().then(() => this.open()); }
+  private async open(): Promise<void> {
+    try { if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera'); const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 640 } } }); if (this.over) { for (const t of s.getTracks()) t.stop(); return; } this.stream = s; this.video.srcObject = s; await this.video.play().catch(() => { }); this.ready(true); } catch { if (!this.over) this.ready(false); }
+  }
+  /** Copies a square from the middle. part: how large it is, 1 is the whole height */
+  private copy(g: CanvasRenderingContext2D, size: number, part: number): boolean { const v = this.video, w = v.videoWidth, h = v.videoHeight, q = Math.min(w, h) * part; if (!q) return false; g.drawImage(v, (w - q) / 2, (h - q) / 2, q, q, 0, 0, size, size); return true; }
+  share(t: TintName): number { return this.copy(this.g, 24, .5) ? shareOf(t, this.g.getImageData(0, 0, 24, 24).data) : 0; }
+  /** Keeps this picture for the photo. */
+  keep(): void { this.copy(this.large.getContext('2d')!, PHOTO.size, .92); }
+  photo(): string | null { const c = this.large; for (const q of [.72, .5, .3]) { const url = c.toDataURL('image/jpeg', q); if (isPhoto(url)) return url; } return null; }
+  end(): void { this.over = true; for (const t of this.stream?.getTracks() ?? []) t.stop(); this.stream = this.video.srcObject = null; }
+}
+const camera: Maker<'camera'> = (box, send, first) => {
+  let p = first, how: 'waits' | 'lens' | 'pile' = 'waits', held = false, fitAt = 0, words = 0, sent = -1, timer = 0; const frame = el('div', 'lens'), glass = el('div', 'glass'), aim = el('i', 'aim'), note = el('div', 'paper words', 'Erlaub kurz die Kamera'), dots = el('div', 'dots'), row = el('div', 'snaps'), go = el<HTMLButtonElement>('button', 'paper go', 'Knips!'), feed = el<HTMLButtonElement>('button', 'paper feed'); feed.append(image('parrotFood', 120), el('span', '', 'Farbe überspringen')); row.append(go, feed); frame.append(glass, aim); box.append(dots, frame, note, row);
+  const say = (t: string, long = 1400) => { note.textContent = t; clearTimeout(words); words = window.setTimeout(() => { note.textContent = how === 'pile' ? 'Wühl in der Kiste!' : held ? 'Das passt! Knips!' : ''; }, long); };
+  const lens = new Lens(ok => { how = ok ? 'lens' : 'pile'; note.textContent = ''; if (ok) glass.append(lens.video); else { frame.classList.add('pile'); fill(); } show(); });
+  // Without a camera there is a box full of paper. The colour lies under the others.
+  const fill = () => { glass.replaceChildren(); const names = Object.keys(TINTS) as TintName[], others = names.filter(t => t !== p.tint), n = 20; for (let i = 0; i < n; i++) { const t = i < 2 ? p.tint : others[i % others.length]!, b = el<HTMLButtonElement>('button', 'scrap'), mid = i < 2; b.style.cssText = `background:${TINTS[t].css};left:${mid ? 26 + Math.random() * 30 : -4 + Math.random() * 74}%;top:${mid ? 26 + Math.random() * 30 : -4 + Math.random() * 74}%;rotate:${Math.random() * 360}deg`; b.setAttribute('aria-label', 'Papier'); b.onclick = () => { if (!p.go) return; if (t === p.tint) { done(null); return; } buzz(12); b.style.pointerEvents = 'none'; const a = Math.random() * 6.3; b.animate([{}, { translate: `${Math.cos(a) * 320}px ${Math.sin(a) * 320}px`, opacity: 0, rotate: '200deg' }], { duration: 330, easing: 'ease-in' }).onfinish = () => b.remove(); }; glass.append(b); } };
+  const done = (photo: string | null) => { if (sent === p.n) return; sent = p.n; buzz([40, 30, 90]); if (photo) { const i = el<HTMLImageElement>('img', 'snap'); i.alt = ''; i.src = photo; frame.append(i); setTimeout(() => i.remove(), 900); } say(['Schön!', 'Glitzert!', 'Ab ins Nest!'][p.n % 3]!, 900); send({ n: p.n, ...(photo && { photo }) }); clearTimeout(timer); timer = window.setTimeout(() => { sent = -1; }, 1600); };
+  /** A hand that shakes a little is fine: For a short time the last good picture counts. */
+  const snap = () => { if (how !== 'lens' || !p.go || sent === p.n) return; const ok = lens.share(p.tint) >= ENOUGH; if (ok) lens.keep(); if (ok || performance.now() - fitAt < 450) { done(lens.photo()); return; } buzz(120); say(MISSED[Math.floor(Math.random() * MISSED.length)]!); frame.animate([{ translate: '0' }, { translate: '-9px' }, { translate: '9px' }, { translate: '0' }], 220); }; go.onclick = frame.onclick = snap;
+  feed.onclick = () => { buzz(40); send({ n: p.n, skip: true }); };
+  const look = setInterval(() => { const ok = how === 'lens' && p.go && lens.share(p.tint) >= ENOUGH; if (ok) { fitAt = performance.now(); lens.keep(); } if (ok !== held) { held = ok; frame.classList.toggle('fits', ok); if (ok && sent !== p.n) { buzz(15); note.textContent = 'Das passt! Knips!'; } else if (!ok && note.textContent === 'Das passt! Knips!') note.textContent = ''; } }, 130);
+  const show = () => { box.style.setProperty('--tint', TINTS[p.tint].css); frame.classList.toggle('waits', !p.go); go.hidden = how !== 'lens'; go.disabled = !p.go; feed.hidden = !p.skip; if (how === 'pile' && !note.textContent) note.textContent = 'Keine Kamera? Wühl in der Kiste!'; dots.replaceChildren(...Array.from({ length: p.of }, (_, i) => { const d = el('i', i < p.n ? 'got' : i === p.n && p.go ? 'now' : ''); if (i < p.n) d.style.background = TINTS[p.found[i]!].css; else if (i === p.n && p.go) d.style.background = TINTS[p.tint].css; return d; })); };
+  return { update(q) { const fresh = q.tint !== p.tint || q.go !== p.go; p = q; if (fresh) fitAt = 0; if (fresh && how === 'pile') fill(); show(); }, end() { lens.end(); clearInterval(look); clearTimeout(words); clearTimeout(timer); } };
+};
+addKind('camera', camera);

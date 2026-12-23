@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ART, CREW, PART, Puppet, lerp, paintParts, placePictures, sat, setScale, sheet, useStyle, type G2, type Sheet } from './paintbox.js';
 import { needParts } from './crew.ts';
-import { PARROT_DRAWINGS, PIRATE_DRAWINGS, TALKERS, TALKER_DRAWINGS, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, talker, talkerCutout, talkerDrawing, type Cutout, type Order, type ParrotState, type Pose, type Temper } from './cutout.ts';
+import { PARROT_DRAWINGS, PIRATE_DRAWINGS, TALKERS, TALKER_DRAWINGS, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, talker, talkerCutout, talkerDrawing, type Cutout, type Drawn, type Order, type ParrotState, type Pose, type Temper } from './cutout.ts';
 export { blinkAt, parrotState };
 
 export const EDGE_COLOR = 0xd9c49c, BACK_COLOR = 0xb79f78;
@@ -108,7 +108,7 @@ export class Parrot extends Figure {
 }
 /** Somebody who speaks: Berta behind her counter, the trader, Ironteeth. look: a name in TALKERS */
 export class Talker extends Figure {
-  private who: { p: Puppet };
+  private who: { p: Drawn };
   protected override drawings = TALKER_DRAWINGS;
   constructor(readonly look: string, k?: number) { const who = { p: talker(look, 0) }; super(talkerCutout(() => who.p, k), { look, i: 0, k }); this.who = who; }
   protected override setUp(n: number): void { this.who.p = talker(this.look, n); }

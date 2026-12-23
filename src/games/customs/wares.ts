@@ -1,9 +1,7 @@
 // The pictures of all wares, for the crates on the TV and on the phone. Rum and powder are there already.
-import { INK, TAU, ell, form, keepColor, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
+import { INK, TAU, ell, form, keepTones as keep, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { BLUE, DARK, IRON, WHITE, addIcons, boxIcon as box, cutIcon as cut, lineIcon as line, roundIcon as round } from '../../stage/icons.ts';
 
-/** The paper has no green of its own, so these stay as they are */
-const keep = (...c: [string, string, string]): Tones => { keepColor(...c); return c; };
 const RED: Tones = ['#ef7a5a', '#d8503c', '#8a2a3c'], GREEN = keep('#9ccc5a', '#6fae44', '#2f5a34'), LEAF = keep('#c0e27a', '#86bf50', '#3f6a34'), HAIR: Tones = ['#c98a5a', '#a8603a', '#5a2c30'], PINK: Tones = ['#f8c4cc', '#eda0b4', '#a85a78'];
 const apple = (g: G2, x: number, y: number, k: number): void => { form(g, sp([[x - 40 * k, y - 8 * k], [x - 20 * k, y - 40 * k], [x, y - 30 * k], [x + 20 * k, y - 40 * k], [x + 40 * k, y - 8 * k], [x + 22 * k, y + 36 * k], [x, y + 30 * k], [x - 22 * k, y + 36 * k]] as Point[]), { c: RED, ink: 5, n: 10 }); line(g, [[x, y - 30 * k], [x + 6 * k, y - 52 * k]], '#5a3450', 7); cut(g, [[x + 7 * k, y - 46 * k], [x + 26 * k, y - 62 * k], [x + 38 * k, y - 46 * k], [x + 20 * k, y - 38 * k]], GREEN, 3); };
 const face = (g: G2, x: number, y: number, a: number, red: boolean): void => { g.save(); g.translate(x, y); g.rotate(a); cut(g, box(-36, -52, 72, 104), WHITE); g.fillStyle = red ? '#d8503c' : INK; g.beginPath(); if (red) { g.moveTo(0, 24); g.bezierCurveTo(-40, -4, -20, -32, 0, -12); g.bezierCurveTo(20, -32, 40, -4, 0, 24); } else { g.moveTo(0, -28); g.lineTo(22, 0); g.lineTo(0, 28); g.lineTo(-22, 0); } g.fill(); g.restore(); };

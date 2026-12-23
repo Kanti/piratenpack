@@ -7,6 +7,8 @@ import { answerOf, movesOf } from '../src/games/show/bots.ts';
 import { Show, type Mate } from '../src/games/show/engine.ts';
 import { GOAL, START, SHIP, costOf, makeBay, readCourse, touches } from '../src/games/fog/bay.ts';
 import { byPlace, together } from '../src/games/show/purse.ts';
+import { ENOUGH, PHOTO, TINTS, fits, isPhoto, shareOf, type TintName } from '../src/games/glitter/colors.ts';
+import type { Find } from '../src/games/glitter/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
 import { YARNS } from '../src/games/tavern/lines.ts';
@@ -15,6 +17,7 @@ import type { GameId, Panel, ShowState } from '../src/shared/show.ts';
 
 const seeded = (seed: number) => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 const crew = (n: number, bot = true): Mate[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Pirat ${i}`, color: i, bot, here: true }));
+const rgb = (c: string): [number, number, number] => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) as [number, number, number];
 interface Run { show: Show; evening: Evening; beats: string[]; states: ShowState[]; seconds: number }
 /** Runs a whole chapter. players: real phones, they answer each panel once. look: sees each step. mine: this phone answers only in look */
 function run(game: GameId, n: number, seed: number, o: { real?: boolean; silent?: boolean; before?: (e: Evening) => void; mine?: string; look?: (s: Show) => void } = {}): Run {
@@ -140,3 +143,28 @@ test('The eyepatch makes its owner the first officer, and it shows one crate', (
   assert.deepEqual(r.states.find(s => s.beat === 'cap')!.data.officers, ['p2']); assert.match(seen, /^In einer Kiste von Pirat/); assert.ok(!r.evening.night.has('p2', 'eyepatch'));
 });
 test('Phones that never answer do not stop the customs', () => { for (const n of [1, 3]) { const r = run('customs', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 330, `${r.seconds} s`); } });
+
+test('The phone knows the colours of real things, but not skin, wood and walls', () => {
+  const real: Record<TintName, string[]> = { red: ['#b3202a', '#e0483c', '#7a1a1e'], orange: ['#f07818', '#d86a20'], yellow: ['#f2d230', '#c8a82a', '#ffe45c'], green: ['#3f8a42', '#6b7d3a', '#1f5c48'], blue: ['#24468c', '#5a86b8', '#3aa0b4'], pink: ['#e58ab0', '#b04a90', '#8a5ab0'] };
+  for (const [t, L] of Object.entries(real) as [TintName, string[]][]) for (const c of [...L, TINTS[t].css]) assert.ok(fits(t, ...rgb(c)), `${c} is ${t}`);
+  const dull = ['#e8b89a', '#c68a66', '#8a5a3c', '#a87c50', '#f4f0e8', '#8c8c90', '#202024', '#d8cbb8']; for (const c of dull) for (const t of Object.keys(TINTS) as TintName[]) assert.ok(!fits(t, ...rgb(c)), `${c} is not ${t}`);
+  const half = [...Array(40).fill([...rgb('#b3202a'), 255]), ...Array(60).fill([...rgb('#f4f0e8'), 255])].flat(); assert.ok(Math.abs(shareOf('red', half) - .4) < .001 && shareOf('red', half) > ENOUGH); assert.equal(shareOf('blue', half), 0);
+});
+test('Only a small JPEG is a photo', () => {
+  const url = (n: number, type = 'jpeg') => `data:image/${type};base64,${'A'.repeat(n)}`; assert.ok(isPhoto(url(400))); for (const bad of [url(PHOTO.longest), url(4), url(400, 'svg+xml'), `${url(400)}"><script>`, 'https://example.com/a.jpg', 7, null, undefined, {}]) assert.ok(!isPhoto(bad), String(bad).slice(0, 40));
+});
+test('The glitter tribute works with one player, with a few and with ten', () => {
+  for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
+    const lists = new Map<string, TintName[]>(), r = run('glitter', n, seed, { real: seed % 2 === 0, look: s => { for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'camera' && p.go) { const L = lists.get(id) ?? []; L[p.n] = p.tint; lists.set(id, L); assert.equal(p.of, Math.max(3, Math.min(6, n))); } } } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 260, `${r.seconds} s`);
+    const L = [...lists.values()].filter(q => q.length === Math.max(3, Math.min(6, n))).map(q => [...q].sort().join()); assert.equal(new Set(L).size, 1, 'All look for the same colours.'); if (n > 1) assert.ok(new Set([...lists.values()].map(q => q[0])).size > 1, 'The first colour is not the same for all.');
+    for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) > 0); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Spätzünder')); for (const s of r.states) assert.ok((s.data.carried as Find[] | undefined ?? []).length <= 12);
+  }
+});
+test('Only the next colour counts, a photo goes to the TV, and parrot food skips one colour', () => {
+  let fed = 0, false_ = 0; const photo = `data:image/jpeg;base64,${'B'.repeat(300)}`, r = run('glitter', 3, 4, { real: true, mine: 'p1', before: e => e.night.give('p1', 'parrotFood'), look: s => {
+    const p = s.panel('p1'); if (p?.kind !== 'camera') return; if (!p.go) { s.act('p1', p.key, { n: 0, photo }); assert.equal((s.panel('p1') as { n: number }).n, 0, 'nothing counts before the start'); return; }
+    const n = p.n; for (const bad of [null, 'no', { n: n + 1, photo }, { n: -1 }, {}]) { s.act('p1', p.key, bad); false_++; assert.equal((s.panel('p1') as { n?: number }).n, n); }
+    if (n === 1) { assert.ok(p.skip); s.act('p1', p.key, { n, skip: true }); if ((s.panel('p1') as { n: number }).n === 2) fed++; } else s.act('p1', p.key, { n, photo: n ? 'data:text/html,no' : photo });
+  } }); assert.equal(fed, 1); assert.ok(false_ > 10); assert.ok(!r.evening.night.has('p1', 'parrotFood')); assert.deepEqual([...r.show.pictures.keys()].filter(k => k.startsWith('p1')), ['p1 0']); assert.equal((r.states.at(-1)!.data.finds as Find[] ?? []).filter(f => f.id === 'p1').length, 3);
+});
+test('Phones that never answer do not stop the glitter tribute', () => { for (const n of [1, 3, 10]) { const r = run('glitter', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); assert.ok(r.evening.night.purse.of('p0') > 0); } });

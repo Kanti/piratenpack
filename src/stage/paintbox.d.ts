@@ -80,3 +80,5 @@ export class Puppet {
 export function useStyle(id: number): void;
 /** The paper style changes each colour to the nearest one of its own paper. These stay as they are. */
 export const keepColor: (...colors: string[]) => string[];
+/** Three tones of a colour that the paper style does not have */
+export const keepTones: (light: string, base: string, dark: string) => Tones;

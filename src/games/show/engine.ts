@@ -88,6 +88,11 @@ export class Show {
   /** The end of the chapter: the picture closes, and behind it the stage changes. */
   *leave(): Script { this.state = { ...this.state, closes: this.clock, board: null, tags: {} }; this.news = true; yield CLOSES + .15; }
 
+  // ---------------------------------------------------------------- Photos
+  /** Photos of this chapter, and the ones that the TV does not have yet. They are too large for the state. */
+  readonly pictures = new Map<string, string>(); fresh: string[] = [];
+  picture(key: string, url: string): void { this.pictures.set(key, url); this.fresh.push(key); this.news = true; }
+
   // ---------------------------------------------------------------- Speaking
   /** One sentence. The script goes on when it is over. */
   *say(...lines: string[]): Script { for (const line of lines) { this.start(line); yield this.seconds(line) + BREATH; } }

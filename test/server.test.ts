@@ -133,7 +133,7 @@ test('The boat has a limit', async () => {
   const d = new Wire(); d.send({ t: 'hello', room: r, key: k, device: 'd'.repeat(32), name: 'D' }); assert.match((await d.until(m => m.t === 'refused')).reason, /voll/); c.ws.close();
 });
 
-test('Messages that are too large close the connection', async () => { const h = new Wire(); h.send({ t: 'hello', name: 'x'.repeat(5000) }); await new Promise(ok => setTimeout(ok, 200)); assert.equal(h.code, 1009); });
+test('Messages that are too large close the connection', async () => { const h = new Wire(); h.send({ t: 'hello', name: 'x'.repeat(5000) }); await new Promise(ok => setTimeout(ok, 200)); assert.equal(h.code, 1009); const q = new Wire(); q.send({ t: 'hello', name: 'x'.repeat(20000) }); await new Promise(ok => setTimeout(ok, 200)); assert.equal(q.code, 1009); });
 
 test('After the end of the party the QR code is dead', async () => {
   const p = new Wire(); p.send({ t: 'hello', room: r, key: k, device: G1, name: 'Anna' }); await p.until(m => m.t === 'welcome');
