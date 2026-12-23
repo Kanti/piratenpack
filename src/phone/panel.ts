@@ -52,8 +52,16 @@ const shout: Maker<'shout'> = (box, send) => {
 
 const secret: Maker<'secret'> = box => { const c = el('div', 'paper card'), words = el('div'); box.append(c); return { update(p) { c.className = `paper card ${p.tone ?? ''}`; words.replaceChildren(el('b', '', p.text), el('p', '', p.more)); c.replaceChildren(...picture(p.icon, 300), words); } }; };
 
+/** A card that lies face down. From far away all cards look the same, also while a finger is on them. */
+const card: Maker<'card'> = (box, send, first) => {
+  let p = first, sent = first.seen; const b = el<HTMLButtonElement>('button', 'flip'), inner = el('span'), back = el('span', 'back'), front = el('span', 'front'); b.setAttribute('aria-label', 'Karte aufdecken'); inner.append(back, front); b.append(inner); box.append(b);
+  const open = (on: boolean) => { if (b.classList.contains('open') === on) return; b.classList.toggle('open', on); if (!on) return; buzz(20); if (!sent) { sent = true; window.setTimeout(() => send(true), 700); } };
+  b.onpointerdown = e => { b.setPointerCapture(e.pointerId); open(true); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => open(false); b.oncontextmenu = e => e.preventDefault(); b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); open(true); } }; b.onkeyup = b.onblur = () => open(false);
+  return { update(q) { p = q; sent ||= q.seen; back.replaceChildren(el('b', '', 'Gedrückt halten')); front.replaceChildren(...picture(p.icon, 260), el('b', '', p.text), el('em', '', p.more)); } };
+};
+
 /** The other kinds come with their chapters. */
-const MAKERS: { [K in Panel['kind']]?: Maker<K> } = { choice, number, text, shout, secret };
+const MAKERS: { [K in Panel['kind']]?: Maker<K> } = { choice, number, text, shout, secret, card };
 export const addKind = <K extends Panel['kind']>(kind: K, make: Maker<K>): void => { (MAKERS as Record<string, unknown>)[kind] = make; };
 
 // ---------------------------------------------------------------- The frame around them

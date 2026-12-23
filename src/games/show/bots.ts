@@ -11,6 +11,7 @@ export function answerOf(p: Panel, random: () => number): unknown {
   if (p.kind === 'path') return [START, ...[74, 50, 26].map(y => [28 + random() * 44, y]), GOAL];
   if (p.kind === 'load') return Math.floor(random() * p.options.length);
   if (p.kind === 'stamp') return [Math.floor(random() * p.people.length)];
+  if (p.kind === 'card') return p.seen ? undefined : true;
   if (p.kind === 'shout' || p.kind === 'shake') return .3 + random() * .7;
   return undefined;
 }

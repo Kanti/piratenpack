@@ -354,5 +354,5 @@ function cloudsS(p) {
 const reseed = s => { R = rng(s); }, setScale = k => { K = k; };
 export {
   TAU, lerp, sat, smooth, rng, rr, reseed, setScale, mix, rgba, sheet, sp, trace, box, form, ink, ell, lineP, swirl, HZ, BW, INK, WOOD, STONE, GREEN, RED, GOLD, CREAM, SEA, PALETTES, SK,
-  skyS, cloudsS, palm, paperPalm, keepTones, house, crate, barrel, beam, bird, gullArt, skullArt, bandana, tricorn, strawHat, CREW, PART, ART, Puppet, paintParts, placePictures, parrotParts, useStyle, keepColor
+  SW, SH, paintRig, paintHull, paintGun, paintCart, skyS, cloudsS, palm, paperPalm, keepTones, house, crate, barrel, beam, bird, gullArt, skullArt, bandana, tricorn, strawHat, CREW, PART, ART, Puppet, paintParts, placePictures, parrotParts, useStyle, keepColor
 };

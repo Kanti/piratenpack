@@ -9,6 +9,7 @@ import { GOAL, START, SHIP, costOf, makeBay, readCourse, touches } from '../src/
 import { byPlace, together } from '../src/games/show/purse.ts';
 import { ENOUGH, PHOTO, TINTS, fits, isPhoto, shareOf, type TintName } from '../src/games/glitter/colors.ts';
 import type { Find } from '../src/games/glitter/rules.ts';
+import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
 import { YARNS } from '../src/games/tavern/lines.ts';
@@ -168,3 +169,31 @@ test('Only the next colour counts, a photo goes to the TV, and parrot food skips
   } }); assert.equal(fed, 1); assert.ok(false_ > 10); assert.ok(!r.evening.night.has('p1', 'parrotFood')); assert.deepEqual([...r.show.pictures.keys()].filter(k => k.startsWith('p1')), ['p1 0']); assert.equal((r.states.at(-1)!.data.finds as Find[] ?? []).filter(f => f.id === 'p1').length, 3);
 });
 test('Phones that never answer do not stop the glitter tribute', () => { for (const n of [1, 3, 10]) { const r = run('glitter', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); assert.ok(r.evening.night.purse.of('p0') > 0); } });
+
+test('The spy works with one player, with a few and with ten', () => {
+  let found = 0, lost = 0; for (const n of [1, 2, 3, 4, 6, 8, 10]) for (let seed = 1; seed < 7; seed++) {
+    const r = run('spy', n, seed, { real: seed % 2 === 0, before: e => { e.night.choices.stranger = (['chase', 'watch', 'ignore', undefined] as const)[seed % 4]!; if (seed > 3) e.night.give('p0', 'sabre'); } }), { night } = r.evening, C = night.choices, all = Math.max(3, n); checkLines(r); assert.ok(r.seconds < 250, `${r.seconds} s`);
+    assert.equal(C.spies!.length, n >= 8 ? 2 : 1); assert.equal(r.beats.filter(b => b === 'open').length, all <= 7 ? 3 : 4); if (C.spyFound) { found++; assert.ok(C.spyFate); assert.ok(r.beats.includes('torn')); } else { lost++; assert.equal(C.spyFate, undefined); assert.ok(r.beats.includes('laugh')); assert.ok(r.beats.includes('splash')); }
+    for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) >= 30, 'everybody gets some gold');
+  } assert.ok(found > 3 && lost > 3, `${found} found, ${lost} not found`);
+});
+test('Only the spy knows the spy, and all phones look the same', () => {
+  const texts = new Set<string>(), r = run('spy', 8, 5, { real: true, look: s => {
+    const spies = s.night.choices.spies!; for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'card' && p.key === 'role') { assert.equal(p.text, spies.includes(id) ? 'Spitzel!' : 'Ehrlich'); if (spies.includes(id)) assert.ok(p.more.includes(s.name(spies.find(q => q !== id)))); } if (p?.kind === 'choice' && p.key.startsWith('pack')) { texts.add(p.title + p.small); assert.deepEqual(p.options.map(o => o.text).sort(), ['Fauler Fisch', 'Gutes Essen']); } }
+  } }); assert.equal(texts.size, 1); for (const s of r.states) { if (s.beat === 'truth') break; assert.deepEqual(s.data.truth, {}); assert.deepEqual(s.data.laughs, []); assert.ok(!JSON.stringify(s.data).includes('spies')); }
+});
+test('Each spy packs often enough, and all pack about the same number of times', () => {
+  const random = seeded(8); for (let n = 3; n <= 10; n++) for (let k = 0; k < 20; k++) { const ids = crew(n).map(m => m.id), spies = ids.slice(0, spiesFor(n)), P = drawPackers(ids, spies, random), times = ids.map(id => P.filter(L => L.includes(id)).length); assert.equal(P.length, n <= 7 ? 3 : 4); for (const L of P) assert.equal(new Set(L).size, L.length); assert.ok(Math.max(...times) - Math.min(...times) <= 1); for (const id of spies) assert.ok(P.filter(L => L.includes(id)).length >= 1); }
+});
+test('The letter of the spy is in the name, but not in all names', () => {
+  assert.equal(letterOf('Anna', ['Ada', 'Otto', 'Nora']), 'N'); assert.equal(letterOf('Mia', ['Mia', 'Mia']), null); assert.equal(letterOf('Jörg', ['Jan', 'Jonas']), 'Ö');
+});
+test('The sabre shows its owner one of the packers, and the dark hides the names', () => {
+  let seen = ''; for (let seed = 1; seed < 9 && !seen; seed++) run('spy', 4, seed, { real: true, before: e => e.night.give('p1', 'sabre'), look: s => { const p = s.panel('p1'); if (p?.kind === 'card' && p.icon === 'sabre') { seen = p.text; assert.ok(!s.night.has('p1', 'sabre')); } for (const id of s.ids) if (id !== 'p1') { const q = s.panel(id); assert.ok(!(q?.kind === 'card' && q.icon === 'sabre')); } } }); assert.match(seen, /^Pirat \d: (Fauler Fisch!|Gutes Essen)$/);
+  const r = run('spy', 5, 3, { before: e => { e.night.choices.stranger = 'ignore'; } }), last = r.states.at(-1)!.data.crates as Crate[]; assert.deepEqual(last.map(c => c.packers === null), [false, true, false]); assert.ok(r.states.some(s => s.data.dark === true && (s.data.packers as string[]).length === 0));
+});
+test('A spy without any fish gets no gold from IronTooth', () => {
+  const r = run('spy', 4, 3, { real: true, look: s => { const spy = s.night.choices.spies![0]!; for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'choice' && p.key.startsWith('pack')) s.act(id, p.key, p.options.findIndex(o => o.text === 'Gutes Essen')); if (p?.kind === 'choice' && p.key === 'vote' && id !== spy) { const L = p.options.map(o => o.text); s.act(id, p.key, [L.findIndex(t => t !== s.name(spy))]); } } } });
+  if (!r.evening.night.choices.spyFound) for (let i = 0; i < 4; i++) assert.equal(r.evening.night.purse.of(`p${i}`), 50); assert.ok((r.states.at(-1)!.data.crates as Crate[]).every(c => c.fish === 0));
+});
+test('Phones that never answer do not stop the spy', () => { for (const n of [1, 3, 10]) { const r = run('spy', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 320, `${r.seconds} s`); } });

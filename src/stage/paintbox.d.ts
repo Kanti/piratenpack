@@ -64,6 +64,12 @@ export interface Parts { torso: Sheet; head: Sheet; nose: Sheet; hat: Sheet | nu
 export const CREW: Record<string, Look>;
 /** Painted parts of each figure. A puppet needs them. */
 export const PART: Record<string, Parts>;
+/** The ship of IronTooth as two pictures of the size SW x SH: masts with sails, and the hull with its iron jaw. Its bow is on the right. */
+export const SW: number, SH: number;
+export function paintRig(id: 'ironTooth' | 'gull'): Sheet;
+export function paintHull(id: 'ironTooth' | 'gull'): Sheet;
+export function paintGun(c: Tones): Sheet;
+export function paintCart(c: { wood: Tones; wale: Tones; trim: Tones }): Sheet;
 export const ART: { places: { wheel: Sheet; [n: number]: Sheet | undefined } };
 export function paintParts(o: Look): Parts;
 export function placePictures(): typeof ART.places;

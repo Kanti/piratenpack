@@ -4,6 +4,7 @@ import type { Move } from '../shared/show.ts';
 import { COLORS } from '../shared/protocol.ts';
 import { iconUrl } from '../stage/icons.ts';
 import '../games/customs/wares.ts';
+import '../games/spy/pictures.ts';
 import { ENOUGH, PHOTO, TINTS, isPhoto, shareOf, type TintName } from '../games/glitter/colors.ts';
 import { motion } from './motion.ts';
 import { addKind, buzz, el, type Maker } from './panel.ts';

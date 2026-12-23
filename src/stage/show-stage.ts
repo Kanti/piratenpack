@@ -54,6 +54,8 @@ export abstract class ShowStage {
   /** Moves everything else. It runs before the figures. */
   protected abstract play(dt: number): void;
   protected abstract music(): Music;
+  /** Turns the picture. Half a turn is upside down. */
+  protected upside(): number { return 0; }
   protected sky = toColor('#16264e');
   /** 0 is dark */
   protected light(): number { return 1; }
@@ -99,7 +101,7 @@ export abstract class ShowStage {
     this.now = F ? { p: [0, 1, 2].map(i => lerp(F.p[i]!, p[i]!, k)) as P3, b: [0, 1, 2].map(i => lerp(F.b[i]!, to.b[i]!, k)) as P3, fov: lerp(F.fov, to.fov ?? 38, k) } : { p, b: [...to.b], fov: to.fov ?? 38 };
     const cam = this.cam, P = [...this.now.p] as P3, B = this.now.b; if (cam.aspect < 1.25) for (const i of [0, 1, 2]) P[i]! += (P[i]! - B[i]!) * .35;
     const u = this.w - this.shakes; if (u < .4) { const q = (1 - u / .4) * this.shakeSize; P[1] += Math.sin(this.w * 90) * .14 * q; P[0] += Math.cos(this.w * 77) * .10 * q; } void dt;
-    cam.fov = this.now.fov; cam.position.set(...P); cam.lookAt(...B); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.fov = this.now.fov; cam.position.set(...P); cam.lookAt(...B); { const a = this.upside(); if (a) cam.rotateZ(a); } cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   private poseCrew(dt: number): void {
     const crew = this.v.crew, n = crew.length;

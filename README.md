@@ -16,6 +16,7 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Alle Mann an Deck | `src/games/storm/` | spielbar: Auf jedem Handy steht ein Befehl, den ein anderer ausführen muss. Also brüllen alle, pumpen, reißen und kippen, und bei großen Wellen lehnen sich alle zusammen dagegen |
 | Der Zoll | `src/games/customs/` | spielbar: Einer trägt die Zollmütze, die anderen haben drei geheime Kisten. Sie lügen, bestechen und betteln, und der Zoll stempelt: durch oder öffnen. Ab sieben Spielern gibt es zwei Beamte |
 | Der Glitzer-Tribut | `src/games/glitter/` | spielbar: Das Handy ist eine Kamera. Alle suchen im Raum Dinge in den gezeigten Farben und machen Fotos. Wer zuerst alle Farben hat, gewinnt. Ohne Kamera wühlt man in einer Kiste voll Papier |
+| Der Spitzel | `src/games/spy/` | spielbar: Einer arbeitet heimlich gegen die Crew, ab 8 Spielern sind es zwei. Alle packen geheim Kisten, dann wird geredet und abgestimmt. Allein und zu zweit helfen Matrosen mit |
 | Riff-Slalom | `src/games/reef-slalom/` | spielbar im 3D-Papierlook, von der Abfahrt bis in den Sturm. Man fährt nach links, rechts, vor und zurück. Wer übrig bleibt, muss noch durch das letzte Stück Riff, dann kommt die offene See. Auf echten Laptops noch nicht gemessen |
 | Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | die Probeszene dazu, für einen Spieler ohne Handy |
 | Die Wende | `scenes/the-turn/` | Probeszene, 50 Sekunden Film |
@@ -104,7 +105,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/harbor/` | der Start am Hafen: `timing.ts` der Ablauf, `lines.ts` die Sätze, `stage.ts` das Bild, `voices/` die Stimmen |
 | `src/games/market/` | der Markt: `rules.ts` das Drehbuch mit den Regeln, `lines.ts`, `stage.ts`, `voices/` |
 | `src/games/tavern/` | die Taverne am zweiten Abend: `lines.ts` auch mit den Geschichten und Fragen, `rules.ts`, `stage.ts`, `voices/` |
-| `src/games/wheel/`, `src/games/fog/`, `src/games/storm/`, `src/games/customs/`, `src/games/glitter/` | Steuerrad, Nebel, Sturm, Zoll und Glitzer-Tribut, aufgebaut wie der Markt. `bay.ts` ist die Karte der Bucht für Server, TV und Handy |
+| `src/games/wheel/`, `src/games/fog/`, `src/games/storm/`, `src/games/customs/`, `src/games/glitter/`, `src/games/spy/` | Steuerrad, Nebel, Sturm, Zoll, Glitzer-Tribut und Spitzel, aufgebaut wie der Markt. `bay.ts` ist die Karte der Bucht für Server, TV und Handy |
 | `src/games/show/` | die Regie für alle Stationen, die der Server Satz für Satz steuert: `engine.ts` Uhr, Fragen und Antworten, `purse.ts` die Dublonen, `night.ts` was die Crew über den Abend sammelt, `bots.ts` was Übungspiraten antworten |
 | `src/games/evening.ts` | die Reihenfolge der Stationen |
 | `src/shared/` | Protokoll, Kleiderschrank, die Zeichnungen als kurzer Text, Messung und das, was jedes Spiel erfüllen muss |

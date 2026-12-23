@@ -82,6 +82,8 @@ export type Panel = Common & (
   | { kind: 'shake'; done: number | null; faces: number }
   /** A secret that only this player may see */
   | { kind: 'secret'; text: string; more: string; icon?: string; tone?: Tone }
+  /** The same, but the card lies face down. It opens only while a finger is on it. seen: it was open once */
+  | { kind: 'card'; text: string; more: string; icon?: string; seen: boolean }
   /** For the film scenes: small things to throw */
   | { kind: 'react' }
 );

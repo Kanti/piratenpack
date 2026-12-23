@@ -61,6 +61,10 @@ export class Sound {
   hiccup(): void { const s = this.now; if (s === null) return; const ac = this.ac!, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(170, s); o.frequency.exponentialRampToValueAtTime(520, s + .11); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.3, s + .03); g.gain.linearRampToValueAtTime(0, s + .14); const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.4; o.connect(f).connect(g).connect(this.out!); o.start(s); o.stop(s + .2); this.burst(s + .1, .05, 1800, .12, 2); }
   /** One beat of the drum that the crew rows to */
   tom(v = 1): void { const s = this.now; if (s === null) return; this.drum(s, .85 * v, 118); this.drum(s + .012, .5 * v, 74); this.burst(s, .04, 900, .16 * v, 1.2); }
+  /** A horn in the fog, from a large ship far away */
+  horn(v = 1): void {
+    const s = this.now; if (s === null) return; const ac = this.ac!; for (const [m, k] of [[33, .5], [33.12, .4], [40, .28], [45, .12]] as const) { const o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(FREQUENCY(m) * .93, s); o.frequency.linearRampToValueAtTime(FREQUENCY(m), s + .35); f.type = 'lowpass'; f.frequency.setValueAtTime(260, s); f.frequency.linearRampToValueAtTime(720, s + .5); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(k * .5 * v, s + .3); g.gain.setValueAtTime(k * .5 * v, s + 1.5); g.gain.linearRampToValueAtTime(0, s + 2.1); o.connect(f).connect(g).connect(this.out!); o.start(s); o.stop(s + 2.2); }
+  }
   whoosh(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 4; i++) this.burst(s + i * .09, .2, 700 + i * 480, .13, 1.1); }
   /** Somebody reads a text that has no recording: short sounds without words. rate: how high the voice is */
   mumble(seconds: number, rate = 1): void {
