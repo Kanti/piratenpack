@@ -10,6 +10,11 @@ export function answerOf(p: Panel, random: () => number): unknown {
   if (p.kind === 'shout' || p.kind === 'shake') return .3 + random() * .7;
   return undefined;
 }
+/** For games in real time: what a simulated phone sends again and again. dt: seconds since the last time */
+export function movesOf(p: Panel, dt: number, random: () => number): unknown {
+  if (p.kind === 'spin') return p.go ? dt * (1.5 + random() * 2) : undefined;
+  return undefined;
+}
 /** The number at this place of the slider. k: from 0 to 1 */
 export function numberAt(p: { min: number; max: number; step: number; curved?: boolean }, k: number): number {
   const q = p.curved ? k ** 2.4 : k, step = p.curved ? Math.max(p.step, niceStep(p.min + q * (p.max - p.min)) * p.step) : p.step; return Math.min(p.max, Math.max(p.min, Math.round((p.min + q * (p.max - p.min)) / step) * step));

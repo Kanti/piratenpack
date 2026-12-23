@@ -82,7 +82,8 @@ export class Show {
   time(seconds: number | null): void { this.state = { ...this.state, time: seconds === null ? null : { from: this.clock, to: this.clock + seconds } }; this.news = true; }
   mood(ids: readonly string[] | 'all', m: Mood): void { const moods = { ...this.state.moods }; for (const id of ids === 'all' ? this.crew.map(c => c.id) : ids) moods[id] = m; this.state = { ...this.state, moods }; this.news = true; }
   waiting(ids: readonly string[]): void { this.state = { ...this.state, waiting: [...ids] }; this.news = true; }
-  captain(id: string): void { this.night.captain = id; this.state = { ...this.state, captain: id }; this.news = true; }
+  /** The hat goes on this head, and it stays there for the evening. */
+  captain(id: string): void { this.night.captain = this.night.crowned = id; this.state = { ...this.state, captain: id }; this.news = true; }
 
   /** The end of the chapter: the picture closes, and behind it the stage changes. */
   *leave(): Script { this.state = { ...this.state, closes: this.clock, board: null, tags: {} }; this.news = true; yield CLOSES + .15; }
@@ -134,6 +135,14 @@ export class Show {
     const answers = yield* this.ask<number>({ seconds, least: 2, panel: (_, a) => ({ kind: 'choice', key, title, options, chosen: a === undefined ? [] : [a] }), read: v => typeof v === 'number' && options[v] ? v : undefined, onAnswer: (id, v) => { A.set(id, v); show(A); } });
     const n = options.map((_, i) => [...answers.values()].filter(v => v === i).length), most = Math.max(...n), best = n.flatMap((q, i) => q === most ? [i] : []), boss = answers.get(this.night.captain ?? ''), won = best.length === 1 ? best[0]! : boss !== undefined && best.includes(boss) ? boss : this.one(best);
     show(answers, won); yield 1.5; this.board(null); return won;
+  }
+
+  // ---------------------------------------------------------------- Games in real time
+  /** Runs a game in real time, until the time is over or done says so. The phones send something again and again. live: what the TV gets many times in a second */
+  *action(q: { seconds: number; panel: (id: string) => Panel; onAct: (id: string, v: unknown) => void; onTick: (dt: number, left: number) => void; live?: () => unknown; done?: () => boolean; clock?: boolean }): Script {
+    const start = this.clock, before = this.panel, left = () => Math.max(0, start + q.seconds - this.clock), fuse = q.clock !== false; this.panel = id => ({ ...(fuse && { left: left(), long: q.seconds }), ...q.panel(id) });
+    this.onAct = (id, key, v) => { if (this.panel(id)?.key === key) q.onAct(id, v); }; this.onTick = dt => q.onTick(dt, left()); if (q.live) this.live = q.live; this.time(q.seconds); this.news = true;
+    yield () => left() <= 0 || !!q.done?.(); this.time(null); this.onAct = () => { }; this.onTick = null; this.panel = before; this.news = true;
   }
 
   // ---------------------------------------------------------------- Gold

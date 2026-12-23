@@ -4,7 +4,7 @@ import { WebSocket } from 'ws';
 import type { ToPhone, FromPhone } from '../shared/protocol.ts';
 import type { PhoneYard } from '../games/shipyard/rules.ts';
 import type { Panel } from '../shared/show.ts';
-import { answerOf } from '../games/show/bots.ts';
+import { answerOf, movesOf } from '../games/show/bots.ts';
 import { LatencyMeter } from '../shared/latency.ts';
 import { doodle } from '../games/shipyard/doodles.ts';
 import { hungAt } from '../games/shipyard/timing.ts';
@@ -24,6 +24,7 @@ export function startTestPhone(z: Target): () => void {
   };
   // In a show it answers each question once.
   const asked = new Set<string>(), answer = (p: Panel | null) => { if (!p || p.left === undefined || asked.has(p.key)) return; const v = answerOf(p, z.random); if (v === undefined) return; asked.add(p.key); later(Math.min(p.left * .7, 1.5 + z.random() * 4), () => send({ t: 'act', key: p.key, v })); };
+  let busy: Panel | null = null; const MOVES = .15; timers.push(setInterval(() => { const v = busy && movesOf(busy, MOVES, z.random); if (busy && v !== undefined && v !== null) send({ t: 'act', key: busy.key, v }); }, MOVES * 1000));
   const close = () => { timers.forEach(clearInterval); timers.length = 0; ws.terminate(); };
   ws.on('open', () => {
     send({ t: 'hello', room: z.room, key: z.key, device: z.device, name: z.name });
@@ -34,7 +35,7 @@ export function startTestPhone(z: Target): () => void {
   });
   ws.on('message', raw => {
     const m = JSON.parse(String(raw)) as ToPhone, t = performance.now();
-    if (m.t === 'welcome') id = m.id; else if (m.t === 'state') { if (m.yard) work(m.yard); if (m.phase === 'show') answer(m.panel); else asked.clear(); } else if (m.t === 'seen') latency.seen(m.n, t, m); else if (m.t === 'pong') latency.pong(m.z, t); else if (m.t === 'refused') close();
+    if (m.t === 'welcome') id = m.id; else if (m.t === 'state') { if (m.yard) work(m.yard); busy = m.phase === 'show' ? m.panel : null; if (m.phase === 'show') answer(m.panel); else asked.clear(); } else if (m.t === 'seen') latency.seen(m.n, t, m); else if (m.t === 'pong') latency.pong(m.z, t); else if (m.t === 'refused') close();
   });
   ws.on('error', f => { console.error(`  ${z.name} kommt nicht herein: ${f.message}`); close(); });
   ws.on('close', close);

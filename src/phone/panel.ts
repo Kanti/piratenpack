@@ -11,6 +11,7 @@ export interface Part<K extends Panel['kind'] = Panel['kind']> { update(p: Of<K>
 export type Maker<K extends Panel['kind']> = (box: HTMLElement, send: (v: unknown) => void, p: Of<K>) => Part<K>;
 
 export const el = <T extends HTMLElement = HTMLElement>(t: string, k = '', s = ''): T => { const e = document.createElement(t); if (k) e.className = k; if (s) e.textContent = s; return e as T; };
+export type { Of };
 export const buzz = (p: number | number[]): void => { navigator.vibrate?.(p); };
 const picture = (name: string | undefined, size = 200): HTMLElement[] => { if (!hasIcon(name)) return []; const e = el<HTMLImageElement>('img'); e.alt = ''; e.src = iconUrl(name, size); return [e]; };
 
@@ -57,19 +58,19 @@ export const addKind = <K extends Panel['kind']>(kind: K, make: Maker<K>): void 
 
 // ---------------------------------------------------------------- The frame around them
 export class PanelView {
-  private part: Part | null = null; private key = ''; private title = el('h2', 'paper'); private small = el('p', 'paper'); private box = el('div'); private fuse = el('div'); private timer = 0;
+  private part: Part | null = null; private key = ''; private title = el('h2', 'paper'); private small = el('p', 'paper'); private box = el('div'); private fuse = el('div'); private burns = false;
   constructor(private root: HTMLElement, private send: (key: string, v: unknown) => void) { this.box.id = 'panel'; this.fuse.id = 'fuse'; this.fuse.append(el('i')); root.append(this.title, this.fuse, this.small, this.box); }
   /** The kind look only has words, so it is not for this view. */
   show(p: Panel | null): void {
     if (!p || p.kind === 'look') return this.close();
     if (this.key !== `${p.kind} ${p.key}`) {
-      this.close(); this.key = `${p.kind} ${p.key}`; const make = MAKERS[p.kind] as Maker<Panel['kind']> | undefined; this.box.dataset.kind = p.kind; this.part = make?.(this.box, v => this.send(p.key, v), p) ?? null; if (p.left !== undefined) buzz(40);
-      // The fuse burns down on its own. The server sends its length only with other news.
-      this.fuse.hidden = p.left === undefined || !p.long; if (!this.fuse.hidden) { const i = this.fuse.firstElementChild as HTMLElement; i.style.transition = 'none'; i.style.width = `${p.left! / p.long! * 100}%`; void i.offsetWidth; i.style.transition = `width ${p.left}s linear`; i.style.width = '0%'; }
+      this.close(); this.key = `${p.kind} ${p.key}`; const make = MAKERS[p.kind] as Maker<Panel['kind']> | undefined; this.box.dataset.kind = p.kind; this.part = make?.(this.box, v => this.send(p.key, v), p) ?? null;
     }
+    // The fuse burns down on its own. The server sends its length only with other news.
+    if (p.left === undefined || !p.long) { this.burns = false; this.fuse.hidden = true; } else if (!this.burns) { this.burns = true; buzz(40); this.fuse.hidden = false; const i = this.fuse.firstElementChild as HTMLElement; i.style.transition = 'none'; i.style.width = `${p.left / p.long * 100}%`; void i.offsetWidth; i.style.transition = `width ${p.left}s linear`; i.style.width = '0%'; }
     this.title.textContent = p.title; this.small.textContent = p.small ?? ''; this.small.hidden = !p.small; this.part?.update(p);
   }
-  close(): void { clearTimeout(this.timer); this.part?.end?.(); this.part = null; this.key = ''; this.box.replaceChildren(); }
+  close(): void { this.burns = false; this.part?.end?.(); this.part = null; this.key = ''; this.box.replaceChildren(); }
 }
 
 /** The purse of the player. New gold jumps in. */

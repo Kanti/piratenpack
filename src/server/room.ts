@@ -2,7 +2,7 @@
 import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { COLORS, type ToPhone, type ToTv, type Load, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
-import { firstOutfit, packOutfit, readOutfit } from '../shared/outfit.ts';
+import { firstOutfit, packOutfit, readOutfit, withCaptainsHat } from '../shared/outfit.ts';
 import { ReefSlalom, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { Feeling, moodOf } from '../games/reef-slalom/mood.ts';
 import { ALONE, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '../games/reef-slalom/timing.ts';
@@ -271,7 +271,7 @@ export class Room {
   /** A show stands still when the TV is away, because nobody would see the story. It begins when its stage stands. */
   private play(dt: number): void {
     const s = this.show!; if (!this.tv) return; const now = performance.now(); if (!this.staged) { this.waited += dt; if (this.waited > LATEST_STAGE) this.staged = true; }
-    else { this.time += dt; s.update(dt, this.mates); if (s.finished) return this.goOn(); if (s.news) this.sendShow(); }
+    else { const boss = this.evening.night.crowned; this.time += dt; s.update(dt, this.mates); if (this.evening.night.crowned !== boss) this.crewStale = true; if (s.finished) return this.goOn(); if (s.news) this.sendShow(); }
     if (now - this.felt > 90) { this.felt = now; const moods = s.view().moods; for (const p of this.players) if (p.ws && p.feeling.set(moods[p.id] ?? 'calm', now / 1000)) send(p.ws, { t: 'mood', m: p.feeling.mood }); }
     send(this.tv, { t: 'live', clock: Math.round(this.time * 1000) / 1000, live: s.live?.() ?? null }); if (this.crewStale) this.crew();
   }
@@ -285,7 +285,7 @@ export class Room {
   private planksLeft(): number { let k = 0; for (const id of this.racing) k += this.game.planks(id); return k; }
 
   // ---------------------------------------------------------------- Messages
-  infos(): PlayerInfo[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, outfit: s.outfit, dressed: s.dressed, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
+  infos(): PlayerInfo[] { const boss = this.evening.night.crowned; return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, outfit: s.id === boss ? withCaptainsHat(s.outfit) : s.outfit, dressed: s.dressed, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
   private crew(): void { this.crewStale = false; send(this.tv, { t: 'crew', players: this.infos() }); }
   private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking }); }
 
@@ -297,7 +297,7 @@ export class Room {
       const m: ToPhone = {
         t: 'state', phase: this.phase, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', racing,
         planks: this.game.planks(s.id), out: racing && this.game.out(s.id), way: this.game.way(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length, yard: this.phase === 'yard' ? this.yard.phone(s.id) : null,
-        game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.show?.panel(s.id) ?? null : null, purse: purse.has(s.id) ? { gold: purse.of(s.id), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
+        game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.show?.panel(s.id) ?? null : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
       };
       // In a show the news is often for somebody else. A clock that goes on is no news.
       const text = JSON.stringify(m, (k, v) => k === 'left' ? undefined : v as unknown); if (this.phase === 'show' && this.sentState.get(s.id) === text) continue; this.sentState.set(s.id, text); send(s.ws, m);

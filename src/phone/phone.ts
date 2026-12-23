@@ -10,6 +10,8 @@ import type { GameId } from '../shared/show.ts';
 import { PaintSheet } from './sheet.ts';
 import { Wardrobe } from './wardrobe.ts';
 import { Sound } from '../stage/sound.ts';
+import { withCaptainsHat } from '../shared/outfit.ts';
+import './play.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const store = (k: string, v?: string): string => { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k) ?? ''; } catch { return v ?? ''; } };
@@ -25,7 +27,9 @@ let device = store('device'); if (!/^[\w-]{16,64}$/.test(device)) device = store
 let ws: WebSocket | null = null, version = '', name = '', over = false, attempt = 0, x = 0, y = 0, n = 0, sensor = false, finger: number | null = null, state: Extract<ToPhone, { t: 'state' }> | null = null, awake: { release(): Promise<void> } | null = null;
 const send = (m: FromPhone) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'counter' : 'home'); let color = 0, outfit = '', dressed = false;
-view.onResize = () => { if (state) { view.player(color, name); view.wear(color, outfit); } };
+/** The figure in the own clothes. The captain has the hat on. */
+const wear = () => view.wear(color, state?.boss ? withCaptainsHat(outfit) : outfit);
+view.onResize = () => { if (state) { view.player(color, name); wear(); } };
 const show = (id: 'home' | 'start' | 'dress' | 'draw' | 'vote' | 'play' | 'ride' | 'over') => { if (id !== 'play') panel.show(null); for (const k of ['home', 'start', 'dress', 'draw', 'vote', 'play', 'ride', 'over']) $(k).hidden = k !== id; sheet.visible = id === 'draw'; };
 const panel = new PanelView($('play'), (key, v) => send({ t: 'act', key, v })), purse = new PurseView($('purse'));
 const sheet = new PaintSheet(m => send(m));
@@ -98,7 +102,7 @@ function showTexts(): void {
   words(big!, small!);
 }
 /** In a chapter that the server directs: the panel, or else some words next to the own pirate */
-const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'market', cave: 'bench', treasure: 'bench', finale: 'market' };
+const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'deck', cave: 'bench', treasure: 'bench', finale: 'market' };
 function showPanel(s: NonNullable<typeof state>): void {
   const p = s.panel; if (p && p.kind !== 'look') { view.show('bench'); show('play'); panel.show(p); return; }   // The fuse only burns on a page that is on the screen.
   show('ride'); for (const k of ['change', 'go', 'skip']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? '');
@@ -122,8 +126,8 @@ function receive(m: ToPhone): void {
   if (m.t === 'seen') return latency.seen(m.n, performance.now(), m);
   if (m.t === 'mood') { view.mood = m.m; return; }
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
-  if (m.t === 'welcome') { name = m.name; color = m.color; outfit = m.outfit; dressed = m.dressed; view.player(color, name); view.wear(color, outfit); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; return; }
-  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; if (m.spot === 'plank' && state?.spot === 'quay') setTimeout(() => navigator.vibrate?.([70, 40, 130]), 330); state = m; view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
+  if (m.t === 'welcome') { name = m.name; color = m.color; outfit = m.outfit; dressed = m.dressed; view.player(color, name); wear(); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; return; }
+  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; if (m.spot === 'plank' && state?.spot === 'quay') setTimeout(() => navigator.vibrate?.([70, 40, 130]), 330); const hat = m.boss !== !!state?.boss; state = m; if (hat) { wear(); if (m.boss) navigator.vibrate?.([60, 60, 60, 60, 260]); } view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
   if (m.t === 'sheet') { sheet.restore(m.round, m.strokes); return; }
   if (m.t === 'version') { if (version && version !== m.f) { put('again'); location.reload(); } version = m.f; return; }
   if (m.t === 'end') { over = true; put('ended'); history.replaceState(null, '', '/'); location.reload(); return; }

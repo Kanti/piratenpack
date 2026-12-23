@@ -74,7 +74,7 @@ export type FromPhone =
 
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string; outfit: string; dressed: boolean }
-  | { t: 'state'; phase: Phase; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null; /** what this player can do in a show */ game: GameId | null; panel: Panel | null; purse: Purse | null }
+  | { t: 'state'; phase: Phase; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null; /** what this player can do in a show */ game: GameId | null; panel: Panel | null; /** wears the hat of the captain */ boss: boolean; purse: Purse | null }
   | { t: 'sheet'; round: number; strokes: Drawing }   // what this phone has painted so far, after it was away
   | { t: 'mood'; m: Mood }         // the face of the own pirate
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n

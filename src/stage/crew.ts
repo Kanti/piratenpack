@@ -32,7 +32,13 @@ const octopus = (c: Tones): Hat => (g, x, y, w, h) => {
   for (const s of [-1, 1]) { form(g, ell(x + s * w * .34, y - h * 1.12, 10, 12), { c: ['#fffdf2', '#fffdf2', '#fffdf2'], raw: 1 }); g.fillStyle = INK; g.beginPath(); g.arc(x + s * w * .34 + 2, y - h * 1.10, 5, 0, TAU); g.fill(); }
   g.strokeStyle = INK; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.arc(x, y - h * .84, 8, .3, Math.PI - .3); g.stroke();
 };
-const HATS: (((c: Tones) => Hat) | null)[] = [bandana, c => tricorn(['#45283f', '#2c2140', '#1b1836'], c), () => strawHat(['#ffe27a', '#e8b021', '#9a6428']), knitCap, topHat, pot, () => octopus(['#a694c8', '#a694c8', '#4a2648']), null];
+/** The hat that the crew gives to its captain: larger than all others, with gold and a white feather. h: half of the head, so the stage can also paint it alone. */
+export const captainsHat: Hat = (g, x, y, w, h) => {
+  tricorn(['#8a2f4a', '#641c3a', '#3a1230'], ['#fffdf2', '#fbf0d6', '#c9b8a0'])(g, x, y - h * .06, w * 1.22, h * 1.2);
+  shape(g, [[x - w * 1.96, y - h * 1.42, 1], [x - w * .95, y - h * .98], [x + w * .2, y - h * 1.08], [x + w * 1.96, y - h * 1.35, 1], [x + w * 1.72, y - h * 1.12], [x + w * .2, y - h * .86], [x - w * .95, y - h * .78], [x - w * 1.74, y - h * 1.16]], GOLD, { ink: 4 });
+  form(g, ell(x + w * .16, y - h * 1.36, h * .36, h * .36), { c: GOLD, ink: 4, n: 6 }); shape(g, [-90, -18, 54, 126, 198].flatMap((a, i): Point[] => { const q = a * Math.PI / 180, b = q + Math.PI / 5, r = h * .27; void i; return [[x + w * .16 + Math.cos(q) * r, y - h * 1.36 + Math.sin(q) * r, 1], [x + w * .16 + Math.cos(b) * r * .45, y - h * 1.36 + Math.sin(b) * r * .45, 1]]; }), RED, { ink: 0 });
+};
+const HATS: (((c: Tones) => Hat) | null)[] = [bandana, c => tricorn(['#45283f', '#2c2140', '#1b1836'], c), () => strawHat(['#ffe27a', '#e8b021', '#9a6428']), knitCap, topHat, pot, () => octopus(['#a694c8', '#a694c8', '#4a2648']), null, () => captainsHat];
 
 // ---------------------------------------------------------------- Hair and beards
 type Hair = (c: Tones) => { /** behind the head */ back?: (g: G2, x: number, y: number) => void; /** over the head, under the eyes */ beard?: Hat };
@@ -78,10 +84,10 @@ export function playerLook(color: number, o: Outfit = firstOutfit(color)): Look 
 
 // ---------------------------------------------------------------- Names of the looks
 /** The name of a figure for the paint box: its colour and its outfit. Another thread can paint it from this name alone. */
-export const lookName = (color: number, outfit: string): string => `player${color}-${readOutfit(outfit) ? outfit : packOutfit(firstOutfit(color))}`;
+export const lookName = (color: number, outfit: string): string => `player${color}-${readOutfit(outfit, true) ? outfit : packOutfit(firstOutfit(color))}`;
 /** Paints the parts of a look, when nobody has done it yet. */
 export function needParts(look: string): void {
-  if (PART[look]) return; const m = /^player(\d+)(?:-(\d+))?$/.exec(look); PART[look] = paintParts(CREW[look] ?? playerLook(Number(m?.[1] ?? 0), readOutfit(m?.[2]) ?? undefined));
+  if (PART[look]) return; const m = /^player(\d+)(?:-(\d+))?$/.exec(look); PART[look] = paintParts(CREW[look] ?? playerLook(Number(m?.[1] ?? 0), readOutfit(m?.[2], true) ?? undefined));
 }
 /** Nobody wears this any more. */
 export function forgetParts(look: string): void { if (look.startsWith('player')) delete PART[look]; }
