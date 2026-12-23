@@ -83,7 +83,7 @@ export class HarborStage {
     guests.forEach((_, i) => { for (const [from, gap, many, long] of [[RUN, RUN_GAP, 7, RUN_FOR], [TO_THE_SHIP, .07, 7, AT_THE_SHIP - TO_THE_SHIP]] as const) for (let k = 0; k < many; k++) if (now(from + i * gap + (k + .5) / many * long)) S.step(.5); });
     if (now(LANDS)) { S.creak(2.2, .8); S.squawk(); } if (now(LANDS + .7)) S.creak(1.6, 1.2); for (let i = 0; i < 5; i++) if (now(GOLD + .5 + i * .28)) S.coin(i); if (now(TADA + .1)) S.win();
     if (now(CRACK - .5)) S.creak(2.6, .7); if (now(CRACK)) { S.crash(.6); bump(.25); } if (now(CRACK + .5)) S.creak(2); if (now(DROP)) S.creak(1.4, 1.5); if (now(PLASH)) { S.splash(1.5); this.splashed = this.idle; }
-    for (let i = 0; i < Math.min(5, guests.length); i++) { if (now(CATCH + i * .09)) S.crash(.22); if (now(PLANKS + i * .1)) S.creak(.7, 1.6); } if (now(THROW)) shout(0, ['s8']);
+    for (let i = 0; i < Math.min(5, guests.length); i++) { if (now(CATCH + i * .09)) S.crash(.22); if (now(PLANKS + i * .1)) S.creak(.7, 1.6); }
   }
 
   // ---------------------------------------------------------------- One picture
