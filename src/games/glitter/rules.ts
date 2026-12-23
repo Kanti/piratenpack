@@ -22,7 +22,7 @@ export function* glitter(s: Show, colors = colorsFor(s.crew.length)): Script {
 
   let go = false, start = 0, end = Infinity, long = 1, hurry = false, spoke = 0, said = 0, alone = false; const finds: Find[] = [], left = () => Math.max(0, end - s.clock), size = () => s.active.length;
   const lens = (id: string): Panel => {
-    const h = of(id); if (h.done !== null) return { kind: 'look', key: 'ready', title: 'Alle Farben!', small: 'Das Nest glitzert.', glad: true }; const t = TINTS[h.list[h.k]!], hint = 'hint' in t ? t.hint : undefined;
+    const h = of(id); if (h.done !== null) return { kind: 'look', key: 'ready', title: 'Alle Farben!', small: 'Du kannst dich zurücklehnen.', glad: true }; const t = TINTS[h.list[h.k]!], hint = 'hint' in t ? t.hint : undefined;
     return { kind: 'camera', key: 'camera', title: go ? `Such ${t.ask}!` : 'Mach deine Kamera bereit!', small: go ? hint : 'Gleich nennt dir dein Handy eine Farbe.', go, tint: h.list[h.k]!, found: h.list.slice(0, h.k), n: h.k, of: count, skip: go && night.has(id, 'parrotFood'), ...(go && { left: left(), long, burn: hurry ? 'hurry' : 'hunt' }) };
   };
   s.play('rules'); s.panel = lens; yield* s.say('k803', 'k813'); s.set({ grey: true }); yield* s.say('a804');   // Nobody can take the colours from the TV or from the phone of somebody else.

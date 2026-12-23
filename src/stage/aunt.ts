@@ -1,4 +1,4 @@
-// Aunt Kreischa, the oldest parrot of the island: curlers, a feather boa, pearls and glasses. She has the same drawings as everybody who speaks.
+// The aunt of Krakeel, the oldest parrot of the island: curlers, a feather boa, pearls and glasses. She has the same drawings as everybody who speaks.
 import { TAU, ell, form, keepTones as keep, sp, type G2, type Point, type Tones } from './paintbox.js';
 
 const PLUM = keep('#b48ad0', '#8a5cae', '#4c2c6a'), LILAC = keep('#e4cdf0', '#cfaee2', '#8f68ae'), PINK = keep('#ffc2da', '#f48ab4', '#b04a80'), TEAL: Tones = ['#7cbcc4', '#1f9486', '#126068'], GOLD: Tones = ['#ffe9a8', '#ffd670', '#b07838'], BEAK: Tones = ['#ffd670', '#f6a54e', '#a8603a'], PEARL: Tones = ['#fffdf2', '#fbf0d6', '#b9a8c0'], INK = '#1b1836';

@@ -2,7 +2,7 @@
 import type { Panel } from '../../shared/show.ts';
 import { GOAL, START } from '../fog/bay.ts';
 
-const WORDS = ['ein Fass voll Rum', 'sein Holzbein', 'den Schiffskoch', 'eine alte Socke', 'drei nasse Hühner', 'das Meer', 'einen Kürbis', 'Seetang'];
+const WORDS = ['ein Fass voll Rum', 'sein Holzbein', 'den Schiffskoch', 'seine Schulden', 'drei Witwen', 'das Finanzamt', 'einen Bestatter', 'die Schwiegermutter'];
 /** The answer to this panel, or undefined when there is nothing to answer */
 export function answerOf(p: Panel, random: () => number): unknown {
   if (p.kind === 'choice') { const L = p.options.flatMap((o, i) => o.off ? [] : [i]); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [L[i], L[j]] = [L[j]!, L[i]!]; } return p.picks ? L.slice(0, p.picks) : L[0]; }

@@ -16,7 +16,7 @@ export const LINES = {
   w12: 'Hält! Hier sind Dublonen für alle!',
   w13: 'Sitzt! Und wieder klimpert es für alle.',
   w14: 'Angenagelt! Es regnet Dublonen!',
-  w15: 'Tada! Die Rostige Möwe! Jetzt ist sie wirklich ein Schiff!',
+  w15: 'Die Rostige Möwe! Jetzt ist sie wirklich ein Schiff. Fast.',
   w16: 'Vom Malen wird man kein Kapitän. Kapitän ist, wer das Ruder hält.',
   w17: 'Dann taufe ich sie eben selbst!',
   w18: 'Alle an Bord! Und dann ab ins Wasser!',

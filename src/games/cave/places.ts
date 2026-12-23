@@ -5,16 +5,16 @@ export type Way = 'good' | 'fair' | 'bad';
 export type Skill = 'strong' | 'thief' | 'map' | 'climber' | 'nose' | 'ear' | 'diver' | 'rat' | 'tinker' | 'lucky';
 /** can: what the phone says about it. hints: what this one notices. {W} is the place at the start of a sentence, {w} inside of one. */
 export const SKILLS: Record<Skill, { name: string; can: string; hints: Record<Way, string> }> = {
-  strong: { name: 'Kraftprotz', can: 'Du hebst und schiebst alles.', hints: { bad: '{W} wackelt alles. Das hält nicht!', fair: '{W} hält es, aber nur knapp.', good: '{W} ist alles fest wie ein Fels.' } },
-  thief: { name: 'Langfinger', can: 'Du spürst Fallen und nimmst dir alles.', hints: { bad: '{W} spürst du einen dünnen Draht. Eine Falle!', fair: '{W} fühlt es sich etwas komisch an.', good: '{W} spürst du keine einzige Falle.' } },
-  map: { name: 'Kartennase', can: 'Du liest geheime Zeichen.', hints: { bad: '{W} siehst du ein Zeichen: einen Totenkopf.', fair: '{W} siehst du ein Zeichen: ein Fragezeichen.', good: '{W} siehst du ein Zeichen: eine Krone.' } },
-  climber: { name: 'Kletteraffe', can: 'Du springst und kletterst überall hin.', hints: { bad: '{W} ist alles glatt wie Seife!', fair: '{W} findest du nur ein bisschen Halt.', good: '{W} findest du überall Halt.' } },
-  nose: { name: 'Spürnase', can: 'Du riechst alles, sogar Gefahr.', hints: { bad: '{W} stinkt es nach alten Knochen!', fair: '{W} riecht es ein bisschen muffig.', good: '{W} riecht es nach frischer Luft.' } },
-  ear: { name: 'Fledermausohr', can: 'Du hörst jede Mücke husten.', hints: { bad: '{W} hörst du ein gemeines Kichern!', fair: '{W} knackt es ab und zu.', good: '{W} ist es ganz still und friedlich.' } },
-  diver: { name: 'Wasserratte', can: 'Du schwimmst und tauchst wie ein Fisch.', hints: { bad: '{W} tropft etwas Grünes. Bloß nicht anfassen!', fair: '{W} ist es etwas rutschig.', good: '{W} ist alles sauber und sicher.' } },
-  rat: { name: 'Rattenfreund', can: 'Du redest mit Tieren und mit Knochen.', hints: { bad: 'Eine Ratte warnt dich: {w} kam noch keiner zurück!', fair: 'Eine Ratte piepst: {w} braucht man Glück.', good: 'Eine Ratte piepst: {w} ist alles gut!' } },
-  tinker: { name: 'Bastelfinger', can: 'Du reparierst alles, was klemmt.', hints: { bad: '{W} siehst du rostige Zahnräder. Das geht schief!', fair: '{W} klemmt etwas, aber es könnte gehen.', good: '{W} läuft alles wie geölt.' } },
-  lucky: { name: 'Glückspilz', can: 'Du hast einfach immer Glück.', hints: { bad: '{W} juckt deine Nase. Das bringt Pech!', fair: '{W} spürst du nichts, weder Glück noch Pech.', good: '{W} kribbelt dein Glückszeh!' } },
+  strong: { name: 'Muskelpaket', can: 'Du hebst und schiebst alles.', hints: { bad: '{W} wackelt alles. Das hält nicht!', fair: '{W} hält es, aber nur knapp.', good: '{W} ist alles fest wie ein Fels.' } },
+  thief: { name: 'Langfinger', can: 'Du spürst Fallen und nimmst dir alles.', hints: { bad: '{W} spürst du einen dünnen Draht. Eine Falle!', fair: '{W} fühlt es sich nicht ganz sauber an.', good: '{W} spürst du keine einzige Falle.' } },
+  map: { name: 'Kartenleser', can: 'Du liest geheime Zeichen.', hints: { bad: '{W} siehst du ein Zeichen: einen Totenkopf.', fair: '{W} siehst du ein Zeichen: ein Fragezeichen.', good: '{W} siehst du ein Zeichen: eine Krone.' } },
+  climber: { name: 'Kletterer', can: 'Du kommst jede Wand hinauf.', hints: { bad: '{W} ist alles spiegelglatt.', fair: '{W} findest du kaum Halt.', good: '{W} findest du überall Halt.' } },
+  nose: { name: 'Spürnase', can: 'Du riechst alles, sogar Gefahr.', hints: { bad: '{W} riecht es nach Verwesung.', fair: '{W} riecht es muffig.', good: '{W} riecht es nach frischer Luft.' } },
+  ear: { name: 'Lauscher', can: 'Du hörst auch, was nicht für dich bestimmt ist.', hints: { bad: '{W} atmet etwas. Etwas Großes.', fair: '{W} knackt es ab und zu.', good: '{W} ist es totenstill. Im guten Sinne.' } },
+  diver: { name: 'Taucher', can: 'Du bleibst länger unter Wasser als andere.', hints: { bad: '{W} siehst du frisches Blut.', fair: '{W} ist es verdächtig feucht.', good: '{W} ist alles sauber. Kein Tropfen Blut.' } },
+  rat: { name: 'Rattenflüsterer', can: 'Du redest mit Ratten und mit Toten.', hints: { bad: 'Eine Ratte sagt: {w} kam noch keiner zurück.', fair: 'Eine Ratte sagt: {w} braucht man Glück.', good: 'Eine Ratte sagt: {w} ist es sicher. Sie wohnt da.' } },
+  tinker: { name: 'Mechaniker', can: 'Du reparierst alles, was klemmt.', hints: { bad: '{W} siehst du kaputte Zahnräder. Das geht schief.', fair: '{W} klemmt etwas, aber es könnte gehen.', good: '{W} läuft alles wie geölt.' } },
+  lucky: { name: 'Glücksritter', can: 'Du hast unverschämt viel Glück.', hints: { bad: '{W} hast du ein ganz mieses Gefühl.', fair: '{W} hast du gar kein Gefühl.', good: '{W} hast du ein richtig gutes Gefühl.' } },
 };
 export interface Choice { text: string; /** where a hint finds it */ at: string; skill: Skill }
 export type PlaceId = 'tunnels' | 'gorge' | 'levers' | 'crab' | 'lake' | 'bones' | 'door';

@@ -11,7 +11,7 @@ export const LINES = {
   h2: 'Ich bin Krakeel, der Papagei. Und ich kenne ein Geheimnis.',
   h3: 'Das Gold der Roten Margarete! Ich weiß, wo es liegt.',
   h4: 'Ihr braucht nur noch ein Schiff. Und ich habe zufällig eins!',
-  h5: 'Tada! Die Rostige Möwe! Das beste Schiff im ganzen Hafen!',
+  h5: 'Da ist sie! Die Rostige Möwe! Das beste Schiff im ganzen Hafen!',
   h6: 'Na gut. Sie ist ein Wrack.',
   h7: 'Also, jeder schnappt sich eine Planke! Dann flicken wir sie.',
 };

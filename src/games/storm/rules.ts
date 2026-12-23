@@ -74,14 +74,14 @@ export function* storm(s: Show, each = EACH): Script {
   const success: Success = water >= 1 || orders < goal ? 'failed' : water < .62 && lost < 2 ? 'done' : 'close'; night.choices.storm = success; s.panel = watch;
   s.play('calm', { success, lost }); s.mood('all', success === 'failed' ? 'relief' : 'joy'); yield 2.2; yield* s.say(success === 'done' ? 'k612' : success === 'close' ? 'k613' : 'k614'); s.dismiss();
   const crew = s.crew.filter(m => real(m.id)); s.start('k615'); yield* s.pay(together(crew.map(m => ({ id: m.id, score: .5 + of(m.id).score })), WEIGHT.middle, success), 5);
-  if (crew.length > 1) { const L = crew.map(m => [m.id, of(m.id).done] as const); night.medal('storm', 'Sturmbezwinger', 'hat im Sturm die meisten Befehle ausgeführt', L); night.medal('storm', 'Nasse Socke', 'hat im Sturm die wenigsten Befehle ausgeführt', L.map(([id, n]) => [id, -n] as const)); }
+  if (crew.length > 1) { const L = crew.map(m => [m.id, of(m.id).done] as const); night.medal('storm', 'Sturmbezwinger', 'hat im Sturm die meisten Befehle ausgeführt', L); night.medal('storm', 'Ballast', 'hat im Sturm die wenigsten Befehle ausgeführt', L.map(([id, n]) => [id, -n] as const)); }
   if (lost) night.remember('Was ist im Sturm zuerst über Bord gegangen?', CARGO[cargo[0]!]!, ['Der Anker', ...CARGO]); const best = [...crew].sort((a, b) => of(b.id).done - of(a.id).done)[0]; if (best && crew.length > 2) night.remember('Wer hat im Sturm am meisten gearbeitet?', s.name(best.id), crew.map(m => s.name(m.id)));
   yield* port(s);
 }
 /** There is a harbour in front, but it belongs to the navy. */
 function* port(s: Show): Script {
   s.play('port'); s.mood('all', 'calm'); yield 1; yield* s.say('k616');
-  if (yield* s.skip('customs', 'k619', 'Wer flickt unser Schiff?', { text: 'Die Marine', small: 'Da gibt es Ersatzteile' }, { text: 'Wir selbst', small: 'Mit Socken und Spucke' })) { s.play('patched'); s.patch(); s.mood('all', 'joy'); yield 3.4; yield* s.say('k620'); }
+  if (yield* s.skip('customs', 'k619', 'Wer flickt unser Schiff?', { text: 'Die Marine', small: 'Da gibt es Ersatzteile' }, { text: 'Wir selbst', small: 'Mit Teer und viel Zuversicht' })) { s.play('patched'); s.patch(); s.mood('all', 'joy'); yield 3.4; yield* s.say('k620'); }
   yield* s.leave();
 }
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;

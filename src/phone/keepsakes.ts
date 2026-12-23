@@ -5,7 +5,7 @@ import { CRY, FACE, isFace, packCry, type Keepsake } from '../shared/keepsake.ts
 import { loudness } from './shout.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const WAITS = 5, SIGN = 'Piraten unterschreiben nicht, sie brüllen! Tipp auf „Arrr!“ und brüll los. Deinen Schrei hören alle, wenn du gewinnst.', SMILE = 'So klingt ein Sieger! Magst du noch ein Foto auf dem Steckbrief?', AGAIN = 'Das ist dein Steckbrief. Du kannst neu brüllen und dich neu knipsen.', QUIET = 'Magst du ein Foto auf dem Steckbrief? Morgen ist es wieder weg.';
+const WAITS = 5, SIGN = 'Piraten unterschreiben nicht, sie brüllen! Tipp auf „Arrr!“ und brüll los. Deinen Schrei hören alle, wenn du gewinnst.', SMILE = 'So klingt ein Sieger! Willst du noch ein Foto auf dem Steckbrief?', AGAIN = 'Das ist dein Steckbrief. Du kannst neu brüllen und ein neues Foto machen.', QUIET = 'Willst du ein Foto auf dem Steckbrief? Morgen ist es wieder weg.';
 /** From dark ink to old paper. An old printing press knows only one colour. */
 const INK = [44, 30, 52], PAPER = [240, 221, 178];
 
@@ -24,7 +24,7 @@ export class Keepsakes {
   /** The evening is over, and the server has thrown everything away. */
   forget(): void { this.photo = this.cried = false; }
   private tip(text: string): void { $('tip').textContent = text; }
-  private show(): void { $('mug').classList.toggle('films', !!this.stream); $('mug').classList.toggle('taken', this.photo && !this.stream); $('drop').hidden = !this.photo || !!this.stream; $('snap').textContent = this.stream ? 'Knips!' : this.photo ? 'Neues Foto' : 'Foto'; const b = $('arrr'), silent = b.hidden; b.textContent = b.classList.contains('on') ? 'BRÜLL!' : this.cried ? 'Noch mal!' : 'Arrr!'; $('extras').dataset.next = !this.cried && !silent ? 'cry' : !this.photo ? 'face' : ''; $('enough').textContent = this.cried || this.photo ? 'Fertig' : 'Später'; }
+  private show(): void { $('mug').classList.toggle('films', !!this.stream); $('mug').classList.toggle('taken', this.photo && !this.stream); $('drop').hidden = !this.photo || !!this.stream; $('snap').textContent = this.stream ? 'Auslösen' : this.photo ? 'Neues Foto' : 'Foto'; const b = $('arrr'), silent = b.hidden; b.textContent = b.classList.contains('on') ? 'BRÜLL!' : this.cried ? 'Noch mal!' : 'Arrr!'; $('extras').dataset.next = !this.cried && !silent ? 'cry' : !this.photo ? 'face' : ''; $('enough').textContent = this.cried || this.photo ? 'Fertig' : 'Später'; }
 
   // ---------------------------------------------------------------- The photo
   private async look(): Promise<void> {
@@ -54,8 +54,8 @@ export class Keepsakes {
           // Before the first noise only a short moment stays, so that the start of the cry is not missing.
           if (!heard) { if (level > .3) heard = all; else if (parts.length > 6) parts.shift(); } if (heard ? all - heard > CRY.most : all > WAITS) { node.onaudioprocess = null; const L = new Float32Array(parts.length * 2048); parts.forEach((p, i) => L.set(p, i * 2048)); ok(L); }
         }; context.createMediaStreamSource(s).connect(node); node.connect(context.destination);
-      }); if (!x) return; const cry = heard ? packCry(x, rate) : null; if (cry) { navigator.vibrate?.([40, 30, 80]); this.send('cry', cry); this.cried = true; this.tip(this.photo ? 'So klingt ein Sieger! Das hören alle, wenn du gewinnst.' : SMILE); } else this.tip('Ich habe nichts gehört. Trau dich! Tipp noch einmal auf „Arrr!“.');
-    } catch { if (turn !== this.turn) return; b.hidden = true; this.tip(`Ohne Mikrofon jubelst du eben leise. ${QUIET}`); }
+      }); if (!x) return; const cry = heard ? packCry(x, rate) : null; if (cry) { navigator.vibrate?.([40, 30, 80]); this.send('cry', cry); this.cried = true; this.tip(this.photo ? 'So klingt ein Sieger! Das hören alle, wenn du gewinnst.' : SMILE); } else this.tip('Ich habe nichts gehört. Das geht lauter! Tipp noch einmal auf „Arrr!“.');
+    } catch { if (turn !== this.turn) return; b.hidden = true; this.tip(`Ohne Mikrofon gewinnst du eben leise. ${QUIET}`); }
     this.deaf(); this.busy = false; this.show();
   }
   private deaf(): void { for (const t of this.ears?.getTracks() ?? []) t.stop(); this.ears = null; void this.context?.close().catch(() => { /* already closed */ }); this.context = null; $('arrr').classList.remove('on'); $('arrr').style.setProperty('--loud', '0'); }

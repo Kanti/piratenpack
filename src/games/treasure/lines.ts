@@ -1,8 +1,8 @@
 // What is said while the crew guesses how many coins are in the chest. The first letter is the speaker: k Krakeel, g the ghost, e IronTooth.
 export const LINES = {
   k1301: 'Seht mal, der Rauch hat ein Gesicht! Das ist Margarete!',
-  g1302: 'Wer macht hier so einen Lärm? Ich habe gerade so schön geschlafen.',
-  g1303: 'Krakeel? Mein kleiner Krakeel! Du bist ja richtig dick geworden!',
+  g1302: 'Wer macht hier so einen Lärm? Ich bin tot, und ich will meine Ruhe!',
+  g1303: 'Krakeel? Du lebst noch? Und dick bist du geworden!',
   k1304: 'Das sind nur die Federn!',
   k1327: 'Ja, gut, ich war einmal ihr Papagei! Woher hätte ich das mit dem Gold denn sonst gewusst?',
   g1305: 'Hört mir gut zu. Mein Gold gehört nur dem, der seinen Wert kennt.',
@@ -26,6 +26,6 @@ export const LINES = {
   g1323: 'Und jetzt teile ich meinen Schatz mit euch.',
   g1325: 'Meine alten Münzen sind besonders kostbar. Schaut mal, was sie wert sind!',
   g1326: 'Und jeder von euch bekommt gleich viel.',
-  g1324: 'Passt gut auf meinen Krakeel auf. Und gebt ihm nicht so viele Kekse!',
+  g1324: 'Passt gut auf Krakeel auf. Und glaubt ihm kein Wort!',
 } as const;
 export type Line = keyof typeof LINES;

@@ -12,20 +12,20 @@ export const LINES = {
   r5: 'Rums! Das war mal ein Boot.',
   r6: 'Autsch! Das gibt Splitter.',
   r19: 'Kopf hoch! Die Möwe holt dich wieder an Bord.',
-  r16: 'Huiuiui, das war knapp!',
+  r16: 'Das war knapp. Sehr knapp.',
   r17: 'Da passte keine Feder mehr dazwischen!',
-  r18: 'Puh! Ich verliere noch meine Federn.',
+  r18: 'Davon bekomme ich graue Federn!',
   r10: 'Nur noch einer! Zeig uns den Weg nach draußen!',
   r22: 'Da vorne ist das offene Meer! Nicht aufgeben!',
   r7: 'Der Weg ist frei! Und da kommt schon die Möwe!',
   r11: 'Versprochen ist versprochen. Hier, eure Dublonen!',
-  r12: 'Oh nein. Kein Boot mehr übrig.',
+  r12: 'Na wunderbar. Kein Boot mehr übrig.',
   r23: 'Dann muss die Möwe allein hinein. Haltet euch fest!',
-  r13: 'Puh! Geschafft. Aber nur gerade so.',
+  r13: 'Geschafft. Aber nur gerade so.',
   r8: 'Moment. Warum wird es so dunkel?',
 };
 export type Line = keyof typeof LINES;
 
 // What the pirates shout, by mood. The TV plays it higher or lower, so each pirate has an own voice.
-export const SHOUTS = { s1: 'Ahoi, Leute!', s2: 'Hilfe!', s3: 'Vorsicht!', s4: 'Noch mal gut gegangen!', s5: 'Glück gehabt!', s6: 'Oh nein, mein Boot!', s7: 'Verflixt!', s8: 'Ja! Geschafft!', s9: 'Hurra, freie Fahrt!' };
+export const SHOUTS = { s1: 'Ahoi, Leute!', s2: 'Hilfe!', s3: 'Vorsicht!', s4: 'Noch mal gut gegangen!', s5: 'Glück gehabt!', s6: 'Verdammt, mein Boot!', s7: 'Verflixt!', s8: 'Ja! Geschafft!', s9: 'Na bitte, freie Fahrt!' };
 export type Shout = keyof typeof SHOUTS;

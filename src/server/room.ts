@@ -37,7 +37,7 @@ const LATEST_STAGE = 15;
 const FORGETS = 30 * 60;
 /** After a break of the crew the game goes on so many seconds after somebody has said it. */
 const COUNTS = 3;
-const BOT_NAMES = ['Holzbein-Hein', 'Rum-Rosi', 'Einauge Ede', 'Kiel-Kalle'], MORE_BOTS = ['Anker-Anni', 'Pökel-Piet', 'Klabauter-Karl', 'Haken-Hanna'];
+const BOT_NAMES = ['Hein Halunke', 'Rosi Klinge', 'Einauge Ede', 'Kalle Kerker'], MORE_BOTS = ['Anni Arsen', 'Piet Pleite', 'Karl Galgen', 'Hanna Haken'];
 
 export function send(ws: WebSocket | null, m: ToPhone | ToTv): void {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));

@@ -9,12 +9,12 @@ export const LINES = {
   k506: 'An die Ruder! Euer Handy sagt, ob ihr links oder rechts sitzt. Wischt immer dann, wenn ich trommle!',
   k507: 'Rudert eine Seite stärker, dreht sich das Schiff zur anderen. Bleibt auf der Linie!',
   k508: 'Rumms! Den Felsen hat wohl keiner gemalt.',
-  k509: 'Aua! Das war schon wieder Holz auf Stein.',
+  k509: 'Schon wieder Holz auf Stein. Und das Holz verliert.',
   k510: 'Hört auf, die Felsen zu streicheln!',
   k511: 'Geschafft! Und das Schiff hat fast keinen Kratzer.',
-  k512: 'Geschafft! Aber das Schiff sieht aus wie ein Käse.',
+  k512: 'Geschafft. Aber wir haben jetzt mehr Löcher als Planken.',
   k513: 'Geschafft! Fragt mich bitte nicht, wie.',
-  k514: 'Dublonen gibt es für jeden Schlag im Takt. Und der beste Kurs bekommt eine Extraportion.',
+  k514: 'Dublonen gibt es für jeden Schlag im Takt. Und für den besten Kurs gibt es noch etwas extra.',
   k515: 'Da vorne wird es hell! Nein, halt. Das war ein Blitz.',
 } as const;
 export type Line = keyof typeof LINES;

@@ -197,4 +197,4 @@ export class Show {
     const best = [...all].sort((a, b) => b[1] - a[1]), won = best[0]; if (won && won[1] > 0 && won[1] > (best[1]?.[1] ?? 0) && (all.length > 1 || this.ids.length < 2) && this.night.cries.has(won[0])) { this.state = { ...this.state, cry: { n: this.golds, at: this.clock, id: won[0] } }; this.news = true; yield CRY.most + CRY.pause; }
   }
 }
-const GUESTS = ['Schnarch-Olaf', 'Bootsmaat Bö', 'Smutje Trine', 'Leichtmatrose Tim', 'Taue-Thea'];
+const GUESTS = ['Der lange Olaf', 'Bootsmaat Brandt', 'Smutje Trine', 'Der stille Tim', 'Witwe Thea'];

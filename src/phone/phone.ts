@@ -133,7 +133,7 @@ function showPanel(s: NonNullable<typeof state>): void {
   show('ride'); for (const k of ['change', 'go', 'skip', 'length']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? ''); offerCry(s, true); showReactions();
 }
 /** While the TV tells the story, everybody can cheer, boo, throw a tomato and hold up a mug. */
-const REACTS: Record<Reaction, string> = { cheer: 'Hurra!', boo: 'Buh!', tomato: 'Tomate werfen', rum: 'Rum hochhalten' };
+const REACTS: Record<Reaction, string> = { cheer: 'Bravo!', boo: 'Buh!', tomato: 'Tomate werfen', rum: 'Rum hochhalten' };
 function showReactions(): void {
   const box = $('react'); box.hidden = false; if (box.childElementCount) return; let last = 0;
   box.append(...REACTIONS.map(what => {

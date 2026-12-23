@@ -1,4 +1,4 @@
-// The island of the parrots. It opens like a pop-up book, some hundred parrots land on it, and Aunt Kreischa sits in her nest and wants all colours.
+// The island of the parrots. It opens like a pop-up book, some hundred parrots land on it, and the aunt of Krakeel sits in her nest and wants all colours.
 import * as THREE from 'three';
 import { INK, TAU, ell, form, keepTones as keep, lerp, paperPalm, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
