@@ -42,7 +42,7 @@ export class TavernStage extends ShowStage {
   private tavern = buildTavern(); private mugs: Card[]; private lantern: Card; private cone: THREE.Mesh; private spot = new THREE.PointLight(0xffc870, 0, 9, 1.1); private fire = new THREE.PointLight(0xffb060, 9, 16, 1.1); private notes: Card[]; private water: Card; private golden: Card; private spills: Card[]; private aimAt = new THREE.Vector3(1, 2, 1); private bright = 0; private lampAt = new THREE.Vector3();
   constructor(kit: Kit) {
     super(kit); const sc = this.scene, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number): T => { m.position.set(x, y, z); sc.add(m); return m; }; sc.fog = new THREE.Fog(toColor('#28182e'), 40, 120); this.sky = toColor('#1b1230'); this.sunFrom.set(-7, 18, 26);
-    this.amb.color.set('#ffdcb0'); this.amb.groundColor.set('#6a3a44'); this.amb.intensity = 1.4; this.sun.color.set('#ffd6a0'); this.sun.intensity = 1.7; this.fire.position.set(1.4, 4.9, 1.9); sc.add(this.tavern, this.fire, this.spot); this.tavern.open(0); for (const m of this.tavern.smoke) m.visible = false;
+    this.amb.color.set('#b8c0d4'); this.amb.groundColor.set('#4a3c48'); this.sun.color.set('#ffe0c0'); this.fire.position.set(1.4, 4.9, 1.9); sc.add(this.tavern, this.fire, this.spot); this.tavern.open(0); for (const m of this.tavern.smoke) m.visible = false;
     put(piece(290, 170, 145, 152, table, { d: .5 }), TABLE.x, 0, TABLE.z); this.mugs = Array.from({ length: LEVELS + 1 }, (_, i) => put(piece(190, 180, 80, 158, g => glass(g, i / LEVELS), { d: .22, k: 1.6 }), TABLE.x + .92, 1.36, TABLE.z + .12)); put(piece(80, 80, 40, 68, g => mug(g, 0, 0, 1.1), { d: .12, k: 1.3 }), TABLE.x - .85, 1.36, TABLE.z - .05);
     this.lantern = put(piece(120, 160, 60, 140, handLantern, { d: .16, k: 1.5, glow: .8, cast: false }), 0, 0, 0);
     // A beam of light: a flat cone that is brighter where it starts
@@ -67,7 +67,7 @@ export class TavernStage extends ShowStage {
   protected music(): Music { const left = this.left; return { speed: 9, race: false, ending: -1, storm: 0, film: false, scene: this.is('hush', 'hiccup', ...TOOTH) ? 'quiet' : 'tavern', hurry: left === null ? .2 : 1 - left, wood: .1 }; }
 
   protected play(dt: number): void {
-    const w = this.w, t = this.t, S = this.sound, flicker = 1 + Math.sin(w * 9.1) * .03 + Math.sin(w * 5.3 + 1) * .05, dark = this.guessing && this.is('ask', 'question', 'hush') ? 1 : 0; this.bright += (dark - this.bright) * (1 - Math.exp(-dt * 3)); this.fire.intensity = lerp(9, 3.5, this.bright) * flicker; this.amb.intensity = lerp(1.4, .95, this.bright); this.sun.intensity = lerp(1.7, .95, this.bright);
+    const w = this.w, t = this.t, S = this.sound, flicker = 1 + Math.sin(w * 9.1) * .03 + Math.sin(w * 5.3 + 1) * .05, dark = this.guessing && this.is('ask', 'question', 'hush') ? 1 : 0; this.bright += (dark - this.bright) * (1 - Math.exp(-dt * 3)); this.fire.intensity = lerp(17, 6.6, this.bright) * flicker; this.amb.intensity = lerp(1.0, .68, this.bright); this.sun.intensity = lerp(1.2, .66, this.bright);
     this.tavern.lanterns.forEach((m, i) => { m.rotation.z = Math.sin(w * .9 + i * 2) * .03; }); if (this.is('leave') && this.once(.9)) S.step(1.2);
 
     // The guest and his mug. He drinks while the crew thinks, and swallows the last word.

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ART, TAU, beam, form, lerp, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { cardboard, drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
 import { captainsHat } from '../../stage/crew.ts';
+import { billow } from '../../stage/mist.ts';
 import { paintPart } from '../../stage/drawing.ts';
 import { DAWN } from '../../stage/harbor.ts';
 import { lantern } from '../../stage/inn.ts';
@@ -22,16 +23,15 @@ const WOOD: Tones = ['#dcae80', '#b98258', '#7e4732'], DARK: Tones = ['#a8704a',
 const HELM = { y: 1.8, z: 1.5, step: 1.62 }, SAIL = { w: 12.5, h: 7.4, y: 13.2, z: -9.6 };
 
 const LOOKS: Record<string, Pose> = {
-  drift: { p: [0, 3.3, 10.4], b: [0, 2.5, 0], push: .10 }, fork: { p: [0, 6.2, 9.0], b: [0, 4.4, -20], move: 1.7, push: .05, focus: 34, range: 14 }, quarrel: { p: [0, 5.0, 15.6], b: [0, 3.7, 0], move: 1.7 },
-  crank: { p: [0, 4.9, 14.6], b: [0, 3.9, 0], move: 1.2, push: .05 }, crown: { p: [0, 4.6, 10.6], b: [0, 4.0, 0], move: 1.1, push: .06 }, question: { p: [0, 5.3, 16.0], b: [0, 4.6, 0], move: 1.5, range: 40 }, turn: { p: [0, 5.6, 17.4], b: [0, 5.0, 0], move: 1.7, push: .04, range: 40 },
+  drift: { p: [0, 3.3, 10.4], b: [0, 2.5, 0], push: .10 }, fork: { p: [0, 6.2, 9.0], b: [0, 4.4, -20], move: 1.7, push: .05 }, quarrel: { p: [0, 5.0, 15.6], b: [0, 3.7, 0], move: 1.7 },
+  crank: { p: [0, 4.9, 14.6], b: [0, 3.9, 0], move: 1.2, push: .05 }, crown: { p: [0, 4.6, 10.6], b: [0, 4.0, 0], move: 1.1, push: .06 }, question: { p: [0, 5.3, 16.0], b: [0, 4.6, 0], move: 1.5 }, turn: { p: [0, 5.6, 17.4], b: [0, 5.0, 0], move: 1.7, push: .04 },
 };
 const VIEW: Record<string, string> = { grab: 'crank', stop: 'crank', north: 'turn', south: 'turn', around: 'turn' };
 
 /** A bank of fog, cut from paper */
 const puff = (g: G2, i: number): void => {
-  reseed(300 + i * 9); const [light, mid, deep] = ([['#fbf0e6', '#e6dbe2', '#a9a0c0'], ['#e8dfe4', '#cfc6d6', '#8c86ac'], ['#fffaf0', '#f1e8e6', '#b8b0c8']] as const)[i % 3]!, B = Array.from({ length: 7 }, (_, k) => { const u = k / 6 * 2 - 1; return [u * 205, 34 - Math.sqrt(1 - u * u * .8) * 74 + rr(-14, 14), 74 + (1 - u * u) * 34 + rr(-8, 14)] as const; });
-  for (const [c, dx, dy, k] of [[deep, 0, 8, 1], [mid, 0, 0, 1], [light, -10, -14, .8]] as const) for (const [x, y, r] of B) { g.fillStyle = c; g.beginPath(); g.arc(x + dx, y + dy, r * k, 0, TAU); g.fill(); }
-  g.strokeStyle = deep; g.lineWidth = 9; g.lineCap = 'round'; for (const [x, y, r] of [[-80, -10, 40], [90, 4, 32]] as const) { g.beginPath(); for (let k = 0; k <= 24; k++) { const a = k / 24 * 7.6, q = r * (1 - k / 30); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.stroke(); }
+  reseed(300 + i * 9); const B = Array.from({ length: 7 }, (_, k) => { const u = k / 6 * 2 - 1; return [u * 205, 34 - Math.sqrt(1 - u * u * .8) * 74 + rr(-14, 14), 74 + (1 - u * u) * 34 + rr(-8, 14)] as const; });
+  billow(g, B, ([['#dcccc0', '#b9a4ac', '#7d6f90'], ['#cbbcbf', '#a593a4', '#6c6285'], ['#e2d6c8', '#c4b2b4', '#8a7c9a']] as const)[i % 3]!, '#3a3444');
 };
 /** Two boards on a post. They point to both sides. */
 const signpost = (g: G2): void => { beam(g, 0, 10, 0, -470, 24, WOOD); for (const [s, y, icon] of [[-1, -380, 'fogWay'], [1, -230, 'reefWay']] as const) { cut(g, ([[-60, -62, 1], [150, -70, 1], [226, 0, 1], [150, 66, 1], [-60, 60, 1]] as Point[]).map(q => [q[0]! * s, q[1]! + y, 1] as Point), ['#fffdf2', '#f3dfb4', '#b98a5c'], 7); g.save(); g.translate(s * 62, y); g.scale(.54, .54); paintIcon(g, icon); g.restore(); } };

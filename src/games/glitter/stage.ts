@@ -86,10 +86,10 @@ export class GlitterStage extends ShowStage {
   private get finds(): Find[] { return this.data.finds as Find[] ?? []; }
   private get crewWide(): number { return this.v.crew.length > 6 ? 10.4 : 9.4; }
   protected camera(beat: string): Pose {
-    if (beat === 'sail' || beat === '') return { p: [-9, 7.2, 23], b: [-7.5, 2.4, -4], push: .08, range: 14 }; if (beat === 'island') return { p: [-.5, 8.4, 24], b: [1.2, 3.0, -3.5], move: 1.5, push: .08, range: 14 };
+    if (beat === 'sail' || beat === '') return { p: [-9, 7.2, 23], b: [-7.5, 2.4, -4], push: .08 }; if (beat === 'island') return { p: [-.5, 8.4, 24], b: [1.2, 3.0, -3.5], move: 1.5, push: .08 };
     if (beat === 'aunt') return { p: [3.6, 5.3, 9.6], b: [4.4, 4.5, -1.5], move: 0, push: .07 }; if (beat === 'shy') return { p: [1.2, 5.6, 7.0], b: [1.7, 5.15, 0], move: 0, push: .05 }; if (beat === 'wish') return { p: [3.4, 5.2, 12.2], b: [3.9, 4.2, -1.2], move: 0, push: .06 }; if (beat === 'pretty') return { p: [3.2, 4.7, 11.8], b: [3.6, 3.8, 0], move: 1.2, push: .06 };
-    if (beat === 'full') return { p: [4.8, 5.4, 9.4], b: [5.2, 4.1, -1.5], move: .9, push: .05 }; if (beat === 'parade') return { p: [0, 5.4, 16.5], b: [0, 4.7, 0], move: 1.1, push: .02, range: 9, focus: 11 }; if (beat === 'map') return { p: [3.7, 5.4, 13.2], b: [3.9, 4.7, 1.2], move: 1.3, push: .05 }; if (beat === 'off') return { p: [-10, 5.2, 17], b: [-10.5, 3.4, -5], move: 0, push: .03, range: 14 };
-    const far = this.v.crew.length > 6; return { p: [-.2, 5.4, far ? 17.8 : 16.6], b: [-.2, 3.4, -.6], move: 1.4, push: .03, range: 6 };
+    if (beat === 'full') return { p: [4.8, 5.4, 9.4], b: [5.2, 4.1, -1.5], move: .9, push: .05 }; if (beat === 'parade') return { p: [0, 5.4, 16.5], b: [0, 4.7, 0], move: 1.1, push: .02 }; if (beat === 'map') return { p: [3.7, 5.4, 13.2], b: [3.9, 4.7, 1.2], move: 1.3, push: .05 }; if (beat === 'off') return { p: [-10, 5.2, 17], b: [-10.5, 3.4, -5], move: 0, push: .03 };
+    const far = this.v.crew.length > 6; return { p: [-.2, 5.4, far ? 17.8 : 16.6], b: [-.2, 3.4, -.6], move: 1.4, push: .03 };
   }
   protected place(i: number, n: number, id: string): Place {
     const w = this.w; if (this.is('', 'sail', 'island', 'off')) { const P = this.shipModel.localToWorld(AT.set(-.8 + (i - (n - 1) / 2) * Math.min(1.4, 7 / n), DECK, .55 + (i % 2) * .5)); return { x: P.x, y: P.y, z: P.z, jump: true, turn: this.is('off') ? -1 : 1, size: .84, cheer: this.is('island') && this.t > 1.8 && Math.sin(w * 2.4 + i * 1.7) > 0 }; }

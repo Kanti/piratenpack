@@ -39,7 +39,7 @@ async function files(address: string | null): Promise<Map<string, FileEntry>> {
   for (const f of r.outputFiles) m.set('/' + f.path.split(/[\\/]/).pop()!, { type: js, content: Buffer.from(f.contents) });
   m.set('/', { type: html, content: Buffer.from(withAddress(await readFile(fromHere('../phone/index.html'), 'utf8'), address)) });
   m.set('/tv', { type: html, content: await readFile(fromHere('../tv/index.html')) });
-  m.set('/londrina.woff2', { type: 'font/woff2', content: await readFile(fileURLToPath(import.meta.resolve('@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2'))) });
+  m.set('/barlow.woff2', { type: 'font/woff2', content: await readFile(fileURLToPath(import.meta.resolve('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-600-normal.woff2'))) });
   const site = fromHere('../site/'); for (const f of await readdir(site)) { const type = SITE_TYPES[extname(f)]; if (type) m.set(`/${f}`, { type, content: await readFile(site + f) }); }
   m.set('/health', { type: 'text/plain; charset=utf-8', content: Buffer.from('ahoi') });
   return m;

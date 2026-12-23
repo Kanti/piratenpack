@@ -1,19 +1,20 @@
-// Puts a scene on the canvas: depth of field, paper grain and dark edges. When the picture is too slow, it uses fewer pixels.
+// Puts a scene on the canvas: sharp from front to back, with light that glows, strong contrast and dark edges. When the picture is too slow, it uses fewer pixels.
 import * as THREE from 'three';
 import { TAU, rng } from './paintbox.js';
 import { GpuClock } from './gpu-clock.ts';
 import { Pace } from './pace.ts';
 
-export interface Shot { focus: number; range: number; sky: THREE.Color; /** 1 is the full light, 0 is black */ light?: number; /** The colour that the camera sees when it looks up. Without it, this is the same as sky. */ above?: THREE.Color; /** 0 has all colours, 1 is only grey */ grey?: number; /** The picture stands still while the sky covers it. */ still?: boolean }
+export interface Shot { sky: THREE.Color; /** 1 is the full light, 0 is black */ light?: number; /** The colour that the camera sees when it looks up. Without it, this is the same as sky. */ above?: THREE.Color; /** 0 has all colours, 1 is only grey */ grey?: number; /** The picture stands still while the sky covers it. */ still?: boolean }
 /** One plain colour over the picture, from 0 to 1. The camera looks into the sky then, and behind the colour the stage changes. */
 export const cover = { k: 0, /** how far the camera looks up */ up: 0, color: new THREE.Color() };
 
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const BLUR = 'varying vec2 v;uniform sampler2D a;uniform vec2 d;void main(){vec4 s=texture2D(a,v)*.16;float w=.16;for(int i=1;i<7;i++){float g=exp(-float(i*i)/14.)*.16;s+=(texture2D(a,v+d*float(i))+texture2D(a,v-d*float(i)))*g;w+=2.*g;}gl_FragColor=s/w;}';
-const FINISH = `varying vec2 v;uniform sampler2D a,b,z,grain;uniform float focus,range,near,far,light,grey,k;uniform vec3 plain;uniform vec2 res;
-float dist(float d){float n=d*2.-1.;return 2.*near*far/(far+near-n*(far-near));}
-void main(){float d=dist(texture2D(z,v).x);float q=smoothstep(.22,1.0,abs(d-focus)/(focus*range+.8));vec3 c=mix(texture2D(a,v).rgb,texture2D(b,v).rgb,q*.92);c=mix(c*light,plain,k);
-c*=.86+.28*texture2D(grain,v*res/256.).r;vec2 e=v-.5;c*=1.-dot(e,e)*.55;c=clamp(c,0.,1.);c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),grey);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c,1.);}`;
+// a: the picture, b: the same picture soft and small. Its bright places glow. After that everything counts in the colours of the screen: strong contrast, cool shadows, dark edges.
+const FINISH = `varying vec2 v;uniform sampler2D a,b,grain;uniform float light,grey,k;uniform vec3 plain;uniform vec2 res;
+void main(){vec2 e=v-.5;vec3 c=mix(texture2D(a,v).rgb*light,plain,k);c*=(.96+.08*texture2D(grain,v*res/256.).r)*(1.-dot(e,e)*.4);c=clamp(c,0.,1.);c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
+vec3 soft=pow(max(texture2D(b,v).rgb*light*(1.-k),0.),vec3(.4545));c=1.-(1.-c)*(1.-clamp((soft-.50)*.62,0.,1.));float L=dot(c,vec3(.3,.59,.11));c=(mix(vec3(L),c,.92)-.5)*1.12+.5+vec3(-.004,.004,.020)*(1.-L);
+c*=1.-smoothstep(.36,.86,length(e*vec2(1.12,1.05)))*.42;gl_FragColor=vec4(mix(c,vec3(dot(c,vec3(.3,.59,.11))),grey),1.);}`;
 const material = <U extends Record<string, THREE.IUniform>>(fragmentShader: string, uniforms: U) => Object.assign(new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false }), { uniforms });
 
 function grainTexture(): THREE.Texture {
@@ -62,7 +63,7 @@ export class Renderer {
     this.clock = new GpuClock(gl.getContext() as WebGL2RenderingContext);
     { const M = gl.shadowMap, draw = M.render; M.render = (...a) => { draw.apply(M, a); this.clock.shadowsReady(); }; }   // The shadows come first in each picture.
     this.camera = new THREE.PerspectiveCamera(38, 16 / 9, .3, far); this.quad.frustumCulled = false; this.flat.add(this.quad);
-    const t = () => ({ value: null as THREE.Texture | null }); this.finish = material(FINISH, { a: t(), b: t(), z: t(), grain: { value: grainTexture() }, focus: { value: 10 }, range: { value: .8 }, light: { value: 1 }, grey: { value: 0 }, near: { value: .3 }, far: { value: far }, k: { value: 0 }, plain: { value: new THREE.Color() }, res: { value: new THREE.Vector2(1, 1) } });
+    const t = () => ({ value: null as THREE.Texture | null }); this.finish = material(FINISH, { a: t(), b: t(), grain: { value: grainTexture() }, light: { value: 1 }, grey: { value: 0 }, k: { value: 0 }, plain: { value: new THREE.Color() }, res: { value: new THREE.Vector2(1, 1) } });
   }
 
   /** The size changes at the start of the next picture. A new size empties the canvas, so a change after the drawing shows one black picture. */
@@ -73,8 +74,8 @@ export class Renderer {
     // All shadows come from one sun. Few pixels do not need a fine shadow.
     scene.traverse(o => { if (!(o instanceof THREE.DirectionalLight) || !o.castShadow) return; const S = o.shadow, n = this.pace.quality < .5 ? 1024 : 1536; if (S.mapSize.x === n) return; S.mapSize.set(n, n); S.map?.dispose(); S.map = null; });
     const B = this.view.parentElement!, W = B.clientWidth, H = B.clientHeight, target = W / H < .9 ? 1 : W / H > 2.1 ? 2.1 : W / H, w = Math.min(W, H * target), h = w / target, most = Math.sqrt(2560 * 1440 / (w * h)), dpr = Math.min(devicePixelRatio || 1, most * this.pace.quality);
-    this.gl.setPixelRatio(1); this.gl.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.view.style.width = w + 'px'; this.view.style.height = h + 'px'; const x = this.view.width, y = this.view.height; for (const r of [this.sharp, this.blurA, this.blurB] as (THREE.WebGLRenderTarget | undefined)[]) { r?.depthTexture?.dispose(); r?.dispose(); }
-    this.sharp = new THREE.WebGLRenderTarget(x, y, { colorSpace: THREE.SRGBColorSpace, samples: this.pace.quality < .45 ? 2 : 4 }); this.sharp.depthTexture = new THREE.DepthTexture(x, y, THREE.UnsignedIntType); const o = { colorSpace: THREE.SRGBColorSpace, depthBuffer: false }; this.blurA = new THREE.WebGLRenderTarget(x >> 1, y >> 1, o); this.blurB = new THREE.WebGLRenderTarget(x >> 1, y >> 1, o);
+    this.gl.setPixelRatio(1); this.gl.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.view.style.width = w + 'px'; this.view.style.height = h + 'px'; const x = this.view.width, y = this.view.height; for (const r of [this.sharp, this.blurA, this.blurB] as (THREE.WebGLRenderTarget | undefined)[]) { r?.dispose(); }
+    this.sharp = new THREE.WebGLRenderTarget(x, y, { colorSpace: THREE.SRGBColorSpace, samples: this.pace.quality < .45 ? 2 : 4 }); const o = { colorSpace: THREE.SRGBColorSpace, depthBuffer: false }; this.blurA = new THREE.WebGLRenderTarget(x >> 2, y >> 2, o); this.blurB = new THREE.WebGLRenderTarget(x >> 2, y >> 2, o);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.finish.uniforms.res.value.set(x / Math.max(1, dpr * .9), y / Math.max(1, dpr * .9));
   }
 
@@ -84,8 +85,8 @@ export class Renderer {
     if (this.stale) this.fit(scene);
     const { gl, blur, sharp, blurA, blurB, clock } = this; clock.frame(); clock.part('shadow');
     gl.setRenderTarget(sharp); gl.setClearColor(cover.up && s.above || s.sky, 1); gl.clear(); gl.render(scene, this.camera); this.calls = gl.info.render.calls; this.triangles = gl.info.render.triangles; clock.part('blur');
-    blur.uniforms.a.value = sharp.texture; blur.uniforms.d.value.set(1.5 / blurA.width, 0); this.pass(blur, blurA); blur.uniforms.a.value = blurA.texture; blur.uniforms.d.value.set(0, 1.5 / blurA.height); this.pass(blur, blurB); clock.part('finish');
-    const u = this.finish.uniforms; u.a.value = sharp.texture; u.b.value = blurB.texture; u.z.value = sharp.depthTexture; u.focus.value = s.focus; u.range.value = s.range; u.light.value = s.light ?? 1; u.grey.value = s.grey ?? 0; u.k.value = cover.k; u.plain.value.copy(cover.color); this.pass(this.finish, null); clock.part(null);
+    blur.uniforms.a.value = sharp.texture; blur.uniforms.d.value.set(1.1 / blurA.width, 0); this.pass(blur, blurA); blur.uniforms.a.value = blurA.texture; blur.uniforms.d.value.set(0, 1.1 / blurA.height); this.pass(blur, blurB); clock.part('finish');
+    const u = this.finish.uniforms; u.a.value = sharp.texture; u.b.value = blurB.texture; u.light.value = s.light ?? 1; u.grey.value = s.grey ?? 0; u.k.value = cover.k; u.plain.value.copy(cover.color); this.pass(this.finish, null); clock.part(null);
   }
   calls = 0; triangles = 0;
   /** Only the plain colour, while the next stage gets ready */
@@ -96,7 +97,7 @@ export class Renderer {
     const hidden: THREE.Object3D[] = [], culled: THREE.Object3D[] = [];
     scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
     try { await this.gl.compileAsync(scene, this.camera); } catch { /* Then the first picture builds them. */ }
-    this.render(scene, { focus: 10, range: 1, sky: new THREE.Color(0), light: 0 });
+    this.render(scene, { sky: new THREE.Color(0), light: 0 });
     const g = this.gl.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));   // Waits until the graphics card is ready
     for (const o of hidden) o.visible = false; for (const o of culled) o.frustumCulled = true;
   }

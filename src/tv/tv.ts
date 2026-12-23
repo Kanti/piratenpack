@@ -99,12 +99,12 @@ function showInvite(pause: boolean): void { for (const [id, text] of [['title', 
 let saved = -1; const remember = (choices: unknown) => { try { localStorage.setItem('voyage', JSON.stringify({ version: 1, choices, ship })); } catch { /* The next voyage starts without it. */ } };
 const waits = () => phase.phase === 'tavern' || phase.phase === 'lobby';
 function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
-let text = '', place = '', across = 0, wide = 0; const beside = new Still();
+let text = '', place = '', across = 0, wide = 0, below = false; const beside = new Still();
 /** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
 function showCaption(p: Picture, onBoard?: string): void {
-  // What stands on the board does not come twice.
-  const c = $('caption'), says = p.caption === onBoard ? '' : p.caption; if (says !== text) { text = says; place = ''; beside.reset(); c.hidden = !text; if (text) { const words = document.createElement('span'); words.style.display = 'inline-block'; words.textContent = text; c.replaceChildren(words); fit(words); wide = c.offsetWidth; } } if (!text) return;
-  const lobby = waits(), x = Math.max(.12, Math.min(.88, p.speakerX)); c.classList.toggle('low', phase.phase === 'lobby'); c.classList.toggle('inn', phase.phase === 'tavern');
+  // What stands on the board does not come twice. A line keeps its place and its size until its end, also when the evening goes on.
+  const c = $('caption'), says = p.caption === onBoard ? '' : p.caption; if (says !== text) { text = says; place = ''; below = waits(); c.classList.toggle('low', phase.phase === 'lobby'); c.classList.toggle('inn', phase.phase === 'tavern'); beside.reset(); c.hidden = !text; if (text) { const words = document.createElement('span'); words.style.display = 'inline-block'; words.textContent = text; c.replaceChildren(words); fit(words); wide = c.offsetWidth; } } if (!text) return;
+  const lobby = below, x = Math.max(.12, Math.min(.88, p.speakerX));
   // It stands still while he moves his head, and it glides after him when he flies away. A new left or right would make the browser paint the text again in each picture.
   const side = lobby ? 'low' : place && place !== 'low' && Math.abs(x - .5) < .1 ? place : x < .5 ? 'left' : 'right'; if (side !== place) { place = side; beside.reset(); c.style.left = side === 'left' ? '0' : ''; c.style.right = side === 'right' ? '0' : ''; }
   const room = Math.max(0, innerWidth * .985 - wide), to = lobby ? 0 : Math.round(beside.next(side === 'left' ? Math.min(room, (x + .06) * innerWidth) : Math.max(-room, (x - 1.06) * innerWidth), innerWidth * .035, performance.now())); if (to !== across) { across = to; c.style.translate = `${to}px 0`; }
@@ -198,7 +198,7 @@ function report(p: Picture): void {
 }
 // The invitation is on the screen at once. The paper theatre needs some seconds, then the light goes on behind it.
 // It builds the stage for the place where the party is now.
-void Promise.all([document.fonts.load('27px "Londrina Solid"').catch(() => []), Promise.race([firstPhase, new Promise(ok => setTimeout(ok, 5000))])]).then(() => setTimeout(() => {
+void Promise.all([document.fonts.load('600 27px "Barlow Semi Condensed"').catch(() => []), Promise.race([firstPhase, new Promise(ok => setTimeout(ok, 5000))])]).then(() => setTimeout(() => {
   picture = openPicture($<HTMLCanvasElement>('view'), sound, view()); let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(() => picture?.resize(), 150); });
   sound.start(); setTimeout(updateButtons, 500); requestAnimationFrame(frame);
 }, 60));

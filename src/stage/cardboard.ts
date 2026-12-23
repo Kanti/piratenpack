@@ -1,21 +1,24 @@
-// Cardboard: turns a drawing into a part with thickness, back and shadow.
+// Cardboard: turns a drawing into a part with thickness, a dark back and a shadow.
 // 1 unit in the scene = 100 drawing points. The figures are drawn again and stand in the room as paper puppets.
 import * as THREE from 'three';
 import { ART, CREW, PART, Puppet, lerp, paintParts, placePictures, sat, setScale, sheet, useStyle, type G2, type Sheet } from './paintbox.js';
 import { needParts } from './crew.ts';
+import { INKED, tone } from './tone.ts';
 import { PARROT_DRAWINGS, PIRATE_DRAWINGS, TALKERS, TALKER_DRAWINGS, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, talker, talkerCutout, talkerDrawing, type Cutout, type Drawn, type Order, type ParrotState, type Pose, type Temper } from './cutout.ts';
 export { blinkAt, parrotState };
 
-export const EDGE_COLOR = 0xd9c49c, BACK_COLOR = 0xb79f78;
+/** The cut edge and the back of all parts are dark ink. */
+export const EDGE = new THREE.Color(INKED);
 export type Color = string | number;
-export const toColor = (c: Color) => new THREE.Color(c);
+/** A colour for a material or a lamp. Text gets the colours of the graphic novel, a number stays as it is. */
+export const toColor = (c: Color) => new THREE.Color(typeof c === 'string' ? tone(c) : c);
 export function textureOf(c: HTMLCanvasElement): THREE.CanvasTexture { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }
 export const lambert = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial(o);
 export const mesh = (g: THREE.BufferGeometry, m: THREE.Material, cast = false, receive = cast): THREE.Mesh => { const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = receive; return q; };
 export const depthMaterial = (map: THREE.Texture) => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .5 });
 /** One colour in the shape of the drawing: for the cut edge and the back. */
-export function flatColor(map: THREE.Texture, col: Color, side: THREE.Side = THREE.DoubleSide): THREE.MeshLambertMaterial {
-  const m = lambert({ map, alphaTest: .5, side }), u = { value: toColor(col) };
+export function flatColor(map: THREE.Texture, col: Color | THREE.Color, side: THREE.Side = THREE.DoubleSide): THREE.MeshLambertMaterial {
+  const m = lambert({ map, alphaTest: .5, side }), u = { value: col instanceof THREE.Color ? col : toColor(col) };
   m.onBeforeCompile = s => { s.uniforms.uFlat = u; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uFlat;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = uFlat;'); };
   m.customProgramCacheKey = () => 'flat'; return m;
 }
@@ -33,23 +36,24 @@ export class Card extends THREE.Group {
 export function cardboard(c: HTMLCanvasElement, w: number, h: number, ax: number, ay: number, o: CardOptions = {}): Card {
   const G = new Card(), map = o.map ?? textureOf(c), geo = o.geo ?? new THREE.PlaneGeometry(w / 100, h / 100), d = o.d ?? .055, n = o.n ?? 3, inner = G.inner; inner.position.set((w / 2 - ax) / 100, (ay - h / 2) / 100, 0); G.add(inner);
   const front = new THREE.Mesh(geo, lambert({ map, alphaTest: .5, alphaToCoverage: true, side: THREE.FrontSide, emissive: o.glow ? 0xffffff : 0, emissiveMap: o.glow ? map : null, emissiveIntensity: o.glow || 0 })); front.castShadow = o.cast !== false; front.receiveShadow = o.recv !== false; front.customDepthMaterial = depthMaterial(map); inner.add(front);
-  const em = flatColor(map, o.edge || EDGE_COLOR); for (let i = 1; i <= n; i++) { const m = new THREE.Mesh(geo, i === n ? flatColor(map, o.back || BACK_COLOR) : em); m.position.z = -d * i / n; m.receiveShadow = o.recv !== false; inner.add(m); }
+  const em = flatColor(map, o.edge ?? EDGE); for (let i = 1; i <= n; i++) { const m = new THREE.Mesh(geo, i === n ? flatColor(map, o.back ?? EDGE) : em); m.position.z = -d * i / n; m.receiveShadow = o.recv !== false; inner.add(m); }
   G.map = map; G.front = front; return G;
 }
 export const drawing = (w: number, h: number, fn: (g: G2) => void, k = 1.4): Sheet => { const [c, g] = sheet(w, h, k); fn(g); return c; };
 export const piece = (w: number, h: number, ax: number, ay: number, fn: (g: G2) => void, o: CardOptions = {}): Card => cardboard(drawing(w, h, g => { g.translate(ax, ay); fn(g); }, o.k || 1.4), w, h, ax, ay, o);
 
-/** Paints the crew in the paper style. Everything else needs this first. */
-export function openPaintbox(): void { useStyle(1); setScale(1.5); for (const id in CREW) if (id === 'berta' || id === 'ironTooth' || !(id in TALKERS || Object.values(TALKERS).includes(id))) PART[id] = paintParts(CREW[id]!); ART.places = placePictures(); }
+/** Paints the crew. Everything else needs this first. */
+export function openPaintbox(): void { useStyle(5); setScale(1.5); for (const id in CREW) if (id === 'berta' || id === 'ironTooth' || !(id in TALKERS || Object.values(TALKERS).includes(id))) PART[id] = paintParts(CREW[id]!); ART.places = placePictures(); }
 
 // ---------------------------------------------------------------- Moving puppets
 /** Somebody who paints the drawings of a figure in the background. take gets each one when it is ready. The answer stops the work. */
 export type Helper = (order: Order, take: (n: number, map: THREE.Texture) => void) => () => void;
+/** A figure shines a little, so nobody gets lost in a dark corner. */
 export class Figure {
   readonly G: Card;
   /** Without a helper the stage paints all drawings itself. */
   static helper: Helper | null = null;
-  constructor(readonly cut: Cutout, private order: Order) { this.G = cardboard(cut.canvas, cut.w, cut.h, cut.ax, cut.ay, { d: .06, n: 3 }); }
+  constructor(readonly cut: Cutout, private order: Order) { this.G = cardboard(cut.canvas, cut.w, cut.h, cut.ax, cut.ay, { d: .06, n: 3, glow: .26 }); }
   // A game shows many figures at once. To paint a figure takes the main part of a frame, to change to a ready drawing takes nothing.
   // So a figure can have a fixed number of drawings. It paints each one only once. That also looks like real paper animation.
   private ready: (THREE.Texture | undefined)[] = []; private stopHelper: (() => void) | null = null;

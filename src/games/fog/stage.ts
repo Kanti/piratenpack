@@ -18,11 +18,11 @@ const box = (x: number, y: number, w: number, h: number): Dot[] => [[x, y, 1], [
 /** One point of the map in the room */
 const U = .34, X = (x: number): number => (x - 50) * U, Z = (y: number): number => (y - 50) * U;
 /** The view from above. The cards of the fog and of the rocks lean back to face it. */
-const TOP: Pose = { p: [0, 38, 28.5], b: [0, 0, 2.4], range: 60 }, LEANS = -.72, FOG_Y = 3.4, /** From above, a cloud hides the water that is so far behind it. */ BEHIND = 2.3;
+const TOP: Pose = { p: [0, 38, 28.5], b: [0, 0, 2.4] }, LEANS = -.72, FOG_Y = 3.4, /** From above, a cloud hides the water that is so far behind it. */ BEHIND = 2.3;
 /** The camera behind the ship looks down like TOP, but from this distance. The ship is so far below the middle, because the crew must see what comes. */
 const CHASE = 12.6, AHEAD = 1.9, SMALL = .27, /** the size of a pirate who rows, and of one who gets gold on deck */ ROWER = .44, SAILOR = .27;
-const mixed = (a: Pose, b: Pose, k: number): Pose => ({ p: [0, 1, 2].map(i => lerp(a.p[i]!, b.p[i]!, k)) as [number, number, number], b: [0, 1, 2].map(i => lerp(a.b[i]!, b.b[i]!, k)) as [number, number, number], move: 0, push: 0, range: lerp(a.range ?? 3, b.range ?? 3, k) });
-const LOOKS: Record<string, Pose> = { enter: { p: [0, 3.6, 24.4], b: [0, 2.5, 8], push: .1, range: 30 }, rise: { ...TOP, move: 2.6 }, dark: { p: [0, 4.6, -5], b: [0, 5.4, -26], move: 2.2, range: 60 } };
+const mixed = (a: Pose, b: Pose, k: number): Pose => ({ p: [0, 1, 2].map(i => lerp(a.p[i]!, b.p[i]!, k)) as [number, number, number], b: [0, 1, 2].map(i => lerp(a.b[i]!, b.b[i]!, k)) as [number, number, number], move: 0, push: 0 });
+const LOOKS: Record<string, Pose> = { enter: { p: [0, 3.6, 24.4], b: [0, 2.5, 8], push: .1 }, rise: { ...TOP, move: 2.6 }, dark: { p: [0, 4.6, -5], b: [0, 5.4, -26], move: 2.2 } };
 interface Patch { x: number; y: number; z: number; size: number; kind: number; open: number; late: number }
 
 const drum = (g: G2): void => { cut(g, [[-52, -78, 1], [52, -78, 1], [44, 0], [0, 10], [-44, 0]], ['#d8503c', '#bd3b3a', '#7c2c44']); g.strokeStyle = '#ffd670'; g.lineWidth = 6; g.beginPath(); for (let i = 0; i <= 6; i++) g.lineTo(-46 + i * 15.3, i % 2 ? -8 : -66); g.stroke(); form(g, sp([[-56, -78], [0, -96], [56, -78], [0, -62]]), { c: ['#fffdf2', '#fbf0d6', '#c9b8a0'], ink: 5, n: 8 }); };
@@ -59,8 +59,8 @@ export class FogStage extends ShowStage {
   /** A point on the deck, in the room. x: from the stern to the bow, z: from the left to the right */
   private onDeck(x: number, y: number, z: number): THREE.Vector3 { return SPOT.set(x, y, z).applyEuler(this.ship.rotation).multiplyScalar(SMALL).add(this.ship.position); }
   protected camera(beat: string): Pose {
-    const G = this.ship.position, x = G.x * .9, chase: Pose = { p: [x, .6 + CHASE * .824, G.z - AHEAD + CHASE * .566], b: [x, .6, G.z - AHEAD], range: 9 }; if (beat === 'seats') return mixed(TOP, chase, easeMore((this.t - .2) / 2.4)); if (beat === 'row') return mixed(chase, chase, 1);
-    if (beat === 'through') return mixed(chase, { p: [G.x, 2.05, G.z + 4.7], b: [G.x, 1.15, G.z], range: 8 }, this.broad); return LOOKS[beat] ?? TOP;
+    const G = this.ship.position, x = G.x * .9, chase: Pose = { p: [x, .6 + CHASE * .824, G.z - AHEAD + CHASE * .566], b: [x, .6, G.z - AHEAD] }; if (beat === 'seats') return mixed(TOP, chase, easeMore((this.t - .2) / 2.4)); if (beat === 'row') return mixed(chase, chase, 1);
+    if (beat === 'through') return mixed(chase, { p: [G.x, 2.05, G.z + 4.7], b: [G.x, 1.15, G.z] }, this.broad); return LOOKS[beat] ?? TOP;
   }
   /** The two sides of the bay. Before the crew rows, everybody waits there too. */
   protected place(i: number, n: number, id: string): Place {

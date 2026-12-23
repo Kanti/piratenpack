@@ -1,7 +1,9 @@
-// The deck of the own ship, seen from behind the crew: the planks, the rail that can break, and smoke made of cotton.
+// The deck of the own ship, seen from behind the crew: the planks, the rail that can break, and smoke.
 import * as THREE from 'three';
 import { ell, form, reseed, rr, sp, type G2, type Point, type Tones } from './paintbox.js';
 import { drawing, lambert, piece, textureOf, toColor, type Card } from './cardboard.ts';
+import { billow } from './mist.ts';
+import { tone } from './tone.ts';
 
 const cut = (g: G2, P: readonly (readonly number[])[], c: Tones, ink = 5) => form(g, sp(P as readonly Point[]), { c, ink, n: 14 });
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
@@ -12,8 +14,8 @@ const part = (broken: number) => (g: G2): void => {
   if (!broken) { cut(g, box(-92, -118, 184, 118), ['#4cb89c', '#1f9486', '#126068']); g.fillStyle = '#126068'; g.fillRect(-88, -62, 176, 6); cut(g, box(-96, -142, 192, 28), GOLD); cut(g, box(-92, -22, 184, 22), WOOD, 4); return; }
   reseed(broken * 9); const P: number[][] = [[-92, 0, 1]]; for (let i = 0; i <= 9; i++) P.push([-92 + i * 20.4, -(i % 2 ? rr(12, 40) : rr(34, i === 0 || i === 9 ? 112 : 72)), 1]); P.push([92, 0, 1]); cut(g, P, ['#4cb89c', '#1f9486', '#126068']); g.strokeStyle = '#dcae80'; g.lineWidth = 7; g.lineJoin = 'miter'; g.beginPath(); for (const [x, y] of P.slice(1, -1)) g.lineTo(x!, y! + 5); g.stroke(); cut(g, box(-92, -18, 184, 18), WOOD, 4);
 };
-/** Smoke made of cotton */
-const puff = (c: Tones) => (g: G2): void => { reseed(6); for (const [x, y, r] of [[-52, 16, 54], [44, 22, 58], [-6, -34, 64], [0, 34, 60], [66, -20, 38], [-72, -22, 36]] as const) form(g, ell(x, y, r, r * .92, 0, 30), { c, ink: 0, n: 6 }); };
+/** Smoke of powder */
+const puff = (c: Tones) => (g: G2): void => { reseed(6); billow(g, [[-52, 16, 54], [44, 22, 56], [-6, -34, 62], [0, 34, 60], [66, -20, 38], [-72, -22, 36]], c.map(tone), '#3a3444'); };
 export const cotton = (c: Tones = ['#e6ead2', '#c4c8d0', '#8c96b0']): Card => piece(260, 240, 130, 120, puff(c), { d: .08, n: 2, glow: .16, cast: false });
 /** A second card with the same picture */
 export const twin = (c: Card): THREE.Group => { const G = new THREE.Group(), i = new THREE.Group(); i.position.copy(c.inner.position); for (const m of c.inner.children) i.add(m.clone()); G.add(i); return G; };

@@ -1,5 +1,5 @@
 // Paints the drawings of the figures in a second thread, for the TV and for the phones. So no picture waits for a brush.
-import { PARROT_DRAWINGS, PIRATE_DRAWINGS, TALKERS, TALKER_DRAWINGS, artistOf, hardEdge, type Artist, type Order } from './cutout.ts';
+import { PARROT_DRAWINGS, PIRATE_DRAWINGS, TALKERS, TALKER_DRAWINGS, artistOf, type Artist, type Order } from './cutout.ts';
 import { setScale, useStyle } from './paintbox.js';
 import { forgetParts } from './crew.ts';
 
@@ -11,7 +11,7 @@ interface Job { id: number; order: Order; list: readonly number[]; done: number;
 
 const thread = globalThis as unknown as { document: unknown; onmessage: (e: MessageEvent<ToPainter>) => void; postMessage: (m: FromPainter, move: Transferable[]) => void };
 thread.document = { createElement: () => new OffscreenCanvas(1, 1), getElementById: () => null };   // All that the paint box needs of a page
-useStyle(1);
+useStyle(5);
 
 const jobs: Job[] = []; let busy = false;
 /** The job is over. Its parts go too, because a player in the tavern tries many looks. */
@@ -23,7 +23,7 @@ async function work(): Promise<void> {
   if (busy) return; busy = true;
   while (jobs.length) {
     const j = jobs.reduce((a, b) => b.done < a.done ? b : a), n = j.list[j.done++]!, { cut, setUp } = j.artist; setScale(j.order.scale ?? 1.5);
-    setUp(n); cut.redraw(); const bitmap = await (j.order.flat ? createImageBitmap(hardEdge(cut.canvas)) : createImageBitmap(cut.canvas, { imageOrientation: 'flipY', premultiplyAlpha: 'none' })); thread.postMessage({ id: j.id, n, bitmap }, [bitmap]); if (j.done >= j.list.length && jobs.includes(j)) close(jobs.indexOf(j));
+    setUp(n); cut.redraw(); const bitmap = await (j.order.flat ? createImageBitmap(cut.canvas) : createImageBitmap(cut.canvas, { imageOrientation: 'flipY', premultiplyAlpha: 'none' })); thread.postMessage({ id: j.id, n, bitmap }, [bitmap]); if (j.done >= j.list.length && jobs.includes(j)) close(jobs.indexOf(j));
     await new Promise(ok => setTimeout(ok));   // A new order can come in between
   }
   busy = false;

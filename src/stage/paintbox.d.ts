@@ -6,7 +6,7 @@ export type Point = readonly number[];
 export type Tones = readonly [string, string, string];
 /** A canvas that knows its size and its foot point in drawing points. */
 export interface Sheet extends HTMLCanvasElement { w: number; h: number; ox: number; oy: number }
-export interface FormOptions { c: readonly string[]; raw?: 1 | boolean; in?: (g: G2, x: number, y: number, w: number, h: number) => void; ink?: number; ic?: string; n?: number; a?: number | ((x: number, y: number) => number); mid?: number; lx?: number; sl?: number; sw?: number; sa?: number; rim?: string; rw?: number; ra?: number; nodots?: 1 }
+export interface FormOptions { c: readonly string[]; raw?: 1 | boolean; in?: (g: G2, x: number, y: number, w: number, h: number) => void; ink?: number; ic?: string; n?: number; a?: number | ((x: number, y: number) => number); mid?: number; lx?: number; sl?: number; sw?: number; sa?: number; rim?: string; rw?: number; ra?: number; nodots?: 1; /** graphic novel: width of the hard shadow */ f?: number }
 
 export const TAU: number;
 export const lerp: (a: number, b: number, k: number) => number;
@@ -18,6 +18,7 @@ export const rr: (a: number, b: number) => number;
 export const reseed: (seed: number) => void;
 /** Canvas pixels per drawing point */
 export const setScale: (k: number) => void;
+export const scale: () => number;
 export const mix: (a: string, b: string, k: number) => string;
 export const rgba: (c: string, a: number) => string;
 export function sheet(w: number, h: number, k?: number): [Sheet, G2];
@@ -34,6 +35,14 @@ export const swirl: (x: number, y: number, r: number, turns: number, a0: number,
 export const HZ: number;
 export const BW: number;
 export let INK: string;
+/** Changes a colour of the drawing to the colours of the painting style */
+export let SN: (c: string) => string;
+/** How bright a colour is, from 0 to 1 */
+export const lum: (c: string) => number;
+/** The shorter side of a shape */
+export const vol: (P: readonly Point[]) => number;
+/** The colour and the opacity of a line */
+export const lineCol: (c: string) => [string, number];
 export const WOOD: Tones, STONE: Tones, GREEN: Tones, RED: Tones, GOLD: Tones, CREAM: Tones;
 
 export interface Palette { sky: string[]; orb: string[]; spot?: string; halo: string; cl: string[][]; sea: string[][]; crest: string; star: number; isl?: string[][]; front?: string[] }
@@ -60,8 +69,8 @@ export const tricorn: (c: Tones, feather: Tones | null) => Hat;
 export const strawHat: (c: Tones) => Hat;
 export const SK: Record<'a' | 'b' | 'c' | 'd' | 'g', Tones>;
 /** h and w: size of the body. hw and hh: size of the head. brow: below 0 is angry. mouth: above 0 smiles. */
-export interface Look { s: number; skin: Tones; coat: Tones; pants: Tones; h?: number; w?: number; head?: number; hw?: number; hh?: number; jaw?: number; long?: 1; patch?: 1; shirt?: string; stripes?: string; hair?: Tones; hat?: Hat; back?: (g: G2, x: number, y: number) => void; beard?: Hat; brow?: number; nose?: [number, number]; mouth?: number; grin?: (g: G2, x: number, y: number, w: number, open: number) => void; /** a wooden leg */ peg?: 1; hook?: 1; /** an animal on the shoulder. Its feet are at x, y. */ pet?: (g: G2, x: number, y: number) => void; /** paints over the coat in place of the belt. TH: height of the body */ front?: (g: G2, TH: number) => void }
-export interface Parts { torso: Sheet; head: Sheet; nose: Sheet; hat: Sheet | null; boot: Sheet; pet: Sheet | null; TH: number; o: Look }
+export interface Look { s: number; skin: Tones; coat: Tones; pants: Tones; h?: number; w?: number; head?: number; hw?: number; hh?: number; jaw?: number; long?: 1; patch?: 1; shirt?: string; stripes?: string; hair?: Tones; hat?: Hat; back?: (g: G2, x: number, y: number) => void; beard?: Hat; brow?: number; nose?: [number, number]; mouth?: number; grin?: (g: G2, x: number, y: number, w: number, open: number) => void; /** a wooden leg */ peg?: 1; /** a long skirt covers the legs */ skirt?: 1; hook?: 1; /** an animal on the shoulder. Its feet are at x, y. */ pet?: (g: G2, x: number, y: number) => void; /** paints over the coat in place of the belt. TH: height of the body */ front?: (g: G2, TH: number) => void }
+export interface Parts { torso: Sheet; head: Sheet; nose: Sheet; hat: Sheet | null; boot: Sheet; pet: Sheet | null; tail: Sheet | null; W: number; TH: number; w: number; h: number; hd: number; ex: number; ey: number; fs: number; o: Look }
 export const CREW: Record<string, Look>;
 /** Painted parts of each figure. A puppet needs them. */
 export const PART: Record<string, Parts>;
@@ -77,13 +86,13 @@ export function placePictures(): typeof ART.places;
 export function parrotParts(): Record<'body' | 'wing' | 'head' | 'upper' | 'lower', Sheet>;
 export class Puppet {
   constructor(id: string, x: number, o?: Partial<Puppet>);
-  x: number; y: number; dir: number; S: number; t: number; v: number; ph: number; blink: number; cheer: number; duck: number; look: number; mood: string; row: number | null; op: number; text: string; mode: string; said: number; vis: string; p: Parts;
+  x: number; y: number; dir: number; S: number; t: number; v: number; ph: number; blink: number; cheer: number; duck: number; look: number; mood: string; row: number | null; op: number; text: string; mode: string; said: number; vis: string; p: Parts; air: number; vy: number; sq: number; hatY: number;
   draw(g: G2): void;
   top(): number;
   /** The upper end of the head, below the hat, in points */
   crown(): number;
 }
-/** 0 picture book, 1 paper, 2 comic, 3 watercolour, 4 pixel */
+/** 0 picture book, 1 paper, 2 comic, 3 watercolour, 4 pixel, 5 graphic novel: the style of the game */
 export function useStyle(id: number): void;
 /** The paper style changes each colour to the nearest one of its own paper. These stay as they are. */
 export const keepColor: (...colors: string[]) => string[];

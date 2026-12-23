@@ -1,5 +1,7 @@
 // ================================================================ Paint box: draws all paper parts. It comes from the style prototype.
 // The types are in paintbox.d.ts. A new export needs a line there.
+import { asPeople, crownHeight, drawNovel, novelForm, novelInk, novelParts, novelClouds, novelSky } from './novel.ts';
+import { INKED, bold, tone } from './tone.ts';
 // ---------------------------------------------------------------- Curves, brush strokes, ink
 const $ = id => document.getElementById(id), TAU = Math.PI * 2, lerp = (a, b, k) => a + (b - a) * k, sat = x => Math.min(1, Math.max(0, x)), smooth = (a, b, x) => { const k = sat((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -119,7 +121,7 @@ function paintHull(id) {
   } else { // figurehead: a gull in a bad mood
     form(g, sp([[868, 636], [930, 628], [968, 610], [990, 640], [960, 690], [900, 716], [848, 706]]), { c: ['#fff8e6', '#e2dcd4', '#8f8cb8'], ink: 6, a: -.3, n: 60, rim: '#ffffff', rw: 7, ra: .6 }); form(g, sp([[856, 660], [910, 660], [940, 700], [880, 742], [800, 744, 1], [830, 700]]), { c: ['#d8d4d8', '#9a98bc', '#55548a'], ink: 5, a: .3, n: 50 }); form(g, ell(988, 612, 35, 32), { c: ['#fffaf0', '#ece4d8', '#a7a2c4'], ink: 6, n: 24, rim: '#ffffff', rw: 6 }); form(g, sp([[1012, 606, 1], [1052, 612], [1054, 636, 1], [1040, 630], [1012, 630, 1]]), { c: ['#ffcf5a', '#e8902e', '#a04a2a'], ink: 5, n: 12, sl: .5 }); g.fillStyle = '#fff'; trace(g, ell(1000, 604, 10, 10)); g.fill(); g.fillStyle = INK; trace(g, ell(1004, 606, 4.5, 5)); g.fill(); ink(g, lineP([[984, 590], [1000, 593], [1014, 600]]), 8, INK, false, 1); }
   // Ship name
-  g.save(); const n = e ? 'Eisenzahn' : 'Rostige Möwe'; g.translate(e ? 566 : 566, 742); if (e) g.scale(-1, 1); g.font = (STYLE ? 400 : 700) + ' 33px "' + FONT + '", Georgia, serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = INK; if (STYLE === 4) pixText(g, e ? 'EISENZAHN' : 'MÖWE', 0, -10, 5.2, e ? '#e8ecf4' : '#ffe07a'); else { g.strokeText(n, 0, 0); g.fillStyle = e ? '#dfe6ee' : '#ffe08a'; g.fillText(n, 0, 0); } g.restore();
+  g.save(); const n = e ? 'Eisenzahn' : 'Rostige Möwe'; g.translate(e ? 566 : 566, 742); if (e) g.scale(-1, 1); g.font = (STYLE === 5 ? 600 : STYLE ? 400 : 700) + ' 33px "' + FONT + '", Georgia, serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = INK; if (STYLE === 4) pixText(g, e ? 'EISENZAHN' : 'MÖWE', 0, -10, 5.2, e ? '#e8ecf4' : '#ffe07a'); else { g.strokeText(n, 0, 0); g.fillStyle = e ? '#dfe6ee' : '#ffe08a'; g.fillText(n, 0, 0); } g.restore();
   return cv;
 }
 function paintGun(c) { R = rng(3); const [b, g] = sheet(250, 130); form(g, sp([[30, 65], [36, 32], [70, 24], [150, 34], [214, 36], [222, 28, 1], [240, 28, 1], [240, 102, 1], [222, 102, 1], [214, 94], [150, 96], [70, 106], [36, 98]]), { c, ink: 6, n: 80, rim: '#fff6d8', rw: 8, ra: .8, in: G => { for (const x of [66, 128, 178]) { G.fillStyle = c[2]; G.fillRect(x, 0, 11, 130); G.fillStyle = c[0]; G.fillRect(x + 2, 0, 3, 130); } } }); form(g, ell(24, 65, 14, 14), { c, ink: 5, n: 6 }); g.fillStyle = '#0a0718'; trace(g, ell(238, 65, 9, 25)); g.fill(); return b; }
@@ -127,6 +129,7 @@ function paintCart(c) { R = rng(4); const [b, g] = sheet(170, 100); form(g, sp([
 // ---------------------------------------------------------------- Figures: Torso, head, nose and hat are painted once. Limbs and face move live.
 const LEG = 62;
 function paintParts(o) {
+  if (STYLE === 5) return novelParts(o);
   R = rng(o.s); const H = o.h || 1, W = o.w || 1, hd = o.head || 1, sk = o.skin, TH = 78 * H, w = 38 * hd * (o.hw || 1), h = 42 * hd * (o.hh || 1), J = o.jaw || 1;
   const at = (ww, hh, ox, oy, fn) => { const [c, g] = sheet(ww, hh, K * 1.35); g.translate(ox, oy); fn(g); c.ox = ox; c.oy = oy; return c; };
   const torso = at(170, TH + 90, 80, TH + 26, g => form(g, sp([[-26 * W, 4 - TH], [0, -8 - TH], [28 * W, 4 - TH], [35 * W, -24], [39 * W, o.long ? 34 : 8, 1], [-37 * W, o.long ? 36 : 10, 1], [-33 * W, -22]]), { c: o.coat, ink: 6, n: 80, a: 1.4, rim: '#dff6ea', rw: 6, ra: .4, in: G => { if (o.shirt) { G.fillStyle = o.shirt; trace(G, sp([[-9, -TH - 10, 1], [20, -TH - 8, 1], [16, 0, 1], [-4, 0, 1]])); G.fill(); if (o.stripes) { G.fillStyle = o.stripes; for (let i = 0; i < 7; i++) G.fillRect(-60, 6 - TH + i * 15, 130, 6); } } if (o.long) ink(G, lineP([[4, -10], [6, 20], [2, 36]]), 4, INK, false, 1); if (o.front) o.front(G, TH); else { G.fillStyle = INK; G.fillRect(-60, -20, 130, 13); G.fillStyle = '#ffd35a'; G.fillRect(2, -22, 17, 17); } } }));
@@ -138,7 +141,7 @@ function paintParts(o) {
   return { torso, head, nose, hat, boot, pet, W, TH, w, h, hd, ex, ey, o };
 }
 const SK = { a: ['#ffd9b0', '#e8a074', '#9a5a62'], b: ['#c98a5e', '#8f5238', '#4f2a3c'], c: ['#ffe6cc', '#f0b896', '#b0707a'], d: ['#a8683f', '#6e3c2a', '#3a1c2e'], g: ['#c8d8b8', '#8fa890', '#4a5a72'] };
-const bandana = c => (g, x, y, w, h) => { ink(g, lineP([[x - w * .9, y - h * .42], [x - w * 1.35, y - h * .2], [x - w * 1.5, y + h * .25]]), 17, INK, false, 1); ink(g, lineP([[x - w * .9, y - h * .42], [x - w * 1.35, y - h * .2], [x - w * 1.48, y + h * .2]]), 10, c[1], false, 1); form(g, sp([[x - w * 1.02, y - h * .30, 1], [x - w * .92, y - h * .95], [x, y - h * 1.36], [x + w * .92, y - h * .95], [x + w * 1.04, y - h * .42, 1], [x, y - h * .60]]), { c, ink: 5.5, n: 30, rim: '#fff', rw: 5, ra: .5, in: G => { G.fillStyle = rgba('#ffffff', .8); for (const [a, b] of [[-.6, -.72], [-.12, -1.0], [.4, -.8], [.05, -.76], [.72, -.62], [-.32, -1.12]]) { G.beginPath(); G.arc(x + a * w, y + b * h, 3, 0, TAU); G.fill(); } } }); };
+const bandana = c => (g, x, y, w, h) => { ink(g, lineP([[x - w * .9, y - h * .42], [x - w * 1.35, y - h * .2], [x - w * 1.5, y + h * .25]]), 17, INK, false, 1); ink(g, lineP([[x - w * .9, y - h * .42], [x - w * 1.35, y - h * .2], [x - w * 1.48, y + h * .2]]), 10, c[1], false, 1); form(g, sp([[x - w * 1.02, y - h * .30, 1], [x - w * .92, y - h * .95], [x, y - h * 1.36], [x + w * .92, y - h * .95], [x + w * 1.04, y - h * .42, 1], [x, y - h * .60]]), { c, ink: 5.5, n: 30, rim: '#fff', rw: 5, ra: .5, in: G => { if (STYLE === 5) return; G.fillStyle = rgba('#ffffff', .8); for (const [a, b] of [[-.6, -.72], [-.12, -1.0], [.4, -.8], [.05, -.76], [.72, -.62], [-.32, -1.12]]) { G.beginPath(); G.arc(x + a * w, y + b * h, 3, 0, TAU); G.fill(); } } }); };
 const tricorn = (c, f) => (g, x, y, w, h) => { if (f) { form(g, sp([[x - w * .5, y - h * 1.1], [x - w * 1.3, y - h * 2.0], [x - w * 2.0, y - h * 1.75], [x - w * 1.75, y - h * 1.35], [x - w * 1.1, y - h * .95]]), { c: f, ink: 5, n: 24, a: .6 }); } form(g, sp([[x - w * .80, y - h * .62], [x - w * .62, y - h * 1.52], [x + w * .1, y - h * 1.72], [x + w * .76, y - h * 1.48], [x + w * .86, y - h * .62]]), { c, ink: 5.5, n: 30 }); form(g, sp([[x - w * 1.62, y - h * 1.12, 1], [x - w * .8, y - h * .78], [x + w * .2, y - h * .86], [x + w * 1.62, y - h * 1.06, 1], [x + w * 1.05, y - h * .46], [x, y - h * .34], [x - w * 1.02, y - h * .42]]), { c: [mix(c[0], '#fff', .1), c[1], c[2]], ink: 6, n: 40, rim: '#ffe9a0', rw: 5, ra: .8 }); };
 const strawHat = c => (g, x, y, w, h) => { form(g, sp([[x - w * 1.7, y - h * .42], [x - w * .8, y - h * .95], [x - w * .5, y - h * 1.6], [x + w * .5, y - h * 1.62], [x + w * .85, y - h * .95], [x + w * 1.75, y - h * .45], [x, y - h * .20]]), { c, ink: 6, n: 50, rim: '#fff8d0', rw: 5, ra: .7, in: G => { G.fillStyle = '#a03a3a'; G.fillRect(x - w, y - h * .98, w * 2, 10); } }); };
 const PC = { a: ['#ff7a5a', '#d63f34', '#7a1c3a'], b: ['#7ab8ff', '#2f74d0', '#1f3580'], c: ['#ffe27a', '#e8b021', '#9a6428'], d: ['#9ae07a', '#3fa34d', '#1f5a52'], e: ['#d09aff', '#9353c4', '#4c2a7a'], f: ['#ffb46a', '#e77a26', '#8a3a30'] };
@@ -175,6 +178,7 @@ class Puppet {
     let open = 0; if (this.text) { const a = Math.floor(this.said); this.said += dt * 17; const b = Math.floor(this.said); if (b !== a && b < this.text.length) { const ch = this.text[b].toLowerCase(); this.vis = VIS[ch] || 'S'; if ('aeiouäöü'.includes(ch)) babble(this.pitch, ch); } if (this.said >= this.text.length) { this.vis = 'M'; this.hold -= dt; if (this.hold < 0) this.hush(); } open = { A: 1, E: .55, O: .7, F: .3, S: .35, M: 0 }[this.vis]; } this.op = lerp(this.op, open, Math.min(1, dt * 26));
   }
   draw(g) {
+    if (STYLE === 5) return drawNovel(g, this);
     const { torso, head, nose, hat, boot, pet, W, TH, w, h, hd, ex, ey, o } = this.p, t = this.t, run = sat(Math.abs(this.v) / 160), sit = this.mode === 'sit', dance = this.mode === 'dance' && !this.text, talk = this.text && this.said < this.text.length, ch = this.cheer > 0 ? Math.min(1, this.cheer * 5) : 0, dk = this.duck > 0 ? Math.min(1, this.duck * 6) : 0;
     const img = (c, x, y, r = 0, sx = 1, sy = 1) => { g.save(); g.translate(x, y); g.rotate(r); g.scale(sx, sy); g.drawImage(c, -c.ox, -c.oy, c.w, c.h); g.restore(); };
     const limb = (a, b, l, bend, c, wd) => { let dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1; const m = Math.min(d, l * 1.98); b = [a[0] + dx / d * m, a[1] + dy / d * m]; const q = Math.sqrt(Math.max(0, l * l - m * m / 4)) * bend, k = [(a[0] + b[0]) / 2 + dy / d * q, (a[1] + b[1]) / 2 - dx / d * q]; const P = () => { g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(k[0] * 1.6 - (a[0] + b[0]) * .3, k[1] * 1.6 - (a[1] + b[1]) * .3, b[0], b[1]); g.stroke(); }; g.lineCap = 'round'; if (OUT) { g.strokeStyle = INK; g.lineWidth = wd + OUT; P(); } else for (const [q, a] of [[4, .16], [1, .20]]) { g.save(); g.translate(-.8, 3.2); g.strokeStyle = `rgba(8,8,34,${a})`; g.lineWidth = wd + q; P(); g.restore(); } g.strokeStyle = SN(c[1]); g.lineWidth = wd; P(); if (OUT) { g.save(); g.translate(1.5, -wd * .17); g.strokeStyle = STYLE ? SN(mix(c[0], c[1], .3)) : rgba(c[0], .75); g.lineWidth = wd * .34; P(); g.restore(); } return b; };
@@ -214,7 +218,7 @@ class Puppet {
     if (k < .12) { g.strokeStyle = INK; g.lineWidth = 4.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 14, y - 1); g.quadraticCurveTo(x + 1, y + (o.mouth ?? 6) * 1.7, x + 16, y - 4); g.stroke(); return; }
     const W = v === 'O' ? 9 + k * 2 : v === 'E' ? 19 : 16, H = v === 'O' ? 9 + 7 * k : v === 'E' ? 5 + 7 * k : 4 + 14 * k; g.fillStyle = INK; g.beginPath(); g.ellipse(x + 1, y + H * .25, W + 3, H + 3, -.05, 0, TAU); g.fill(); g.save(); g.beginPath(); g.ellipse(x + 1, y + H * .25, W, H, -.05, 0, TAU); g.fillStyle = '#5a1226'; g.fill(); g.clip(); if (v !== 'O') { g.fillStyle = '#fff6e0'; g.fillRect(x - W, y - H * .9, W * 2 + 4, H * .62); } g.fillStyle = '#e8606a'; g.beginPath(); g.ellipse(x + 2, y + H * 1.05, W * .72, H * .55, 0, 0, TAU); g.fill(); g.restore();
   }
-  crown() { return LEG + this.p.TH + this.p.h * 1.42; }
+  crown() { return STYLE === 5 ? crownHeight(this.p.o) : LEG + this.p.TH + this.p.h * 1.42; }
   top() { return this.y + (LEG + this.p.TH + this.p.h * 2.7 + (this.p.o.hat ? 24 : 0)) * this.S; }
 }
 const rrand = (a, b) => a + (b - a) * Math.random();
@@ -260,16 +264,18 @@ function placePictures() {                                   // standing picture
   O[13] = cutout(400, 320, g => { paperPalm(g, -140, 0, 190, -26); for (const s of [-1, 1]) beam(g, 104 - s * 34, -22, 104 + s * 34, 16, 17, RED, 4); FM(g, [[-86, -92, 1], [-92, -160], [-40, -196], [40, -196], [88, -160], [82, -92, 1]], WOOD, 5, { n: 20 }); form(g, scallop(0, -78, 150, 46, 7, 4), { c: GOLD, ink: 4, n: 20 }); form(g, [[-84, 6], [-90, -88], [88, -88], [84, 6]], { c: WOOD, ink: 6, n: 30 }); for (const x of [-62, 60]) beam(g, x, 6, x, -90, 14, GOLD, 3); form(g, ell(0, -52, 17, 19, 0, 16), { c: GOLD, ink: 4, n: 2 }); for (const [x, y] of [[-116, -4], [126, -40], [-100, 8], [40, 14]]) form(g, ell(x, y, 13, 9, 0, 12), { c: GOLD, ink: 3, n: 2 }); }); return O;
 }
 function bird(g, x, y, c, s, k) { g.save(); g.translate(x, y); g.scale(s * k, k); FM(g, [[-10, 26], [-26, 64, 1], [-14, 66, 1], [6, 30]], c, 3); FM(g, [[-16, 20], [-18, -12], [0, -34], [20, -22], [18, 10], [2, 34]], c, 3); FM(g, [[16, -26, 1], [34, -18], [26, -4, 1], [14, -10, 1]], GOLD, 3); g.fillStyle = '#fff'; g.beginPath(); g.arc(8, -20, 6, 0, TAU); g.fill(); g.fillStyle = INK; g.beginPath(); g.arc(10, -20, 3, 0, TAU); g.fill(); g.restore(); }
-function parrotParts() {                                // Krakeel, the old parrot of Margarete
+/** Krakeel, the old parrot of Margarete */
+const parrotParts = () => STYLE === 5 ? asPeople(paintParrotParts) : paintParrotParts();
+function paintParrotParts() {
   const Q = {}, C = ['#f6764e', '#d84a34', '#7c2c44']; R = rng(5); Q.body = cutout(220, 300, g => { for (const [a, c] of [[-20, ['#7cbcc4', '#3f82a8', '#1c2f5c']], [0, GOLD], [18, C]]) FM(g, [[a - 16, -30], [a * 2.2 - 22, 72, 1], [a * 2.2 + 8, 76, 1], [a + 16, -30]], c, 4); FM(g, [[-50, -30], [-56, -110], [-30, -168], [34, -168], [60, -108], [50, -30], [0, 4]], C, 5, { n: 50, rim: '#fff', rw: 6 }); FM(g, [[-14, -26], [-16, -110], [18, -150], [50, -110], [44, -34], [16, -8]], ['#ffd8a0', '#f6a54e', '#c47c50'], 0, { n: 20 }); for (const x of [-20, 20]) for (const d of [-9, 0, 9]) ink(g, lineP([[x, -8], [x + d, 6], [x + d * 1.5, 14]]), 7, '#5a3440', false, 1); }, 90);
   Q.wing = cutout(150, 190, g => { FM(g, [[-26, 6], [-38, 60], [-20, 122, 1], [-4, 96, 1], [8, 126, 1], [18, 92, 1], [34, 104, 1], [36, 40], [22, -8]], ['#7cbcc4', '#3f82a8', '#1c2f5c'], 5, { n: 30 }); FM(g, [[-24, 2], [-34, 44], [0, 58], [34, 40], [22, -10]], GOLD, 4, { n: 10 }); }, 160);
   Q.head = cutout(260, 230, g => { for (const [a, l] of [[-.5, 74], [-.1, 88], [.3, 70]]) FM(g, [[-14, -52], [-14 + Math.sin(a) * l - 9, -52 - Math.cos(a) * l * .7], [-14 + Math.sin(a) * l + 9, -48 - Math.cos(a) * l], [6, -52]], CREAM, 4); FM(g, [[-56, 26], [-64, -28], [-26, -70], [30, -66], [58, -22], [50, 26], [0, 48]], C, 5, { n: 40, rim: '#fff', rw: 6 }); FM(g, [[-6, 2], [2, -36], [36, -44], [58, -12], [44, 22], [10, 24]], CREAM, 0, { n: 8 }); }, 110);
   Q.upper = cutout(130, 120, g => FM(g, [[-16, -26, 1], [26, -30], [54, 0], [44, 38, 1], [26, 10], [-14, 12, 1]], ['#4a4468', '#2c2646', '#141028'], 5, { n: 8, rim: '#fff', rw: 5 }), 60); Q.lower = cutout(110, 80, g => FM(g, [[-14, -8, 1], [24, -6], [22, 12], [-8, 14]], ['#4a4468', '#2c2646', '#141028'], 4, { n: 4 }), 40); return Q;
 }
-const STYLE_NAMES = ['Picture book', 'Paper', 'Comic', 'Watercolour', 'Pixel'], BASE = { form, ink, stroke, sp };
+const STYLE_NAMES = ['Picture book', 'Paper', 'Comic', 'Watercolour', 'Pixel', 'Graphic novel'], BASE = { form, ink, stroke, sp };
 const STY = [
   { font: 'Berkshire Swash', out: 9, ink: '#0c0b28' }, { font: 'Londrina Solid', out: 0, ink: '#1b1836', edge: '#fbf0d6', fs: 1.24 }, { font: 'Bangers', out: 13, ink: '#0b0b14', fs: 1.22 },
-  { font: 'Caveat Brush', out: 4.4, ink: '#4a3148', fs: 1.42 }, { font: 'Pixelify Sans', out: 9, ink: '#141026', fs: 1 }
+  { font: 'Caveat Brush', out: 4.4, ink: '#4a3148', fs: 1.42 }, { font: 'Pixelify Sans', out: 9, ink: '#141026', fs: 1 }, { font: 'Barlow Semi Condensed', out: 3, ink: INKED }
 ];
 const PIX = ['#141026', '#1d2150', '#28408c', '#3a78c0', '#6fc0d8', '#c8f0e0', '#fff8dc', '#ffe07a', '#ffae48', '#ee6a3c', '#b8323c', '#6e1f45', '#3e1c48', '#74404a', '#a8644a', '#d89a62', '#ffd0a0', '#1f9a8c', '#136068', '#7d4fae', '#b89ae0', '#565a7c', '#9aa4bc', '#e8ecf4', '#4a2a34', '#ffc998', '#e8935c', '#8e4a34', '#d0503a', '#4060a8', '#2f3a78'];
 const PIXSKY = ['#4f9cc8', '#a8dccc', '#ffe6a0', '#2a5cae', '#1d2f7a', '#141a4a', '#e0a84a', '#c98a4a', '#2a1650', '#5a2070', '#a83a70', '#ffffff'];
@@ -290,12 +296,14 @@ const PALETTES = [null,
   { night: { sky: ['#141a4a', '#1d2f7a', '#2a5cae', '#4f9cc8', '#a8dccc', '#ffe6a0'], orb: ['#fff8dc', '#fff8dc', '#ffe07a'], halo: '#ffe07a', ring: '79,156,200', cl: [['#6fc0d8', '#3a78c0', '#28408c'], ['#c8f0e0', '#6fc0d8', '#3a78c0']], sea: SEA(['#3a78c0', '#28408c', '#28408c', '#1d2150', '#1d2150'], ['#3a78c0', '#28408c', '#28408c', '#1d2150', '#1d2150']), dash: ['#28408c', '#1d2150', '#1d2150', '#141026', '#141026'], crest: '#c8f0e0', foam: '#3a78c0', isl: [['#28408c', '#28408c', '#1d2150'], ['#1d2150', '#1d2150', '#141026']], front: ['#136068', '#1d2150', '#141026'], star: 1 },
     evening: { sky: ['#2a1650', '#5a2070', '#a83a70', '#ee6a3c', '#ffae48', '#ffe6a0'], orb: ['#fff8dc', '#fff8dc', '#ffe07a'], halo: '#ffe07a', ring: '255,96,96', cl: [['#ee6a3c', '#b8323c', '#6e1f45'], ['#ffae48', '#ee6a3c', '#b8323c']], sea: SEA(['#ee6a3c', '#b8323c', '#6e1f45', '#6e1f45', '#3e1c48'], ['#ee6a3c', '#b8323c', '#6e1f45', '#6e1f45', '#3e1c48']), dash: ['#b8323c', '#6e1f45', '#3e1c48', '#3e1c48', '#141026'], crest: '#ffe07a', foam: '#ffae48', isl: [['#b8323c', '#b8323c', '#6e1f45'], ['#6e1f45', '#6e1f45', '#3e1c48']], front: ['#6e1f45', '#3e1c48', '#141026'], star: 0 } }
 ];
+PALETTES[5] = PALETTES[1];   // the graphic novel paints the same sky and the same sea
 const stylePalette = (s, m) => PALETTES[s][m];
 // ---------------------------------------------------------------- Painting styles
 const KEPT = new Set(), keepColor = (...L) => { for (const c of L) KEPT.add(c); return L; };   // the paper style changes all other colours to its own paper
-const keepTones = (...c) => { keepColor(...c, mix(c[0], c[1], .55)); return c; };   // form paints with a colour between the first two
+const keepTones = (...c) => { keepColor(...c, mix(c[0], c[1], .55), mix(c[0], c[1], .45)); return c; };   // form paints with a colour between the first two
 function useStyle(id) {
   const S = STY[id]; STYLE = id; INK = S.ink; EDGE = S.edge || S.ink; OUT = S.out; FONT = S.font; SN = c => c; form = BASE.form; ink = BASE.ink; stroke = BASE.stroke; sp = BASE.sp; K = id === 4 ? 1 : KQ; if (!id) return; stroke = () => { };
+  if (id === 5) { SN = h => !h || h[0] !== '#' ? h : KEPT.has(h) ? bold(h) : tone(h); form = novelForm; ink = novelInk; }   // see novel.ts
   if (id === 1) {                                        // cut cardboard: one colour, drop shadow, bright cut edge
     const paper = near(PAPER); SN = h => KEPT.has(h) ? h : paper(h); sp = (P, c = true) => { const L = P.reduce((s, p, i) => i ? s + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0); return BASE.sp(P, c, L > 60 ? Math.min(30, Math.max(9, L / 15)) : Math.max(5, L / 7)); };
     ink = (g, P, w = 4, col = INK, closed = true) => { if (closed) return; const [c, a] = lineCol(col); g.save(); g.globalAlpha = Math.min(1, a * .75 + .1); g.strokeStyle = SN(c); g.lineWidth = w * .62; g.lineCap = 'butt'; trace(g, P, false); g.stroke(); g.restore(); };
@@ -326,9 +334,10 @@ function puddle(g, x, y, r, wet, c) { const q = wet ? '#fffaf0' : c[2], B = g.cr
 const starShape = (g, x, y, s, n, q, a0 = 0) => { g.beginPath(); for (let k = 0; k < n * 2; k++) { const a = a0 + k / n * Math.PI, d = k % 2 ? s * q : s; g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } g.closePath(); };
 function skyS(p) {
   R = rng(12); const [cv, g] = sheet(BW, HZ + 60, K), my = 215, W = BW, x0 = -BX, C = p.sky; g.translate(BX, 0);
+  if (STYLE === 5) novelSky(g, p, W, my, 560);
   if (STYLE === 1) {
-    g.fillStyle = C[0]; g.fillRect(x0, 0, W, 640); for (let i = 1; i < 7; i++) { const r = [0, 1010, 780, 585, 425, 298, 205][i], n = 26 - i, q = rr(0, 6), P = Array.from({ length: n }, (_, k) => { const a = k / n * TAU, d = r * (1 + .055 * Math.sin(a * 5 + q) + rr(-.022, .022)); return [Math.cos(a) * d * 1.12, my + Math.sin(a) * d]; }); form(g, P, { raw: 1, c: [C[i], C[i], C[i]] }); }
-    form(g, ell(0, my, 128, 126, 0, 30), { raw: 1, c: p.orb }); if (p.star) for (const [x, y, r] of [[-48, -34, 30], [30, 30, 40], [52, -48, 19], [-30, 58, 17]]) { g.fillStyle = p.spot; trace(g, ell(x, my + y, r, r * .9, .2, 13)); g.fill(); } if (p.star) for (let i = 0; i < 64; i++) { const x = rr(-1280, 1280), y = rr(16, 420); if (Math.hypot(x, y - my) < 440) continue; g.fillStyle = '#fbf0d6'; starShape(g, x, y, rr(4, 10), 5, .42, rr(-2, -1.2)); g.fill(); }
+    g.fillStyle = SN(C[0]); g.fillRect(x0, 0, W, 640); for (let i = 1; i < 7; i++) { const r = [0, 1010, 780, 585, 425, 298, 205][i], n = 26 - i, q = rr(0, 6), P = Array.from({ length: n }, (_, k) => { const a = k / n * TAU, d = r * (1 + .055 * Math.sin(a * 5 + q) + rr(-.022, .022)); return [Math.cos(a) * d * 1.12, my + Math.sin(a) * d]; }); form(g, P, { raw: 1, c: [C[i], C[i], C[i]] }); }
+    form(g, ell(0, my, 128, 126, 0, 30), { raw: 1, c: p.orb }); if (p.star) for (const [x, y, r] of [[-48, -34, 30], [30, 30, 40], [52, -48, 19], [-30, 58, 17]]) { g.fillStyle = SN(p.spot); trace(g, ell(x, my + y, r, r * .9, .2, 13)); g.fill(); } if (p.star) for (let i = 0; i < 64; i++) { const x = rr(-1280, 1280), y = rr(16, 420); if (Math.hypot(x, y - my) < 440) continue; g.fillStyle = SN('#fbf0d6'); starShape(g, x, y, rr(4, 10), 5, .42, rr(-2, -1.2)); g.fill(); }
   }
   if (STYLE === 2) {
     g.fillStyle = C[0]; g.fillRect(x0, 0, W, 640); g.fillStyle = C[1]; for (let i = 0; i < 22; i++) { const a = i / 22 * TAU + .07, b = a + TAU / 44; g.beginPath(); g.moveTo(0, my); g.lineTo(Math.cos(a) * 1900, my + Math.sin(a) * 1900); g.lineTo(Math.cos(b) * 1900, my + Math.sin(b) * 1900); g.fill(); }
@@ -349,7 +358,7 @@ function skyS(p) {
 const scallop = (x, y, w, h, n, seed) => { const r = rng(seed), P = []; for (let i = 0; i < n; i++) { const a = Math.PI - (i + .5) / n * Math.PI, X = x + Math.cos(a) * w * .5, Y = y - Math.sin(a) * h * (.82 + r() * .3), q = w / n * (.62 + r() * .22), t = Math.atan2(-Math.sin(a) * h, Math.cos(a) * w * .5); for (let k = -4; k <= 4; k++) { const b = t + k / 4 * 1.25; P.push([X + Math.cos(b) * q, Math.min(y, Y + Math.sin(b) * q * .9)]); } } P.unshift([x - w * .56, y, 1]); P.push([x + w * .56, y, 1]); return P; };
 function cloudsS(p) {
   return [[[460, 330, 620, 150, 9, 1], [2080, 300, 560, 160, 8, 2], [1330, 505, 460, 84, 8, 8]], [[800, 500, 520, 92, 9, 3], [1760, 372, 300, 62, 6, 6], [2230, 505, 460, 100, 8, 4], [290, 525, 400, 96, 6, 5]]].map((L, k) => {
-    const [cv, g] = sheet(BW, 600, K), c = p.cl[k]; for (const [x, y, w, h, n, s] of L) {
+    const [cv, g] = sheet(BW, 600, K), c = p.cl[k]; if (STYLE === 5) novelClouds(g, L, c, p.cl[0][1]); else for (const [x, y, w, h, n, s] of L) {
       if (STYLE === 1) form(g, scallop(x + 26, y - 16, w * .82, h * 1.05, n - 1, s + 20), { raw: 1, c: [p.cl[0][1], p.cl[0][1], p.cl[0][1]] });
       if (STYLE === 3) { const Q = scallop(x, y, w, h, n, s), T = Q.slice(1, -1); R = rng(s * 3); form(g, T.concat([[x + w * .40, y + 12], [x + w * .1, y + 22], [x - w * .2, y + 14], [x - w * .42, y + 10]]), { c, ink: 0 }); ink(g, T, 5, INK, false); } else form(g, scallop(x, y, w, h, n, s), { raw: 1, c: STYLE === 1 ? [c[0], mix(c[0], c[1], .55), c[2]] : c, ink: 5, rim: '#fff', rw: 6 });
       R = rng(s * 7); for (let i = 0; i < 3; i++) { const q = h * rr(.16, .24), X = x + (i - 1) * w * .27, Y = y - h * rr(.34, .58); ink(g, swirl(X, Y, q, 1.4, i % 2 ? 2.6 : .4, i % 2 ? 1 : -1), STYLE === 1 ? h * .09 : 6.5, STYLE === 2 ? INK : rgba(c[2], .9), false, 1); }
@@ -357,8 +366,8 @@ function cloudsS(p) {
   });
 }
 // ---------------------------------------------------------------- Other modules cannot write to R and K
-const reseed = s => { R = rng(s); }, setScale = k => { K = k; };
+const reseed = s => { R = rng(s); }, setScale = k => { K = k; }, scale = () => K;
 export {
   TAU, lerp, sat, smooth, rng, rr, reseed, setScale, mix, rgba, sheet, sp, trace, box, form, ink, ell, lineP, swirl, HZ, BW, INK, WOOD, STONE, GREEN, RED, GOLD, CREAM, SEA, PALETTES, SK,
-  SW, SH, paintRig, paintHull, paintGun, paintCart, skyS, cloudsS, palm, paperPalm, keepTones, house, crate, barrel, mug, beam, bird, gullArt, skullArt, bandana, tricorn, strawHat, CREW, PART, ART, Puppet, paintParts, placePictures, parrotParts, useStyle, keepColor
+  SW, SH, paintRig, paintHull, paintGun, paintCart, skyS, cloudsS, palm, paperPalm, keepTones, house, crate, barrel, mug, beam, bird, gullArt, skullArt, bandana, tricorn, strawHat, CREW, PART, ART, Puppet, paintParts, placePictures, parrotParts, useStyle, keepColor, SN, lum, vol, lineCol, scale
 };

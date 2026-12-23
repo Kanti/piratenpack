@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { INK, PALETTES, SEA, TAU, barrel, beam, crate, ell, form, house, mix, paperPalm, reseed, rgba, rr, sp, type G2, type Palette, type Point, type Tones } from './paintbox.js';
 import { Card, drawing, lambert, mesh, piece, textureOf, toColor } from './cardboard.ts';
+import { tone } from './tone.ts';
 import { WOODS, boards, lampLight, lantern, mug, nightWindow, notice, shelf } from './inn.ts';
 import { buildShip, surface, type Ship } from './ship.ts';
 
@@ -21,12 +22,20 @@ const block = (w: number, h: number, d: number, color: string): THREE.Mesh => me
 const LIGHT: Tones = ['#fff5bc', '#ffd670', '#f6a54e'], PLASTER: Tones = ['#e9bd92', '#c99a72', '#6d4a54'], RED: Tones = ['#d8503c', '#bd3b3a', '#7c2c44'], GREEN: Tones = ['#4cb89c', '#1f9486', '#126068'], IRON: Tones = ['#6a6a88', '#4a4468', '#1b1836'];
 
 /** Boards that lie side by side. A repeated picture: w x h drawing points */
-function planking(w: number, h: number, colors: readonly string[], seed: number, across = false): THREE.CanvasTexture {
+function planking(w: number, h: number, paints: readonly string[], seed: number, across = false): THREE.CanvasTexture {
+  const colors = paints.map(tone);
   const t = textureOf(drawing(w, h, g => {
     reseed(seed); const n = 10, [L, S] = across ? [h, w / n] : [w, h / n]; for (let r = 0; r < n; r++) { const at = rr(.2, .8) * L; for (const [a, b] of [[0, at], [at, L]] as const) { const c = colors[Math.floor(rr(0, colors.length))]!, [x, y, W, H] = across ? [r * S, a, S - 2.5, b - a - 2.5] : [a, r * S, b - a - 2.5, S - 2.5]; g.fillStyle = mix(colors[0]!, '#1b1836', .55); g.fillRect(x, y, W + 3, H + 3); g.fillStyle = c; g.fillRect(x, y, W, H); g.fillStyle = 'rgba(255,240,200,.10)'; g.fillRect(x, y, across ? 3 : W, across ? H : 3); g.fillStyle = 'rgba(27,24,54,.55)'; for (const [u, v] of across ? [[W / 2, 9], [W / 2, H - 9]] : [[9, H / 2], [W - 9, H / 2]]) { g.beginPath(); g.arc(x + u!, y + v!, 2.6, 0, TAU); g.fill(); } } }
   }, 1)); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 const flat = (w: number, h: number, map: THREE.Texture, repeat: readonly [number, number] | null = null): THREE.Mesh => { const g = new THREE.PlaneGeometry(w, h); if (repeat) { const U = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < 4; i++) U.setXY(i, U.getX(i) * repeat[0], U.getY(i) * repeat[1]); } const m = new THREE.Mesh(g, lambert({ map })); m.receiveShadow = true; return m; };
+
+/** The light around a lamp: a soft disc that is brighter in the middle. size: its width, y: how high it is above the pivot of the lamp */
+export function glow(size: number, y = 0): THREE.Mesh {
+  glowMap ??= textureOf(drawing(128, 128, g => { const G = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [at, c] of [[0, '255,214,140,.95'], [.22, '255,170,80,.42'], [.55, '255,130,50,.12'], [1, '255,120,40,0']] as const) G.addColorStop(at, `rgba(${c})`); g.fillStyle = G; g.fillRect(0, 0, 128, 128); }, 1));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: glowMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.position.set(0, y, .2); m.renderOrder = 5; return m;
+}
+let glowMap: THREE.Texture | undefined;
 
 // ---------------------------------------------------------------- The tavern
 export class Tavern extends THREE.Group {
@@ -39,11 +48,11 @@ export function buildTavern(): Tavern {
   const G = new Tavern(), put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number): T => { m.position.set(x, y, z); G.add(m); return m; }, R = ROOM, W = R.right - R.left, mid = (R.left + R.right) / 2, D = R.front - R.back, zm = (R.front + R.back) / 2, w = W * 100, h = R.high * 100;
   // Inside: floor, three walls, ceiling
   { const f = put(flat(W, D, planking(800, 420, ['#7a4c3c', '#86543f', '#8f5b43', '#734638'], 3), [2, 1.4]), mid, .02, zm); f.rotation.x = -Math.PI / 2; }
-  put(flat(W, R.high, textureOf(drawing(w, h, g => { boards(g, 0, 0, w, h, 86); g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); lampLight(g, (1.2 - R.left) * 100, 190, 640, 1); g.restore(); g.fillStyle = '#2c1a34'; g.fillRect(0, h - 34, w, 34); g.fillStyle = '#5a3440'; g.fillRect(0, h - 40, w, 8); }, .8))), mid, R.high / 2, R.back);
-  { const inside = put(flat(D, R.high, textureOf(drawing(D * 100, h, g => { boards(g, 0, 0, D * 100, h, 86); g.fillStyle = '#2c1a34'; g.fillRect(0, h - 34, D * 100, 34); }, .8))), R.left, R.high / 2, zm); inside.rotation.y = Math.PI / 2; }
+  put(flat(W, R.high, textureOf(drawing(w, h, g => { boards(g, 0, 0, w, h, 86); g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); lampLight(g, (1.2 - R.left) * 100, 190, 640); g.restore(); g.fillStyle = tone('#2c1a34'); g.fillRect(0, h - 34, w, 34); g.fillStyle = tone('#5a3440'); g.fillRect(0, h - 40, w, 8); }, .8))), mid, R.high / 2, R.back);
+  { const inside = put(flat(D, R.high, textureOf(drawing(D * 100, h, g => { boards(g, 0, 0, D * 100, h, 86); g.fillStyle = tone('#2c1a34'); g.fillRect(0, h - 34, D * 100, 34); }, .8))), R.left, R.high / 2, zm); inside.rotation.y = Math.PI / 2; }
   // The right wall has a hole for the door. Inside it is dark wood, outside plaster with beams.
   { const hole = (g: G2, x: number) => { g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.fillRect(x, h - DOORWAY.high * 100, (DOORWAY.front - DOORWAY.back) * 100, DOORWAY.high * 100); g.globalCompositeOperation = 'source-over'; }, wall = (x: number, turn: number, paint: (g: G2) => void) => { const m = put(new THREE.Mesh(new THREE.PlaneGeometry(D, R.high), lambert({ map: textureOf(drawing(D * 100, h, paint, .9)), alphaTest: .5 })), x, R.high / 2, zm); m.rotation.y = turn; m.receiveShadow = true; };
-    wall(R.right, -Math.PI / 2, g => { boards(g, 0, 0, D * 100, h, 86); g.fillStyle = '#2c1a34'; g.fillRect(0, h - 34, D * 100, 34); hole(g, (DOORWAY.back - R.back) * 100); });
+    wall(R.right, -Math.PI / 2, g => { boards(g, 0, 0, D * 100, h, 86); g.fillStyle = tone('#2c1a34'); g.fillRect(0, h - 34, D * 100, 34); hole(g, (DOORWAY.back - R.back) * 100); });
     wall(R.right + .22, Math.PI / 2, g => { const d = D * 100; cut(g, box(-20, -20, d + 40, h + 40), PLASTER, { raw: 1 }); for (const y of [14, 250, h - 16]) beam(g, 0, y, d, y, 24, WOODS[1]!); for (const x of [10, d * .34, d - 10]) beam(g, x, 0, x, h, 22, WOODS[1]!); beam(g, d * .36, 244, d - 20, 24, 16, WOODS[1]!); hole(g, (R.front - DOORWAY.front) * 100); });
     for (const [z, y, dz, dy] of [[DOORWAY.back, DOORWAY.high / 2, .16, DOORWAY.high], [DOORWAY.front, DOORWAY.high / 2, .16, DOORWAY.high], [(DOORWAY.front + DOORWAY.back) / 2, DOORWAY.high, DOORWAY.front - DOORWAY.back + .3, .2]] as const) put(block(.5, dy, dz, '#a8704a'), R.right + .1, y, z); }
   put(block(W, .16, D, '#3a2136'), mid, R.high + .08, zm).castShadow = false; for (let i = 0; i < 6; i++) { const b = put(block(.42, .42, D, '#5a3440'), R.left + 1.4 + i * 2.95, R.high - .2, zm); b.castShadow = false; }
@@ -63,7 +72,9 @@ export function buildTavern(): Tavern {
   for (const [x, y, n] of [[-1.55, 3.35, 4], [-1.55, 4.85, 9], [4.45, 3.35, 6], [4.45, 4.85, 12]] as const) put(piece(300, 170, 150, 125, g => shelf(g, -130, 0, 260, n), { d: .12, k: 1.2 }), x, y, R.back + .32);
   for (const x of [-5.0, 1.45]) put(piece(230, 260, 115, 130, g => nightWindow(g, 0, 0, 148, 176), { d: .08, k: 1.2 }), x, x < 0 ? 3.9 : 4.7, R.back + .14); put(piece(190, 240, 95, 20, g => notice(g, -78, 0, 156, 196), { d: .04, k: 1.2 }), 6.55, 4.5, R.back + .12).rotation.z = -.04;
   for (const [x, y, z, w0, h0] of [[-5.9, 0, -1.6, 96, 116], [-7.1, 0, -.9, 104, 124], [-6.5, 1.16, -1.3, 92, 108], [6.75, 0, 2.6, 100, 120]] as const) small(x, y, z, w0 + 50, h0 + 40, g => { reseed(x * 9 + 90); barrel(g, 0, 0, w0, h0); }); small(6.75, 1.18, 2.66, 80, 80, g => mug(g, 0, 0, 1.1)); small(-8.3, 0, .8, 160, 140, g => { reseed(3); crate(g, -52, 0, 104, 96); });
-  for (const [x, z] of [[-3.2, .2], [4.4, .6]] as const) { const L = put(piece(120, 260, 60, 8, g => lantern(g, 0, 0, 96), { d: .08, k: 1.3, glow: .75, cast: false }), x, R.high - .1, z); G.lanterns.push(L); }
+  for (const [x, z] of [[-3.2, .2], [4.4, .6]] as const) { const L = put(piece(120, 260, 60, 8, g => lantern(g, 0, 0, 96), { d: .08, k: 1.3, glow: .75, cast: false }), x, R.high - .1, z); L.add(glow(4.4, -1.4)); G.lanterns.push(L); }
+  // Two lamps give the room its colours: fire on the left, the cold night through the door on the right.
+  put(new THREE.PointLight('#ff8038', 74, 12, 1.5), -5.6, 4.4, 4.2); put(new THREE.PointLight('#63b4c8', 50, 16, 1.5), 6.9, 4.6, 5.4);
   // The door, its hinge is at the back
   { G.door = put(new THREE.Group(), R.right + .24, 0, DOORWAY.back + .06); const wide = (DOORWAY.front - DOORWAY.back - .1) * 100, d = piece(wide + 20, 350, 10, 340, g => { cut(g, box(0, -DOORWAY.high * 100 + 12, wide, DOORWAY.high * 100 - 14), GREEN); for (let x = wide / 4; x < wide - 5; x += wide / 4) { g.fillStyle = 'rgba(18,40,60,.45)'; g.fillRect(x, -DOORWAY.high * 100 + 20, 5, DOORWAY.high * 100 - 30); } for (const y of [-280, -60]) cut(g, box(4, y, wide * .78, 20), IRON, { ink: 3 }); cut(g, ell(wide - 26, -150, 11, 11), LIGHT, { ink: 3 }); }, { d: .14, back: '#126068' }); d.front.material.side = THREE.DoubleSide; G.door.add(d); }
   // Outside: the sign with the anchor, and smoke
@@ -83,7 +94,7 @@ export function buildQuay(): Quay {
   const n = Math.floor(L / 3.6), posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(.24, .27, 4, 9), lambert({ color: toColor('#5a3440') }), n), m4 = new THREE.Matrix4(); for (let i = 0; i < n; i++) posts.setMatrixAt(i, m4.makeTranslation(QUAY.left + 1 + i * 3.6, -1.72, QUAY.front + .12)); posts.receiveShadow = true; posts.frustumCulled = false; all.add(posts);
   // Lamps with a bent pole
   for (const x of LAMPS) put(piece(260, 560, 90, 540, g => { beam(g, 0, 4, 0, -470, 20, WOODS[1]!); beam(g, 0, -462, 40, -508, 17, WOODS[1]!); beam(g, 36, -506, 104, -500, 15, WOODS[1]!); beam(g, -22, -4, 22, -4, 20, WOODS[0]!); lantern(g, 98, -492, 26); }, { d: .14, glow: .3 }), x, 0, -2.3);
-  const post = put(new THREE.Group(), POST.x, 0, POST.z), wood = lambert({ map: textureOf(drawing(80, 460, g => { reseed(12); g.fillStyle = '#9a6248'; g.fillRect(0, 0, 80, 460); for (let i = 0; i < 40; i++) { g.fillStyle = rgba(['#5a3440', '#c08a5e'][i & 1]!, .3); g.fillRect(rr(0, 76), rr(0, 430), rr(2, 6), rr(30, 150)); } g.fillStyle = '#4c2c48'; for (const [x, y] of [[20, 120], [54, 250], [30, 330]] as const) { g.beginPath(); g.ellipse(x, y, 7, 13, .2, 0, TAU); g.fill(); } }, 1)) });
+  const post = put(new THREE.Group(), POST.x, 0, POST.z), wood = lambert({ map: textureOf(drawing(80, 460, g => { reseed(12); g.fillStyle = tone('#9a6248'); g.fillRect(0, 0, 80, 460); for (let i = 0; i < 40; i++) { g.fillStyle = rgba(['#5a3440', '#c08a5e'][i & 1]!, .3); g.fillRect(rr(0, 76), rr(0, 430), rr(2, 6), rr(30, 150)); } g.fillStyle = tone('#4c2c48'); for (const [x, y] of [[20, 120], [54, 250], [30, 330]] as const) { g.beginPath(); g.ellipse(x, y, 7, 13, .2, 0, TAU); g.fill(); } }, 1)) });
   { const m = mesh(new THREE.CylinderGeometry(.30, .37, POST.high, 12), wood, true); m.position.y = POST.high / 2; const cap = mesh(new THREE.CylinderGeometry(.44, .39, .17, 14), lambert({ color: toColor('#c89468') }), true); cap.position.y = POST.high; const rope = lambert({ color: toColor('#dcae80') }); post.add(m, cap); for (let i = 0; i < 4; i++) { const r = mesh(new THREE.TorusGeometry(.40, .065, 6, 16), rope, true); r.position.y = 1.5 + i * .12; r.rotation.x = Math.PI / 2 + (i % 2 ? .06 : -.05); post.add(r); } }
   for (const [x, z, w, h, kind] of [[9.4, -2.1, 86, 104, 0], [10.2, -1.5, 80, 98, 0], [21.6, -2.2, 112, 104, 1], [22.9, -1.7, 104, 96, 1], [22.2, -2.0, 92, 84, 2], [27.6, -2.0, 90, 108, 0], [49.8, -1.6, 110, 100, 1]] as const) put(piece(w + 50, h + 40, w / 2 + 25, h + 24, g => { reseed(x * 7); if (kind) crate(g, -w / 2, 0, w, h); else barrel(g, 0, 0, w, h); }, { d: kind ? .4 : .16, n: 4 }), x, kind === 2 ? 1.0 : 0, z);
   // Planks for the repair

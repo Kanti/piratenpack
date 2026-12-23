@@ -100,7 +100,7 @@ export function buildShip(): Ship {
   { const b = halfWidth(XA) * 100, H = (railY(XA) - KEEL) * 100, lean = .5, n = 24, side = Array.from({ length: n + 1 }, (_, i): [number, number, number] => [b * bulge(i / n * PAINT_TOP), -H * i / n, i % n ? 0 : 1]);
     const w = b * 2 + 20, paint = (g: G2, band = TEAL) => {
       reseed(8); const P = [...side, ...side.map(([x, y, c]) => [-x, y, c]).reverse()]; g.save(); trace(g, sp(P)); g.clip(); g.translate(-b, -H); g.scale((XB - XA) / 15, H / TOP_H); const u = 100 / ((XB - XA) / 15), mid = b / 100 * u; hullPaint(g, [mid - 112, mid, mid + 112], [], band);
-      g.font = '400 62px "Londrina Solid"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fbf0d6'; g.fillText('Rostige Möwe', mid, TOP_H - PAINT_H + 93); g.restore();
+      g.font = '600 62px "Barlow Semi Condensed"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fbf0d6'; g.fillText('Rostige Möwe', mid, TOP_H - PAINT_H + 93); g.restore();
     }, m = S.stern = piece(w, H + 20, b + 10, H + 8, paint); S.paintStern = fill => drawing(w, H + 20, g => { g.translate(b + 10, H + 8); paint(g, [fill, fill, mix(fill, '#1b1836', .3)]); }); m.rotation.order = 'YXZ'; m.rotation.set(Math.atan(lean * 100 / H), -Math.PI / 2, 0); add(m, XA + lean - .02, KEEL, 0);
     const r = add(new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, b / 50, 6), lambert({ color: 0xdcae80 })), XA, railY(XA) + .03, 0); r.rotation.x = Math.PI / 2; r.castShadow = true;
     for (const z of [b / 100, -b / 100]) add(new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), r.material), XA, railY(XA) + .03, z); }

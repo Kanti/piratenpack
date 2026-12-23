@@ -141,7 +141,7 @@ class Flat implements Picture {
   /** The drafts, side by side. In the end only the best one stays. */
   private gallery(v: ReefView, y: YardState): void {
     const { width: W, height: H } = this.view, g = this.view.getContext('2d')!, L = v.drafts.map((d, i) => [d, i] as const).filter(([, i]) => y.winner === null || i === y.winner), across = Math.ceil(Math.sqrt(L.length)), w = Math.min(W * .9 / across, H * .74 / Math.ceil(L.length / across) / HIGH[y.part] * 1000), h = w * HIGH[y.part] / 1000; g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-    L.forEach(([d, i], n) => { let c = this.pictures.get(d); if (!c) this.pictures.set(d, c = paintPart(y.part, d, .6)); const x = W / 2 + (n % across - across / 2) * w + w * .05, q = H * .2 + Math.floor(n / across) * h; g.drawImage(c, x, q, w * .9, h * .9); if (y.winner !== null) return; g.fillStyle = '#ffd670'; g.beginPath(); g.arc(x, q + h * .1, H * .035, 0, 7); g.fill(); g.fillStyle = '#1b1836'; g.font = `400 ${H * .05}px "Londrina Solid"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, q + h * .1); }); g.restore();
+    L.forEach(([d, i], n) => { let c = this.pictures.get(d); if (!c) this.pictures.set(d, c = paintPart(y.part, d, .6)); const x = W / 2 + (n % across - across / 2) * w + w * .05, q = H * .2 + Math.floor(n / across) * h; g.drawImage(c, x, q, w * .9, h * .9); if (y.winner !== null) return; g.fillStyle = '#ffd670'; g.beginPath(); g.arc(x, q + h * .1, H * .035, 0, 7); g.fill(); g.fillStyle = '#1b1836'; g.font = `600 ${H * .05}px "Barlow Semi Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, q + h * .1); }); g.restore();
   }
   heads(): [] { return []; }
   react(): null { return null; }

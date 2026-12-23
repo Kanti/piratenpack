@@ -6,10 +6,9 @@ const plain = (g: G2, P: readonly Point[], c: string) => form(g, sp(P), { raw: 1
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
 export const WOODS: Tones[] = [['#8a5a4c', '#7e4732', '#4a2648'], ['#a8704a', '#96603f', '#4c2c48'], ['#b98258', '#a8704a', '#5a3450']];
 
-/** Light of a lantern: rings of warm paper, one on top of the other. shadow: canvas pixels per point */
-export function lampLight(g: G2, x: number, y: number, R: number, shadow: number): void {
-  reseed(11); const C = ['#6a3a3c', '#8a4c3c', '#b06a3e', '#d8914a', '#f6b85e'];
-  C.forEach((c, i) => { const r = R * (1 - i * .19); g.save(); g.shadowColor = 'rgba(8,8,34,.34)'; g.shadowBlur = 11 * shadow; g.shadowOffsetX = -3 * shadow; g.shadowOffsetY = 5 * shadow; g.fillStyle = c; g.beginPath(); sp(Array.from({ length: 11 }, (_, n) => { const a = n / 11 * TAU; return [x + Math.cos(a) * r * rr(.92, 1.06), y + Math.sin(a) * r * rr(.92, 1.06)]; })).forEach((q, n) => n ? g.lineTo(q[0]!, q[1]!) : g.moveTo(q[0]!, q[1]!)); g.fill(); g.restore(); });
+/** Warm light of a lantern on the wall behind it */
+export function lampLight(g: G2, x: number, y: number, R: number): void {
+  const G = g.createRadialGradient(x, y, 0, x, y, R * 1.15); G.addColorStop(0, 'rgba(236,160,70,.80)'); G.addColorStop(.35, 'rgba(176,96,40,.55)'); G.addColorStop(1, 'rgba(90,40,20,0)'); g.fillStyle = G; g.fillRect(x - R * 1.2, y - R * 1.2, R * 2.4, R * 2.4);
 }
 /** A lantern on its chain. (x, y) is the hook at the top. */
 export function lantern(g: G2, x: number, y: number, chain = 60): void {
@@ -34,7 +33,9 @@ export function shelf(g: G2, x: number, y: number, w: number, seed: number): voi
 }
 /** Boards of a wall. They stand side by side. */
 export function boards(g: G2, x: number, y: number, w: number, h: number, step = 74): void {
-  reseed(5); for (let q = x, i = 0; q < x + w; q += step, i++) { plain(g, box(q, y, step + 1, h), ['#4a2648', '#54303f', '#4a2648', '#5a3440'][i % 4]!); plain(g, box(q, y, 4, h), '#2c1a34'); for (const k of [.12, .9]) plain(g, ell(q + step / 2, y + h * k, 4, 4), '#2c1a34'); }
+  reseed(5); for (let q = x, i = 0; q < x + w; q += step, i++) { plain(g, box(q, y, step + 1, h), ['#4a2648', '#54303f', '#4a2648', '#5a3440'][i % 4]!); plain(g, box(q, y, 4, h), '#2c1a34'); for (const k of [.12, .9]) plain(g, ell(q + step / 2, y + h * k, 4, 4), '#2c1a34');
+    // The grain of the wood, and a few old cracks
+    for (let n = 0; n < 60; n++) { g.fillStyle = `rgba(${rr(0, 1) < .5 ? '255,226,190' : '8,6,14'},${rr(.02, .07)})`; g.fillRect(q + rr(4, step - 4), y + rr(0, h), rr(1.5, 9), rr(60, 340)); } g.fillStyle = 'rgba(8,6,14,.55)'; for (let n = 0; n < 3; n++) g.fillRect(q + rr(8, step - 8), y + rr(0, h * .9), rr(1.2, 2.4), rr(30, 170)); }
 }
 /** The notice for new sailors, with a nail */
 export function notice(g: G2, x: number, y: number, w: number, h: number): void {

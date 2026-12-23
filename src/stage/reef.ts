@@ -2,7 +2,7 @@
 // Forward is -z. Q changes units of the game rules (1 unit = half a boat width × 2) to scene units.
 import * as THREE from 'three';
 import { BW, HZ, PALETTES, SEA, TAU, cloudsS, ell, form, lerp, mix, reseed, rng, rr, sat, skyS, smooth, sp, type FormOptions, type Palette, type Point, type Tones } from './paintbox.js';
-import { Card, EDGE_COLOR, cardboard, depthMaterial, drawing, flatColor, lambert, piece, textureOf, toColor } from './cardboard.ts';
+import { Card, EDGE, cardboard, depthMaterial, drawing, flatColor, lambert, piece, textureOf, toColor } from './cardboard.ts';
 import { cover } from './renderer.ts';
 import { surface } from './ship.ts';
 
@@ -50,7 +50,7 @@ const ROCK_COLORS: Tones[] = [['#8a7a9a', '#5a4a78', '#2c2140'], ['#6a6a88', '#4
 function rockPicture(i: number) { return drawing(260, 330, g => { reseed(60 + i * 7); g.translate(130, 300); const n = 3 + i % 3, P: number[][] = [[-112, 6, 1]]; for (let k = 0; k < n; k++) { const x = lerp(-92, 92, (k + .5) / n), h = (150 + 110 * Math.sin((k + .6) / n * Math.PI)) * rr(.72, 1.08); P.push([x - 26, -h * .62 + rr(-10, 10), 1], [x + rr(-8, 8), -h, 1], [x + 20, -h * .70, 1]); if (k < n - 1) P.push([x + 92 / n, -h * .42, 1]); } P.push([112, 6, 1]); const c = ROCK_COLORS[i % 3]!; form(g, sp(P), { c, in: q => { for (let k = 0; k < 5; k++) { const x = rr(-80, 70), y = -rr(20, 170); form(q, sp([[x, y, 1], [x + rr(18, 40), y + rr(20, 46), 1], [x + rr(-6, 14), y + rr(50, 100), 1], [x - rr(8, 20), y + rr(16, 40), 1]]), { c: [c[0], mix(c[0], c[1], .5), c[1]] }); } } }); const S: number[][] = [[-124, 14, 1]]; for (let k = 0; k <= 8; k++) S.push([-118 + k * 29.5, k % 2 ? -4 : -24]); S.push([124, 14, 1]); form(g, sp(S), { raw: 1, c: ['#fbf0d6', '#fbf0d6', '#c4e2d6'] }); }, 1.1); }
 interface RockPaper { front: THREE.Material; edge: THREE.Material; depth: THREE.MeshDepthMaterial }
 let rockPapers: RockPaper[] | null = null;
-const rockPaper = (i: number): RockPaper => (rockPapers ??= Array.from({ length: 6 }, (_, k) => { const map = textureOf(rockPicture(k)); return { front: lambert({ map, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide }), edge: flatColor(map, EDGE_COLOR), depth: depthMaterial(map) }; }))[i % 6]!;
+const rockPaper = (i: number): RockPaper => (rockPapers ??= Array.from({ length: 6 }, (_, k) => { const map = textureOf(rockPicture(k)); return { front: lambert({ map, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide }), edge: flatColor(map, EDGE), depth: depthMaterial(map) }; }))[i % 6]!;
 // Cheap cardboard for rocks: one mesh holds all edge layers.
 const ROCK_W = 2.6, ROCK_H = 3.3, ROCK_D = .22, ROCK_LAYERS = 4;
 let rockShape: [THREE.BufferGeometry, THREE.BufferGeometry] | null = null;
@@ -77,7 +77,7 @@ export function buildCoast(n: number): THREE.Mesh[] {
     reseed(140 + i * 9); const W = COAST_W * 25; g.scale(1, 1); g.translate(0, 252); const P: number[][] = [[4, 6, 1], [16, -40, 1]]; let y = 70; for (let x = 40; x < W;) { y = Math.max(80, Math.min(232, y + rr(-34, 62) * (x < 260 ? 1 : .6))); P.push([x, -y, 1], [x + rr(14, 34), -y - rr(4, 18), 1], [x + rr(44, 60), -y + rr(18, 44), 1]); x += rr(62, 110); } P.push([W, -190, 1], [W, 6, 1]);
     form(g, sp(P), { c, n: 260, in: q => { for (let k = 0; k < 16; k++) { const x = rr(20, W - 60), h = rr(40, 130), b = rr(20, 90); form(q, sp([[x, -b - h, 1], [x + rr(22, 46), -b - h * .6, 1], [x + rr(4, 26), -b, 1], [x - rr(10, 26), -b - h * .4, 1]]), { c: [c[0], mix(c[0], c[1], .5), c[1]], ink: 3 }); } } });
     const S: number[][] = [[-4, 8, 1]]; for (let k = 0; k * 26 <= W; k++) S.push([k * 26, k % 2 ? -6 : -20]); S.push([W + 4, 8, 1]); form(g, sp(S), { raw: 1, c: ['#fbf0d6', '#fbf0d6', '#c4e2d6'] });
-  }, .9)); return { front: lambert({ map, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide }), edge: flatColor(map, EDGE_COLOR) }; });
+  }, .9)); return { front: lambert({ map, alphaTest: .5, alphaToCoverage: true, side: THREE.DoubleSide }), edge: flatColor(map, EDGE) }; });
   const shape = new THREE.PlaneGeometry(COAST_W, 10.4); shape.translate(0, 5.2, 0);
   return Array.from({ length: n }, (_, i) => { const p = papers[(i >> 1) % 3]!, m = new THREE.Mesh(shape, p.front), e = new THREE.Mesh(shape, p.edge); e.position.set(0, .12, -.16); m.add(e); return m; });
 }
@@ -128,12 +128,12 @@ export const coinPicture = () => drawing(70, 70, g => { g.translate(35, 35); for
 /** A flag on a pole at the stern */
 export function hoistFlag(boat: Boat, text: string): void {
   const p = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 2.8, 6), lambert({ color: 0xdcae80 })); p.position.set(.62, 1.95, LENGTH * .42 - .1); p.castShadow = true;
-  const f = piece(150, 92, 8, 46, g => { form(g, sp([[6, -36, 1], [140, -36, 1], [118, 0, 1], [140, 36, 1], [6, 36, 1]]), { c: ['#fffdf2', '#fbf0d6', '#dcae80'] }); g.fillStyle = '#1b1836'; g.font = '400 58px "Londrina Solid"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 60, 2); }, { d: .05, n: 2, k: 2 }); f.position.set(.64, 2.95, LENGTH * .42 - .1);
+  const f = piece(150, 92, 8, 46, g => { form(g, sp([[6, -36, 1], [140, -36, 1], [118, 0, 1], [140, 36, 1], [6, 36, 1]]), { c: ['#fffdf2', '#fbf0d6', '#dcae80'] }); g.fillStyle = '#1b1836'; g.font = '600 58px "Barlow Semi Condensed"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 60, 2); }, { d: .05, n: 2, k: 2 }); f.position.set(.64, 2.95, LENGTH * .42 - .1);
   boat.hull.add(p, f); boat.flag = f;
 }
 /** Paper ribbon with the name of the player. It floats behind the stern, so it covers no figure. */
 export function buildRibbon(name: string, color: string, maxWidth: number): Card {
-  const H = 74, test = document.createElement('canvas').getContext('2d')!, font = (s: number) => `400 ${s}px "Londrina Solid"`; test.font = font(50);
+  const H = 74, test = document.createElement('canvas').getContext('2d')!, font = (s: number) => `600 ${s}px "Barlow Semi Condensed"`; test.font = font(50);
   const w = Math.min(maxWidth * 100, Math.max(120, test.measureText(name).width + 66)), size = Math.min(50, 50 * (w - 62) / Math.max(1, test.measureText(name).width));
   return piece(w + 24, H + 24, w / 2 + 12, H / 2 + 12, g => {
     const x = w / 2, y = H / 2; form(g, sp([[-x, -y, 1], [x, -y, 1], [x - 17, 0, 1], [x, y, 1], [-x, y, 1], [-x + 17, 0, 1]]), { raw: 1, c: [color, color, color] });

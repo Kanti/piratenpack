@@ -38,7 +38,7 @@ test('Other websites cannot connect', async () => { const h = new Wire('https://
 
 test('Only known files, no path tricks', async () => {
   for (const p of ['/../package.json', '/%2e%2e/package.json', '/src/server/main.ts', '/.env', '/voices/', '/voices/../rules.ts', '/voices/r99.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 404);
-  for (const p of ['/', '/tv', '/tv.js', '/phone.js', '/health', '/londrina.woff2', '/voices/r1.mp3', '/voices/r8.mp3', '/voices/b6.mp3', '/voices/h1.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
+  for (const p of ['/', '/tv', '/tv.js', '/phone.js', '/health', '/barlow.woff2', '/voices/r1.mp3', '/voices/r8.mp3', '/voices/b6.mp3', '/voices/h1.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
   const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(host)); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /Lobby starten/);
 });
 

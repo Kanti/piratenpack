@@ -193,7 +193,7 @@ export class ReefStage {
     for (const s of this.splashes) { const u = (w - s.t0) / .85, m = s.card; m.visible = u >= 0 && u < 1; if (m.visible) { const h = Math.sin(Math.min(1, u * 1.15) * Math.PI); m.scale.set(s.s * (.7 + u * .6), s.s * Math.max(.02, h), s.s); turn(m); } }
     { const W = v.winner ? this.players.get(v.winner) : undefined, G = alone ? W?.pirate.G.position : W?.boat.position; this.coins.forEach((m, i) => { const u = uE - E.gold - i * .075, h = .75; m.visible = !!G && uE > 0 && u > 0 && u < h; if (!m.visible || !G) return; m.position.set(G.x + Math.sin(i * 2.4) * .9 * (1 - u / h), G.y + .7 + 9 * (1 - (u / h) ** 2), G.z + .3); m.rotation.set(0, u * 14 + i, 0); m.scale.setScalar(1.3); }); }
     this.sound.music({ speed: v.world.speed, race: inBoats && uE < 0 && (!alone || lost > ALONE.sail), sad: alone && lost < ALONE.sail, ending: uE, storm: sat((uE - E.storm - 1) / 3), film: v.phase === 'film', wood: this.gull.visible ? 1 : .35 });
-    const d = cam.position.distanceTo(aim); return { focus: inBoats ? lerp(d, D * 1.1, .6) : d, range: t < 12 ? 1.3 : 2.0, sky: toColor('#7cbcc4').lerp(toColor('#141028'), dusk), above: this.sky.top, light: lobby ? ease((w - this.lobbySince) / 1.2) : 1 };
+    return { sky: toColor('#7cbcc4').lerp(toColor('#141028'), dusk), above: this.sky.top, light: lobby ? ease((w - this.lobbySince) / 1.2) : 1 };
   }
 
   /** The players: first on the deck, then with a jump into the boats */

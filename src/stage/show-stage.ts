@@ -19,7 +19,7 @@ import { Reactions } from './reactions.ts';
 export interface ShowView { clock: number; show: ShowState; live: unknown; crew: readonly PlayerInfo[]; ship: ShipParts }
 export interface Kit { camera: THREE.PerspectiveCamera; sound: Sound; voice: Voice; cast: Cast; parrot: Parrot }
 /** One place of the camera: position and point to look at. move: seconds to get there, 0 is a cut. push: so far it goes on to the point while it waits, from 0 to 1 */
-export interface Pose { p: V3; b: V3; move?: number; fov?: number; push?: number; range?: number; focus?: number }
+export interface Pose { p: V3; b: V3; move?: number; fov?: number; push?: number }
 /** Where somebody stands. turn: 1 looks to the right, -1 to the left */
 export interface Place { x: number; y?: number; z: number; turn?: number; gone?: boolean; cheer?: boolean; /** goes there without steps */ jump?: boolean; speed?: number; lean?: number; /** leans back, so a camera from above sees more than a hat */ tilt?: number; size?: number; row?: number }
 export interface Perch { at: V3; tilt?: number; turn?: number; size?: number; gone?: boolean; fly?: boolean; /** is there without a flight */ jump?: boolean }
@@ -108,7 +108,7 @@ export abstract class ShowStage {
     if (s.cry && s.cry.n !== this.cried) { this.cried = s.cry.n; if (v.clock - s.cry.at < 1.5) this.voice.cry(s.cry.id, 1.2); }
     this.moveCamera(dt); this.play(dt); this.poseCrew(dt); this.poseParrot(dt); this.poseCoins(); this.reactions.update(dt, this.cam);
     moveSun(this.sun, this.sunFrom); this.sun.target.position.copy(this.center()); this.parrot.prepare(); for (const a of this.actors.values()) a.pirate.prepare(); for (const T of Object.values(this.talkers)) T.prepare();
-    this.sound.music(this.music()); const d = Math.hypot(...this.now.p.map((q, i) => q - this.now.b[i]!)); return { focus: this.pose?.focus ?? d, range: this.pose?.range ?? 2.6, sky: this.sky, above: this.above, light: this.light(), grey: this.grey(), still: this.still };
+    this.sound.music(this.music()); return { sky: this.sky, above: this.above, light: this.light(), grey: this.grey(), still: this.still };
   }
   private moveCamera(dt: number): void {
     const to = this.camera(this.beat), key = JSON.stringify(to); if (JSON.stringify(this.pose) !== key) { this.from = this.known ? { p: [...this.now.p], b: [...this.now.b], fov: this.now.fov } : null; this.pose = to; this.posed = this.w; }

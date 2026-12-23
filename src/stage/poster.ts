@@ -13,7 +13,7 @@ let coin: HTMLCanvasElement | null = null;
 /** Torn paper with a nail at the top */
 const sheet = (name: string) => (g: G2): void => {
   reseed(name.length + 3); const P: Point[] = []; for (let i = 0; i <= 8; i++) P.push([-120 + i * 30, -170 + rr(-3, 3), 1]); for (let i = 0; i <= 10; i++) P.push([120 + rr(-4, 4), -160 + i * 33, 1]); for (let i = 0; i <= 8; i++) P.push([120 - i * 30, 172 + rr(-7, 7), 1]); for (let i = 0; i <= 10; i++) P.push([-120 + rr(-4, 4), 170 - i * 33, 1]); cut(g, P, PAPER, 5);
-  g.fillStyle = '#1b1836'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 50px "Londrina Solid"'; g.fillText('GESUCHT', 0, -134); g.fillStyle = 'rgba(176,120,56,.20)'; g.fillRect(-92, -104, 184, 156); g.fillStyle = '#1b1836'; g.font = '400 40px "Londrina Solid"'; const w = g.measureText(name).width; if (w > 208) g.font = `400 ${Math.floor(40 * 208 / w)}px "Londrina Solid"`; g.fillText(name, 0, 78);
+  g.fillStyle = '#1b1836'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 50px "Barlow Semi Condensed"'; g.fillText('GESUCHT', 0, -134); g.fillStyle = 'rgba(176,120,56,.20)'; g.fillRect(-92, -104, 184, 156); g.fillStyle = '#1b1836'; g.font = '600 40px "Barlow Semi Condensed"'; const w = g.measureText(name).width; if (w > 208) g.font = `600 ${Math.floor(40 * 208 / w)}px "Barlow Semi Condensed"`; g.fillText(name, 0, 78);
 };
 
 /** Its size is 2.6 x 3.7, and (0, 0) is its middle. */
@@ -28,10 +28,10 @@ export class Poster extends THREE.Group {
   /** The photo of this player, or else this figure, down to the belt. Call it in each picture: the face on the paper moves with the figure, and after new clothes the old picture is gone. */
   show(p: Pirate, id: string): void {
     const m = this.face.material, photo = faces.get(id), map = photo ?? p.G.map; if (m.map !== map) { if (!m.map) m.needsUpdate = true; m.map = m.emissiveMap = map; } if (this.of === (photo ?? p)) return;
-    this.of = photo ?? p; this.face.visible = true; const U = this.face.geometry.attributes.uv as THREE.BufferAttribute, low = 1 - (3.12 - chinOf(p.id)) / 3.3 - .07; for (let k = 0; k < 4; k++) if (photo) U.setXY(k, k % 2, k < 2 ? 1 : 0); else U.setXY(k, k % 2 ? .82 : .18, low + (k < 2 ? .56 : 0)); U.needsUpdate = true;
+    this.of = photo ?? p; this.face.visible = true; const U = this.face.geometry.attributes.uv as THREE.BufferAttribute, low = 1 - (3.12 - chinOf(p.id)) / 3.3 - .07; for (let k = 0; k < 4; k++) if (photo) U.setXY(k, k % 2, k < 2 ? 1 : 0); else U.setXY(k, k % 2 ? .76 : .24, low + (k < 2 ? .455 : 0)); U.needsUpdate = true;
   }
   /** The reward. null: nobody knows it yet */
   price(n: number | null): void {
-    if (n === this.shown) return; this.shown = n; const g = this.ink; g.clearRect(0, 0, 320, 84); g.fillStyle = '#c4452e'; g.font = '400 66px "Londrina Solid"'; g.textAlign = 'center'; g.textBaseline = 'middle'; const text = n === null ? '?' : `${n}`, half = g.measureText(text).width / 2; g.fillText(text, n === null ? 160 : 188, 44); if (n !== null) g.drawImage(coin ??= coinPicture(), 188 - half - 66, 13, 56, 56); this.number.needsUpdate = true;
+    if (n === this.shown) return; this.shown = n; const g = this.ink; g.clearRect(0, 0, 320, 84); g.fillStyle = '#c4452e'; g.font = '600 66px "Barlow Semi Condensed"'; g.textAlign = 'center'; g.textBaseline = 'middle'; const text = n === null ? '?' : `${n}`, half = g.measureText(text).width / 2; g.fillText(text, n === null ? 160 : 188, 44); if (n !== null) g.drawImage(coin ??= coinPicture(), 188 - half - 66, 13, 56, 56); this.number.needsUpdate = true;
   }
 }

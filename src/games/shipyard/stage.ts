@@ -36,7 +36,7 @@ export class YardStage {
   /** Place of Krakeel on the screen, from 0 (left) to 1 (right) */
   speakerX = .5;
   private bench = new Bench(); private papers = new Map<string, Card>(); private line = new THREE.Group(); private drafts: Draft[]; private ropes: THREE.Mesh[]; private nails: { G: THREE.Group; color: string }[] = []; private ribbon: Card | null = null; private ribbonName = ''; private ribbonWide = 1; private bottle = buildBottle(); private bits = buildBits(26); private splashes: Card[]; private bird = parrotState();
-  private eye = new THREE.Vector3(...WORK.p); private look = new THREE.Vector3(...WORK.b); private focus = 18; private range = 2.4; private seen = false; private key = ''; private before = 0; private burst = { at: -9, x: 0, y: 0, z: 0 }; private hit = { at: -9, s: 0 }; private plash = -9; private seat = new THREE.Vector3(); private flying = 0;
+  private eye = new THREE.Vector3(...WORK.p); private look = new THREE.Vector3(...WORK.b); private seen = false; private key = ''; private before = 0; private burst = { at: -9, x: 0, y: 0, z: 0 }; private hit = { at: -9, s: 0 }; private plash = -9; private seat = new THREE.Vector3(); private flying = 0;
 
   constructor(private scene: THREE.Scene, private camera: THREE.PerspectiveCamera, private sound: Sound, private voice: Voice, private wreck: Wreck, private parrot: Parrot, private coins: Card[], private lamp: THREE.PointLight, private berth: { x: number; y: number; z: number; turn: number; size: number }) {
     const plates = numberPlates(10); this.drafts = Array.from({ length: 10 }, () => new Draft(plates)); this.bench.position.set(BENCH.x, 0, BENCH.z);
@@ -74,14 +74,13 @@ export class YardStage {
 
   // ---------------------------------------------------------------- One picture
   /** Moves the camera and everything of the shipyard. Returns the focus. */
-  update(v: ReefView, w: number, dt: number, crew: readonly Mate[], turn: (G: THREE.Object3D, m?: number) => void): { focus: number; range: number } {
+  update(v: ReefView, w: number, dt: number, crew: readonly Mate[], turn: (G: THREE.Object3D, m?: number) => void): void {
     const y = v.yard!, first = !this.seen, t = this.moments(v, y, w, crew), order = [...crew].sort((a, b) => Number(b.id === y.captain) - Number(a.id === y.captain)); this.seen = true; if (first) this.seat.copy(this.world(RAIL));
     this.wearParts(v.ship, y, t); this.poseShip(w, y, t); this.moveCamera(y, t, w, dt, crew, first); this.poseLine(v, y, t, w, crew); this.poseCrew(v, y, t, w, order, turn); this.poseParrot(y, t, w, dt, turn);
     const left = y.step !== 'draw' ? 0 : y.out === null ? 1 : sat((y.out - v.clock) / BURNS[y.part]); this.bench.burn(w, left, y.step === 'draw' && y.out !== null && left > 0, y.out !== null && y.out - v.clock < WARNING); { const G = this.bench, k = y.step === 'launch' ? 1 - ease((t - LAUNCH.name) / .8) : 1; G.visible = k > .02; G.scale.setScalar(Math.max(.02, k)); }
     { const L = this.lamp, near = y.step === 'draw' || y.step === 'build'; L.position.copy(this.bench.light); L.intensity = y.step === 'draw' && y.out !== null && left > 0 ? 15 * (1 + Math.sin(w * 9.1) * .05 + Math.sin(w * 5.3) * .07) : near ? 5 : 0; }
     this.bits.forEach((m, i) => { const u = w - this.burst.at, a = h1(i) * 6.28, s = 1.6 + h1(i + 40) * 3; m.visible = u >= 0 && u < 1.3; if (m.visible) { m.position.set(this.burst.x + Math.cos(a) * s * u, this.burst.y + (1.5 + h1(i + 80) * 3) * u - 5.5 * u * u, this.burst.z + .4 + Math.abs(Math.sin(a)) * s * u * .8); m.rotation.set(u * 9 + i, u * 7, i); } });
     this.splashes.forEach((m, i) => { const u = (w - this.plash - i * .07) / 1.2; m.visible = u >= 0 && u < 1; if (m.visible) { m.position.set(this.berth.x + (i - 1.3) * 5.2, SEA_LEVEL + 1.0, -3.25); m.scale.set(1.7 + u * .8, 2.6 * Math.max(.02, Math.sin(Math.min(1, u * 1.15) * Math.PI)), 1); } });
-    return { focus: this.focus, range: this.range };
   }
   /** A new part comes on the ship only when it is nailed on. */
   private wearParts(ship: ShipParts, y: YardState, t: number): void { const { [y.part]: fresh, ...old } = ship; this.wreck.ship.wear(y.step === 'build' && t < BUILD.there ? old : fresh ? { ...old, [y.part]: fresh } : old); this.wreck.ship.roll(y.part === 'cannon' && y.step === 'build' ? spring((t - BUILD.there - .3) / .8) : 1); }
@@ -99,7 +98,7 @@ export class YardStage {
     if (y.step === 'leave') L = { p: this.eye.toArray() as unknown as V3, b: this.look.toArray() as unknown as V3 }; const e = 1 - Math.exp(-dt * speed), narrow = cam.aspect < 1.25 ? .35 : 0, sway = Math.sin(w * .16) * .3;
     const to = new THREE.Vector3(...L.p), at = new THREE.Vector3(...L.b); if (y.step !== 'leave') { to.x += sway; at.x += sway * .4; } if (first && t > 1.5) { this.eye.copy(to); this.look.copy(at); } else if (first) { this.eye.set(38.6, 4.9, 17.4); this.look.set(38.6, 3.6, -2); } else { this.eye.lerp(to, e); this.look.lerp(at, e); }
     const p = this.eye.clone().addScaledVector(this.eye.clone().sub(this.look), narrow), u = w - this.hit.at; if (u < .4 && !shows) { const q = (1 - u / .4) * this.hit.s; p.y += Math.sin(w * 90) * .10 * q; p.x += Math.cos(w * 77) * .07 * q; }
-    cam.fov = 38; cam.position.copy(p); cam.lookAt(this.look); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); const F = shows ? D : p.distanceTo(new THREE.Vector3(this.look.x, this.look.y, y.step === 'build' ? -3 : 2)), f = first ? 1 : 1 - Math.exp(-dt * (shows ? 5 : 3)); this.focus = lerp(this.focus, F, f); this.range = lerp(this.range, shows ? .55 : 2.6, f);
+    cam.fov = 38; cam.position.copy(p); cam.lookAt(this.look); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 
   // ---------------------------------------------------------------- The line in front of the camera

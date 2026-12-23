@@ -40,7 +40,7 @@ export class Bench extends THREE.Group {
 // ---------------------------------------------------------------- The sheets of the crew
 /** One sheet for each player, with a border in the colour. Nobody can see what is on it. */
 export function buildPaper(color: string): Card {
-  return piece(150, 116, 75, 58, g => { reseed(4); cut(g, [[-68, -50, 1], [0, -53], [67, -49, 1], [70, 0], [66, 51, 1], [2, 48], [-67, 52, 1], [-70, 2]], CREAM); g.strokeStyle = color; g.lineWidth = 7; g.strokeRect(-55, -38, 110, 76); g.font = '400 58px "Londrina Solid"'; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 4); }, { d: .05, n: 2 });
+  return piece(150, 116, 75, 58, g => { reseed(4); cut(g, [[-68, -50, 1], [0, -53], [67, -49, 1], [70, 0], [66, 51, 1], [2, 48], [-67, 52, 1], [-70, 2]], CREAM); g.strokeStyle = color; g.lineWidth = 7; g.strokeRect(-55, -38, 110, 76); g.font = '600 58px "Barlow Semi Condensed"'; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 4); }, { d: .05, n: 2 });
 }
 
 // ---------------------------------------------------------------- The line with the drafts
@@ -66,7 +66,7 @@ export class Draft extends THREE.Group {
   /** Two pegs hold it on the line. */
   pinned(on: boolean, size: number, part: Part): void { this.pegs.visible = on; this.pegs.children.forEach((m, i) => { m.scale.setScalar(size); m.position.set(part === 'hull' ? (i ? .455 : -.33) : i ? .4 : -.32, i && part === 'hull' ? -.03 : 0, .03); }); }
 }
-export const numberPlates = (n: number): THREE.CanvasTexture[] => Array.from({ length: n }, (_, i) => textureOf(drawing(100, 100, g => { g.translate(50, 50); form(g, ell(0, 0, 46, 44, 0, 14), { c: ['#ffe28a', '#ffd670', '#b07838'] }); g.font = '400 66px "Londrina Solid"'; g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), 0, 4); }, 1.6)));
+export const numberPlates = (n: number): THREE.CanvasTexture[] => Array.from({ length: n }, (_, i) => textureOf(drawing(100, 100, g => { g.translate(50, 50); form(g, ell(0, 0, 46, 44, 0, 14), { c: ['#ffe28a', '#ffd670', '#b07838'] }); g.font = '600 66px "Barlow Semi Condensed"'; g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), 0, 4); }, 1.6)));
 
 /** The bottle for the baptism of the ship. Its middle is the pivot. */
 export const buildBottle = (): Card => piece(60, 130, 30, 70, g => { cut(g, [[-20, 48, 1], [20, 48, 1], [21, -4], [9, -26], [9, -52, 1], [-9, -52, 1], [-9, -26], [-21, -4]], ['#4cb89c', '#1f9486', '#126068']); cut(g, box(-11, -62, 22, 14), WOOD); cut(g, box(-20, 4, 40, 28), CREAM); g.fillStyle = '#bd3b3a'; g.fillRect(-14, 12, 28, 4); g.fillRect(-14, 20, 20, 4); }, { d: .16, n: 4 });

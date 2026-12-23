@@ -22,7 +22,7 @@ const master: Look = {
 /** An old sailor who knows all stories, and always forgets the most important word */
 const guest: Look = {
   s: 54, skin: SK.a, coat: ['#5a94b4', '#3f82a8', '#1c2f5c'], pants: ['#8a5a4a', '#5a3440', '#2c1a34'], h: .96, w: 1.2, head: 1.06, stripes: '#fbf0d6', shirt: '#3f82a8', nose: [24, 16], brow: .2, mouth: 6, hair: GREY, patch: 1, hook: 1,
-  beard: (g, x, y, w, h) => shape(g, [[x - w * 1.0, y - h * .1], [x - w * .4, y + h * .34], [x + w * .5, y + h * .30], [x + w * 1.0, y - h * .1], [x + w * .98, y + h * .9], [x + w * .1, y + h * 1.5], [x - w * .92, y + h * 1.0]], GREY),
+  beard: (g, x, y, w, h) => shape(g, [[x - w * 1.0, y - h * .1], [x - w * .4, y + h * .34], [x + w * .5, y + h * .30], [x + w * 1.0, y - h * .1], [x + w * .98, y + h * .9], [x + w * .1, y + h * 1.5], [x - w * .92, y + h * 1.0]], ['#8d95ab', '#79819a', '#3c4058']),
   hat: (g, x, y, w, h) => { shape(g, [[x - w * .96, y - h * .44, 1], [x - w * .92, y - h * 1.2], [x, y - h * 1.6], [x + w * .92, y - h * 1.2], [x + w * .98, y - h * .44, 1]], ['#28508a', '#1c2f5c', '#101a3a']); shape(g, [[x - w * 1.06, y - h * .84, 1], [x + w * 1.06, y - h * .84, 1], [x + w * 1.02, y - h * .36, 1], [x - w * 1.02, y - h * .36, 1]], CREAM); },
 };
 Object.assign(CREW, {

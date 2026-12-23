@@ -30,6 +30,8 @@ const CAMERA: Shots = [
 
 interface Guest { id: string; color: number; pirate: Pirate; table: number; joined: number; changed: number; outfit: string }
 
+/** The light of the two places */
+const lights = (amb: string, ground: string, sun: string) => ({ amb: new THREE.Color(amb), ground: new THREE.Color(ground), sun: new THREE.Color(sun) }), ROOM_LIGHT = lights('#b8c0d4', '#4a3c48', '#ffe0c0'), MOONLIGHT = lights('#98b4ea', '#2c3660', '#cfe0ff');
 export class HarborStage {
   readonly scene = new THREE.Scene();
   /** Place of the speaker on the screen, from 0 (left) to 1 (right) */
@@ -92,17 +94,17 @@ export class HarborStage {
     const narrow = cam.aspect < 1.25, drift = tavern ? 1 : 1 - ease(t / 2), p = pathAt(CAMERA, 1, t), b = pathAt(CAMERA, 2, t); p[0]! += Math.sin(w * .16) * .5 * drift; b[0]! += Math.sin(w * .16) * .2 * drift; if (narrow) for (const i of [0, 1, 2]) p[i]! += (p[i]! - b[i]!) * .35;
     { const u = w - this.shake; if (u < .4) { const q = (1 - u / .4) * this.shakeSize; p[1]! += Math.sin(w * 90) * .14 * q; p[0]! += Math.cos(w * 77) * .10 * q; } }
     const aim = new THREE.Vector3(b[0], b[1], b[2]); cam.fov = 38; cam.position.set(p[0]!, p[1]!, p[2]!); cam.lookAt(aim); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); Figure.budget = 1;
-    const work = yard ? this.yard.update(v, w, dt, this.mates(v), turn) : null, X = cam.position.x; if (!yard) this.yard.hide();
+    if (yard) this.yard.update(v, w, dt, this.mates(v), turn); const X = cam.position.x; if (!yard) this.yard.hide();
     // Light: warm in the tavern, moonlight outside
-    const out = smooth(5, 11, X), flicker = 1 + Math.sin(w * 9.1) * .03 + Math.sin(w * 5.3 + 1) * .05; this.amb.color.copy(toColor('#ffdcb0')).lerp(toColor('#a8c4f4'), out); this.amb.groundColor.copy(toColor('#6a3a44')).lerp(toColor('#3a4676'), out); this.amb.intensity = lerp(1.35, 1.95, out);
-    this.sun.color.copy(toColor('#ffd6a0')).lerp(toColor('#cfe0ff'), out); this.sun.intensity = lerp(1.7, 1.75, out); this.sun.target.position.set(X * .92 + 1, 0, 0); moveSun(this.sun, SUN.set(lerp(-6, -15, out), lerp(17, 26, out), 26)); if (!yard) { this.fire.position.set(1.4, 4.9, 1.9); this.fire.intensity = lerp(9, 15, out) * flicker; } this.lamp.position.x = (X > 28 ? LAMPS[2]! - 2 : LAMPS[0]!) + 1; this.lamp.intensity = 10 * flicker;
+    const out = smooth(5, 11, X), flicker = 1 + Math.sin(w * 9.1) * .03 + Math.sin(w * 5.3 + 1) * .05; this.amb.color.copy(ROOM_LIGHT.amb).lerp(MOONLIGHT.amb, out); this.amb.groundColor.copy(ROOM_LIGHT.ground).lerp(MOONLIGHT.ground, out); this.amb.intensity = lerp(1.0, 1.75, out);
+    this.sun.color.copy(ROOM_LIGHT.sun).lerp(MOONLIGHT.sun, out); this.sun.intensity = lerp(1.2, 1.9, out); this.sun.target.position.set(X * .92 + 1, 0, 0); moveSun(this.sun, SUN.set(lerp(-6, -15, out), lerp(17, 26, out), 26)); if (!yard) { this.fire.position.set(1.4, 4.9, 1.9); this.fire.intensity = lerp(17, 15, out) * flicker; } this.lamp.position.x = (X > 28 ? LAMPS[2]! - 2 : LAMPS[0]!) + 1; this.lamp.intensity = 10 * flicker;
     const outside = t > DOOR - .5; this.sea.visible = this.sky.visible = this.shore.all.visible = outside; this.wreck.ship.visible = X > 17; if (outside) { this.sea.move(w, cam.position.z); this.sky.position.set(X * .92 + lerp(2.5, -1.5, smooth(18, 36, X)), SEA_LEVEL - 5.5 + (v.phase === 'yard' ? Math.max(0, (cam.position.y - 7.4) * 5.6, -cam.matrixWorld.elements[9]! * 130) : 0), cam.position.z); this.sky.clouds.forEach((m, i) => { m.position.x = (i ? 24 : -18) + Math.sin(w * (i ? .012 : .009) + i) * 14; }); this.shore.all.position.x = X * .62; const a = w * .55; this.shore.beam.scale.set(Math.cos(a), 1, 1); this.shore.beam.visible = Math.abs(Math.cos(a)) > .06; }
     this.poseTavern(v, w, dt, t, tavern); if (!yard) { this.poseWreck(w, t); this.poseGuests(w, t, tavern, turn); this.poseParrot(w, t, turn); } this.posePlanks(w, t); this.parrot.prepare(); for (const g of this.guests.values()) g.pirate.prepare();
     { const u = (w - this.splashed) / .9, m = this.splash; m.visible = u >= 0 && u < 1; if (m.visible) { m.position.set(SHIP.x + 1.6, -.7, -3.1); m.scale.set(1.2 + u * .6, 1.7 * Math.max(.02, Math.sin(Math.min(1, u * 1.15) * Math.PI)), 1); } }
-    if (work) this.speakerX = this.yard.speakerX; const y = v.yard;
+    if (yard) this.speakerX = this.yard.speakerX; const y = v.yard;
     if (yard) this.sound.music({ speed: 9, race: false, ending: -1, storm: 0, film: false, scene: 'work', hurry: y!.step === 'draw' && y!.out !== null ? sat(1 - (y!.out - v.clock) / 15) : y!.step === 'launch' ? .4 : 0, wood: .6 });
     else this.sound.music({ speed: 9, race: false, ending: -1, storm: 0, film: false, scene: tavern || t < BANG ? 'tavern' : t < SLAM + .5 ? 'quiet' : 'night', wood: t > TO_THE_SHIP ? 1 : 0 });
-    const d = cam.position.distanceTo(aim); return { focus: work?.focus ?? d, range: work?.range ?? lerp(1.5, 3.2, out), sky: toColor('#16264e'), above: tavern ? undefined : this.sky.top, light: ease((w - this.began) / 1.2) * (tavern ? 1 : 0) + (tavern ? 0 : 1) };
+    return { sky: toColor('#16264e'), above: tavern ? undefined : this.sky.top, light: ease((w - this.began) / 1.2) * (tavern ? 1 : 0) + (tavern ? 0 : 1) };
   }
 
   /** The crew at the quay. The names are for Krakeel. */

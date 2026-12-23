@@ -50,7 +50,7 @@ export class ChartStage extends ShowStage {
 
   // ---------------------------------------------------------------- Camera and places
   protected camera(beat: string): Pose {
-    const L = this.stops, a = L.at(-2) ?? L[0]!, b = L.at(-1)!, look = (x: number, z: number, d: number, move: number, push = .03): Pose => { const most = Math.max(0, WIDE + 2.4 - d * .612); return { p: [Math.max(-most, Math.min(most, x)), d * .8, z + d * .6], b: [Math.max(-most, Math.min(most, x)), 0, z], move, push, range: 90 }; };
+    const L = this.stops, a = L.at(-2) ?? L[0]!, b = L.at(-1)!, look = (x: number, z: number, d: number, move: number, push = .03): Pose => { const most = Math.max(0, WIDE + 2.4 - d * .612); return { p: [Math.max(-most, Math.min(most, x)), d * .8, z + d * .6], b: [Math.max(-most, Math.min(most, x)), 0, z], move, push }; };
     if (beat === 'sail') return look((a.ship[0] + b.ship[0] * 2) / 3, 2.9 + b.ship[1] * .4, 23, 4.2, .1); if (beat === '' || beat === 'open') return look(a.ship[0] * .7, 3.2, 31, 1); return look(a.ship[0], 3 + a.ship[1] * .3, 25, 2);
   }
   protected place(): Place { return { x: this.ship.position.x, z: this.ship.position.z, gone: true, jump: true }; }

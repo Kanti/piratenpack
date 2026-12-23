@@ -124,7 +124,7 @@ export class Scene {
     for (const b of [...boats].sort((p, q) => q.d - p.d)) {
       const c = crew.find(q => q.id === b.id); if (!c || b.out !== null) continue;
       const n = c.here ? c.name : `${c.name} …`, y = y_(b.d) + 26 * s_(b.d);
-      g.save(); g.translate(x_(b.x, b.d), y); g.font = '27px "Londrina Solid", sans-serif'; const w = g.measureText(n).width / 2 + 26;
+      g.save(); g.translate(x_(b.x, b.d), y); g.font = '600 27px "Barlow Semi Condensed", sans-serif'; const w = g.measureText(n).width / 2 + 26;
       card(g, [[-w, 0], [w - 2, -2], [w, 32], [-w + 3, 34]], '#fbf0d6', undefined, .7); g.fillStyle = COLORS[c.color]!; g.strokeStyle = 'rgba(27,24,54,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(-w + 17, 16, 9, 0, TAU); g.fill(); g.stroke(); g.fillStyle = INK; g.textAlign = 'center'; g.fillText(n, 10, 26); g.restore();
     }
   }

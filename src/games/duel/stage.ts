@@ -66,10 +66,10 @@ export class DuelStage extends ShowStage {
   private spot(i: number, n: number): { x: number; s: number } { const step = Math.min(3.7, 18.4 / n), s = n > 7 ? .8 : n > 5 ? .92 : 1; return { x: (i - (n - 1) / 2) * step, s }; }
 
   protected camera(beat: string): Pose {
-    const X = Math.round(this.X * 2) / 2; if (beat === 'dark' || beat === '' || beat === 'hole') return { p: [0, HOLE, 30.5], b: [0, HOLE - .2, 0], move: 0, push: .02, range: 40, focus: 30 }; const near: Pose = { p: [X - .9, 2.5, FAR + 12], b: [X - .2, 1.5, FAR], move: 1.6, push: .1, range: 6 };
-    if (beat === 'tooth') return { ...near, move: 2.6 }; if (beat === 'mast') return { p: [X * .7, 2.8, -6], b: [X, 2.2, FAR], move: this.data.won ? .9 : 0, push: .06, range: 8 }; if (beat === 'tangled' || beat === 'boast') return near; if (beat === 'threat') return { p: [X - .5, 2.1, FAR + 9.4], b: [X - .1, 1.7, FAR], move: 1.4, push: .12, range: 5 };
-    if (beat === 'beaten') return { p: [0, 5.2, 13], b: [0, 1.7, -1], move: 1.2, push: .05, range: 6 }; if (beat === 'gold') return { p: [0, 5.8, 17], b: [0, 2.7, -3], move: 0, push: .03, range: 7 }; if (beat === 'rock') return { p: [0, 5.8, 17.5], b: [0, 4.6, -40], move: 2.4, push: .12, range: 60, focus: 50 };
-    return { p: [0, 6.3, 16.8], b: [0, 2.3, -8], move: 2.2, push: .02, range: 26, focus: 30 };
+    const X = Math.round(this.X * 2) / 2; if (beat === 'dark' || beat === '' || beat === 'hole') return { p: [0, HOLE, 30.5], b: [0, HOLE - .2, 0], move: 0, push: .02 }; const near: Pose = { p: [X - .9, 2.5, FAR + 12], b: [X - .2, 1.5, FAR], move: 1.6, push: .1 };
+    if (beat === 'tooth') return { ...near, move: 2.6 }; if (beat === 'mast') return { p: [X * .7, 2.8, -6], b: [X, 2.2, FAR], move: this.data.won ? .9 : 0, push: .06 }; if (beat === 'tangled' || beat === 'boast') return near; if (beat === 'threat') return { p: [X - .5, 2.1, FAR + 9.4], b: [X - .1, 1.7, FAR], move: 1.4, push: .12 };
+    if (beat === 'beaten') return { p: [0, 5.2, 13], b: [0, 1.7, -1], move: 1.2, push: .05 }; if (beat === 'gold') return { p: [0, 5.8, 17], b: [0, 2.7, -3], move: 0, push: .03 }; if (beat === 'rock') return { p: [0, 5.8, 17.5], b: [0, 4.6, -40], move: 2.4, push: .12 };
+    return { p: [0, 6.3, 16.8], b: [0, 2.3, -8], move: 2.2, push: .02 };
   }
   protected place(i: number, n: number, id: string): Place {
     const { x, s } = this.spot(i, n), L = this.live, out = L?.guns[id] === 'out' && this.is('drill', 'fight'), w = this.w, side = Math.min(.95, 9.2 / n); if (this.is('gold', 'rock')) return { x: x * .92, z: 2.2 + (i % 2) * .8, turn: this.is('rock') ? (x > 0 ? -1 : 1) : 1, size: s, cheer: this.is('gold') && Math.sin(w * 5 + i * 2) > .2 };

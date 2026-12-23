@@ -2,6 +2,7 @@
 // The phone and the TV paint the same figure, so everybody finds the own one.
 import { CREAM, CREW, GOLD, INK, PART, RED, SK, TAU, bandana, ell, form, keepColor, mix, paintParts, sp, strawHat, tricorn, type G2, type Hat, type Look, type Point, type Tones } from './paintbox.js';
 import { COLORS } from '../shared/protocol.ts';
+import { chinHeight } from './novel.ts';
 import { firstOutfit, packOutfit, readOutfit, type Outfit } from '../shared/outfit.ts';
 
 const shape = (g: G2, P: readonly Point[], c: Tones, more: Partial<Parameters<typeof form>[2]> = {}) => form(g, sp(P), { c, ink: 5, n: 20, ...more });
@@ -10,7 +11,6 @@ const shape = (g: G2, P: readonly Point[], c: Tones, more: Partial<Parameters<ty
 const knitCap = (c: Tones): Hat => (g, x, y, w, h) => {
   shape(g, [[x - w * .92, y - h * .42, 1], [x - w * .9, y - h * 1.1], [x, y - h * 1.75], [x + w * .9, y - h * 1.1], [x + w * .94, y - h * .42, 1]], c);
   shape(g, [[x - w * 1.04, y - h * .84, 1], [x + w * 1.04, y - h * .84, 1], [x + w * 1.0, y - h * .34, 1], [x - w * 1.0, y - h * .34, 1]], CREAM);
-  shape(g, [[x - 13, y - h * 1.78], [x, y - h * 1.78 - 13], [x + 13, y - h * 1.78], [x, y - h * 1.78 + 13]], CREAM);
 };
 const topHat = (c: Tones): Hat => (g, x, y, w, h) => {
   const dark: Tones = ['#4a2648', '#4a2648', '#2c2140'];
@@ -88,17 +88,17 @@ export const lookName = (color: number, outfit: string): string => `player${colo
 const lookOf = (look: string): Look => { const m = /^player(\d+)(?:-(\d+))?$/.exec(look); return CREW[look] ?? playerLook(Number(m?.[1] ?? 0), readOutfit(m?.[2], true) ?? undefined); };
 /** Paints the parts of a look, when nobody has done it yet. */
 export function needParts(look: string): void { if (!PART[look]) PART[look] = paintParts(lookOf(look)); }
-/** How high the chin is above the feet. A picture of the face needs that, because some bodies are long and some are short. */
-export const chinOf = (look: string): number => .62 + .78 * (lookOf(look).h ?? 1);
+/** How high the chin is above the feet, in units of the scene. A picture of the face needs that, because some bodies are long and some are short. */
+export const chinOf = (look: string): number => chinHeight(lookOf(look)) / 100;
 /** Nobody wears this any more. */
 export function forgetParts(look: string): void { if (look.startsWith('player')) delete PART[look]; }
 
 // ---------------------------------------------------------------- Berta, who owns the tavern
-const apron = (g: G2, TH: number): void => { form(g, sp([[-26, 8 - TH, 1], [34, 8 - TH, 1], [44, 40, 1], [-34, 40, 1]]), { c: CREAM, ink: 4, n: 10 }); g.strokeStyle = 'rgba(27,24,54,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(-40, -22); g.lineTo(60, -24); g.stroke(); };
+const apron = (g: G2, TH: number): void => { form(g, sp([[-26, 8 - TH, 1], [34, 8 - TH, 1], [32, 71, 1], [-29, 71, 1]]), { c: CREAM, ink: 4, n: 10 }); g.strokeStyle = 'rgba(27,24,54,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(-40, -22); g.lineTo(60, -24); g.stroke(); };
 const BERTA: Look = {
-  s: 40, skin: SK.c, coat: ['#7c5a8a', '#6d5a9a', '#4a2648'], pants: ['#4a2648', '#2c2140', '#1b1836'], h: 1.06, w: 1.5, long: 1, head: 1.12, hw: 1.12, hh: .96, nose: [15, 14], brow: -.15, mouth: 7, hair: ['#e8693f', '#e8693f', '#7c2c44'], front: apron,
-  back: (g, x, y) => { const c: Tones = ['#e8693f', '#e8693f', '#7c2c44']; form(g, ell(x - 4, y - 68, 27, 24), { c, ink: 5, n: 10 }); shape(g, [[x - 50, y - 20], [x - 20, y - 56], [x + 26, y - 54], [x + 50, y - 14], [x + 44, y + 22], [x, y + 30], [x - 50, y + 24]], c); },
+  s: 40, skirt: 1, skin: SK.c, coat: ['#7c5a8a', '#6d5a9a', '#4a2648'], pants: ['#4a2648', '#2c2140', '#1b1836'], h: 1.06, w: 1.5, long: 1, head: 1.12, hw: 1.12, hh: .96, nose: [15, 14], brow: -.15, mouth: 7, hair: ['#e8693f', '#e8693f', '#7c2c44'], front: apron,
+  back: (g, x, y) => { const c: Tones = ['#e8693f', '#e8693f', '#7c2c44']; form(g, ell(x - 52, y - 26, 21, 23, .4), { c, ink: 5, n: 10 }); shape(g, [[x - 50, y - 20], [x - 20, y - 56], [x + 26, y - 54], [x + 50, y - 14], [x + 44, y + 22], [x, y + 30], [x - 50, y + 24]], c); },
   beard: (g, x, y, w, h) => crown(g, x, y, w, h, ['#e8693f', '#e8693f', '#7c2c44']),
-  hat: (g, x, y, w, h) => { shape(g, [[x - w * 1.05, y - h * .60, 1], [x - w * .55, y - h * 1.16], [x + w * .5, y - h * 1.18], [x + w * 1.04, y - h * .62, 1], [x + w * .5, y - h * .86], [x - w * .5, y - h * .84]], RED); for (const s of [-1, 1]) shape(g, [[x + w * .7, y - h * 1.02, 1], [x + w * .7 + s * 24, y - h * 1.02 - 17], [x + w * .7 + s * 26, y - h * 1.02 + 11]], RED); form(g, ell(x + w * .7, y - h * 1.02, 7, 7), { c: RED, ink: 3, n: 2 }); },
+  hat: (g, x, y, w, h) => { shape(g, [[x - w * 1.05, y - h * .60, 1], [x - w * .55, y - h * 1.16], [x + w * .5, y - h * 1.18], [x + w * 1.04, y - h * .62, 1], [x + w * .5, y - h * .86], [x - w * .5, y - h * .84]], RED); },
 };
 Object.assign(CREW, { berta: BERTA, furiousBerta: { ...BERTA, brow: -.95, mouth: -5 } });

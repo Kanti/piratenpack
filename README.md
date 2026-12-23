@@ -1,6 +1,6 @@
 # Piratenpack: Die Möwe legt ab
 
-Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Laptop zeigt das Spiel auf dem Fernseher. Die Handys kommen per QR-Code dazu und sind die Steuer. Statt einer Quizshow gibt es eine durchgehende Piratengeschichte im Look eines Papiertheaters.
+Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Laptop zeigt das Spiel auf dem Fernseher. Die Handys kommen per QR-Code dazu und sind die Steuer. Statt einer Quizshow gibt es eine durchgehende Piratengeschichte im Look einer Graphic Novel.
 
 ## Stand
 
@@ -24,7 +24,7 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Die Höhle | `src/games/cave/` | spielbar: ein kurzes Rollenspiel mit vier bis fünf Räumen. Jeder hat eine Fähigkeit und bekommt geheime Hinweise aufs Handy. Die Crew redet, stimmt ab, und dann würfelt einer durch Schütteln |
 | Die Schatz-Wette | `src/games/treasure/` | spielbar: Münzen fallen mit echter Physik in eine Truhe. Alle schätzen die Zahl, schauen am Handy noch einmal durchs Schlüsselloch und setzen Dublonen. Dann wächst der Münzturm an den Tipps vorbei. Der Schatz ist etwa so viel wert wie alles Gold der Crew zusammen |
 | Die Siegerehrung | `src/games/finale/` | spielbar: Dublonen regnen auf die Steckbriefe, einer bekommt den Hut, alle anderen eine Medaille für etwas, das heute wirklich passiert ist. Die Crew entscheidet über ihr Schiff, und jeder kann seinen Steckbrief als Bild auf dem Handy sichern. Danach beginnt ein neuer Abend |
-| Riff-Slalom | `src/games/reef-slalom/` | spielbar im 3D-Papierlook, von der Abfahrt bis in den Sturm. Man fährt nach links, rechts, vor und zurück. Wer übrig bleibt, muss noch durch das letzte Stück Riff, dann kommt die offene See. Auf echten Laptops noch nicht gemessen |
+| Riff-Slalom | `src/games/reef-slalom/` | spielbar in 3D, von der Abfahrt bis in den Sturm. Man fährt nach links, rechts, vor und zurück. Wer übrig bleibt, muss noch durch das letzte Stück Riff, dann kommt die offene See. Auf echten Laptops noch nicht gemessen |
 | Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | die Probeszene dazu, für einen Spieler ohne Handy |
 | Die Wende | `scenes/the-turn/` | Probeszene, 50 Sekunden Film |
 
@@ -122,7 +122,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/evening.ts` | die Reihenfolge der Stationen |
 | `src/shared/` | Protokoll, Kleiderschrank, die Zeichnungen als kurzer Text, Messung und das, was jedes Spiel erfüllen muss |
 | `src/paper/` | der flache Papier-Malkasten, für Browser ohne 3D-Grafik |
-| `src/stage/` | der Malkasten: Pappe, Figuren, Schiff, Hafen, Riff, Bildausgabe und Ton. `pace.ts` regelt die Auflösung, `painter.ts` malt die Figuren von TV und Handy in einem zweiten Thread, `drawing.ts` malt, was die Spieler gezeichnet haben, `gun.ts` baut daraus die Kanonen. TV, Handy und Probeszenen benutzen denselben |
+| `src/stage/` | der Malkasten: gezeichnete Kulissen, Figuren, Schiff, Hafen, Riff, Bildausgabe und Ton. `novel.ts` ist der Zeichenstil: Gesichter, Gefühle, Himmel und Wolken. `tone.ts` dämpft alle Farben. `pace.ts` regelt die Auflösung, `painter.ts` malt die Figuren von TV und Handy in einem zweiten Thread, `drawing.ts` malt, was die Spieler gezeichnet haben, `gun.ts` baut daraus die Kanonen. TV, Handy und Probeszenen benutzen denselben |
 | `src/site/` | Icons, das Schiff der Startseite, das Vorschaubild für verschickte Links und `robots.txt` |
 | `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
 | `tools/` | `voices.py` spricht alle Sätze, `points.py` würfelt die Punkteverteilung durch, `images.ts` macht Icons und Vorschaubild neu |
@@ -132,7 +132,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 ## Regeln für alles, was dazukommt
 
 - **Keine Gameshow:** Film und Spiel gehen ohne Schnitt ineinander über. Es gibt keine Titelkarten, Rundenzähler oder Ergebnistafeln.
-- **Papiertheater:** Alles ist aus Pappe ausgeschnitten, mit Schnittkante, Dicke und Schatten. Im Film fährt die Kamera, im Spiel ruht sie.
+- **Graphic Novel:** Kräftige Tuschelinien, harte Schatten, gedämpfte Farben und warmes Licht. Alles steht als gezeichnete Kulisse in einem echten 3D-Raum. Farben laufen über `tone()`, damit nichts bunter ist als der Rest. Im Film fährt die Kamera, im Spiel ruht sie.
 - **Text verdeckt nie eine Figur.** Der Papagei Krakeel erklärt, was zu tun ist.
 - **Regeln rechnet der Server.** Ein Spiel ist ein Modul ohne Grafik und ohne Netz, damit Bots und Tests es benutzen können.
 - **Ein Handy genügt zum Testen.** Jedes Spiel braucht Übungsgegner.
