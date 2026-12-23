@@ -18,18 +18,25 @@ export class Speaker<Line extends string, Shout extends string = never> {
   say(line: Line, wait = 0): void { if (!this.queue.some(q => q.line === line)) this.queue.push({ line, text: this.lines[line], until: this.now + wait }); this.next(); }
   /** A line with a name. No recording can know the name, so Krakeel screeches, and the text shows it. bird: Without it a human mumbles. */
   call(text: string, wait = 0, bird = true): void { this.queue.push({ line: null, text, until: this.now + wait, bird }); this.next(); }
-  /** A pirate shouts something, but only when nobody else speaks. The next sentence waits until it is over. rate: how high this voice is. over: also while somebody speaks */
-  shout(words: readonly Shout[], rate: number, pause = 0, over = false): void {
-    if (!(over ? this.now >= this.shoutEnd : this.quiet) || this.now - this.lastShout < pause) return; const k = words[this.shouts++ % words.length]!;
+  /** A pirate shouts something, but only when nobody else speaks. The next sentence waits until it is over. rate: how high this voice is. over: also while somebody speaks. own: this player has won, and the own cry is better than a word. */
+  shout(words: readonly Shout[], rate: number, pause = 0, over = false, own?: string): void {
+    if (!(over ? this.now >= this.shoutEnd : this.quiet) || this.now - this.lastShout < pause) return; if (own !== undefined && this.sound.seconds(`cry ${own}`) !== null) { this.play(own); return; } const k = words[this.shouts++ % words.length]!;
     this.lastShout = this.now; this.shoutEnd = this.now + (this.sound.seconds(k) ?? .6) / rate + .15; this.sound.voice(k, rate);
   }
+  /** The own cry of a player. It waits so long until nobody speaks. */
+  cry(id: string, wait: number): void { if (this.sound.seconds(`cry ${id}`) !== null && !this.cries.some(q => q.id === id)) this.cries.push({ id, until: this.now + wait }); this.next(); }
+  /** Who cries now, or nobody */
+  get cheers(): string | null { return this.now < this.cryEnd ? this.crier : null; }
+  private cries: { id: string; until: number }[] = []; private crier = ''; private cryEnd = -9;
+  private play(id: string): void { const k = `cry ${id}`; this.crier = id; this.lastShout = this.now; this.shoutEnd = this.cryEnd = this.now + (this.sound.seconds(k) ?? 0) + .15; this.sound.voice(k); }
   /** Only a line without a recording ends at once. */
   hush(): void { if (this.caption && !this.line) this.caption = ''; }
   /** Forgets all lines that wait. The one that is spoken now ends normally. */
-  clear(): void { this.queue = []; }
+  clear(): void { this.queue = []; this.cries = []; }
   private next(): void {
     if (this.caption) { if (this.now - this.since <= this.length) return; this.caption = ''; this.line = null; }
     if (this.now < this.shoutEnd) return;
+    while (this.cries.length) { const c = this.cries.shift()!; if (c.until >= this.now) { this.play(c.id); return; } }
     while (this.queue.length && this.queue[0]!.until < this.now) this.queue.shift();
     const q = this.queue.shift(); if (!q) return; this.line = q.line; this.caption = q.text; this.since = this.now;
     if (q.line) { this.length = (this.sound.seconds(q.line) ?? .5 + q.text.length * .055) + .2; this.sound.voice(q.line); } else { this.length = 1.6 + q.text.length * .055; if (q.bird) this.sound.squawk(); else this.sound.mumble(this.length - .5); }

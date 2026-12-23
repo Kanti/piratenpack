@@ -1,7 +1,7 @@
 // The paper picture on the phone: the same sea, the same boat and the same pirate as on the TV, but flat. Thus each phone can draw it.
 import { COLORS } from '../shared/protocol.ts';
 import { pictureDone, work } from './load.ts';
-import { forgetParts, lookName } from '../stage/crew.ts';
+import { chinOf, forgetParts, lookName } from '../stage/crew.ts';
 import { artistOf, blinkAt, hardEdge, parrotDrawing, parrotState, pirateDrawing, talkerDrawing, type Artist, type Order, type Pose } from '../stage/cutout.ts';
 import { secondThread, type Ask } from '../stage/second-thread.ts';
 import { boards, barrel, lampLight, lantern, mug, nightWindow, shelf } from '../stage/inn.ts';
@@ -97,6 +97,10 @@ export class PhoneView {
   /** The clothes of the own pirate. The old ones stay until the new ones are ready, and then it hops. */
   wear(color: number, outfit: string): void {
     const look = lookName(color, outfit); if (look === this.look) return; if (this.look) forgetParts(this.look); this.look = look; this.next?.dispose(); this.next = buildPirate(look, color + 1, this.k * Math.min(1.25, this.u));
+  }
+  /** Paints the own pirate down to the belt, like on the wanted poster. */
+  portrait(c: HTMLCanvasElement): void {
+    const g = c.getContext('2d')!, t = this.last / 1000, k = c.width / 212; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, c.width / 2, c.height + (chinOf(this.look) * 100 - 23) * k); (this.next?.painted ? this.next : this.pirate)?.put(g, pirateDrawing(t, 0, {}) === 9 ? 9 : 4);
   }
   /** The face of the pirate. The server knows how it feels. */
   mood = 'calm'; private oars = new Oars();

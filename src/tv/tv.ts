@@ -3,7 +3,8 @@ import { LENGTHS, LENGTH_NAMES } from '../shared/show.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { recordingsFor, recordingsOf } from '../games/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
-import { forgetPhotos, photos } from '../stage/photos.ts';
+import { forgetPhotos, keepFace, photos } from '../stage/photos.ts';
+import { CRY, unpackCry } from '../shared/keepsake.ts';
 import { Ping } from '../shared/latency.ts';
 import { Sound } from '../stage/sound.ts';
 import { Meter } from './meter.ts';
@@ -125,6 +126,7 @@ function connect(): void {
     else if (m.t === 'phase') { phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); loadVoices(); }
     else if (m.t === 'show') { show = m.show; shows = m.n; known(); if (show.data.saved && saved !== m.n) { saved = m.n; remember(show.data.saved); } loadVoices(); }
     else if (m.t === 'react') { const who = picture?.react(m.id, m.what); if (who) send({ t: 'meant', id: m.id, what: m.what, who }); }
+    else if (m.t === 'keep') { if (m.what === 'face') keepFace(m.id, m.data); else { sound.keepCry(m.id, m.data ? unpackCry(m.data) : null, CRY.rate); if (m.fresh && m.data) picture?.cry(m.id); } }
     else if (m.t === 'photo') photos.set(m.key, m.url);
     else if (m.t === 'live') { live = m.live; showClock(m.clock); }
     else if (m.t === 'yard') yard = m.yard;

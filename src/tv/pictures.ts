@@ -47,6 +47,8 @@ export interface Picture {
   heads(): { id: string; x: number; y: number }[];
   /** The answer is the figure that it was for. */
   react(id: string, what: Reaction): Who | null;
+  /** The own cry of this player, just recorded. Everybody hears it once. */
+  cry(id: string): void;
   /** What this computer is, as soon as everything is ready */
   readonly machine: Machine | null;
 }
@@ -101,6 +103,7 @@ class Theatre implements Picture {
     renderer.render(stage.scene, shot); renderer.watchSpeed(dt, v.phase !== 'race' && v.phase !== 'practice'); this.times.stage = moved - start; this.times.draw = performance.now() - moved;
   }
   /** Somebody in the crew cheers, boos or throws something. */
+  cry(id: string): void { this.voice.cry(id, 8); }
   react(id: string, what: Reaction): Who | null { const v = this.old; return v?.phase === 'show' && this.level < 1 ? (this.stageFor(v) as ShowStage | null)?.react(id, what) ?? null : null; }
   heads(): { id: string; x: number; y: number }[] { const v = this.old; return v?.phase === 'show' && this.level < 1 ? (this.stageFor(v) as ShowStage | null)?.heads() ?? [] : []; }
   /** The ship in the reef gets the same parts. During the baptism there is time for it. */
@@ -127,6 +130,7 @@ class Flat implements Picture {
   }
   heads(): [] { return []; }
   react(): null { return null; }
+  cry(): void { /* This view has no voices. */ }
   private pictures = new WeakMap<Drawing, HTMLCanvasElement>();
   resize(): void { this.scene.resize(); }
   get lines(): number { return this.view.height; }

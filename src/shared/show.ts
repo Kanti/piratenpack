@@ -33,6 +33,8 @@ export interface ShowState {
   /** They have not answered yet. */
   waiting: string[];
   gold: Gold | null; captain: string | null;
+  /** This player has won, and now everybody hears the own cry. */
+  cry: { n: number; at: number; id: string } | null;
   /** The ship has patches. */
   patched: boolean;
   /** Faces of the crew. The ones who are not in the list are calm. */

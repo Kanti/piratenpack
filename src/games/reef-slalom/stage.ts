@@ -70,7 +70,7 @@ export class ReefStage {
 
   // ---------------------------------------------------------------- What Krakeel says
   /** inLobby: also while Krakeel speaks */
-  private shout(p: Player | undefined, words: readonly Shout[], pause = 0, inLobby = false): void { if (p) this.voice.shout(words, VOICES[p.color % VOICES.length]!, pause, inLobby); }
+  private shout(p: Player | undefined, words: readonly Shout[], pause = 0, inLobby = false, won = false): void { if (p) this.voice.shout(words, VOICES[p.color % VOICES.length]!, pause, inLobby, won ? p.id : undefined); }
 
   // ---------------------------------------------------------------- The crew
   private updateCrew(v: ReefView): void {
@@ -126,7 +126,7 @@ export class ReefStage {
     const storm = (at: number) => { if (soon(at + LIGHTNING[1] + .5)) this.shout(this.someone(null), ['s2']); if (soon(at + DARK)) this.voice.say('r8', 2); for (const m of LIGHTNING) if (soon(at + m)) { this.lightning = this.idle; this.sound.thunder(); } };
     const gold = (at: number) => { if (soon(at)) this.voice.say('r11', 2); for (let i = 0; i < 6; i++) if (soon(at + .1 + i * .2)) this.sound.coin(i); };
     if (last?.lost == null) {                                   // One boat has found the way, and the ship is right behind it.
-      if (soon(THROUGH.say)) this.voice.say('r7', 2); gold(THROUGH.gold); if (soon(THROUGH.boarding + 1)) this.sound.splash(.4); if (soon(THROUGH.storm - .9)) this.shout(this.someone(v.winner), ['s8', 's9']); storm(THROUGH.storm); return;
+      if (soon(THROUGH.say)) this.voice.say('r7', 2); gold(THROUGH.gold); if (soon(THROUGH.boarding + 1)) this.sound.splash(.4); if (soon(THROUGH.storm - .9)) this.shout(this.someone(v.winner), ['s8', 's9'], 0, false, true); storm(THROUGH.storm); return;
     }
     // All boats are broken: silence. Then the ship must find its way alone. At each row of rocks it nearly gets stuck.
     if (then(ALONE.say)) this.voice.say('r12', 2); if (then(ALONE.brave)) this.voice.say('r23', 3);

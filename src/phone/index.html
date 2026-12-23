@@ -59,6 +59,10 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
 #dots{display:flex;gap:10px;height:42px;align-items:center}#dots button{width:36px;min-height:36px;padding:0;border:4px solid #fffdf2;border-radius:50%;box-shadow:-1px 3px 4px rgba(8,8,34,.45)}#dots button[aria-pressed=true]{outline:4px solid var(--gold);outline-offset:1px}
 #drawers{display:flex;gap:7px;justify-content:center;width:100%}#drawers button{--sheet:var(--cream);font-size:clamp(17px,5.1vw,22px);min-height:48px;padding:4px clamp(7px,2.6vw,14px) 8px}#drawers button[aria-pressed=true]{--sheet:var(--color);translate:0 -5px}
 #last{display:flex;gap:16px;align-items:center}#dice{--sheet:var(--cream);width:68px;padding:0;display:grid;place-items:center}#dice svg{width:36px}
+/* The own wanted poster: a photo and an own cry, when the player likes it */
+#wanted{align-content:center;gap:min(16px,2vh)}#bill{--sheet:var(--cream);width:min(76vw,46vh);padding:10px 16px 14px;display:grid;justify-items:center;gap:6px;rotate:-1.2deg;animation:pinned .6s cubic-bezier(.3,1.4,.5,1)}#bill h2{margin:0;font-weight:400;font-size:clamp(36px,11vw,54px);line-height:1;letter-spacing:.02em}#alias{font-weight:400;font-size:clamp(26px,8vw,38px);line-height:1}
+#mug{position:relative;width:100%;aspect-ratio:240/206;background:#e9d3a4}#mug canvas,#mug video{position:absolute;inset:0;width:100%;height:100%;display:block}#mug video{object-fit:cover;scale:-1 1;opacity:0;filter:grayscale(1) sepia(.55) contrast(1.15)}#mug.films video{opacity:1}#mug.films canvas{opacity:0}#mug button{position:absolute;right:-20px;top:-16px;width:48px;min-height:48px;padding:0;display:grid;place-items:center;--sheet:#eda08c}#mug button svg{width:22px}
+#tip{--sheet:var(--cream);max-width:min(88vw,400px);min-height:4.7em;display:grid;place-items:center;font-size:19px;line-height:1.15;padding:.5em 1.1em .7em;text-wrap:balance}#extras{display:flex;gap:14px;width:min(88vw,400px)}#extras button{flex:1;min-height:62px;padding:2px 8px 8px;font-size:27px;--sheet:var(--cream)}#bill:has(.films)~#extras #snap{--sheet:var(--gold)}#arrr.on{--sheet:color-mix(in srgb,var(--color) calc(var(--loud,0)*100%),var(--cream));scale:calc(1 + var(--loud,0)*.14)}#enough{min-height:58px;padding:2px 48px 8px}
 /* The shipyard: a sheet, and under it the colours and the pens */
 #draw,#vote{align-content:stretch;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 #draw{grid-template:"title candle" auto "paper paper" 1fr "paints paints" auto "pens pens" auto "ready ready" auto/1fr auto}
@@ -117,6 +121,7 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
 }
 @media (orientation:landscape) and (max-height:520px){
   main{gap:12px}#home{gap:12px;padding-top:12px;padding-bottom:12px}#home h1{font-size:36px}#home p{font-size:18px}#home .note{padding:7px 18px 10px;gap:2px}#home button{font-size:27px;min-height:52px;padding:4px 26px 8px}#short{font-size:27px;padding:0 0 3px .22em}#start{align-content:center;padding-top:12px;padding-left:46vw}h1{font-size:48px}
+  #wanted{grid-template:"bill tip" 1fr "bill extras" auto "bill enough" 1fr/auto minmax(0,400px);justify-content:center;column-gap:5vw;gap:12px 5vw}#bill{grid-area:bill;width:min(38vw,66vh)}#bill h2{font-size:34px}#alias{font-size:24px}#tip{grid-area:tip;align-self:end;font-size:18px}#extras{grid-area:extras;width:100%}#extras button{min-height:54px}#enough{grid-area:enough;align-self:start;min-height:50px;font-size:26px}
   #dress{align-content:center;padding-left:50vw;gap:9px}#piece{font-size:26px}#drawers button{font-size:18px;min-height:42px;padding:2px 9px 6px}#dots{height:36px}#last button{min-height:52px;font-size:27px}.arrow{top:36vh}#before{left:3vw}#after{right:52vw}
   #draw{grid-template:"paper title candle" auto "paper paints paints" auto "paper pens pens" auto "paper ready ready" 1fr/1fr 226px 40px;gap:8px 14px}#title{font-size:21px}#candle{height:46px;width:24px}#paints{flex-wrap:wrap;justify-content:center;gap:9px 14px}#paints button{width:36px;height:36px}#pens{flex-wrap:wrap}#pens button{flex:1 0 28%;min-height:44px}#pens svg{width:30px;height:30px}#ready{align-self:end;min-height:46px;font-size:25px}#draw[data-part=hull] #aside{display:none}
   #vote{padding-top:12px}#vote h2{font-size:32px}#cards{width:min(100%,640px)}#cards button{height:min(27vh,96px)}
@@ -151,6 +156,12 @@ button:active{transform:translateY(2px) rotate(-.6deg)}input:focus-visible,butto
   <div id="dots"></div>
   <div id="drawers"><button class="paper" data-part="body">Körper</button><button class="paper" data-part="face">Gesicht</button><button class="paper" data-part="hair">Haare</button><button class="paper" data-part="hat">Hut</button><button class="paper" data-part="extra">Extra</button></div>
   <div id="last"><button id="dice" class="paper" aria-label="Würfeln"><svg viewBox="0 0 40 40"><rect x="3" y="3" width="34" height="34" rx="8" fill="#bd3b3a" stroke="#1b1836" stroke-width="3" transform="rotate(-8 20 20)"/><g fill="#fffdf2"><circle cx="12" cy="13.500" r="3.200"/><circle cx="20" cy="20" r="3.200"/><circle cx="28" cy="26.500" r="3.200"/><circle cx="26" cy="11.500" r="3.200"/><circle cx="14" cy="28.500" r="3.200"/></g></svg></button><button id="done" class="paper">Fertig</button></div>
+</main>
+<main id="wanted" hidden>
+  <div id="bill" class="paper"><h2>GESUCHT</h2><div id="mug"><canvas id="own"></canvas><video id="film" playsinline muted autoplay></video><button id="drop" class="paper" aria-label="Foto wegwerfen" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#1b1836" stroke-width="4" stroke-linecap="round"><path d="M4 4L20 20M20 4L4 20"/></svg></button></div><b id="alias"></b></div>
+  <p id="tip" class="paper" aria-live="polite"></p>
+  <div id="extras"><button id="snap" class="paper">Foto</button><button id="arrr" class="paper">Arrr!</button></div>
+  <button id="enough" class="paper">Fertig</button>
 </main>
 <main id="draw" hidden>
   <div id="title" class="paper"></div>

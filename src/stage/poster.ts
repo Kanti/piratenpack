@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { lambert, piece, textureOf, type Card, type Pirate } from './cardboard.ts';
 import { chinOf } from './crew.ts';
 import { form, reseed, rr, sp, type G2, type Point, type Tones } from './paintbox.js';
+import { faces } from './photos.ts';
 import { coinPicture } from './reef.ts';
 
 const cut = (g: G2, P: readonly Point[], c: Tones, ink = 5) => form(g, sp(P), { c, ink, n: 14 });
@@ -18,16 +19,16 @@ const sheet = (name: string) => (g: G2): void => {
 /** Its size is 2.6 x 3.7, and (0, 0) is its middle. */
 export class Poster extends THREE.Group {
   /** A golden frame for the best one */
-  frame: Card; private paper: Card; private face: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>; private ink: CanvasRenderingContext2D; private number: THREE.CanvasTexture; private shown: number | null = -1; private of: Pirate | null = null;
+  frame: Card; private paper: Card; private face: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>; private ink: CanvasRenderingContext2D; private number: THREE.CanvasTexture; private shown: number | null = -1; private of: object | null = null;
   constructor(name: string, cast = true, glow = .16) {
     super(); this.frame = piece(290, 400, 145, 200, g => cut(g, [[-138, -188, 1], [138, -188, 1], [138, 188, 1], [-138, 188, 1]], GOLD, 7), { d: .06, n: 1, glow: glow + .04, cast }); this.frame.position.z = -.06; this.frame.visible = false; this.paper = piece(260, 370, 130, 185, sheet(name), { d: .04, n: 2, k: 1.5, glow, cast });
     this.face = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.55), lambert({ alphaTest: .5, emissive: 0xffffff, emissiveIntensity: glow * .75 })); this.face.position.set(0, .26, .03); this.face.visible = false; this.face.userData.borrowed = true;
     const c = document.createElement('canvas'); c.width = 320; c.height = 84; this.ink = c.getContext('2d')!; this.number = textureOf(c); const price = new THREE.Mesh(new THREE.PlaneGeometry(2.1, .55), new THREE.MeshBasicMaterial({ map: this.number, transparent: true, depthWrite: false })); price.position.set(0, -1.3, .04); this.add(this.frame, this.paper, this.face, price);
   }
-  /** This figure, down to the belt. Call it in each picture: the face on the paper moves with the figure, and after new clothes the old picture is gone. */
-  show(p: Pirate): void {
-    const m = this.face.material, { map } = p.G; if (m.map !== map) { if (!m.map) m.needsUpdate = true; m.map = m.emissiveMap = map; } if (this.of === p) return;
-    this.of = p; this.face.visible = true; const U = this.face.geometry.attributes.uv as THREE.BufferAttribute, low = 1 - (3.12 - chinOf(p.id)) / 3.3 - .07; for (let k = 0; k < 4; k++) U.setXY(k, k % 2 ? .82 : .18, low + (k < 2 ? .56 : 0)); U.needsUpdate = true;
+  /** The photo of this player, or else this figure, down to the belt. Call it in each picture: the face on the paper moves with the figure, and after new clothes the old picture is gone. */
+  show(p: Pirate, id: string): void {
+    const m = this.face.material, photo = faces.get(id), map = photo ?? p.G.map; if (m.map !== map) { if (!m.map) m.needsUpdate = true; m.map = m.emissiveMap = map; } if (this.of === (photo ?? p)) return;
+    this.of = photo ?? p; this.face.visible = true; const U = this.face.geometry.attributes.uv as THREE.BufferAttribute, low = 1 - (3.12 - chinOf(p.id)) / 3.3 - .07; for (let k = 0; k < 4; k++) if (photo) U.setXY(k, k % 2, k < 2 ? 1 : 0); else U.setXY(k, k % 2 ? .82 : .18, low + (k < 2 ? .56 : 0)); U.needsUpdate = true;
   }
   /** The reward. null: nobody knows it yet */
   price(n: number | null): void {

@@ -40,7 +40,7 @@ export abstract class ShowStage {
   protected actors = new Map<string, Actor>(); protected talkers: Partial<Record<Who, Talker>> = {};
   protected amb = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.9); protected sun = new THREE.DirectionalLight(0xffffff, 2);
   private bird = parrotState(); private birdAt = new THREE.Vector3(); private birdFrom = new THREE.Vector3(); private birdTo = new THREE.Vector3(NaN); private birdFlies = 9; private from: { p: P3; b: P3; fov: number } | null = null; private now: { p: P3; b: P3; fov: number } = { p: [0, 5, 15], b: [0, 3, 0], fov: 38 }; private pose: Pose | null = null; private posed = 0;
-  private shakes = -9; private shakeSize = 1; private said = 0; private coins: THREE.InstancedMesh; private gold = 0; private goldAt = -99; private pays: { id: string; from: number; out: boolean }[] = []; private known = false; private reactions: Reactions; private struck: Partial<Record<Who, number>> = {}; private aim = new THREE.Vector3();
+  private shakes = -9; private shakeSize = 1; private said = 0; private coins: THREE.InstancedMesh; private gold = 0; private goldAt = -99; private pays: { id: string; from: number; out: boolean }[] = []; private known = false; private reactions: Reactions; private struck: Partial<Record<Who, number>> = {}; private aim = new THREE.Vector3(); private cried = 0;
   protected get cam(): THREE.PerspectiveCamera { return this.kit.camera; } protected get sound(): Sound { return this.kit.sound; } protected get voice(): Voice { return this.kit.voice; } protected get parrot(): Parrot { return this.kit.parrot; }
 
   constructor(protected kit: Kit) {
@@ -95,6 +95,7 @@ export abstract class ShowStage {
     this.v = v; this.w += dt; const s = v.show; if (s.beat !== this.beat) { this.beat = s.beat; const late = v.clock - s.at; this.t = this.before = late > 1.2 ? late : -.001; } this.before = this.t; this.t = Math.max(this.t, v.clock - s.at); Figure.budget = 1;
     if (this.parrot.G.parent !== this.scene) this.scene.add(this.parrot.G);
     if (s.say && s.say.n !== this.said) { const old = v.clock - s.say.at > 1.5; this.said = s.say.n; if (!old) { if (s.say.line) this.voice.say(s.say.line as Parameters<Voice['say']>[0], 4); else this.voice.call(s.say.text, 4, s.say.who === 'krakeel' || s.say.who === 'aunt'); } }
+    if (s.cry && s.cry.n !== this.cried) { this.cried = s.cry.n; if (v.clock - s.cry.at < 1.5) this.voice.cry(s.cry.id, 1.2); }
     this.moveCamera(dt); this.play(dt); this.poseCrew(dt); this.poseParrot(dt); this.poseCoins(); this.reactions.update(dt, this.cam);
     moveSun(this.sun, this.sunFrom); this.sun.target.position.copy(this.center()); this.parrot.prepare(); for (const a of this.actors.values()) a.pirate.prepare(); for (const T of Object.values(this.talkers)) T.prepare();
     this.sound.music(this.music()); const d = Math.hypot(...this.now.p.map((q, i) => q - this.now.b[i]!)); return { focus: this.pose?.focus ?? d, range: this.pose?.range ?? 2.6, sky: this.sky, light: this.light() };
@@ -113,9 +114,9 @@ export abstract class ShowStage {
     for (const [id, a] of this.actors) if (!crew.some(c => c.id === id)) { if (a.pirate.G.parent === this.scene) a.pirate.G.removeFromParent(); if (a.bed) a.bed.visible = false; this.actors.delete(id); }
     // The slots stay the same when somebody leaves. The places go from 0 to n - 1.
     [...this.actors.values()].sort((a, b) => a.slot - b.slot).forEach((a, i) => {
-      const G = a.pirate.G, to = this.place(i, n, a.id), goal = GOAL.set(to.x, to.y ?? 0, to.z), shows = this.w < a.shows, mood = shows ? a.feels : this.v.show.moods[a.id] ?? 'calm', here = crew.find(c => c.id === a.id)?.here !== false; if (!this.known || Number.isNaN(a.at.x) || to.jump) a.at.copy(goal);
+      const G = a.pirate.G, to = this.place(i, n, a.id), goal = GOAL.set(to.x, to.y ?? 0, to.z), cries = this.voice.cheers === a.id, shows = cries || this.w < a.shows, mood = shows ? a.feels : this.v.show.moods[a.id] ?? 'calm', here = crew.find(c => c.id === a.id)?.here !== false; if (!this.known || Number.isNaN(a.at.x) || to.jump) a.at.copy(goal);
       const d = Math.hypot(goal.x - a.at.x, goal.z - a.at.z), speed = to.speed ?? Math.max(4.6, d * 1.5), step = Math.min(d, speed * dt), moves = d > .03; if (moves) { a.at.x += (goal.x - a.at.x) / d * step; a.at.z += (goal.z - a.at.z) / d * step; a.way += step; if (Math.abs(goal.x - a.at.x) > .15) a.turn = goal.x > a.at.x ? 1 : -1; } else { a.way = Math.ceil(a.way / 1.35 - .01) * 1.35; a.turn = to.turn ?? a.turn; } a.at.y += (goal.y - a.at.y) * (1 - Math.exp(-dt * 12));
-      const joy = mood === 'joy' && !moves ? Math.abs(Math.sin(this.w * 6.5 + i)) * .16 : 0, hop = this.w - a.hop, jump = hop < .4 ? Math.sin(hop / .4 * Math.PI) * .6 : 0, foot = Math.sin(a.way / 1.35 * Math.PI);
+      if (cries) { a.feels = 'joy'; if (this.w - a.hop > .5) a.hop = this.w; } const joy = mood === 'joy' && !moves ? Math.abs(Math.sin(this.w * 6.5 + i)) * .16 : 0, hop = this.w - a.hop, jump = hop < .4 ? Math.sin(hop / .4 * Math.PI) * .6 : 0, foot = Math.sin(a.way / 1.35 * Math.PI);
       G.visible = !to.gone; G.position.set(a.at.x, a.at.y + (moves ? Math.abs(foot) * .42 : 0) + joy + jump, a.at.z); G.scale.setScalar(to.size ?? 1); a.pirate.act(this.w, { dir: a.turn, look: Math.sin(this.w * .8 + i * 1.9), cheer: to.cheer || (shows && a.feels === 'joy'), mood, row: to.row }); this.turnTo(G); G.rotation.x = to.tilt ?? 0; G.rotation.z = (moves ? foot * -.09 : 0) + (to.lean ?? 0) + (here ? 0 : .14);
       // The hammock comes only when the phone is away for some time.
       const sleeps = a.away !== null && this.w - a.away > AWAKE; if (here) a.away = null; else a.away ??= this.known ? this.w : -99; if (a.bed) a.bed.visible = sleeps && !to.gone;

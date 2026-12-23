@@ -78,7 +78,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   const who = (req: IncomingMessage) => String((e.mode === 'server' && req.headers['x-forwarded-for']) || '').split(',').pop()!.trim() || req.socket.remoteAddress || '?';
 
   const wss = new WebSocketServer({
-    server, path: '/ws', maxPayload: 12_288, perMessageDeflate: false,
+    server, path: '/ws', maxPayload: 24_576, perMessageDeflate: false,
     verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }, answer: (ok: boolean, status?: number) => void) => {
       // Only our own pages can connect, not another website in the same browser.
       let own = false; try { own = !!origin && new URL(origin).host === req.headers.host; } catch { /* not an address */ }
@@ -134,7 +134,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
       if (binary) return;
       let m: FromPhone | FromTv;
       try { m = JSON.parse(String(raw)); } catch { return; }
-      if ((raw as Buffer).length > 4096 && !(id && m?.t === 'act')) { ws.close(1009); return; }   // Only a photo is larger.
+      const size = (raw as Buffer).length; if (size > 4096 && !(id && (m?.t === 'keep' || (m?.t === 'act' && size <= 12_288)))) { ws.close(1009); return; }   // Only a photo or a cry is larger.
       if (!m || typeof m !== 'object') return;
 
       if (!room) {
@@ -188,6 +188,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'latency') room.latency(id, m);
         else if (m.t === 'load') { room.load(id, m); if (t - measured > 5000) { measured = t; speed.add(nr, phoneLine({ ...m, phase: room.state })); } }
         else if (m.t === 'outfit') room.dress(id, m.outfit, m.done === true);
+        else if (m.t === 'keep') room.keep(id, m.what, m.data);
         else if (m.t === 'stroke') room.stroke(id, m.round, m.s);
         else if (m.t === 'undo') room.undo(id, m.round);
         else if (m.t === 'ready') room.handIn(id, m.round, m.done === true);

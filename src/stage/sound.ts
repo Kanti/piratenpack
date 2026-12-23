@@ -54,11 +54,14 @@ export class Sound {
   /** Start time for a noise that comes now, or null when there is no sound */
   private get now(): number | null { return this.on ? this.ac!.currentTime + .01 : null; }
 
+  /** The own cries of the players. They are not from a file, so nothing else throws them away. */
+  private cries: Record<string, AudioBuffer> = {};
+  keepCry(id: string, x: Float32Array<ArrayBuffer> | null, rate: number): void { const k = `cry ${id}`; delete this.cries[k]; if (!x?.length) return; const b = new AudioBuffer({ length: x.length, sampleRate: rate, numberOfChannels: 1 }); b.copyToChannel(x, 0); this.cries[k] = b; }
   /** Length of a voice in seconds, or null when it is missing */
-  seconds(k: string): number | null { return this.voices[k]?.duration ?? null; }
+  seconds(k: string): number | null { return (this.voices[k] ?? this.cries[k])?.duration ?? null; }
   /** Nothing stops a voice. Who calls this waits until the one before is over. */
   /** rate: above 1 is higher and faster, so that each pirate sounds different */
-  voice(k: string, rate = 1): void { const s = this.now, b = this.voices[k]; if (s === null || !b) return; const q = this.ac!.createBufferSource(), g = this.ac!.createGain(); q.buffer = b; q.playbackRate.value = rate; g.gain.value = 1.2; q.connect(g).connect(this.out!); q.start(s); }
+  voice(k: string, rate = 1): void { const s = this.now, b = this.voices[k] ?? this.cries[k]; if (s === null || !b) return; const q = this.ac!.createBufferSource(), g = this.ac!.createGain(); q.buffer = b; q.playbackRate.value = rate; g.gain.value = 1.2; q.connect(g).connect(this.out!); q.start(s); }
   /** Krakeel calls somebody. No voice track can know the name, so he only screeches. */
   squawk(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 3; i++) { this.burst(s + i * .17, .14, 1500 + i * 160, .5, 6, 'bandpass', 900); this.pluck(s + i * .17, 79 + i * 2, .10, .14, 'sawtooth', 2600); } }
   splash(v: number): void { const s = this.now; if (s === null) return; this.burst(s, .55, 1300, .34 * v, .5, 'lowpass', 260); this.drum(s, .22 * v, 130); }

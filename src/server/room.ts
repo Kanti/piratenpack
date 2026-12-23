@@ -1,4 +1,5 @@
 // One party: one TV, up to ten phones, its own key. Rooms know nothing about each other.
+import { isCry, isFace } from '../shared/keepsake.ts';
 import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { COLORS, type ToPhone, type ToTv, type Load, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
@@ -17,7 +18,7 @@ import type { Drawing, ShipParts } from '../shared/drawing.ts';
 import { randomKey, shortCode, type RoomKey } from './settings.ts';
 import { startTestPhone } from './test-phone.ts';
 
-interface Player { id: string; device: string; name: string; color: number; outfit: string; dressed: boolean; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; parts: PlayerInfo['parts']; load: PlayerInfo['load']; n: number; /** time when the last input came, or 0 when the TV has it */ at: number; /** so long the last input waited here, in ms */ hold: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number]; feeling: Feeling }
+interface Player { id: string; device: string; name: string; color: number; outfit: string; dressed: boolean; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; parts: PlayerInfo['parts']; load: PlayerInfo['load']; n: number; /** time when the last input came, or 0 when the TV has it */ at: number; /** so long the last input waited here, in ms */ hold: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number]; feeling: Feeling; /** for this evening, see keepsake.ts */ face: string | null; cry: string | null; /** when the last one came */ kept: number }
 
 const TICK_MS = 1000 / 60, MAX_TEST_PHONES = 3;
 /** An input does not wait for the next tick. The TV gets it at once, but not more often than this. */
@@ -26,6 +27,8 @@ const LEAST_MS = 7;
 const FIRST_MOVE = .4;
 /** Milliseconds between two reactions of one phone */
 const REACTS = 350;
+/** Milliseconds between two photos or cries of one phone */
+const KEEPS = 500;
 /** So long a show waits for the stage of the TV */
 const LATEST_STAGE = 15;
 const BOT_NAMES = ['Holzbein-Hein', 'Rum-Rosi', 'Einauge Ede', 'Kiel-Kalle'];
@@ -89,7 +92,7 @@ export class Room {
     if (this.tv && this.tv !== ws) send(this.tv, { t: 'refused', reason: 'Die TV-Ansicht läuft jetzt in einem anderen Fenster.' });
     this.tv = ws;
     this.crew();
-    this.sentDrafts = this.sentShip = null!; this.sendYard();
+    this.sentDrafts = this.sentShip = null!; this.sendYard(); this.sendKeepsakes();
     this.sendPhase(); this.staged = false; this.waited = 0; if (this.show) this.show.fresh = [...this.show.pictures.keys()]; this.sendShow();
   }
 
@@ -133,7 +136,7 @@ export class Room {
 
   private create(device: string, name: string, ws: WebSocket | null, bot: boolean, outfit?: string): Player {
     const color = Math.max(0, COLORS.findIndex((_, i) => !this.players.some(s => s.color === i))), test = this.testDevices.has(device);
-    const s: Player = { id: randomKey(6), device, name, color, outfit: packOutfit(readOutfit(outfit) ?? firstOutfit(color)), dressed: bot || test, ws, bot, test, ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0], feeling: new Feeling() };
+    const s: Player = { id: randomKey(6), device, name, color, outfit: packOutfit(readOutfit(outfit) ?? firstOutfit(color)), dressed: bot || test, ws, bot, test, ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0], feeling: new Feeling(), face: null, cry: null, kept: 0 };
     this.players.push(s);
     this.greet(s);
     return s;
@@ -163,6 +166,15 @@ export class Room {
     const s = this.players.find(q => q.id === id), o = readOutfit(outfit); if (!s || !o || this.phase === 'practice' || this.phase === 'race' || this.phase === 'ending') return;
     s.outfit = packOutfit(o); s.dressed = done; this.crewStale = true;
   }
+
+  /** A photo for the poster, or an own cry. Nothing of it goes to the disk or into a log. */
+  keep(id: string, what: unknown, data: unknown): void {
+    const s = this.players.find(q => q.id === id), now = Date.now(); if (!s || (what !== 'face' && what !== 'cry') || !(data === null || (what === 'face' ? isFace(data) : isCry(data))) || (data && now - s.kept < KEEPS)) return; if (data) s.kept = now;
+    const kept = s[what] = data as string | null; send(this.tv, { t: 'keep', id, what, data: kept, fresh: true }); if (what === 'cry') { const { cries } = this.evening.night; if (data) cries.add(id); else cries.delete(id); }
+  }
+  private sendKeepsakes(): void { for (const s of this.players) for (const what of ['face', 'cry'] as const) if (s[what]) send(this.tv, { t: 'keep', id: s.id, what, data: s[what], fresh: false }); }
+  /** After the evening all photos and cries are gone. */
+  private forgetKeepsakes(): void { for (const s of this.players) for (const what of ['face', 'cry'] as const) if (s[what]) { s[what] = null; send(this.tv, { t: 'keep', id: s.id, what, data: null, fresh: false }); } }
 
   steer(id: string, n: number, x: number, y: number): void {
     const s = this.players.find(q => q.id === id);
@@ -218,7 +230,7 @@ export class Room {
     const next = this.evening.next(); if (next === 'reef') return this.castOff(); if (!next) return this.startAgain(); this.begin(next);
   }
   /** A new evening for the same crew: an old ship without paint, an empty purse, and no captain */
-  private startAgain(): void { this.time = 0; this.evening = new Evening(this.length); this.yard = newYard(); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
+  private startAgain(): void { this.forgetKeepsakes(); this.time = 0; this.evening = new Evening(this.length); this.yard = newYard(); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
   private begin(game: GameId): void {
     const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l);
     this.shows++; this.staged = false; this.waited = 0; this.time = 0; this.switchTo('show'); this.sendShow();

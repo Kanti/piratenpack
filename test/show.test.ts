@@ -420,3 +420,8 @@ test('Krakeel greets nobody at the start of the evening, and each new pirate onl
   assert.ok(!run('market', 4, 2).states.some(s => /k160[567]/.test(s.say?.line ?? '')));
   const evening = new Evening(); evening.night.welcome([{ id: 'p0' }, { id: 'p1' }]); const r = run('market', 3, 2, { evening }), greets = new Set(r.states.filter(s => s.say?.line === 'k1605').map(s => s.say!.n)); assert.equal(greets.size, 1); assert.ok(r.states.some(s => s.say?.text === 'Willkommen an Bord, Pirat 2!')); assert.ok(!run('customs', 3, 2, { evening }).states.some(s => s.say?.line === 'k1605'));
 });
+test('Who wins a round alone cheers with the own cry, when the gold is there and nobody speaks', () => {
+  const evening = new Evening(); evening.night.cries.add('p0').add('p1').add('p2'); const seen = new Map<number, { id: string; at: number; best: string[] }>();
+  for (const game of ['yarn', 'customs', 'storm', 'glitter'] as const) { seen.clear(); const r = run(game, 3, 6, { evening }); for (const s of r.states) if (s.cry && !seen.has(s.cry.n)) { const L = s.gold!.list, most = Math.max(...L.map(q => q[1])); seen.set(s.cry.n, { id: s.cry.id, at: s.cry.at, best: L.filter(q => q[1] === most).map(q => q[0]) }); if (s.say?.line) assert.ok(s.cry.at - s.say.at > 2.4, 'the sentence is over'); } assert.ok(seen.size, game); for (const c of seen.values()) assert.deepEqual(c.best, [c.id]); }
+  assert.ok(!run('yarn', 3, 6).states.some(s => s.cry), 'without a recording nothing happens');
+});

@@ -1,4 +1,5 @@
 // Everything that goes over the wire. Server, TV and phone use the same types.
+import type { Keepsake } from './keepsake.ts';
 import type { Spot } from '../games/harbor/timing.ts';
 import type { Mood } from '../games/reef-slalom/mood.ts';
 import type { ReefWorld } from '../games/reef-slalom/rules.ts';
@@ -60,6 +61,7 @@ export type FromPhone =
   | { t: 'hello'; room: string; key: string; device: string; name: string; outfit?: string }   // outfit: the one from the last party
   | { t: 'outfit'; outfit: string; done: boolean }
   | { t: 'steer'; n: number; x: number; y: number }   // x from -1 (left) to 1 (right), y from -1 (back) to 1 (forward)
+  | { t: 'keep'; what: Keepsake; data: string | null }   // a photo for the poster or an own cry, null takes it back
   | { t: 'go' }
   | { t: 'length'; length: Length }   // in the tavern, the one who gives the command also says how long the evening is
   | { t: 'skip' }   // ends the intro
@@ -117,6 +119,8 @@ export type ToTv =
   /** A small photo from a phone. It comes before the show that uses it. */
   | { t: 'photo'; key: string; url: string }
   | { t: 'react'; id: string; what: Reaction }
+  /** What a player has left for this evening. fresh: just now, and not because the TV has asked again */
+  | { t: 'keep'; id: string; what: Keepsake; data: string | null; fresh: boolean }
   | { t: 'live'; clock: number; live: unknown }   // what moves in a show, many times in a second
   | { t: 'pong'; z: number }
   | { t: 'end' }

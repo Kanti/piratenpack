@@ -1,3 +1,4 @@
+import { Keepsakes } from './keepsakes.ts';
 import { SWIM } from '../games/reef-slalom/mood.ts';
 import { COLORS, type ToPhone, type FromPhone } from '../shared/protocol.ts';
 import type { PhoneYard } from '../games/shipyard/rules.ts';
@@ -33,10 +34,12 @@ const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'counter'
 /** The figure in the own clothes. The captain has the hat on. */
 const wear = () => { me.color = color; me.outfit = state?.boss ? withCaptainsHat(outfit) : outfit; view.wear(color, me.outfit); };
 view.onResize = () => { if (state) { view.player(color, name); wear(); } };
-const show = (id: 'home' | 'start' | 'dress' | 'draw' | 'vote' | 'play' | 'ride' | 'over') => { if (id !== 'play') panel.show(null); for (const k of ['home', 'start', 'dress', 'draw', 'vote', 'play', 'ride', 'over']) $(k).hidden = k !== id; sheet.visible = id === 'draw'; };
+const show = (id: 'home' | 'start' | 'dress' | 'wanted' | 'draw' | 'vote' | 'play' | 'ride' | 'over') => { if (id !== 'play') panel.show(null); for (const k of ['home', 'start', 'dress', 'wanted', 'draw', 'vote', 'play', 'ride', 'over']) $(k).hidden = k !== id; if (id !== 'wanted') keepsakes.close(); sheet.visible = id === 'draw'; };
 const panel = new PanelView($('play'), (key, v) => send({ t: 'act', key, v })), purse = new PurseView($('purse'));
 const sheet = new PaintSheet(m => send(m));
-const wardrobe = new Wardrobe(word => view.wear(color, outfit = word), (word, done) => { outfit = store('outfit', word); dressed = done; send({ t: 'outfit', outfit, done }); if (done) showTexts(); });
+const wardrobe = new Wardrobe(word => view.wear(color, outfit = word), (word, done) => { outfit = store('outfit', word); dressed = done; if (done) posted = !Keepsakes.works; send({ t: 'outfit', outfit, done }); if (done) showTexts(); });
+/** After the clothes comes the own poster. posted: the player has seen it */
+let posted = true; const keepsakes = new Keepsakes(c => view.portrait(c), (what, data) => send({ t: 'keep', what, data }), () => { posted = true; showTexts(); }), poster = () => { view.show('bench'); if ($('wanted').hidden) { show('wanted'); keepsakes.open(name); } };
 const finish = (reason: string) => { over = true; $('reason').textContent = reason; $('line').hidden = true; view.show('start'); show('over'); };
 
 // ---------------------------------------------------------------- Tilt
@@ -89,6 +92,7 @@ function showTexts(): void {
   purse.show(s.phase === 'show' || s.phase === 'ending' || (s.phase === 'lobby' && !!s.purse?.gold) ? s.purse : null); if (s.phase === 'show') return showPanel(s);
   // Before the ship leaves, everybody can change the clothes.
   if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
+  if (waits && !posted) return poster();
   show('ride'); $('react').hidden = true; showLength(s.leader && s.phase === 'tavern' ? s.length : null); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('skip').hidden = !(s.leader && s.phase === 'intro');
   // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
   // After a crash the pirate swims for a moment, and then the ship picks this one up.
@@ -111,6 +115,7 @@ function showPanel(s: NonNullable<typeof state>): void {
   const p = s.panel; if (p && p.kind !== 'look') { view.show('bench'); show('play'); panel.show(p); return; }   // The fuse only burns on a page that is on the screen.
   // Who comes in the middle of the evening also gets clothes, as soon as there is nothing else to do.
   if (!dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
+  if (!posted) return poster();
   show('ride'); for (const k of ['change', 'go', 'skip', 'length']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? ''); showReactions();
 }
 /** While the TV tells the story, everybody can cheer, boo, throw a tomato and hold up a mug. */
@@ -149,7 +154,7 @@ function receive(m: ToPhone): void {
   if (m.t === 'mood') { view.mood = m.m; return; }
   if (m.t === 'pong') return latency.pong(m.z, performance.now());
   if (m.t === 'welcome') { name = m.name; color = m.color; outfit = m.outfit; dressed = m.dressed; view.player(color, name); wear(); document.documentElement.style.setProperty('--color', COLORS[m.color] ?? '#fbf0d6'); $('line').hidden = true; attempt = 0; return; }
-  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; if (m.spot === 'plank' && state?.spot === 'quay') setTimeout(() => navigator.vibrate?.([70, 40, 130]), 330); const hat = m.boss !== !!state?.boss; state = m; if (hat) { wear(); if (m.boss) navigator.vibrate?.([60, 60, 60, 60, 260]); } view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
+  if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; if (m.spot === 'plank' && state?.spot === 'quay') setTimeout(() => navigator.vibrate?.([70, 40, 130]), 330); if (m.phase === 'tavern' && state && state.phase !== 'tavern') keepsakes.forget(); const hat = m.boss !== !!state?.boss; state = m; if (hat) { wear(); if (m.boss) navigator.vibrate?.([60, 60, 60, 60, 260]); } view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
   if (m.t === 'sheet') { sheet.restore(m.round, m.strokes); return; }
   if (m.t === 'version') { if (version && version !== m.f) { put('again'); location.reload(); } version = m.f; return; }
   if (m.t === 'end') { over = true; put('ended'); history.replaceState(null, '', '/'); location.reload(); return; }
