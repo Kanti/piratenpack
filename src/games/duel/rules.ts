@@ -18,7 +18,8 @@ export type Gun = 'empty' | 'ready' | 'out';
 export interface LiveDuel { x: number; hp: number; hull: number; level: number; aims: Record<string, number>; guns: Record<string, Gun>; ducks: string[]; warned: string[]; balls: Ball[] }
 interface Hand { aim: number; gun: Gun; fired: number; loaded: boolean; out: number; duck: boolean; shots: number; balls: number; hits: number; middles: number; got: number; last: 0 | 1 | 2 | 3; /** a practice pirate */ off: number; next: number; ducks: number }
 
-export function* duel(s: Show): Script {
+/** each: so many hits for each cannon until his mast breaks */
+export function* duel(s: Show, each = EACH): Script {
   const { night } = s, C = night.choices, real = (id: string) => !id.startsWith('guest-'), watch = (): Panel => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }); s.panel = watch; s.invite(3);
   const known = C.spyFound === false, helper = C.spyFate === 'double', quick = night.owner('powder'); s.set({ powder: quick, known });
   // A ball makes a hole in the dark wall. Through it the crew sees his ship.
@@ -26,7 +27,7 @@ export function* duel(s: Show): Script {
   s.play('tooth'); yield .6; yield* s.say(known ? 'e1003' : 'e1002'); if (C.telescope) yield* s.say(C.telescope === 'trip' ? 'e1004' : C.telescope === 'shout' ? 'e1005' : 'e1006');
 
   const hands = new Map<string, Hand>(), of = (id: string): Hand => { let h = hands.get(id); if (!h) hands.set(id, h = { aim: 0, gun: 'ready', fired: -9, loaded: true, out: 0, duck: false, shots: 0, balls: 0, hits: 0, middles: 0, got: 0, last: 0, off: (s.random() - .5) * .5, next: 3 + s.random() * 2, ducks: -9 }); return h; }; for (const id of s.ids) of(id);
-  const size = () => Math.max(1, s.active.length), goal = EACH * s.crew.length, mood = C.telescope === 'trip' ? .86 : C.telescope === 'ignore' ? 1.18 : 1, balls: Ball[] = []; let clock = 0, x = 0, v = 0, to = .7, wait = 0, hp = goal, hull = 1, level = 0, n = 0, shot = 0, spoke = 0, targets: string[] = [], fires = Infinity, hitsOnUs = 0, final = '', told = { load: false, duck: false, wall: false, hit: false };
+  const size = () => Math.max(1, s.active.length), goal = each * s.crew.length, mood = C.telescope === 'trip' ? .86 : C.telescope === 'ignore' ? 1.18 : 1, balls: Ball[] = []; let clock = 0, x = 0, v = 0, to = .7, wait = 0, hp = goal, hull = 1, level = 0, n = 0, shot = 0, spoke = 0, targets: string[] = [], fires = Infinity, hitsOnUs = 0, final = '', told = { load: false, duck: false, wall: false, hit: false };
   const speak = (line: string, quiet = 4) => { if (clock - spoke < quiet) return false; spoke = clock + s.start(line); return true; };
   /** He looks for cannons that he did not hit a moment ago. */
   const choose = (part: number): string[] => { const L = s.mix(s.active.map(m => m.id)).sort((a, b) => (of(a).gun === 'out' ? 1 : 0) - (of(b).gun === 'out' ? 1 : 0) || of(a).got - of(b).got + (s.random() - .5) * 2.4); return L.slice(0, Math.max(1, Math.round(size() * part + (C.telescope === 'trip' && size() > 3 ? .3 : 0)))); };
@@ -39,7 +40,7 @@ export function* duel(s: Show): Script {
   s.play('fight'); s.mood('all', 'grim'); s.live = live; if (known) { yield 1.5; salvo(choose(.5)); yield .2; const from = s.clock; yield () => { const t = s.clock - from; for (const b of balls) b.t = t; return t >= BACK; }; for (const b of balls.splice(0)) { b.how = 2; breaks(b.at, 1.3); } yield* s.say('k1011'); } else if (C.spyFound) yield* s.say('k1012');
   spoke = s.start('k1007'); fires = known ? 6 : C.spyFound ? 11 : 8;
   yield* s.action({
-    seconds: LONGEST, clock: false, live, done: () => hp <= 0 || hull <= 0,
+    seconds: LONGEST * Math.max(1, each / EACH), clock: false, live, done: () => hp <= 0 || hull <= 0,
     panel: id => {
       const h = of(id), warn = helper && targets.includes(id) || !!balls.find(b => b.at === id && helper && !b.how); const base = { kind: 'cannon' as const, key: 'gun', gun: h.gun, n: h.shots, balls: h.balls, quick: id === quick, warn, last: h.last };
       if (h.gun === 'out') return { ...base, title: 'Getroffen!', small: 'Deine Kanone qualmt noch.', left: h.out, long: OUT, burn: `out${h.got}` }; if (warn) return { ...base, title: 'Er zielt auf dich!', small: 'Schnell ducken!' };

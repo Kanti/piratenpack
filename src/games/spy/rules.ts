@@ -11,11 +11,11 @@ export const counts = (n: number): boolean => n >= 8;
 const PLANK = 20, PACKS = 18, TALKS = (n: number): number => n <= 4 ? 45 : n <= 7 ? 60 : 75;
 
 /** Who packs in which round. All pack about the same number of times, and each spy packs often enough to do something. */
-export function drawPackers(ids: readonly string[], spies: readonly string[], random: () => number): string[][] {
-  const n = ids.length, each = packersFor(n), rounds = roundsFor(n), need = n <= 6 ? 2 : 1; let best: string[][] = [];
+export function drawPackers(ids: readonly string[], spies: readonly string[], random: () => number, rounds = roundsFor(ids.length)): string[][] {
+  const n = ids.length, each = packersFor(n), need = n <= 6 ? 2 : 1; let best: string[][] = [];
   for (let k = 0; k < 60; k++) {
     const done = new Map(ids.map(id => [id, 0])), P = Array.from({ length: rounds }, () => { const L = ids.map(id => ({ id, k: done.get(id)! + random() * .9 })).sort((a, b) => a.k - b.k).slice(0, each).map(q => q.id); for (const id of L) done.set(id, done.get(id)! + 1); return L; });
-    best = P; if (spies.every(id => done.get(id)! >= need) && new Set(P.map(L => [...L].sort().join())).size === rounds) break;
+    best = P; if (spies.every(id => done.get(id)! >= need) && new Set(P.map(L => [...L].sort().join())).size >= Math.min(rounds, n)) break;
   } return best;
 }
 /** One letter from the name of the spy. It is in the names of some others too, but not of all. */
@@ -23,10 +23,10 @@ export function letterOf(name: string, others: readonly string[]): string | null
   const own = [...new Set(name.toLocaleUpperCase('de'))].filter(c => /\p{L}/u.test(c)), n = others.length, count = (c: string) => others.filter(o => o.toLocaleUpperCase('de').includes(c)).length, L = own.map(c => ({ c, k: count(c) })).filter(q => q.k < n).sort((a, b) => Math.abs(a.k - n * .4) - Math.abs(b.k - n * .4)); return L[0]?.c ?? null;
 }
 
-export function* spy(s: Show): Script {
+export function* spy(s: Show, least = 3): Script {
   const { night } = s, watch = (): Panel => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }), real = s.ids; s.panel = watch; s.invite(3);
-  const n = s.crew.length, many = spiesFor(n), rounds = roundsFor(n), spies = s.mix(s.active.map(m => m.id)).slice(0, many), isSpy = (id: string) => spies.includes(id), sees = counts(n), warned = night.choices.stranger; night.choices.spies = [...spies];
-  const plan = drawPackers(s.ids, spies, s.random), dark = warned === 'ignore' ? 1 : -1, crates: Crate[] = [], fishBy = new Map<string, number>(); s.set({ crates, packers: [], accused: [], truth: {}, two: many > 1, fate: null, laughs: [] });
+  const n = s.crew.length, many = spiesFor(n), rounds = Math.max(least, roundsFor(n)), spies = s.mix(s.active.map(m => m.id)).slice(0, many), isSpy = (id: string) => spies.includes(id), sees = counts(n), warned = night.choices.stranger; night.choices.spies = [...spies];
+  const plan = drawPackers(s.ids, spies, s.random, rounds), dark = warned === 'ignore' ? 1 : -1, crates: Crate[] = [], fishBy = new Map<string, number>(); s.set({ crates, packers: [], accused: [], truth: {}, two: many > 1, fate: null, laughs: [] });
 
   // The picture is upside down, and it turns while it comes nearer.
   s.play('hold'); s.mood('all', 'calm'); yield 1.2; yield* s.say('k901'); s.play('note'); yield .6; yield* s.say('k902'); s.play('read'); yield 1.8; yield* s.say(many > 1 ? 'k904' : 'k903');
@@ -61,7 +61,7 @@ export function* spy(s: Show): Script {
 
   // They talk, and the lantern burns down. The papers show who has packed which crate.
   const slips = crates.map((c, k): Slip => ({ text: c.fish > 1 ? `${c.fish} Fische` : c.fish ? 'Fisch!' : 'Alles gut', small: c.packers ? `Kiste ${k + 1}` : `Kiste ${k + 1}, im Dunkeln`, by: c.packers ?? [], tone: c.fish ? 'bad' : 'good' })), tags = () => s.tags(clear ? { [clear]: { text: 'ehrlich', tone: 'good' } } : null), people = (id: string) => s.ids.filter(q => q !== id && q !== clear), long = TALKS(n);
-  s.play('talk'); s.board({ slips, across: Math.min(4, slips.length) }); tags(); s.mood('all', 'grim'); s.start(many > 1 ? 'k916' : 'k915');
+  s.play('talk'); s.board({ slips, across: slips.length }); tags(); s.mood('all', 'grim'); s.start(many > 1 ? 'k916' : 'k915');
   const guess = (id: string): number[] => { const L = people(id).map((q, i) => ({ i, k: (isSpy(id) && isSpy(q) ? -9 : 0) + s.random() * .8 + crates.reduce((a, c) => a + (!c.packers?.includes(q) ? 0 : c.fish ? c.fish / (c.packers.length - (c.packers.includes(id) && !isSpy(id) ? 1 : 0)) : -.25), 0) })); return L.sort((a, b) => b.k - a.k).slice(0, many).map(q => q.i); };
   const votes = yield* s.ask<number[]>({ seconds: long, least: Math.min(long, 14), read: (v, id) => { const L = Array.isArray(v) ? v : [v]; return L.length > 0 && L.length <= many && new Set(L).size === L.length && L.every(i => typeof i === 'number' && people(id)[i]) ? L as number[] : undefined; }, bot: guess, panel: (id, a) => ({ kind: 'choice', key: 'vote', title: many > 1 ? 'Wer sind die zwei?' : 'Wer ist der Spitzel?', small: 'Keiner sieht deine Stimme.', options: people(id).map(q => ({ text: s.name(q) })), chosen: a ?? [], ...(many > 1 && { picks: many }) }) });
 

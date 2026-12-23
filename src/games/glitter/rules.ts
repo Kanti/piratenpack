@@ -11,8 +11,9 @@ interface Hunter { list: TintName[]; k: number; done: number | null; last: numbe
 /** So long the hunt lasts for each colour, and so long the others have when the first one is ready */
 const EACH = 19, SHORTEST = 80, LAST_CALL = 40, QUICKEST = .8, TALKS_EVERY = 11;
 
-export function* glitter(s: Show): Script {
-  const { night } = s, watch = (): Panel => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }), count = colorsFor(s.crew.length), palette = [...s.mix(EASY), ...s.mix(HARD)].slice(0, count), hunters = new Map<string, Hunter>(); s.panel = watch;
+/** colors: so many are on the list of each player */
+export function* glitter(s: Show, colors = colorsFor(s.crew.length)): Script {
+  const { night } = s, watch = (): Panel => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }), count = colors, palette = [...s.mix(EASY), ...s.mix(HARD)].slice(0, count), hunters = new Map<string, Hunter>(); s.panel = watch;
   // All get the same colours, but nobody starts with the colour of the neighbour.
   const of = (id: string): Hunter => { let h = hunters.get(id); if (!h) { const first = palette[hunters.size % count]!; hunters.set(id, h = { list: [first, ...s.mix(palette.filter(t => t !== first))], k: 0, done: null, last: 0 }); } return h; };
   s.play('sail', { finds: [], count }); s.mood('all', 'calm'); yield 1.4; yield* s.say('k801'); s.play('island'); yield 1.2; s.mood('all', 'joy'); yield 2.2;

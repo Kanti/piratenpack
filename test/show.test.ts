@@ -22,6 +22,8 @@ import { LEAST, MIDDLE, MOST, backFor, counted, peekFor, placesOf, pledges } fro
 import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
+import { MINUTES, NEEDS, roundsOf } from '../src/games/length.ts';
+import { LENGTHS } from '../src/shared/show.ts';
 import { YARNS } from '../src/games/tavern/lines.ts';
 import { plain } from '../src/games/tavern/rules.ts';
 import type { GameId, Panel, ShowState } from '../src/shared/show.ts';
@@ -31,9 +33,9 @@ const crew = (n: number, bot = true): Mate[] => Array.from({ length: n }, (_, i)
 const rgb = (c: string): [number, number, number] => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) as [number, number, number];
 interface Run { show: Show; evening: Evening; beats: string[]; states: ShowState[]; seconds: number }
 /** Runs a whole chapter. players: real phones, they answer each panel once. look: sees each step. mine: this phone answers only in look */
-function run(game: GameId, n: number, seed: number, o: { real?: boolean; silent?: boolean; before?: (e: Evening) => void; mine?: string; look?: (s: Show) => void } = {}): Run {
-  const evening = new Evening(), random = seeded(seed), mates = crew(n, !o.real); evening.night.meet(mates); evening.night.captain = 'p0'; o.before?.(evening);
-  const show = new Show(game, evening.script(game), evening.night, mates, random, () => 2.4, l => (LINES as Record<string, string>)[l] ?? l), beats: string[] = [], states: ShowState[] = [], done = new Set<string>();
+function run(game: GameId, n: number, seed: number, o: { real?: boolean; silent?: boolean; before?: (e: Evening) => void; mine?: string; rounds?: number; evening?: Evening; look?: (s: Show) => void } = {}): Run {
+  const evening = o.evening ?? new Evening(), random = seeded(seed), mates = crew(n, !o.real); evening.night.meet(mates); evening.night.captain = 'p0'; o.before?.(evening);
+  const show = new Show(game, evening.script(game, o.rounds), evening.night, mates, random, () => 2.4, l => (LINES as Record<string, string>)[l] ?? l), beats: string[] = [], states: ShowState[] = [], done = new Set<string>();
   for (let i = 0; i < 30 * 600 && !show.finished; i++) {
     show.update(1 / 30, mates); const v = show.view(); if (v !== states.at(-1)) states.push(v); if (v.beat !== beats.at(-1)) beats.push(v.beat); o.look?.(show);
     for (const m of mates) { const p = show.panel(m.id); if (p) checkPanel(p); if (o.real && !o.silent && m.id !== o.mine && p?.left !== undefined && p.left < (p.long ?? 9) - 2 && !done.has(m.id + p.key)) { done.add(m.id + p.key); show.act(m.id, p.key, answerOf(p, random)); } if (o.real && !o.silent && m.id !== o.mine && p) { const v = movesOf(p, 1 / 30, random); if (v !== undefined) show.act(m.id, p.key, v); } }
@@ -333,3 +335,21 @@ test('The TV has the voices for now and for the next chapter, but never all of t
   const all = Object.keys(LINES).length; for (const phase of ['tavern', 'intro', 'yard', 'film', 'race', 'ending'] as const) { const L = recordingsFor(phase, null, 'market'); assert.ok(L.includes('s1') && L.length < all / 2, phase); for (const k of recordingsOf('market')) assert.ok(L.includes(k)); }
   const L = recordingsFor('show', 'cave', 'treasure'); for (const g of ['cave', 'treasure'] as const) for (const k of recordingsOf(g)) assert.ok(L.includes(k)); assert.ok(!L.some(k => recordingsOf('oracle').includes(k))); assert.equal(new Set(L).size, L.length);
 });
+
+// ---------------------------------------------------------------- The length of the evening
+test('Each chapter works with its smallest and its largest number of rounds', () => {
+  for (const [game, q] of Object.entries(NEEDS)) if (game !== 'yard' && game !== 'reef' && q.each) for (const rounds of [Math.max(1, q.least), q.most]) for (const n of [1, 2, 3, 6, 10]) checkLines(run(game as GameId, n, n + rounds, { rounds, real: n % 2 === 0 }));
+});
+test('A crew that is late gets fewer rounds, but never fewer than possible', () => {
+  let was = 99; for (const left of [5000, 3000, 2600, 2000, 1000, 0, -500]) { const k = roundsOf('oracle', ['cave', 'treasure', 'finale'], left / 3); assert.ok(k <= was && k >= NEEDS.oracle.least && k <= NEEDS.oracle.most); was = k; } assert.equal(was, NEEDS.oracle.least);
+});
+test('The evening is as long as the crew wants', () => {
+  for (const n of [1, 4, 10]) {
+    const minutes = LENGTHS.map(length => {
+      const e = new Evening(length), seen: string[] = []; e.night.meet(crew(n)); e.clock = 35 + NEEDS.yard.around + NEEDS.yard.each * e.rounds('yard');
+      for (let g = e.next(); g; g = e.next()) { seen.push(g); if (g === 'reef') { e.clock += NEEDS.reef.around; continue; } const r = run(g, n, n + seen.length, { evening: e, real: true }); checkLines(r); e.clock += r.seconds; }
+      for (const g of ['spy', 'duel', 'cave', 'treasure', 'finale']) assert.ok(seen.includes(g), g); assert.equal(seen.includes('guess'), length !== 'short'); assert.equal(seen.filter(g => g === 'fog' || g === 'reef').length, 1); return e.clock / 60;
+    }), [short, middle, long] = minutes as [number, number, number]; assert.ok(short < middle - 5 && middle < long, minutes.join()); LENGTHS.forEach((q, i) => assert.ok(minutes[i]! < MINUTES[q] + 4, `${q} ${n} ${minutes[i]}`));
+  }
+});
+test('A jump into the evening does not give the crew too much time', () => { const e = new Evening('middle'), all = new Evening('middle'); e.jump('oracle'); all.jump('market'); assert.ok(e.clock > 30 * 60 && all.clock < 10 * 60); assert.ok(e.rounds('oracle') < NEEDS.oracle.most); });

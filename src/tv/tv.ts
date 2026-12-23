@@ -1,4 +1,5 @@
 import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
+import { LENGTHS, LENGTH_NAMES } from '../shared/show.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { recordingsFor, recordingsOf } from '../games/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
@@ -13,7 +14,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null, reef: reefFor(3) };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
 let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {}, show: ReefView['show'] = null, shows = 0, live: unknown = null;
-let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null };
+let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null, length: 'middle' };
 let version = '', room = '', host = '';
 // The party of this tab, or else the last party of this browser. From the start page always a new one.
 if (location.hash === '#new') history.replaceState(null, '', location.pathname);
@@ -66,7 +67,7 @@ function showSpeed(): void {
   $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS · ${picture?.lines ?? 0}p`;
 }
 function updateButtons(): void {
-  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('lobby').hidden = $('buttons').hidden = !lobby; ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
+  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('lobby').hidden = $('buttons').hidden = !lobby; $('length').hidden = phase.phase !== 'tavern'; const [name, time] = LENGTH_NAMES[phase.length]; $('length').replaceChildren(name, el('small', '', time)); ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
   $('bot').hidden = full || crew.filter(c => c.bot).length >= 4; $('test').hidden = full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
 }
 /** The party waits for the command: in the tavern, or later on the ship */
@@ -89,6 +90,8 @@ const board = new BoardView();
 /** ?from=name starts the evening with this chapter. That is for tests. */
 const from = new URLSearchParams(location.search).get('from') ?? undefined, go = () => send({ t: 'go', from });
 $('go').onclick = go;
+/** Each click takes the next length. */
+$('length').onclick = () => send({ t: 'length', length: LENGTHS[(LENGTHS.indexOf(phase.length) + 1) % LENGTHS.length]! });
 $('skip').onclick = () => send({ t: 'skip' });
 $('bot').onclick = () => send({ t: 'bot' });
 $('test').onclick = () => send({ t: 'testPhone' });

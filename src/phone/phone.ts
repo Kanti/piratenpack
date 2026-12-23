@@ -7,7 +7,7 @@ import { load, work } from './load.ts';
 import { PhoneView, type Place } from './view.ts';
 import { feelMotion, motion } from './motion.ts';
 import { PanelView, PurseView } from './panel.ts';
-import type { GameId } from '../shared/show.ts';
+import { LENGTHS, LENGTH_NAMES, type GameId, type Length } from '../shared/show.ts';
 import { PaintSheet } from './sheet.ts';
 import { Wardrobe } from './wardrobe.ts';
 import { Sound } from '../stage/sound.ts';
@@ -88,12 +88,12 @@ function showTexts(): void {
   purse.show(s.phase === 'show' || s.phase === 'ending' || (s.phase === 'lobby' && !!s.purse?.gold) ? s.purse : null); if (s.phase === 'show') return showPanel(s);
   // Before the ship leaves, everybody can change the clothes.
   if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
-  show('ride'); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('skip').hidden = !(s.leader && s.phase === 'intro');
+  show('ride'); showLength(s.leader && s.phase === 'tavern' ? s.length : null); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('skip').hidden = !(s.leader && s.phase === 'intro');
   // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
   // After a crash the pirate swims for a moment, and then the ship picks this one up.
   const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(s.phase === 'tavern' || s.phase === 'intro' ? s.spot : swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins);
   $('move').toggleAttribute('hidden', !(s.phase === 'practice' && s.racing && !s.steered)); $('move').classList.toggle('finger', !sensor);
-  const [big, small] = s.phase === 'tavern' ? ['Angeheuert!', s.leader ? 'Du warst zuerst da. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
+  const [big, small] = s.phase === 'tavern' ? ['Angeheuert!', s.leader ? 'Zuerst da! Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : s.phase === 'intro' ? s.spot === 'inn' ? ['Schau nach vorn!', ''] : s.spot === 'quay' ? ['Rausgeflogen!', ''] : ['Deine Planke!', 'Halt sie gut fest. Die Möwe braucht sie.']
     : s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : !atSea ? ['Gleich bist du dran', 'Diese Fahrt läuft schon. Bei der nächsten bist du dabei.']
@@ -108,7 +108,7 @@ function showTexts(): void {
 const PLACES: Partial<Record<GameId, Place>> = { market: 'market', yarn: 'inn', guess: 'inn', wheel: 'deck', customs: 'market', cave: 'bench', treasure: 'bench', finale: 'market' };
 function showPanel(s: NonNullable<typeof state>): void {
   const p = s.panel; if (p && p.kind !== 'look') { view.show('bench'); show('play'); panel.show(p); return; }   // The fuse only burns on a page that is on the screen.
-  show('ride'); for (const k of ['change', 'go', 'skip']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? '');
+  show('ride'); for (const k of ['change', 'go', 'skip', 'length']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); view.show(PLACES[s.game ?? 'storm'] ?? 'deck', p?.kind === 'look' && !!p.glad); words(p?.title ?? 'Schau nach vorn!', p?.small ?? '');
 }
 /** In the shipyard: paint, choose, and look at the TV for everything else */
 let told = 0, wonAt = -1;
@@ -121,8 +121,13 @@ function showYard(y: PhoneYard): void {
   // The TV shows first who has won.
   clearTimeout(told); const secret = y.tells > 0; if (secret) told = window.setTimeout(() => { if (state?.yard === y) { y.tells = 0; showTexts(); } }, y.tells * 1000 + 100);
   const known = !secret && (y.step === 'nails' || y.step === 'build'), won = known && y.winner !== null && y.winner === y.own, captain = y.step === 'launch' && !secret && y.captain; if (won && wonAt !== y.round) { wonAt = y.round; navigator.vibrate?.([60, 40, 60, 40, 140]); }
-  show('ride'); for (const k of ['change', 'go', 'skip']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); $('more').hidden = y.step !== 'draw'; view.show('quay', won || captain);
-  words(...(y.step === 'draw' ? ['Abgegeben!', 'Gleich hängt dein Teil an der Leine.'] : won ? ['Dein Teil gewinnt!', 'Es kommt ans Schiff. Dafür gibt es Dublonen.'] : captain ? ['Kapitän auf Probe!', 'Du hast die meisten Teile gebaut.'] : known && y.own !== null && y.drafts > 1 ? [y.nails === 0 ? 'Kein Nagel für dich' : y.nails === 1 ? 'Ein Nagel für dich' : `${y.nails} Nägel für dich`, y.round < 3 ? 'Das nächste Teil wird deins!' : ''] : ['Schau nach vorn!', '']) as [string, string]);
+  show('ride'); for (const k of ['change', 'go', 'skip', 'length']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); $('more').hidden = y.step !== 'draw'; view.show('quay', won || captain);
+  words(...(y.step === 'draw' ? ['Abgegeben!', 'Gleich hängt dein Teil an der Leine.'] : won ? ['Dein Teil gewinnt!', 'Es kommt ans Schiff. Dafür gibt es Dublonen.'] : captain ? ['Kapitän auf Probe!', 'Du hast die meisten Teile gebaut.'] : known && y.own !== null && y.drafts > 1 ? [y.nails === 0 ? 'Kein Nagel für dich' : y.nails === 1 ? 'Ein Nagel für dich' : `${y.nails} Nägel für dich`, y.last ? '' : 'Das nächste Teil wird deins!'] : ['Schau nach vorn!', '']) as [string, string]);
+}
+/** Who gives the command also says how long the evening is. null: there is nothing to choose now */
+function showLength(now: Length | null): void {
+  const box = $('length'); box.hidden = !now; if (!box.childElementCount) box.append(...LENGTHS.map(length => { const b = document.createElement('button'), [name, time] = LENGTH_NAMES[length], small = document.createElement('small'); b.className = 'paper'; small.textContent = time; b.append(name, small); b.onclick = () => { navigator.vibrate?.(20); send({ t: 'length', length }); }; return b; }));
+  LENGTHS.forEach((length, i) => box.children[i]!.setAttribute('aria-pressed', String(length === now)));
 }
 function words(big: string, small: string): void { for (const [id, text] of [['big', big], ['small', small]] as const) { $(id).textContent = text; $(id).classList.toggle('empty', !text); } }
 function receive(m: ToPhone): void {

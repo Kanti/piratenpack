@@ -19,7 +19,8 @@ const LEAST = 3;
 export const plain = (t: string): string => t.toLowerCase().replace(/ß/g, 'ss').replace(/[^a-zäöü0-9 ]/g, '').replace(/^\s*(der|die|das|dem|den|des|ein|eine|einen|einem|einer|ihre|ihren|seine|seinen)\s+/, '').replace(/\s+/g, ' ').trim();
 interface Paper { text: string; /** who has written it. Nobody: it comes from the tavern. */ by: string[]; true: boolean; votes: string[] }
 
-export function* yarns(s: Show, rounds = 3): Script {
+/** last: Berta has no time for her own game tonight, so the crew gets the two papers now. */
+export function* yarns(s: Show, rounds = 3, last = false): Script {
   const { night } = s, tales = s.mix(YARNS).slice(0, rounds), fooled = new Map<string, number>(), naive = new Map<string, number>(); let first = true; s.invite(LEAST);
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' });
   s.play('arrive', { round: 0 }); s.mood('all', 'joy'); yield 1.4; yield* s.say('b301'); s.mood('all', 'calm'); yield* s.say('k301'); s.play('guest'); yield .5; yield* s.say('p300');
@@ -40,7 +41,7 @@ export function* yarns(s: Show, rounds = 3): Script {
     night.medal('yarn', 'Größter Lügner', 'hat die meisten auf eine Lüge hereinfallen lassen', fooled, 0); night.medal('yarn', 'Gutgläubiger', 'hat in der Taverne die meisten Lügen geglaubt', naive, 0);
     if (night.liar) night.remember('Wer hat in der Taverne am besten gelogen?', s.name(night.liar), crew.map(m => m.name));
   }
-  const Y = s.one(tales); night.remember(`Was war in der Taverne wahr? ${Y.text}`, Y.truth, Y.lies.slice(0, 4)); s.play('laugh'); s.mood('all', 'joy'); yield .3; yield* s.say('k307'); s.dismiss();
+  const Y = s.one(tales); night.remember(`Was war in der Taverne wahr? ${Y.text}`, Y.truth, Y.lies.slice(0, 4)); s.play('laugh'); s.mood('all', 'joy'); yield .3; yield* s.say('k307'); s.dismiss(); if (last) yield* papers(s);
 }
 /** Everybody writes a lie. Who hits the truth must write another one. */
 function* write(s: Show, Y: Yarn, i: number): Script<Map<string, string>> {
@@ -71,7 +72,7 @@ function* reveal(s: Show, Y: Yarn, papers: readonly Paper[], fooled: Map<string,
 
 // ---------------------------------------------------------------- Berta's round
 export function* guesses(s: Show, rounds = 3): Script {
-  const { night } = s; s.invite(LEAST); const sum = s.crew.length >= MANY, n = sum ? Math.min(2, rounds) : rounds, real = s.mix(s.crew.filter(m => !m.id.startsWith('guest-'))).map(m => m.id), asked = [...real, ...s.mix(s.crew.filter(m => m.id.startsWith('guest-'))).map(m => m.id)];
+  const { night } = s; s.invite(LEAST); const sum = s.crew.length >= MANY, n = sum ? Math.max(1, Math.round(rounds * .67)) : rounds, real = s.mix(s.crew.filter(m => !m.id.startsWith('guest-'))).map(m => m.id), asked = [...real, ...s.mix(s.crew.filter(m => m.id.startsWith('guest-'))).map(m => m.id)];
   const off = new Map<string, number>(), far = new Map<string, number>(), questions = s.mix(QUESTIONS.filter(q => q.most || s.crew.length > 3)).slice(0, n);
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }); s.play('sits', { target: null }); yield 1.6; yield* s.say('b310'); if (sum) yield* s.say('b313'); else yield* s.say('b311');
   for (const [i, q] of questions.entries()) {
@@ -88,8 +89,11 @@ export function* guesses(s: Show, rounds = 3): Script {
   }
   s.mood('all', 'calm'); if (real.length > 1) { night.medal('guess', 'Menschenkenner', 'kennt die Crew am besten', [...off].map(([id, x]) => [id, -x] as const)); if (sum) night.medal('guess', 'Schaumschläger', 'hat am weitesten danebengeschätzt', off); else night.medal('guess', 'Pokergesicht', 'hat die Crew am besten getäuscht', far, 0); } s.dismiss();
 
-  // Two papers, two ways. Who has lied best gets only water.
-  s.play('notes', { target: null }); yield .8; yield* s.say('b340', 'k340'); if (night.liar && s.ids.includes(night.liar)) { s.play('water', { target: night.liar }); s.mood([night.liar], 'sad'); yield .5; yield* s.say('b341'); s.mood([night.liar], 'calm'); }
+  yield* papers(s);
+}
+/** Two papers, two ways. Who has lied best gets only water. */
+function* papers(s: Show): Script {
+  const { night } = s; s.play('notes', { target: null }); yield .8; yield* s.say('b340', 'k340'); if (night.liar && s.ids.includes(night.liar)) { s.play('water', { target: night.liar }); s.mood([night.liar], 'sad'); yield .5; yield* s.say('b341'); s.mood([night.liar], 'calm'); }
   s.play('leave', { target: null }); yield* s.say('k341'); yield* s.leave();
 }
 interface Result { truth: number; guess: Map<string, number> }

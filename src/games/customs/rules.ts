@@ -7,15 +7,16 @@ import type { Line } from './lines.ts';
 export const HARMLESS = { apples: 'Äpfel', cloth: 'Stoffe', cabbage: 'Kohl', soap: 'Seife' } as const, FORBIDDEN = { rum: 'Rum', powder: 'Schießpulver', beards: 'Falsche Bärte', cards: 'Gezinkte Karten' } as const;
 export type Ware = keyof typeof HARMLESS | keyof typeof FORBIDDEN;
 export const isBad = (w: Ware): boolean => w in FORBIDDEN, nameOf = (w: Ware): string => ({ ...HARMLESS, ...FORBIDDEN })[w];
-/** What one crate brings, the highest bribe, and what an honest one gets when the customs has searched for nothing. With three rounds all of it is smaller, so the chapter is worth the same. */
-export const WORTH = { harmless: 12, bad: 50, bribe: 30, sorry: 40, catch: 20 }, SHORT = .7;
+/** What one crate brings, the highest bribe, and what an honest one gets when the customs has searched for nothing. With more than two rounds all of it is smaller, so the chapter is worth the same. */
+export const WORTH = { harmless: 12, bad: 50, bribe: 30, sorry: 40, catch: 20 }, shareOf = (rounds: number): number => rounds <= 2 ? 1 : rounds === 3 ? .7 : .55;
 /** So many officers, and so many searches for each one */
 export const officersFor = (n: number): { officers: number; most: number } => ({ officers: n >= 7 ? 2 : 1, most: n >= 4 ? 2 : 1 });
 const CLAIMS = 20, BRIBES = 14, TALKS = 42;
 interface Load { crates: Ware[]; claim: Ware; offer: number; officer: string }
 
-export function* customs(s: Show, rounds = s.crew.length === 3 ? 3 : 2): Script {
-  const { night } = s, rate = rounds > 2 ? SHORT : 1, W = Object.fromEntries(Object.entries(WORTH).map(([k, n]) => [k, Math.round(n * rate)])) as typeof WORTH, step = 5, bribe = Math.round(W.bribe / step) * step;
+/** With three players everybody is the officer once. */
+export function* customs(s: Show, least = 2): Script {
+  const { night } = s, rounds = Math.max(least, s.crew.length === 3 ? 3 : 2), rate = shareOf(rounds), W = Object.fromEntries(Object.entries(WORTH).map(([k, n]) => [k, Math.round(n * rate)])) as typeof WORTH, step = 5, bribe = Math.round(W.bribe / step) * step;
   const limit = Math.round(MOST * 100 * WEIGHT.middle), earned = new Map<string, number>();
   const watch = (): Panel => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }), through = new Map<string, number>(), innocent = new Map<string, number>(); let first: string | null = null, sorted: string[] = []; s.panel = watch; const plus = (M: Map<string, number>, id: string, n: number) => { M.set(id, (M.get(id) ?? 0) + n); };
 

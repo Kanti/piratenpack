@@ -41,6 +41,7 @@ button:disabled{opacity:.55;cursor:default}
 .gone{opacity:.5}
 #buttons button{white-space:nowrap}#fps{position:fixed;left:calc(var(--e)*.9);bottom:calc(var(--e)*.5);font-size:calc(var(--e)*1.5);line-height:1;color:var(--cream);opacity:.85;text-shadow:0 .08em .25em rgba(8,8,34,.9);font-variant-numeric:tabular-nums}
 #buttons{position:fixed;right:calc(var(--e)*1.2);bottom:calc(var(--e)*1.2);display:flex;gap:calc(var(--e)*1.2);align-items:center}
+#buttons button:not(.primary){font-size:.88em}#length{line-height:1;min-width:6.2em;padding:.4em .8em .5em}#length small{display:block;font-size:.76em;opacity:.75;margin-top:.1em}
 #caption{position:fixed;--sheet:#fffaf0;top:calc(var(--e)*1.4);max-width:calc(var(--e)*64);width:max-content;padding:.28em .9em .42em;font-size:calc(var(--e)*2.5);line-height:1.1;transform:rotate(-.6deg);will-change:translate;text-wrap:balance}
 /* In the tavern the guests stand at the bottom. The free place is between the QR code and the names. */
 #caption.inn{left:calc(var(--e)*34);right:auto;max-width:calc(var(--e)*22);font-size:calc(var(--e)*2.1)}
@@ -83,7 +84,7 @@ button:disabled{opacity:.55;cursor:default}
 <button id="skip" class="paper" hidden>Überspringen</button>
 <div id="caption" class="paper" hidden></div>
 <div id="fps" hidden></div>
-<div id="buttons"><button id="go" class="paper primary">Leinen los</button><button id="bot" class="paper">Übungspirat dazu</button><button id="test" class="paper">Testhandy dazu</button><button id="sound" class="paper" hidden>Ton an</button><button id="end" class="paper">Party beenden</button></div>
+<div id="buttons"><button id="length" class="paper" title="So lang wird der Abend"></button><button id="go" class="paper primary">Leinen los</button><button id="bot" class="paper">Übungspirat dazu</button><button id="test" class="paper">Testhandy dazu</button><button id="sound" class="paper" hidden>Ton an</button><button id="end" class="paper">Party beenden</button></div>
 <div id="notice" hidden><div class="paper note"><div id="noticeText"></div><button id="again" class="paper primary">Neue Lobby starten</button></div></div>
 <noscript><div id="noscript"><p class="paper note">Das Spiel braucht JavaScript. Schalte es im Browser ein und lade die Seite neu.</p></div></noscript>
 <script src="/tv.js"></script>

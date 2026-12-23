@@ -24,7 +24,7 @@ export interface YardState {
   captain: string | null;
 }
 /** What one phone must know. left: seconds of the candle, null when it does not burn */
-export interface PhoneYard { round: number; part: Part; step: Step; left: number | null; long: number; done: boolean; drafts: number; own: number | null; vote: number | null; winner: number | null; /** so many nails the own draft got */ nails: number; captain: boolean; /** so many seconds until the TV shows who has won. The phone must not tell it before. */ tells: number }
+export interface PhoneYard { round: number; part: Part; step: Step; left: number | null; long: number; done: boolean; drafts: number; own: number | null; vote: number | null; winner: number | null; /** so many nails the own draft got */ nails: number; captain: boolean; /** the last part */ last: boolean; /** so many seconds until the TV shows who has won. The phone must not tell it before. */ tells: number }
 export interface Mate { id: string; bot: boolean; here: boolean }
 interface Sheet { drawing: string[]; done: boolean }
 
@@ -33,10 +33,11 @@ export class Shipyard {
   makers: [part: Part, id: string][] = [];
   round = 0; step: Step = 'draw'; at = 0; ship: ShipParts = {}; captain: string | null = null; drafts: { id: string | null; drawing: Drawing }[] = [];
   private lit: number | null = null; private out: number | null = null; private sheets = new Map<string, Sheet>(); private votes = new Map<string, number>(); private nails: Nail[] = []; private tie: YardState['tie'] = null; private winner: number | null = null;
-  private wins = new Map<string, number>(); private praise = new Map<string, number>(); private crew: readonly Mate[] = []; private plans = new Map<string, number>(); private motifs: number[] = []; private clock = 0;
+  private wins = new Map<string, number>(); private praise = new Map<string, number>(); private crew: readonly Mate[] = []; private plans = new Map<string, number>(); private motifs: number[] = []; private clock = 0; private last = PARTS.length - 1;
   constructor(private random: () => number = Math.random) { }
 
-  begin(clock: number, crew: readonly Mate[]): void { this.clock = clock; this.crew = crew; this.round = 0; this.makers = []; this.paint(); }
+  /** parts: so many of them the crew paints. The others stay old. */
+  begin(clock: number, crew: readonly Mate[], parts: number = PARTS.length): void { this.last = Math.min(parts, PARTS.length) - 1; this.clock = clock; this.crew = crew; this.round = 0; this.makers = []; this.paint(); }
   get part(): Part { return PARTS[this.round]!; }
   get finished(): boolean { return this.clock - this.at >= (this.step === 'launch' ? LAUNCH.end : this.step === 'leave' ? LEAVE : Infinity); }
 
@@ -65,7 +66,7 @@ export class Shipyard {
       const hung = hungAt(this.drafts.length); for (const c of crew) if (c.bot && !this.votes.has(c.id) && t >= hung + this.plan(c.id, .8, 6)) { const L = this.drafts.map((_, i) => i).filter(i => this.drafts[i]!.id !== c.id); if (L.length) { this.votes.set(c.id, this.one(L)); news = true; } }
       if (t >= hung + CHOOSE || (t >= Math.max(LEAST_VOTE, hung) && crew.filter(c => c.here || c.bot).every(c => this.votes.has(c.id)))) { this.count(); return true; }
     } else if (this.step === 'nails') { if (t >= nailsEnd(this.nails.length, !!this.tie)) { this.build(); return true; } }
-    else if (this.step === 'build' && t >= BUILD.end) { if (this.round + 1 < PARTS.length) { this.round++; this.paint(); } else this.go('launch'); return true; }
+    else if (this.step === 'build' && t >= BUILD.end) { if (this.round < this.last) { this.round++; this.paint(); } else this.go('launch'); return true; }
     return news;
   }
   private go(step: Step): void { this.step = step; this.at = this.clock; this.plans.clear(); }
@@ -99,7 +100,7 @@ export class Shipyard {
   }
   phone(id: string): PhoneYard {
     const open = this.step === 'nails' || this.step === 'build', own = this.drafts.findIndex(d => d.id === id);
-    return { round: this.round, part: this.part, step: this.step, left: this.step === 'draw' && this.out !== null ? Math.max(0, this.out - this.clock) : null, long: BURNS[this.part], done: this.sheets.get(id)?.done ?? false, drafts: this.drafts.length, own: own < 0 ? null : own, vote: this.votes.get(id) ?? null, winner: open ? this.winner : null, nails: open && own >= 0 ? this.nails.filter(q => q.on === own).length : 0, captain: this.captain === id, tells: Math.max(0, this.at + (this.step === 'nails' ? revealAt(this.nails.length, !!this.tie) : this.step === 'launch' ? LAUNCH.name : 0) - this.clock) };
+    return { round: this.round, part: this.part, step: this.step, left: this.step === 'draw' && this.out !== null ? Math.max(0, this.out - this.clock) : null, long: BURNS[this.part], done: this.sheets.get(id)?.done ?? false, drafts: this.drafts.length, own: own < 0 ? null : own, vote: this.votes.get(id) ?? null, winner: open ? this.winner : null, nails: open && own >= 0 ? this.nails.filter(q => q.on === own).length : 0, captain: this.captain === id, last: this.round >= this.last, tells: Math.max(0, this.at + (this.step === 'nails' ? revealAt(this.nails.length, !!this.tie) : this.step === 'launch' ? LAUNCH.name : 0) - this.clock) };
   }
 }
 

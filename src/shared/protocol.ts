@@ -5,7 +5,7 @@ import type { ReefWorld } from '../games/reef-slalom/rules.ts';
 import type { PhoneYard, YardState } from '../games/shipyard/rules.ts';
 import type { Drawing, ShipParts } from './drawing.ts';
 import type { Parts } from './latency.ts';
-import type { GameId, Panel, Purse, ShowState } from './show.ts';
+import type { GameId, Length, Panel, Purse, ShowState } from './show.ts';
 import type { GpuTimes } from '../stage/gpu-clock.ts';
 
 /**
@@ -61,6 +61,7 @@ export type FromPhone =
   | { t: 'outfit'; outfit: string; done: boolean }
   | { t: 'steer'; n: number; x: number; y: number }   // x from -1 (left) to 1 (right), y from -1 (back) to 1 (forward)
   | { t: 'go' }
+  | { t: 'length'; length: Length }   // in the tavern, the one who gives the command also says how long the evening is
   | { t: 'skip' }   // ends the intro
   // In the shipyard. round: the part that this player means. A late message for the part before does nothing.
   | { t: 'stroke'; round: number; s: string }
@@ -74,7 +75,7 @@ export type FromPhone =
 
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string; outfit: string; dressed: boolean }
-  | { t: 'state'; phase: Phase; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null; /** what this player can do in a show */ game: GameId | null; panel: Panel | null; /** wears the hat of the captain */ boss: boolean; purse: Purse | null }
+  | { t: 'state'; phase: Phase; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; length: Length; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null; /** what this player can do in a show */ game: GameId | null; panel: Panel | null; /** wears the hat of the captain */ boss: boolean; purse: Purse | null }
   | { t: 'sheet'; round: number; strokes: Drawing }   // what this phone has painted so far, after it was away
   | { t: 'mood'; m: Mood }         // the face of the own pirate
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
@@ -87,6 +88,7 @@ export type ToPhone =
 export type FromTv =
   | { t: 'tv'; room?: string; host?: string }   // the party that this page showed before. Without it a new one starts.
   | { t: 'go'; from?: string }   // from: starts with this chapter, for a test
+  | { t: 'length'; length: Length }
   | { t: 'skip' }
   | { t: 'staged'; n: number }   // the stage for show number n stands, so it can begin
   | { t: 'bot' }
@@ -103,7 +105,7 @@ export type ToTv =
   | { t: 'room'; code: string; short: string; home: string; host: string; address: string; qr: string; reach: Reach }
   | { t: 'crew'; players: PlayerInfo[] }
   /** clock: seconds of the chapter. at: the clock when this phase started. boats: the players in it. waiting: they have not steered yet. */
-  | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[]; /** The show after this phase. Its voices can come early. */ next: GameId | null }
+  | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[]; /** The show after this phase. Its voices can come early. */ next: GameId | null; length: Length }
   | { t: 'yard'; yard: YardState }
   | { t: 'drafts'; drafts: Drawing[] }
   | { t: 'ship'; parts: ShipParts }   // what the crew has painted, for the whole evening

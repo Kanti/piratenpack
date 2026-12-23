@@ -9,6 +9,7 @@ import { ALONE, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '..
 import { CURTAIN, CURTAIN_END, END, moodAt, spotAt } from '../games/harbor/timing.ts';
 import { Shipyard, yardMood } from '../games/shipyard/rules.ts';
 import { Evening, isStation, type Station } from '../games/evening.ts';
+import { LENGTHS, type Length } from '../shared/show.ts';
 import { LINES } from '../games/words.ts';
 import { Show, type Mate } from '../games/show/engine.ts';
 import type { Drawing, ShipParts } from '../shared/drawing.ts';
@@ -58,7 +59,7 @@ export class Room {
   /** The crew builds its ship only once. The painted parts stay on it for the whole evening. */
   private yard = newYard(); private sentDrafts: unknown = null; private sentShip: ShipParts = this.yard.ship;
   /** Gold, gear and decisions of this evening, and the show that runs now */
-  private evening = new Evening(); private show: Show | null = null; private shows = 0; private staged = false; private waited = 0; private sentState = new Map<string, string>();
+  private evening = new Evening('middle'); private show: Show | null = null; private shows = 0; private staged = false; private waited = 0; private sentState = new Map<string, string>();
   /** Length of a recording in seconds */
   seconds: (line: string) => number = () => 2;
   private phase: Phase = 'tavern';
@@ -191,6 +192,9 @@ export class Room {
     if (!this.waiting || !this.commands(id) || !this.ready.length) return; if (id === null && isStation(from)) { this.evening.jump(from); return this.goOn(); }
     if (this.phase === 'lobby') return this.castOff(); this.time = 0; this.switchTo('intro');
   }
+  private get length(): Length { return this.evening.length ?? 'middle'; }
+  /** How long the crew wants to play. Who gives the command chooses it in the tavern. */
+  plan(id: string | null, length: unknown): void { if (this.phase === 'tavern' && this.commands(id) && LENGTHS.includes(length as Length) && length !== this.evening.length) { this.evening.length = length as Length; this.sendPhase(); this.sendStates(); } }
   /** Ends the intro. The clouds close at once. Only the TV can also end the shipyard. */
   skip(id: string | null): void {
     if (this.phase === 'intro' && this.commands(id) && this.time < CURTAIN) { this.time = CURTAIN; this.sendPhase(); this.sendStates(); }
@@ -211,7 +215,7 @@ export class Room {
     const next = this.evening.next(); if (next === 'reef') return this.castOff(); if (!next) return this.startAgain(); this.begin(next);
   }
   /** A new evening for the same crew: an old ship without paint, an empty purse, and no captain */
-  private startAgain(): void { this.time = 0; this.evening = new Evening(); this.yard = newYard(); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
+  private startAgain(): void { this.time = 0; this.evening = new Evening(this.length); this.yard = newYard(); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
   private begin(game: Exclude<Station, 'reef'>): void {
     const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l);
     this.shows++; this.staged = false; this.waited = 0; this.time = 0; this.switchTo('show'); this.sendShow();
@@ -243,10 +247,11 @@ export class Room {
 
   /** Goes forward by a short time. The timer calls it 60 times per second. */
   advance(dt: number): void {
+    if (!this.waiting && this.tv) this.evening.clock += dt;
     if (this.phase === 'show') return this.play(dt);
     const spot = spotAt(this.time); if (!this.waiting) this.time += dt;
     if (this.phase === 'intro') {
-      if (this.time >= (this.time < CURTAIN ? END : CURTAIN_END)) { if (this.ready.length) { this.yard.begin(this.time, this.mates); this.sendYard(); this.switchTo('yard'); } else { this.time = 0; this.switchTo('tavern'); } }
+      if (this.time >= (this.time < CURTAIN ? END : CURTAIN_END)) { if (this.ready.length) { this.yard.begin(this.time, this.mates, this.evening.rounds('yard')); this.sendYard(); this.switchTo('yard'); } else { this.time = 0; this.switchTo('tavern'); } }
       else if (spotAt(this.time) !== spot) this.sendStates();
     } else if (this.phase === 'yard') {
       if (this.yard.update(this.time, this.mates)) this.yardNews();
@@ -292,7 +297,7 @@ export class Room {
   // ---------------------------------------------------------------- Messages
   infos(): PlayerInfo[] { const boss = this.evening.night.crowned; return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, outfit: s.id === boss ? withCaptainsHat(s.outfit) : s.outfit, dressed: s.dressed, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
   private crew(): void { this.crewStale = false; send(this.tv, { t: 'crew', players: this.infos() }); }
-  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking, next: this.evening.after }); }
+  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking, next: this.evening.after, length: this.length }); }
 
   private sendStates(): void {
     const leader = this.leader, { purse } = this.evening.night, ids = this.players.map(s => s.id);
@@ -300,7 +305,7 @@ export class Room {
       if (!s.ws) continue;
       const racing = this.racing.has(s.id), place = this.ranking.find(p => p.id === s.id)?.place ?? null;
       const m: ToPhone = {
-        t: 'state', phase: this.phase, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', racing,
+        t: 'state', phase: this.phase, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', length: this.length, racing,
         planks: this.game.planks(s.id), out: racing && this.game.out(s.id), way: this.game.way(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length, yard: this.phase === 'yard' ? this.yard.phone(s.id) : null,
         game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.show?.panel(s.id) ?? null : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
       };

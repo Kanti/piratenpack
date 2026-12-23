@@ -10,9 +10,9 @@ export const placesFor = (n: number): number => n <= 4 ? 3 : 4;
 /** So good was the crew, when it has failed so many times */
 export const successOf = (fails: number, all: number): Success => fails <= 1 ? 'done' : fails <= all / 2 ? 'close' : 'failed';
 
-export function* cave(s: Show): Script {
+export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
   const { night } = s, watch = (title = 'Schau nach vorn!', small?: string): Panel => ({ kind: 'look', key: `watch-${title}`, title, small }), all = s.ids; s.panel = () => watch();
-  const way: readonly Place[] = [...s.mix(PLACES).slice(0, placesFor(all.length)), DOOR], useful = s.mix([...new Set(way.flatMap(p => p.ways.map(c => c.skill)))]), skills = new Map<string, Skill>(), rest = s.mix((Object.keys(SKILLS) as Skill[]).filter(k => !useful.includes(k))), deck = [...useful, ...rest];
+  const way: readonly Place[] = [...s.mix(PLACES).slice(0, places), DOOR], useful = s.mix([...new Set(way.flatMap(p => p.ways.map(c => c.skill)))]), skills = new Map<string, Skill>(), rest = s.mix((Object.keys(SKILLS) as Skill[]).filter(k => !useful.includes(k))), deck = [...useful, ...rest];
   /** Who comes later gets a skill too. */
   const skillOf = (id: string): Skill => { let k = skills.get(id); if (!k) { skills.set(id, k = deck[skills.size % deck.length]!); } return k; };
   const points = new Map<string, number>(), throws = new Map<string, number[]>(), bitten = new Set<string>(), add = (id: string, n: number) => points.set(id, (points.get(id) ?? 0) + n);

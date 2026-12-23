@@ -1,5 +1,6 @@
 // The way through the evening: which chapter comes next, and what all chapters share.
-import type { GameId } from '../shared/show.ts';
+import type { GameId, Length } from '../shared/show.ts';
+import { MINUTES, planned, roundsOf } from './length.ts';
 import { market } from './market/rules.ts';
 import { guesses, yarns } from './tavern/rules.ts';
 import type { Chapter } from './show/engine.ts';
@@ -24,8 +25,10 @@ export const HELPS: Record<Gear, Station> = { compass: 'wheel', telescope: 'fog'
 const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'wheel', 'fog', 'reef', 'storm', 'customs', 'glitter', 'spy', 'duel', 'oracle', 'cave', 'treasure', 'finale'];
 /** At the fork the captain chooses one of these two. */
 const ROUTES: Partial<Record<Station, 'north' | 'south'>> = { fog: 'north', reef: 'south' };
-const SCRIPTS: Partial<Record<GameId, (e: Evening) => Chapter>> = {
-  market: e => s => market(s, e.goods), yarn: () => s => yarns(s), guess: () => s => guesses(s), wheel: () => wheel, fog: () => fog, storm: () => storm, customs: () => s => customs(s), glitter: () => glitter, spy: () => spy, duel: () => duel, oracle: () => oracle, cave: () => cave, treasure: () => treasure, finale: () => finale,
+/** rounds: from the length of the evening. Without it, a chapter has its own number. */
+const SCRIPTS: Record<GameId, (e: Evening, rounds?: number) => Chapter> = {
+  market: (e, n) => s => market(s, e.goods, n), yarn: (e, n) => s => yarns(s, n, e.dropped.has('guess')), guess: (_, n) => s => guesses(s, n), wheel: () => wheel, fog: () => fog, storm: (_, n) => s => storm(s, n), customs: (_, n) => s => customs(s, n), glitter: (_, n) => s => glitter(s, n),
+  spy: (_, n) => s => spy(s, n), duel: (_, n) => s => duel(s, n), oracle: (_, n) => s => oracle(s, n), cave: (_, n) => s => cave(s, n), treasure: () => treasure, finale: () => finale,
 };
 export const isStation = (s: unknown): s is Station => typeof s === 'string' && (WAY as readonly string[]).includes(s);
 
@@ -33,14 +36,26 @@ const PAINTED: Record<string, string> = { sail: 'Wer hat das große Segel gemalt
 
 export class Evening {
   readonly night = new Night(); private done = -1;
+  /** Seconds since the crew has left its table in the tavern */
+  clock = 0;
+  /** length: null gives each chapter its own number of rounds, for the tests. */
+  readonly dropped = new Set<Station>();
+  constructor(public length: Length | null = null) { }
   /** The next chapter, or null at the end of the evening */
   next(): Station | null { do this.done++; while (this.skips(WAY[this.done])); return WAY[this.done] ?? null; }
-  private skips(s: Station | undefined): boolean { const way = s && ROUTES[s], { route } = this.night.choices; return !!way && !!route && way !== route; }
+  private skips(s: Station | undefined): boolean { if (s && this.dropped.has(s)) return true; const way = s && ROUTES[s], { route } = this.night.choices; return !!way && !!route && way !== route; }
   /** The show after this one, so that the TV can build its stage early */
   get after(): GameId | null { let i = this.done + 1; while (this.skips(WAY[i])) i++; const s = WAY[i]; if (s && ROUTES[s] && !this.night.choices.route) return null; return !s || s === 'reef' ? null : s; }
   /** Goes to this chapter, for a test */
-  jump(to: Station): void { this.done = WAY.indexOf(to) - 1; const way = ROUTES[to]; if (way) this.night.choices.route = way; }
-  script(game: GameId): Chapter { return SCRIPTS[game]!(this); }
+  jump(to: Station): void { this.done = WAY.indexOf(to) - 1; const way = ROUTES[to]; if (way) this.night.choices.route = way; if (this.length) { const seconds = MINUTES[this.length] * 60, whole = WAY.filter(s => s !== 'fog'); this.clock = seconds - planned(this.later, whole, seconds); } }
+  script(game: GameId, rounds?: number): Chapter {
+    // On a short evening Berta has too many guests, and her own game falls away.
+    if (this.length && game === 'yarn' && this.rounds('guess') < 2) this.dropped.add('guess'); return SCRIPTS[game](this, rounds ?? (this.length ? this.rounds(game) : undefined));
+  }
+  /** What comes after this chapter, as far as somebody can know it now. At the fork only one of the two ways counts. */
+  private get later(): Station[] { return WAY.slice(this.done + 1).filter(s => !this.skips(s) && (s !== 'fog' || !!this.night.choices.route)); }
+  /** So many rounds the next chapter gets. When the crew is slow, the later chapters become shorter. */
+  rounds(now: Station | 'yard'): number { return roundsOf(now, this.later, MINUTES[this.length ?? 'middle'] * 60 - this.clock); }
   /** Only things that help tonight. When there are too few, the trader shows everything that he has. */
   get goods(): readonly Gear[] { const L = GEAR.filter(g => WAY.includes(HELPS[g])); return L.length < 5 ? GEAR : L; }
 

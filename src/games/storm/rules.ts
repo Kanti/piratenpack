@@ -13,7 +13,8 @@ export interface LiveStorm { water: number; progress: number; lean: number; leve
 interface Order { thing: number; to: string; age: number; long: number; /** a practice pirate hears it after this time */ hears: number }
 interface Hand { things: number[]; n: number; ok: boolean; done: number; score: number; order: Order | null; next: number; tilt: number; held: number }
 
-export function* storm(s: Show): Script {
+/** each: more orders for a longer evening */
+export function* storm(s: Show, each = EACH): Script {
   const { night } = s, real = (id: string) => !id.startsWith('guest-');
   s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }); s.play('enter'); s.mood('all', 'fear'); yield 1.7; yield* s.say('k601'); if (night.teased && s.ids.includes(night.teased)) yield* s.call(`${s.name(night.teased)}, du bleibst weg vom Steuer! Wir wissen beide, warum.`);
   s.invite(3);
@@ -22,7 +23,7 @@ export function* storm(s: Show): Script {
   const hands = new Map<string, Hand>(), used = new Set<number>(), free = (not?: number): number => { const L = THINGS.flatMap((t, i) => used.has(i) || t.move === THINGS[not ?? -1]?.move ? [] : [i]), i = s.one(L.length ? L : THINGS.map((_, k) => k)); used.add(i); return i; };
   const of = (id: string): Hand => { let h = hands.get(id); if (!h) { const a = free(); hands.set(id, h = { things: [a, free(a)], n: 0, ok: true, done: 0, score: 0, order: null, next: 0, tilt: 0, held: 0 }); } return h; };
   for (const id of s.ids) of(id);
-  let clock = 0, level = 0, water = .1, orders = 0, missed = 0, spoke = 0, lost = 0, kept = 0, told = false, nextWave = Infinity, wave: { dir: 1 | -1; t: number; long: number } | null = null, waves = 0; const goal = Math.max(18, EACH * s.crew.length), size = () => Math.max(1, s.active.length);
+  let clock = 0, level = 0, water = .1, orders = 0, missed = 0, spoke = 0, lost = 0, kept = 0, told = false, nextWave = Infinity, wave: { dir: 1 | -1; t: number; long: number } | null = null, waves = 0; const goal = Math.max(each * 2, each * s.crew.length), longest = LONGEST * Math.max(1, each / EACH), size = () => Math.max(1, s.active.length);
   const mine = (h: Hand) => h.things.slice(0, level ? 2 : 1), speak = (line: string, quiet = 5) => { if (clock - spoke < quiet) return false; spoke = clock + s.start(line); return true; };
   const live = (): LiveStorm => ({ water: r3(Math.min(1, water)), progress: r3(Math.min(1, orders / goal)), lean: wave ? wave.dir : 0, level, done: Object.fromEntries([...hands].map(([id, h]) => [id, h.done])), lost, held: kept });
   /** The practice pirates have no phone, so the TV shows what they shout. */
@@ -38,7 +39,7 @@ export function* storm(s: Show): Script {
 
   const watch = s.panel; s.play('storm'); s.start('k602'); spoke = 6;
   yield* s.action({
-    seconds: LONGEST, clock: false, live, done: () => !wave && orders >= goal || water >= 1,
+    seconds: longest, clock: false, live, done: () => !wave && orders >= goal || water >= 1,
     panel: id => {
       const h = of(id), o = h.order, things = mine(h).map(i => ({ name: THINGS[i]!.name, move: THINGS[i]!.move })), base = { kind: 'deck' as const, key: 'deck', things, n: h.n, ok: h.ok };
       if (wave) return { ...base, title: wave.dir > 0 ? 'Nach links kippen!' : 'Nach rechts kippen!', small: 'Alle zusammen!', lean: wave.dir > 0 ? -1 as const : 1 as const };

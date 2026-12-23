@@ -101,6 +101,11 @@ test('Two phones race, one drops out for a moment and gets its place back', asyn
 /** Ends all shows up to the reef, as the button on the TV does it */
 const skipShows = (room: Room) => { for (let i = 0; i < 20 && room.state === 'show'; i++) room.skip(null); };
 
+test('Only the first player and the TV choose the length of the evening, and only in the tavern', () => {
+  const room = new Room(10), got = new Map<string, M>(), socket = (who: string) => ({ readyState: 1, send: (t: string) => { const m = JSON.parse(t); if (m.t === 'state' || m.t === 'phase') got.set(who, m); }, close() { } }) as unknown as WebSocket;
+  room.tvJoins(socket('tv')); const a = room.phoneJoins(socket('a'), 'device-of-player-a', 'Ada')!, b = room.phoneJoins(socket('b'), 'device-of-player-b', 'Bo')!; assert.equal(got.get('tv')!.length, 'middle'); room.plan(b, 'long'); assert.equal(got.get('a')!.length, 'middle');
+  room.plan(a, 'short'); assert.equal(got.get('tv')!.length, 'short'); assert.equal(got.get('b')!.length, 'short'); room.plan(null, 'long'); assert.equal(got.get('a')!.length, 'long'); for (const wrong of ['', 'toString', 3, null, undefined]) room.plan(a, wrong); assert.equal(got.get('a')!.length, 'long'); room.go(a); room.plan(a, 'short'); assert.equal(got.get('a')!.length, 'long'); room.shutDown();
+});
 test('One evening: tavern, intro, shipyard, shows, film, practice, race, ending, the storm, and then a new evening in the tavern', () => {
   const room = new Room(10), forward = (s: number, until?: string) => { for (let i = 0; i < s * 60 && room.state !== until; i++) room.advance(1 / 60); };
   const phases: string[] = [], tv = { readyState: 1, send: (t: string) => { const m = JSON.parse(t); if (m.t === 'phase' && !(m.phase === 'show' && phases.at(-1) === 'show')) phases.push(m.phase); if (m.t === 'show') room.stands(m.n); if (m.t === 'world') last = m; if (m.t === 'yard') yards.push(m.yard); if (m.t === 'ship') ships.push(m.parts); }, close() { } } as unknown as WebSocket; let last: M = {}, result: M[] = []; const yards: M[] = [], ships: M[] = [];

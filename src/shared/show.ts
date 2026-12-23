@@ -10,6 +10,10 @@ export type Who = 'krakeel' | 'berta' | 'trader' | 'ironTooth' | 'master' | 'aun
 /** line: the name of a recording. Without one, the text has a name in it that no recording can know. */
 export interface Say { n: number; at: number; who: Who; line: string | null; text: string }
 
+/** How long the crew wants to play tonight */
+export const LENGTHS = ['short', 'middle', 'long'] as const;
+export type Length = typeof LENGTHS[number];
+export const LENGTH_NAMES: Record<Length, readonly [name: string, time: string]> = { short: ['Kurz', '40 Minuten'], middle: ['Mittel', '55 Minuten'], long: ['Lang', '75 Minuten'] };
 export type Tone = 'gold' | 'good' | 'bad' | 'dim';
 /** One paper of a board. by: the players that belong to it */
 export interface Slip { text: string; small?: string; by?: readonly string[]; tone?: Tone; icon?: string }

@@ -9,7 +9,7 @@ import { choose } from './riddles.ts';
 const PRESS = 9, AGAIN = 5, ANSWER = 8, CHOOSE = 8, EARLY = 1.6, TELLS = 40, LOOT = 15, MOST_TRIES = 2;
 export const questionsFor = (n: number): number => n <= 4 ? 6 : 7;
 
-export function* oracle(s: Show): Script {
+export function* oracle(s: Show, many = questionsFor(s.crew.length)): Script {
   const { night } = s, watch = (title = 'Schau nach vorn!', small?: string): Panel => ({ kind: 'look', key: `watch-${title}`, title, small }), real = s.ids; s.panel = () => watch(); s.invite(3);
   const points = new Map(s.ids.map(id => [id, 0])), wrongs = new Map(s.ids.map(id => [id, 0])), got = new Map(s.ids.map(id => [id, 0])), add = (M: Map<string, number>, id: string) => M.set(id, (M.get(id) ?? 0) + 1), curses = () => Object.fromEntries(s.ids.map(id => [id, night.cursed(id)]));
   s.set({ curses: curses(), step: null, victim: null, teller: null, offering: null });
@@ -27,7 +27,7 @@ export function* oracle(s: Show): Script {
   // Very slowly into the eye
   s.mood('all', 'fear'); s.play('zoom'); yield 1.2; yield* s.say('k1109'); yield 2; s.play('inside'); yield 1.6; yield* s.say('k1110', 'k1111');
 
-  const level = offering === 'loot' ? 'easy' : offering === 'challenge' ? 'hard' : 'normal', questions = choose(night.moments, level, questionsFor(s.crew.length), L => s.mix(L)), glad: Line[] = ['o1112', 'o1113', 'o1114'], angry: Line[] = ['o1115', 'o1116', 'o1117']; let rights = 0, fails = 0, stuck = false;
+  const level = offering === 'loot' ? 'easy' : offering === 'challenge' ? 'hard' : 'normal', questions = choose(night.moments, level, many, L => s.mix(L)), glad: Line[] = ['o1112', 'o1113', 'o1114'], angry: Line[] = ['o1115', 'o1116', 'o1117']; let rights = 0, fails = 0, stuck = false;
   const curse = function* (victim: string): Script { s.play('curse', { victim }); s.mood([victim], 'fear'); yield .7; const through = night.curse(victim); if (through) { add(got, victim); s.play('hit', { victim, curses: curses() }); s.mood([victim], 'sad'); s.panel = id => id === victim ? watch('Verflucht!', 'In der Höhle wird es schwerer für dich.') : watch(); if (stuck) yield 1.5; else yield* s.say('k1119'); stuck = true; } else { s.play('guard', { victim }); s.mood([victim], 'joy'); yield* s.say('k1120'); } };
 
   for (const [i, q] of questions.entries()) {
