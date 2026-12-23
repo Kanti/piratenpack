@@ -1,5 +1,6 @@
 // The market: The crew frightens the trader. Who shouts louder can bid more. Each thing helps in one later chapter.
 import type { Script, Show } from '../show/engine.ts';
+import { TRIP } from '../../shared/show.ts';
 import { GEAR, type Gear } from '../show/night.ts';
 import { GOODS, type Line } from './lines.ts';
 
@@ -46,7 +47,7 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   const bids = yield* bid(s, 'telescope', goods.length, rest), winner = top(s, bids, loud) ?? s.one(s.active).id; show(s, bids, winner); yield 1.2;
   s.board(null); s.play('shadow'); s.mood('all', 'fear'); yield 1.9; s.tags(null); s.play('ironTooth'); yield 1.7; yield* s.say('e201'); s.play('takes', { good: null }); yield .8; s.play('mocks', { mocked: winner }); yield* s.say('e202');
   const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit eurem Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; night.choices.telescope = telescope;
-  s.play(telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers', { by: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? 1.6 : .7; yield* s.say(telescope === 'trip' ? 'e204' : telescope === 'shout' ? 'e203' : 'e205');
+  s.play(telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers', { by: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e204' : telescope === 'shout' ? 'e203' : 'e205');
   s.play('gone'); s.mood('all', 'calm'); yield 1; yield* s.say('k213', 'k214'); s.play('dented', { good: 'telescope', sale: null }); yield* s.say('t206'); night.give(winner, 'telescope'); s.play('sold', { sale: { good: 'telescope', winner } }); s.mood([winner], 'relief'); yield 1.3;
 
   // What the oracle can ask later

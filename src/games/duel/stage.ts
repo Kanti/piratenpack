@@ -19,8 +19,8 @@ import { BACK, FLIGHT, type Ball, type LiveDuel } from './rules.ts';
 const cut = (g: G2, P: readonly (readonly number[])[], c: Tones, ink = 5) => form(g, sp(P as readonly Point[]), { c, ink, n: 14 });
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
 const WOOD: Tones = ['#b98258', '#96603f', '#4c2c48'], PALE: Tones = ['#dcae80', '#b98258', '#7e4732'], GOLD: Tones = ['#ffe28a', '#ffd670', '#b07838'], RED = new THREE.Color('#ff6a4a');
-/** From the middle to the end of the way of his ship, and how far away it is */
-const SPAN = 14, FAR = -26, SEA = -3.2, BIG = 1.7, WALL = 21, HOLE = 5.6, GUNS = 10, BOARDS = 15, DOTS = 6, BALLS = 22, END = ['mast', 'tangled', 'boast', 'threat'];
+/** From the middle to the end of the way of his ship, how far away it is, and how large. The way and the size belong together: rules.ts says which part of the way is a hit. */
+const SPAN = 10.3, FAR = -26, SEA = -3.2, BIG = 1.25, K = BIG / 1.7, WALL = 21, HOLE = 5.6, GUNS = 10, BOARDS = 15, DOTS = 6, BALLS = 22, END = ['mast', 'tangled', 'boast', 'threat'];
 
 /** A star of torn paper */
 const bang = (g: G2): void => { reseed(4); for (const [r, c] of [[124, ['#ef7a5a', '#d8503c', '#8a2a3c']], [92, ['#ffd670', '#f6a54e', '#d8703c']], [52, ['#fffdf2', '#fff5bc', '#ffe28a']]] as [number, Tones][]) { const P: Point[] = []; for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2, q = r * (i % 2 ? .62 : rr(.86, 1.08)); P.push([Math.cos(a) * q, Math.sin(a) * q, 1]); } form(g, sp(P), { c, ink: 0, n: 3 }); } };
@@ -58,7 +58,7 @@ export class DuelStage extends ShowStage {
     { const h = piece(100, 90, 50, 45, hole, { d: .02, n: 1, cast: false }); this.holes = Array.from({ length: 12 }, (_, i) => { const m = twin(h), [x, y] = onEnemy(170 + h1(i + 3) * 660, 720 + h1(i + 40) * 150); m.position.set(x, y, .06 + i * .004); m.rotation.z = h1(i) * 6; m.visible = false; this.enemy.side.add(m); return m; }); }
     this.walls = [false, true].map(open => { const m = put(new THREE.Mesh(new THREE.PlaneGeometry(24, 15), lambert({ map: wall(open), alphaTest: .5 })), 0, HOLE, WALL); m.visible = false; return m; }); this.rope = put(piece(220, 300, 110, 270, rope, { d: .05 }), 0, 0, 0); this.rope.visible = false;
     this.rock = put(new THREE.Group(), 0, SEA, -62); { const R = piece(1000, 1000, 500, 940, rock, { d: 1.2, n: 4, k: 1 }), e = new Eye(); e.position.set(0, 5.1, 0); e.set(0); this.rock.add(R, e); this.rock.scale.setScalar(3.1); this.rock.visible = false; }
-    this.add('ironTooth', 'ironTooth', 2.1);
+    this.add('ironTooth', 'ironTooth', 1.22);
   }
   private get live(): LiveDuel | null { return this.v.live as LiveDuel | null; }
   private get X(): number { return this.x * SPAN; }
@@ -66,8 +66,8 @@ export class DuelStage extends ShowStage {
   private spot(i: number, n: number): { x: number; s: number } { const step = Math.min(3.7, 18.4 / n), s = n > 7 ? .8 : n > 5 ? .92 : 1; return { x: (i - (n - 1) / 2) * step, s }; }
 
   protected camera(beat: string): Pose {
-    const X = Math.round(this.X * 2) / 2; if (beat === 'dark' || beat === '' || beat === 'hole') return { p: [0, HOLE, 30.5], b: [0, HOLE - .2, 0], move: 0, push: .02, range: 40, focus: 30 }; const near: Pose = { p: [X - 1.2, 3.4, FAR + 15.5], b: [X - .3, 2.4, FAR], move: 1.6, push: .1, range: 6 };
-    if (beat === 'tooth') return { ...near, move: 2.6 }; if (beat === 'mast') return { p: [X * .7, 3.8, 0], b: [X, 3.2, FAR], move: this.data.won ? .9 : 0, push: .06, range: 8 }; if (beat === 'tangled' || beat === 'boast') return near; if (beat === 'threat') return { p: [X - .6, 3.0, FAR + 12.5], b: [X - .2, 2.7, FAR], move: 1.4, push: .12, range: 5 };
+    const X = Math.round(this.X * 2) / 2; if (beat === 'dark' || beat === '' || beat === 'hole') return { p: [0, HOLE, 30.5], b: [0, HOLE - .2, 0], move: 0, push: .02, range: 40, focus: 30 }; const near: Pose = { p: [X - .9, 2.5, FAR + 12], b: [X - .2, 1.5, FAR], move: 1.6, push: .1, range: 6 };
+    if (beat === 'tooth') return { ...near, move: 2.6 }; if (beat === 'mast') return { p: [X * .7, 2.8, -6], b: [X, 2.2, FAR], move: this.data.won ? .9 : 0, push: .06, range: 8 }; if (beat === 'tangled' || beat === 'boast') return near; if (beat === 'threat') return { p: [X - .5, 2.1, FAR + 9.4], b: [X - .1, 1.7, FAR], move: 1.4, push: .12, range: 5 };
     if (beat === 'beaten') return { p: [0, 5.2, 13], b: [0, 1.7, -1], move: 1.2, push: .05, range: 6 }; if (beat === 'gold') return { p: [0, 5.8, 17], b: [0, 2.7, -3], move: 0, push: .03, range: 7 }; if (beat === 'rock') return { p: [0, 5.8, 17.5], b: [0, 4.6, -40], move: 2.4, push: .12, range: 60, focus: 50 };
     return { p: [0, 6.3, 16.8], b: [0, 2.3, -8], move: 2.2, push: .02, range: 26, focus: 30 };
   }
@@ -76,7 +76,7 @@ export class DuelStage extends ShowStage {
     const duck = this.is('drill', 'fight') && !!L?.ducks.includes(id); return { x: x - side, z: 1.05, turn: 1, size: s, y: duck ? -1.35 * s : 0, lean: out ? Math.sin(w * 13 + i) * .09 : 0, cheer: this.is('mast') };
   }
   protected perch(): Perch {
-    const t = this.t, X = this.X; if (this.is('', 'dark', 'hole')) return { at: this.is('hole') ? [2.6, HOLE - 1.1, WALL + 1.2] : [3.1, HOLE - 1.5, WALL + 1], turn: -1, size: .8, fly: this.is('hole') }; if (this.is('tangled', 'threat') && !this.speaks('ironTooth')) return { at: [X + 2.7, 3.2, FAR + 1.6], turn: -1, size: 1.4, fly: true }; if (this.is('tooth', 'tangled', 'threat', 'boast', 'mast')) return { at: [-9, 4, 2], size: 1.3, gone: t > .2 };
+    const t = this.t, X = this.X; if (this.is('', 'dark', 'hole')) return { at: this.is('hole') ? [2.6, HOLE - 1.1, WALL + 1.2] : [3.1, HOLE - 1.5, WALL + 1], turn: -1, size: .8, fly: this.is('hole') }; if (this.is('tangled', 'threat') && !this.speaks('ironTooth')) return { at: [X + 2.2, 1.9, FAR + 1.6], turn: -1, size: 1.1, fly: true }; if (this.is('tooth', 'tangled', 'threat', 'boast', 'mast')) return { at: [-9, 4, 2], size: 1.3, gone: t > .2 };
     if (this.is('gold', 'beaten')) return { at: [0, 4.5, -.4], turn: 1, size: 1.3, fly: true }; if (this.is('rock')) return { at: [3.6, 4.6, .8], turn: -1, size: 1.3, fly: true }; return { at: [-8.6, 5.5, -3], turn: 1, size: 1.35, fly: true };
   }
   protected override light(): number { return this.is('', 'dark') ? .8 : 1; }
@@ -101,8 +101,8 @@ export class DuelStage extends ShowStage {
     const E = this.enemy, over = this.is(...END, 'gold', 'rock'), down = L?.level ?? 0; this.list += (((1 - this.hp) * .10 + (over && this.is('tangled', 'threat', 'gold') ? .05 : 0)) - this.list) * soft(1.5); E.position.x = this.is('rock') ? X - ease(t / 5) * 26 : X; E.visible = !this.is('rock') || t < 5; E.rock(w, this.list); const holes = Math.round((1 - this.hp) * this.holes.length); this.holes.forEach((m, i) => { m.visible = i < holes; });
     if (down > 0 && this.fell[0]! < 0) { this.fell[0] = this.is('drill', 'fight') && this.v.live ? w : 0; if (this.is('drill', 'fight')) { S.crash(1); S.creak(1, .7); } } const falls = this.is('mast') && t > (this.data.won ? .5 : 1.5), gone = falls || this.is('tangled', 'threat', 'gold', 'rock'); if (gone && this.fell[1]! < 0) this.fell[1] = this.is('mast') ? w : 0;
     E.fall(0, this.fell[0]! < 0 ? 0 : sat((w - this.fell[0]!) / 1.5), w); E.fall(1, this.fell[1]! < 0 ? 0 : sat((w - this.fell[1]!) / 2.2) * .999 + (w - this.fell[1]! > 2.2 ? 1 : 0), w);
-    if (this.is('mast')) { const at = this.data.won ? .5 : 1.5; if (!this.data.won && this.once(.7)) { S.boom(1); this.effect('bang', X - 3, 1.2, FAR + .8, 1.6); this.smoke(X - 3, 1.2, FAR + 1, 4, 1.3); } if (this.once(at)) { S.boom(.9); S.crash(1); this.shake(1.4); this.effect('bang', X - .8, 2.6, FAR + .8, 2.4); this.flash = .7; this.smoke(X - .6, 2.4, FAR + 1, 6, 1.7, 3); } if (this.once(at + .4)) S.creak(1, .6); if (this.once(at + 1.7)) { S.splash(1); this.effect('splash', X + 8.5, SEA, FAR + 1, 2.6); this.effect('splash', X + 6, SEA, FAR + 1.4, 2); } }
-    if ((over || this.hp < .5) && w > this.smoked) { this.smoked = w + (over ? .3 : .8); if (E.visible && !this.is('gold')) this.effect('puff', E.position.x + (h1(w) - .5) * 7, .4, FAR - .5, 1.6 + h1(w * 3), -1.2, 1.4); }
+    if (this.is('mast')) { const at = this.data.won ? .5 : 1.5; if (!this.data.won && this.once(.7)) { S.boom(1); this.effect('bang', X - 3 * K, .2, FAR + .8, 1.6 * K); this.smoke(X - 3 * K, .2, FAR + 1, 4, 1.3 * K); } if (this.once(at)) { S.boom(.9); S.crash(1); this.shake(1.4); this.effect('bang', X - .8 * K, 1.1, FAR + .8, 2.4 * K); this.flash = .7; this.smoke(X - .6 * K, 1, FAR + 1, 6, 1.7 * K, 3 * K); } if (this.once(at + .4)) S.creak(1, .6); if (this.once(at + 1.7)) { S.splash(1); this.effect('splash', X + 8.5 * K, SEA, FAR + 1, 2.6 * K); this.effect('splash', X + 6 * K, SEA, FAR + 1.4, 2 * K); } }
+    if ((over || this.hp < .5) && w > this.smoked) { this.smoked = w + (over ? .3 : .8); if (E.visible && !this.is('gold')) this.effect('puff', E.position.x + (h1(w) - .5) * 7 * K, -.5, FAR - .5, (1.6 + h1(w * 3)) * K, -1.2, 1.4); }
     this.poseTooth(t, w);
 
     // The own rail breaks part by part.
@@ -115,7 +115,7 @@ export class DuelStage extends ShowStage {
       if (a.id === powder && !G.powder) { const m = G.powder = piece(200, 200, 100, 178, g => { g.translate(0, -84); paintIcon(g, 'powder'); }, { d: .2 }); this.scene.add(m); } if (G.powder) { G.powder.visible = a.id === powder; G.powder.position.set(gx + .35, 0, 1.6); G.powder.scale.setScalar(.62 * s); }
       if (gun === 'out' && show && Math.floor(w * 2.2 + i) !== Math.floor((w - dt) * 2.2 + i)) this.effect('puff', gx, 1.1, .1, .62, 0, 1);
       if (L?.warned.includes(a.id) && show) { G.cross.visible = true; G.cross.position.set(gx - side, 4.1 * s + .2, .9); G.cross.scale.setScalar((.8 + Math.sin(w * 11) * .1) * s); }
-      if (!show || gun === 'out') return; const m = this.muzzle(i), to = AIM.set(aim * SPAN, -1.3, FAR + 1.6), high = 3.4; C.copy(toColor(color)); for (let k = 0; k < DOTS; k++) { const u = ((k + .4 + (gun === 'ready' ? (w * 1.6) % 1 : 0)) / (DOTS + .8)) ** 2.1; arc(P, m, to, u, high); D.position.copy(P); D.quaternion.copy(this.cam.quaternion); D.scale.setScalar(gun === 'ready' ? .55 + u * 1.25 : .32 + u * .7); D.updateMatrix(); this.dots.setMatrixAt(dots, D.matrix); this.dots.setColorAt(dots++, C); }
+      if (!show || gun === 'out') return; const m = this.muzzle(i), to = AIM.set(aim * SPAN, -1.8, FAR + 1.6), high = 3.4; C.copy(toColor(color)); for (let k = 0; k < DOTS; k++) { const u = ((k + .4 + (gun === 'ready' ? (w * 1.6) % 1 : 0)) / (DOTS + .8)) ** 2.1; arc(P, m, to, u, high); D.position.copy(P); D.quaternion.copy(this.cam.quaternion); D.scale.setScalar(gun === 'ready' ? .55 + u * 1.25 : .32 + u * .7); D.updateMatrix(); this.dots.setMatrixAt(dots, D.matrix); this.dots.setColorAt(dots++, C); }
       D.position.copy(to); D.position.y += Math.sin(i * 2.4) * .3; D.quaternion.copy(this.cam.quaternion); D.scale.setScalar(gun === 'ready' ? 1.25 + Math.sin(w * 6 + i) * .1 : .8); D.updateMatrix(); this.rings.setMatrixAt(rings, D.matrix); this.rings.setColorAt(rings++, C);
     }); this.dots.count = dots; this.rings.count = rings; for (const m of [this.dots, this.rings]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     this.poseBalls(dt, L?.balls ?? [], slot); this.poseEffects(dt);
@@ -124,14 +124,14 @@ export class DuelStage extends ShowStage {
   }
   /** He stands on his deck between the masts. At the end he is a parcel. */
   private poseTooth(t: number, w: number): void {
-    const S = this.sound, tied = this.is('tangled', 'threat'), here = this.enemy.visible && !this.is('gold', 'rock'), x = this.X + .5, y = SEA + 2.35 * BIG + this.enemy.body.position.y; this.rope.visible = here && tied; if (!here) return this.hide('ironTooth'); const k = this.is('tangled') ? spring(sat(t / .7)) : 1, hop = tied ? Math.abs(Math.sin(w * 6)) * .12 : 0; if (this.is('tangled') && this.once(.05)) { S.whoosh(); S.pop(); }
-    this.speaker('ironTooth', [x, y + hop, FAR - .15], { turn: -1, furious: !this.is('boast') || tied, armsUp: this.is('boast', 'tooth') && this.speaks('ironTooth') && Math.sin(w * 3) > 0, lean: tied ? Math.sin(w * 5) * .09 : 0 }); this.rope.position.set(x, y + hop - .25, FAR + .45); this.rope.rotation.z = Math.sin(w * 5) * .09; this.rope.scale.set(2.3 * k, 1.75, 1);
+    const S = this.sound, tied = this.is('tangled', 'threat'), here = this.enemy.visible && !this.is('gold', 'rock'), x = this.X + .5 * K, y = SEA + 2.35 * BIG + this.enemy.body.position.y; this.rope.visible = here && tied; if (!here) return this.hide('ironTooth'); const k = this.is('tangled') ? spring(sat(t / .7)) : 1, hop = tied ? Math.abs(Math.sin(w * 6)) * .12 : 0; if (this.is('tangled') && this.once(.05)) { S.whoosh(); S.pop(); }
+    this.speaker('ironTooth', [x, y + hop, FAR - .15], { turn: -1, furious: !this.is('boast') || tied, armsUp: this.is('boast', 'tooth') && this.speaks('ironTooth') && Math.sin(w * 3) > 0, lean: tied ? Math.sin(w * 5) * .09 : 0 }); this.rope.position.set(x, y + hop - .17, FAR + .45); this.rope.rotation.z = Math.sin(w * 5) * .09; this.rope.scale.set(1.34 * k, 1.02, 1);
     if (this.is('boast') && this.once(1.6)) S.roar(.6, .8);
   }
   private poseBalls(dt: number, L: readonly Ball[], slot: ReadonlyMap<string, number>): void {
     const S = this.sound, late = this.seen === 0 && L.length > 2; for (const b of L) {
       if (b.n > this.seen) {
-        this.seen = b.n; if (b.how || late) continue; const m = this.ballMeshes.find(q => !q.visible); if (!m) continue; const i = slot.get(b.by || b.at) ?? 0, G = this.guns[i]!, ours = !!b.by; const a = ours ? this.muzzle(i) : new THREE.Vector3(this.X + (h1(b.n) - .5) * 7, -.6, FAR + .7), to = ours ? new THREE.Vector3(b.to * SPAN, -1.4, FAR + .4) : new THREE.Vector3(G.x - .2, .9, .2);
+        this.seen = b.n; if (b.how || late) continue; const m = this.ballMeshes.find(q => !q.visible); if (!m) continue; const i = slot.get(b.by || b.at) ?? 0, G = this.guns[i]!, ours = !!b.by; const a = ours ? this.muzzle(i) : new THREE.Vector3(this.X + (h1(b.n) - .5) * 7 * K, -1.3, FAR + .7), to = ours ? new THREE.Vector3(b.to * SPAN, -1.9, FAR + .4) : new THREE.Vector3(G.x - .2, .9, .2);
         m.visible = true; this.flying.set(b.n, { n: b.n, m, t: b.t, how: 0, by: b.by, a, b: to, high: ours ? 3.4 : 6.5 }); if (ours) { G.kick = this.w; S.boom(.42); this.effect('bang', a.x, a.y + .1, a.z - .2, .62); this.effect('puff', a.x, a.y + .2, a.z, .6, 0, .8); this.flash = Math.max(this.flash, .3); } else { S.boom(.75); this.effect('bang', a.x, a.y, a.z + .3, 1.3); this.effect('puff', a.x, a.y, a.z + .4, 1.4); }
       }
       const f = this.flying.get(b.n); if (!f) continue; f.t += (b.t - f.t) * .15; if (b.how && !f.how) f.how = b.how;

@@ -1,6 +1,7 @@
 // Two games at one table. First a guest tells a true story, and its last word is missing: Everybody invents one, then looks for the real one.
 // Then Berta asks for a number about somebody in the room. The others guess it, and that one may lie.
 import type { Script, Show } from '../show/engine.ts';
+import { TRIP } from '../../shared/show.ts';
 import { WEIGHT, byPlace } from '../show/purse.ts';
 import type { Slip } from '../../shared/show.ts';
 import { LINES, QUESTIONS, YARNS, type Question, type Yarn } from './lines.ts';
@@ -49,7 +50,7 @@ export function* yarns(s: Show, rounds = 3, last = false): Script {
 function* snatch(s: Show): Script {
   yield* s.say('b343'); s.play('ironTooth'); s.mood('all', 'fear'); yield 1.7; yield* s.say('k213'); s.play('takes'); yield .7; yield* s.say('e201');
   const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit Bertas Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; s.night.choices.telescope = telescope;
-  s.play(telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers'); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? 1.6 : .7; yield* s.say(telescope === 'trip' ? 'e301' : telescope === 'shout' ? 'e203' : 'e205');
+  s.play(telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers', { tripper: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e301' : telescope === 'shout' ? 'e203' : 'e205');
   s.play('gone'); s.mood('all', 'calm'); yield .8; yield* s.say('k214');
 }
 /** Everybody writes a lie. Who hits the truth must write another one. */

@@ -7,12 +7,16 @@ import { paintIcon } from '../../stage/icons.ts';
 import { ease, easeMore, type V3 } from '../../stage/path.ts';
 import { buildOpenSea, buildSky, h1 } from '../../stage/reef.ts';
 import { buildShip } from '../../stage/ship.ts';
+import { TRIP } from '../../shared/show.ts';
+import { buildLeg, tripping } from '../../stage/trip.ts';
 import { ShowStage, rows, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
 import type { Mood as Music } from '../../stage/sound.ts';
 import { VOICES } from '../lines.ts';
 import { GEAR } from '../show/night.ts';
 
 const STALL = { x: 15.0, z: -1.3 }, SHIP = { x: 39.6, z: -6.4, size: 1.12 }, HIDES = { x: 48.0, z: 1.2 }, FISH = { x: 5.8, z: .9 }, TOOTH = 10.4;
+/** Here somebody waits behind the fish to trip him up. */
+const HIDDEN = 7.0;
 const cut = (g: G2, P: readonly Point[], c: Tones, ink = 5) => form(g, sp(P), { c, ink, n: 16 });
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
 const WOOD: Tones = ['#b98258', '#a8704a', '#5a3450'], SKIN: Tones = ['#f4ead2', '#d9c8a8', '#8a7a9a'], NIGHT: Tones = ['#3a3a5e', '#28284a', '#15132c'];
@@ -41,6 +45,7 @@ function hand(g: G2, n: number): void {
 const fish = (g: G2): void => { cut(g, [[-52, 0], [-20, -18], [22, -14], [44, 0], [70, -20, 1], [64, 0], [70, 22, 1], [44, 4], [20, 16], [-22, 18]], ['#c4e2d6', '#7cbcc4', '#3f82a8'], 4); g.fillStyle = INK; g.beginPath(); g.arc(-32, -4, 4, 0, TAU); g.fill(); };
 
 export class MarketStage extends ShowStage {
+  private leg = buildLeg();
   private shipModel = buildShip(); private sea = buildOpenSea(DAWN); private skyModel = buildSky(DAWN); private shore = buildShore(true); private stranger: Card; private writer: Card; private hands: Card[]; private goods = new Map<string, Card>(); private awning: Card; private shade: THREE.Mesh; private fishes: Card[]; private stall = new THREE.Group(); private heard = ''; private fright = -9; private frightSize = 0; private goal = new THREE.Vector3();
   constructor(kit: Kit) {
     super(kit); const sc = this.scene, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D = sc): T => { m.position.set(x, y, z); into.add(m); return m; }; sc.fog = new THREE.Fog(toColor('#f0c090'), 46, 150); this.sky = toColor('#8c7ca0');
@@ -62,14 +67,16 @@ export class MarketStage extends ShowStage {
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowMap(), transparent: true, depthWrite: false, depthTest: false, fog: false })); this.shade.visible = false; this.shade.renderOrder = 5; sc.add(this.shade);
     put(piece(260, 130, 130, 116, g => { cut(g, box(-104, -78, 208, 78), WOOD); for (const x of [-70, -20, 34, 74]) { g.save(); g.translate(x, -86 + Math.abs(x) * .06); g.rotate(x * .02 - .3); g.scale(.62, .62); fish(g); g.restore(); } cut(g, box(-110, -60, 220, 22), ['#c89468', '#a8704a', '#5a3450'], 4); cut(g, box(-110, -26, 220, 22), ['#c89468', '#a8704a', '#5a3450'], 4); }, { d: .6 }), FISH.x, 0, FISH.z);
     this.fishes = Array.from({ length: 6 }, (_, i) => put(piece(150, 60, 75, 30, fish, { d: .05, n: 2, k: 1 }), i, 0, 0));
-    for (const m of [...this.hands, ...this.fishes, this.stranger, this.writer]) m.visible = false; this.add('trader', 'trader', 1.36); this.add('ironTooth', 'ironTooth', 1.42);
+    for (const m of [...this.hands, ...this.fishes, this.stranger, this.writer]) m.visible = false; this.add('trader', 'trader', 1.36); this.add('ironTooth', 'ironTooth', 1.12); this.leg.visible = false; this.scene.add(this.leg);
   }
   private good(name: string): Card { let m = this.goods.get(name); if (!m) { m = piece(230, 230, 115, 115, g => paintIcon(g, name), { d: .1, k: 1.7, glow: .12 }); this.scene.add(m); this.goods.set(name, m); } return m; }
 
   protected camera(beat: string): Pose { const L = this.look(beat), n = this.v.crew.length, more = this.atShip || beat === 'leave' ? 0 : Math.max(0, (n > 6 ? Math.ceil(n / 2) + .5 : n) - 4) * .55; return more && L.p[2] > 15 ? { ...L, p: [L.p[0] + more, L.p[1] + more * .1, L.p[2] + more * 1.7], b: [L.b[0] + more, L.b[1], L.b[2]] } : L; }
   private look(beat: string): Pose { return LOOKS[{ scared: 'shout', offer: 'stall', sold: 'stall', dented: 'stall', laughs: 'tooth', trips: 'tooth', answers: 'tooth', gone: 'stall' }[beat] ?? beat] ?? LOOKS.stall!; }
   private get atShip(): boolean { return this.is('', 'arrive', 'stranger', 'chase', 'watch', 'ignore', 'quay', 'thirst'); }
-  protected place(i: number, n: number): Place {
+  protected place(i: number, n: number, id: string): Place {
+    // This one jumps out from behind the fish.
+    if (this.is('trips') && id === this.data.by) { const up = ease(sat((this.t - .2) / .3)); return { x: HIDDEN, z: .15, y: this.t < .2 ? -3 : 0, turn: 1, jump: this.t < .2 || up < 1, cheer: this.t > TRIP.back, lean: tripping(this.t).leg * .16, size: Math.max(.01, up) }; }
     if (this.atShip) { const q = rows(i, n, 39.4, 2.6, 11, 1.5); return { ...q, x: q.x + (this.is('chase') ? Math.min(9, this.t * 4.4) : this.is('thirst') ? -Math.max(0, this.t - .8) * 3 : 0), turn: this.is('thirst') ? -1 : 1, cheer: this.is('arrive') && Math.sin(this.w * 1.7 + i * 2) > .3 }; }
     if (this.is('leave')) { const q = rows(i, n, 5, 2.4, 9); return { ...q, x: q.x - this.t * 2.2, turn: -1 }; }
     const m = n > 6 ? Math.ceil(n / 2) : n, q = rows(i, n, 18.6 + (m - 1) * .84, 2.2, 1.68 * m, 1.4); return { ...q, x: q.x + (this.is('ironTooth', 'takes') ? .5 : 0), turn: -1, cheer: this.is('trips') && this.t > 1 };
@@ -105,7 +112,7 @@ export class MarketStage extends ShowStage {
   private poseGood(m: Card, name: string, sale: { good: string; winner: string | null } | null): void {
     const t = this.t, w = this.w, show: V3 = [STALL.x + 1.65, 3.0 + Math.sin(w * 2) * .06, STALL.z + 1.35], a = this.actor(sale?.winner); m.visible = true; m.rotation.set(0, 0, Math.sin(w * 1.3) * .05);
     if (this.is('sold') && sale) { m.visible = !!sale.winner || t < .7; const k = easeMore((t - .25) / .8), gone = sat((t - 1.5) / .3), to = a ? this.goal.copy(a.pirate.G.position).setY(a.pirate.G.position.y + 3.5) : this.goal.set(show[0], show[1] - 2, show[2]); m.position.set(...show).lerp(to, k); m.position.y += Math.sin(k * Math.PI) * 1.6; m.scale.setScalar(Math.max(.01, lerp(.85, .6, k) * (1 - gone))); if (this.once(1)) { this.jump(sale.winner); this.sound.pop(); } return; }
-    if (name === 'golden' && this.is('takes', 'mocks', 'laughs', 'trips', 'answers')) { const G = this.talkers.ironTooth!.G.position, k = this.is('takes') ? easeMore(t / .6) : 1; m.position.set(...show).lerp(this.goal.set(G.x + 1.05, G.y + 2.35, G.z + .3), k); m.position.y += Math.sin(k * Math.PI) * .8; m.scale.setScalar(.62); if (this.is('trips') && t > .8) { m.position.y += 1; m.visible = t < 1.4; } if (this.is('takes') && this.once(.55)) this.sound.coin(2); return; }
+    if (name === 'golden' && this.is('takes', 'mocks', 'laughs', 'trips', 'answers')) { const G = this.talkers.ironTooth!.G.position, k = this.is('takes') ? easeMore(t / .6) : 1; m.position.set(...show).lerp(this.goal.set(G.x + .85, G.y + 1.9, G.z + .3), k); m.position.y += Math.sin(k * Math.PI) * .8; m.scale.setScalar(.62); if (this.is('trips') && t > TRIP.falls) { const u = t - TRIP.falls; m.position.y += u * 5; m.position.x -= u * 3; m.rotation.z = u * 9; m.visible = u < .8; } if (this.is('takes') && this.once(.55)) this.sound.coin(2); return; }
     m.position.set(...show); m.scale.setScalar(.85 * (this.is('offer', 'dented') ? .3 + .7 * ease(t / .35) : 1)); if (this.is('gone')) m.visible = false; if (this.is('offer', 'dented') && this.once(.02)) this.sound.pop();
   }
   /** First only his shadow comes. Then he stands there, takes what he wants, and goes again. When somebody trips him up, he lands in the fish. */
@@ -114,9 +121,9 @@ export class MarketStage extends ShowStage {
     const there = this.is('ironTooth', 'takes', 'mocks', 'laughs', 'trips', 'answers'); if (!there) { this.hide('ironTooth'); this.fishes.forEach(q => { q.visible = false; }); return; }
     let x = TOOTH, y = 0, z = .9, lean = 0, turn = 1; if (this.is('ironTooth')) { x = lerp(3.5, TOOTH, ease(t / 1.5)); y = Math.abs(Math.sin(t * 5.2)) * .3 * (t < 1.5 ? 1 : 0); for (const q of [.3, .9, 1.45]) if (this.once(q)) { S.step(1.6); this.shake(.4); } }
     const away = this.is('laughs', 'answers') ? Math.max(0, t - 3.0) : 0; if (away) { x -= away * 3.4; y = Math.abs(Math.sin(away * 5)) * .25; turn = -1; }
-    if (this.is('trips')) { const u = sat(t / .9), f = sat((t - .75) / .55); x = lerp(TOOTH, FISH.x + .5, ease(u)); turn = -1; lean = -f * f * 1.35; y = Math.abs(Math.sin(u * 7)) * .25 * (1 - f) + Math.sin(f * Math.PI) * .7 + f * .5; z = lerp(.9, FISH.z + .5, f); lean *= -1; if (this.once(.72)) this.cry(this.v.crew[0]?.id, ['s7']); if (this.once(1.28)) { S.crash(1.1); S.splash(1); this.shake(1); } }
-    this.fishes.forEach((q, i) => { const u = this.is('trips') ? t - 1.25 - i * .03 : -1; q.visible = u > 0 && u < 1.6; if (q.visible) { q.position.set(FISH.x + (h1(i) - .5) * 6 * u, 1.2 + (4.2 + h1(i + 9) * 3) * u - 7.2 * u * u, FISH.z + .8 + h1(i + 4) * u); q.rotation.z = u * 7 * (i % 2 ? 1 : -1); } });
-    this.speaker('ironTooth', [x, y, z], { turn, lean, furious: this.is('answers', 'trips'), armsUp: this.is('trips') && t < 1.6 }); void smooth; void w;
+    this.leg.visible = false; if (this.is('trips')) { const { walk: u, fall: f, leg } = tripping(t), L = this.leg; x = lerp(lerp(TOOTH, HIDDEN + 1.75, u), FISH.x + .5, f); turn = -1; lean = f * f * 1.35; y = Math.abs(Math.sin(u * 9)) * .25 * (1 - f) + Math.sin(f * Math.PI) * .7 + f * .5; z = lerp(.9, FISH.z + .5, f); L.visible = leg > .02; L.position.set(HIDDEN + .2, .72, .98); L.rotation.z = -.28; L.scale.set(.9 * leg + .01, .9, 1); if (this.once(TRIP.foot)) S.whoosh(); if (this.once(TRIP.falls)) { S.pop(); this.jump(this.data.by as string); } if (this.once(TRIP.lands)) { S.crash(1.1); S.splash(1); this.shake(1); } if (this.once(TRIP.back)) this.cry(this.data.by as string, ['s7']); }
+    this.fishes.forEach((q, i) => { const u = this.is('trips') ? t - TRIP.lands + .03 - i * .03 : -1; q.visible = u > 0 && u < 1.6; if (q.visible) { q.position.set(FISH.x + (h1(i) - .5) * 6 * u, 1.2 + (4.2 + h1(i + 9) * 3) * u - 7.2 * u * u, FISH.z + .8 + h1(i + 4) * u); q.rotation.z = u * 7 * (i % 2 ? 1 : -1); } });
+    this.speaker('ironTooth', [x, y, z], { turn, lean, furious: this.is('answers', 'trips'), armsUp: this.is('trips') && t > TRIP.falls && t < TRIP.back }); void smooth; void w;
   }
 }
 const RED = toColor('#e8503c'), PERCH = new THREE.Vector3();
