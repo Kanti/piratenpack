@@ -9,6 +9,7 @@ import { GOAL, START, SHIP, costOf, makeBay, readCourse, touches } from '../src/
 import { byPlace, together } from '../src/games/show/purse.ts';
 import { ENOUGH, PHOTO, TINTS, fits, isPhoto, shareOf, type TintName } from '../src/games/glitter/colors.ts';
 import type { Find } from '../src/games/glitter/rules.ts';
+import type { Ball, LiveDuel } from '../src/games/duel/rules.ts';
 import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
@@ -197,3 +198,26 @@ test('A spy without any fish gets no gold from IronTooth', () => {
   if (!r.evening.night.choices.spyFound) for (let i = 0; i < 4; i++) assert.equal(r.evening.night.purse.of(`p${i}`), 50); assert.ok((r.states.at(-1)!.data.crates as Crate[]).every(c => c.fish === 0));
 });
 test('Phones that never answer do not stop the spy', () => { for (const n of [1, 3, 10]) { const r = run('spy', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 320, `${r.seconds} s`); } });
+
+test('The fight against IronTooth works with one player, with a few and with ten', () => {
+  let won = 0; for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
+    const r = run('duel', n, seed, { real: seed % 2 === 0, before: e => { const C = e.night.choices; C.spyFound = seed % 3 > 0; C.telescope = (['shout', 'trip', 'ignore'] as const)[seed % 3]!; if (seed === 4) C.spyFate = 'double'; if (seed > 2) e.night.give('p0', 'powder'); } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 210, `${r.seconds} s`);
+    if (night.choices.duel === 'won') { won++; assert.ok(!r.beats.includes('boast')); } else assert.ok(r.beats.includes('boast')); assert.ok(!night.has('p0', 'powder')); assert.equal(r.beats.at(-1), 'rock'); for (let i = 0; i < n; i++) assert.ok(night.purse.of(`p${i}`) >= 30, `${night.purse.of(`p${i}`)}`);
+  } assert.ok(won > 12, `${won}`);
+});
+/** Runs the fight. p1 does what hand says. */
+function fight(before: (e: Evening) => void, hand: (p: Extract<Panel, { kind: 'cannon' }>, live: LiveDuel, act: (v: unknown) => void) => void): { r: Run; live: LiveDuel[] } {
+  const live: LiveDuel[] = []; const r = run('duel', 4, 3, { before, look: s => { const L = s.live?.() as LiveDuel | undefined; if (L && s.beat === 'fight') live.push(L); const p = s.panel('p1'); if (p?.kind === 'cannon' && L) hand(p, L, v => s.act('p1', p.key, v)); }, mine: 'p1', real: true }); return { r, live };
+}
+test('A cannon fires only when it is loaded, and a good aim hits', () => {
+  const { r, live } = fight(() => { }, (p, L, act) => { assert.ok(!('warned' in p)); act({ aim: 7 }); act({ aim: 'left' }); act({ fire: 'yes' }); act({ aim: L.x }); act({ fire: true }); act({ fire: true }); if (p.gun === 'empty') act({ loaded: true }); }), shots = new Map<number, Ball>(); for (const L of live) { for (const b of L.balls) if (b.by === 'p1') shots.set(b.n, b); assert.ok(Math.abs(L.aims.p1!) <= 1); }
+  assert.ok(shots.size > 20 && shots.size < 140, `${shots.size} shots`); assert.ok([...shots.values()].filter(b => b.how > 1).length > shots.size * .4); assert.equal(r.evening.night.medals.find(m => m.title === 'Volltreffer')!.id, 'p1');
+});
+test('Who ducks is not hit, but a cannon that is hit does nothing for some seconds', () => {
+  const low = fight(() => { }, (_, __, act) => act({ duck: true })), high = fight(() => { }, (p, _, act) => { if (p.gun !== 'out') act({ fire: true }); }); assert.ok(low.live.every(L => L.guns.p1 !== 'out')); assert.ok(low.live.some(L => L.balls.some(b => b.at === 'p1' && b.how === 1))); assert.ok(high.live.some(L => L.guns.p1 === 'out')); assert.ok(!low.live.some(L => L.balls.some(b => b.by === 'p1')), 'nobody can fire from below');
+});
+test('A spy who was not found lets IronTooth fire first, and a double agent shows where he aims', () => {
+  const first = (e: (v: Evening) => void) => { const { live } = fight(e, () => { }); return live.find(L => L.balls.length)!.balls[0]!.by; }; assert.equal(first(e => { e.night.choices.spyFound = false; }), ''); assert.notEqual(first(e => { e.night.choices.spyFound = true; }), '');
+  const seen = (fate: 'double' | 'mercy') => fight(e => { e.night.choices.spyFound = true; e.night.choices.spyFate = fate; }, () => { }).live.some(L => L.warned.length); assert.ok(seen('double')); assert.ok(!seen('mercy'));
+});
+test('Phones that never answer lose the fight, but the evening goes on', () => { for (const n of [1, 3]) { const r = run('duel', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); } });

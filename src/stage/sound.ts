@@ -52,6 +52,8 @@ export class Sound {
   splash(v: number): void { const s = this.now; if (s === null) return; this.burst(s, .55, 1300, .34 * v, .5, 'lowpass', 260); this.drum(s, .22 * v, 130); }
   chain(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 13; i++) this.burst(s + i * .07, .05, 2400 + (i % 3) * 500, .22, 7); }
   crash(v = 1): void { const s = this.now; if (s === null) return; this.drum(s, .8 * v, 150); for (let i = 0; i < 6; i++) this.burst(s + i * .035, .09, 700 + i * 210, (.4 - i * .04) * v, 2.5); }
+  /** A cannon. v: how near it is */
+  boom(v = 1): void { const s = this.now; if (s === null) return; this.drum(s, .9 * v, 92); this.burst(s, .09, 2200, .3 * v, .8); this.burst(s + .01, .7, 420, .55 * v, .5, 'lowpass', 60); }
   /** Boots on wood */
   step(v = 1): void { const s = this.now; if (s === null) return; this.drum(s, .3 * v, 120 + Math.random() * 30); this.burst(s, .05, 500 + Math.random() * 300, .16 * v, 2); }
   coin(i: number): void { const s = this.now; if (s === null) return; this.pluck(s, 88 + (i * 5) % 12, .12, .5, 'sine', 6000); this.pluck(s + .03, 95 + (i * 7) % 9, .06, .4, 'sine', 6000); }

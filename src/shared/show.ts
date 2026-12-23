@@ -75,7 +75,8 @@ export type Panel = Common & (
   | { kind: 'load'; crates: readonly { name: string; icon: string; worth: number; bad: boolean }[]; options: readonly Option[]; chosen: number | null }
   /** The officer puts a stamp on each one: go through, or open the crates. At least one, and not more than most */
   | { kind: 'stamp'; people: readonly { name: string; color: number; claim: string; offer: number }[]; most: number; done: readonly number[] | null; note?: string }
-  | { kind: 'cannon'; load: number; out: number; aim: number }
+  /** The own cannon. n: shots so far. quick: one swipe is enough to load it. warn: the enemy aims at it. balls: so many of them have come down, and last is what the last one did: 1 missed, 2 hit, 3 hit the middle */
+  | { kind: 'cannon'; gun: 'empty' | 'ready' | 'out'; n: number; balls: number; quick: boolean; warn: boolean; last: 0 | 1 | 2 | 3 }
   | { kind: 'buzzer'; armed: boolean }
   /** Shows a colour, and the camera looks for it. n: this many are found, of: this many are necessary. skip: the player has food for the parrots */
   | { kind: 'camera'; go: boolean; tint: TintName; found: readonly TintName[]; n: number; of: number; skip: boolean }

@@ -159,3 +159,36 @@ const camera: Maker<'camera'> = (box, send, first) => {
   return { update(q) { const fresh = q.tint !== p.tint || q.go !== p.go; p = q; if (fresh) fitAt = 0; if (fresh && how === 'pile') fill(); show(); }, end() { lens.end(); clearInterval(look); clearTimeout(words); clearTimeout(timer); } };
 };
 addKind('camera', camera);
+
+// ---------------------------------------------------------------- The cannon: aim, fire, load again, duck
+/** From above: the barrel points away from the player. */
+const CANNON = `<g class="gun"><g class="cart"><path d="M-62 34H62L74 150H-74Z" fill="#96603f"/><path d="M-62 34H62L64 54H-64Z" fill="#b98258"/>${[-1, 1].map(d => `<rect x="${d * 86 - 17}" y="28" width="34" height="58" rx="13" fill="#7e4732"/><rect x="${d * 90 - 17}" y="104" width="34" height="58" rx="13" fill="#7e4732"/>`).join('')}</g>
+<g class="barrel"><path d="M-46 118C-50 30 -40 -60 -34 -150H34C40 -60 50 30 46 118C44 146 -44 146 -46 118Z" fill="#4a4468"/><path d="M-20 116C-24 30 -20 -60 -18 -146H-4C-6 -60 -6 30 -4 122Z" fill="#6a6a88" stroke="none"/><path d="M-49 76H49L48 100H-48Z" fill="var(--color)"/><path d="M-42 -40H42L43 -22H-43Z" fill="var(--color)"/><rect x="-44" y="-164" width="88" height="24" rx="8" fill="#6a6a88"/><ellipse cy="-160" rx="29" ry="8" fill="#0a0718"/><circle cy="146" r="16" fill="#4a4468"/><g class="spark"><path d="M0 -26L8 -8L28 -10L12 4L20 24L0 12L-20 24L-12 4L-28 -10L-8 -8Z" transform="translate(0 52)" fill="#ffd670"/></g></g></g>
+<g class="smoke">${[[-60, 20, 44], [10, -30, 58], [64, 30, 40], [0, 70, 50]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#8c96b0"/>`).join('')}</g>`;
+const cannon: Maker<'cannon'> = (box, send, first) => {
+  let p = first, step: 'ready' | 'ball' | 'rod' = first.gun === 'ready' ? 'ready' : 'ball', pushes = 0, held = false, dragged: number | null = null, sent = 9, shown = 0, from: { x: number; y: number; t: number; aim: number } | null = null, moved = false, early = 0;
+  const all = el('div', 'cannon'), hint = el('div', 'move'), ball = el('div', 'shot'), rod = el('div', 'rod'), duck = el<HTMLButtonElement>('button', 'paper duck', 'Ducken'), tells = el('div', 'tells'); all.innerHTML = SVG('-150 -230 300 420', CANNON); hint.innerHTML = SVG('-40 -70 80 140', `<path d="M-15 60H15V-14H36L0 -58L-36 -14H-15Z" ${ARROW}/>`); all.append(rod, ball, hint, tells); box.append(all, duck);
+  const gun = all.querySelector<SVGElement>('.gun')!, show = () => { all.dataset.step = p.gun === 'out' ? 'out' : step; all.classList.toggle('ducked', held); box.classList.toggle('warned', p.warn); };
+  const next = (to: typeof step) => { step = to; pushes = 0; show(); };
+  const fire = () => { if (step !== 'ready' || p.gun === 'out' || held) return; buzz([70, 30, 30]); all.classList.remove('bang'); void all.offsetWidth; all.classList.add('bang'); send({ fire: true }); early = performance.now(); next('ball'); };
+  const swipe = (up: boolean) => {
+    if (p.gun === 'out' || held) return; if (up && step === 'ball') { buzz(25); all.classList.remove('bang'); if (p.quick) { send({ loaded: true }); next('ready'); } else next('rod'); }
+    else if (!up && step === 'rod') { pushes++; buzz(35); rod.classList.remove('in'); void rod.offsetWidth; rod.classList.add('in'); if (pushes > 1) { send({ loaded: true }); window.setTimeout(() => { if (step === 'rod') { next('ready'); buzz([20, 40, 60]); } }, 170); } }
+  };
+  // With the sensor a tap fires at once. Without it the finger aims too, so a tap is a touch that does not move.
+  box.onpointerdown = e => { if ((e.target as Element).closest('.duck')) return; from = { x: e.clientX, y: e.clientY, t: performance.now(), aim: dragged ?? shown }; moved = false; if (step === 'ready' && motion.tilts) { fire(); from = null; } };
+  box.onpointermove = e => { if (!from) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; if (step === 'ready') { if (Math.abs(dx) > 12) moved = true; if (moved && !motion.tilts) dragged = Math.max(-1, Math.min(1, from.aim + dx / innerWidth * 2.6)); return; } if (Math.abs(dy) > 46 && Math.abs(dy) > Math.abs(dx)) { moved = true; swipe(dy < 0); from = (step as string) === 'ready' ? null : { ...from, y: e.clientY }; } };
+  box.onpointerup = box.onpointercancel = e => { if (from && !moved && step === 'ready' && e.type === 'pointerup') fire(); from = null; };
+  const hold = (on: boolean) => { if (held === on) return; held = on; buzz(20); send({ duck: on }); duck.classList.toggle('held', on); show(); }; duck.onpointerdown = e => { duck.setPointerCapture(e.pointerId); hold(true); }; duck.onpointerup = duck.onpointercancel = duck.onlostpointercapture = () => hold(false); duck.oncontextmenu = e => e.preventDefault();
+  const timer = window.setInterval(() => { const aim = motion.tilts ? motion.tilt : dragged ?? 0; shown += (aim - shown) * .45; gun.style.transform = `rotate(${shown * 30}deg)`; const v = Math.round(aim * 40) / 40; if (v !== sent) send({ aim: sent = v }); }, 60);
+  return {
+    update(q) {
+      const was = p; p = q; if (q.gun === 'out' && was.gun !== 'out') { buzz([200, 60, 200]); hold(false); } if (q.warn && !was.warn) buzz([90, 60, 90, 60, 90]);
+      // The server has the last word, but a shot of this moment is still on its way there.
+      if (q.gun === 'ready' && step !== 'ready' && performance.now() - early > 700) next('ready'); else if (q.gun === 'empty' && q.n > was.n) next('ball');
+      if (q.balls !== was.balls && q.last > 1) { tells.textContent = q.last === 3 ? 'Volltreffer!' : 'Treffer!'; tells.classList.remove('on'); void tells.offsetWidth; tells.classList.add('on'); buzz([40, 40, 90]); }
+      duck.disabled = q.gun === 'out'; show();
+    }, end() { clearInterval(timer); box.classList.remove('warned'); box.onpointerdown = box.onpointermove = box.onpointerup = box.onpointercancel = null; },
+  };
+};
+addKind('cannon', cannon);
