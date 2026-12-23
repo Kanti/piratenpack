@@ -15,6 +15,7 @@ import { DOOR, PLACES, SKILLS, hintOf, type Skill } from '../src/games/cave/plac
 import { placesFor, successOf } from '../src/games/cave/rules.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Coins } from '../src/games/treasure/coins.ts';
+import { recordingsFor, recordingsOf } from '../src/games/lines.ts';
 import { KING } from '../src/games/finale/rules.ts';
 import { SPARE, TITLES, awards } from '../src/games/finale/titles.ts';
 import { LEAST, MIDDLE, MOST, backFor, counted, peekFor, placesOf, pledges } from '../src/games/treasure/rules.ts';
@@ -43,7 +44,7 @@ function checkPanel(p: Panel): void {
   assert.ok(p.title && p.title.length < 60, `title: ${p.title}`); if (p.kind === 'choice') { assert.ok(p.options.length > 1, p.key); for (const i of p.chosen) assert.ok(p.options[i], p.key); } if (p.kind === 'number') assert.ok(p.max >= p.min, p.key);
 }
 /** Everything that a line says must exist as a recording. */
-function checkLines(r: Run): void { for (const s of r.states) if (s.say?.line) assert.ok(s.say.line in LINES, s.say.line); }
+function checkLines(r: Run): void { const L = new Set(recordingsOf(r.show.view().game)); for (const s of r.states) if (s.say?.line) assert.ok(L.has(s.say.line), `${r.show.view().game}: ${s.say.line}`); }
 
 test('The market works with one player, with a few and with ten', () => {
   for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
@@ -327,4 +328,8 @@ test('The end works with every crew, with silent phones and with each choice for
 test('At the end each phone shows its own poster, and the evening ends when all have seen it', () => {
   const last: Record<string, Panel> = {}, r = run('finale', 3, 4, { real: true, before: e => { for (let i = 0; i < 3; i++) e.night.purse.add(`p${i}`, 100 + i); }, look: s => { for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'poster') last[id] = p; } } }); assert.equal(r.show.finished, true);
   for (let i = 0; i < 3; i++) { const p = last[`p${i}`]; assert.ok(p?.kind === 'poster' && p.done && p.name === `Pirat ${i}` && p.gold === 100 + i && p.award && p.why); } assert.ok(last.p2?.kind === 'poster' && last.p2.award === KING);
+});
+test('The TV has the voices for now and for the next chapter, but never all of them', () => {
+  const all = Object.keys(LINES).length; for (const phase of ['tavern', 'intro', 'yard', 'film', 'race', 'ending'] as const) { const L = recordingsFor(phase, null, 'market'); assert.ok(L.includes('s1') && L.length < all / 2, phase); for (const k of recordingsOf('market')) assert.ok(L.includes(k)); }
+  const L = recordingsFor('show', 'cave', 'treasure'); for (const g of ['cave', 'treasure'] as const) for (const k of recordingsOf(g)) assert.ok(L.includes(k)); assert.ok(!L.some(k => recordingsOf('oracle').includes(k))); assert.equal(new Set(L).size, L.length);
 });

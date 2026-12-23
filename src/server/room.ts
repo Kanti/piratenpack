@@ -292,7 +292,7 @@ export class Room {
   // ---------------------------------------------------------------- Messages
   infos(): PlayerInfo[] { const boss = this.evening.night.crowned; return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, outfit: s.id === boss ? withCaptainsHat(s.outfit) : s.outfit, dressed: s.dressed, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
   private crew(): void { this.crewStale = false; send(this.tv, { t: 'crew', players: this.infos() }); }
-  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking }); }
+  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking, next: this.evening.after }); }
 
   private sendStates(): void {
     const leader = this.leader, { purse } = this.evening.night, ids = this.players.map(s => s.id);

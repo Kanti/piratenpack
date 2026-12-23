@@ -103,7 +103,7 @@ export type ToTv =
   | { t: 'room'; code: string; short: string; home: string; host: string; address: string; qr: string; reach: Reach }
   | { t: 'crew'; players: PlayerInfo[] }
   /** clock: seconds of the chapter. at: the clock when this phase started. boats: the players in it. waiting: they have not steered yet. */
-  | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[] }
+  | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[]; /** The show after this phase. Its voices can come early. */ next: GameId | null }
   | { t: 'yard'; yard: YardState }
   | { t: 'drafts'; drafts: Drawing[] }
   | { t: 'ship'; parts: ShipParts }   // what the crew has painted, for the whole evening

@@ -1,6 +1,6 @@
 import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
-import { RECORDINGS } from '../games/lines.ts';
+import { recordingsFor, recordingsOf } from '../games/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
 import { forgetPhotos, photos } from '../stage/photos.ts';
 import { Ping } from '../shared/latency.ts';
@@ -13,7 +13,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null, reef: reefFor(3) };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
 let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {}, show: ReefView['show'] = null, shows = 0, live: unknown = null;
-let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [] };
+let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null };
 let version = '', room = '', host = '';
 // The party of this tab, or else the last party of this browser. From the start page always a new one.
 if (location.hash === '#new') history.replaceState(null, '', location.pathname);
@@ -42,7 +42,12 @@ function worldNow(): ReefWorld {
 const sound = new Sound(), soundOn = () => { sound.start(); setTimeout(updateButtons, 300); };
 for (const t of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(t, soundOn);   // The first one that the browser accepts. A finger counts only when it goes up.
 document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
-void sound.load(Object.fromEntries(RECORDINGS.map(k => [k, async () => { const r = await fetch(`/voices/${k}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }])));
+/** Only the voices for now and for the next chapter. All of them together would fill the memory of a small laptop. */
+let voicesFor = ''; function loadVoices(): void {
+  if (phase.phase === 'show' && !show) return;   // The show itself comes in the next message.
+  const game = show?.game ?? null, next = show ? show.next : phase.next, k = `${phase.phase} ${game} ${next}`; if (k === voicesFor) return; voicesFor = k;
+  sound.keep(recordingsFor(phase.phase, game, next), async v => { const r = await fetch(`/voices/${v}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
+}
 
 // ---------------------------------------------------------------- User interface
 const el = (t: string, k = '', s = '') => { const e = document.createElement(t); if (k) e.className = k; if (s) e.textContent = s; return e; };
@@ -114,8 +119,8 @@ function connect(): void {
     if (m.t === 'world') { for (const id in m.n) if (inputs[id] !== m.n[id]) arrived.set(id, performance.now()); world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
     else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
-    else if (m.t === 'phase') { phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); }
-    else if (m.t === 'show') { show = m.show; shows = m.n; known(); if (show.data.saved && saved !== m.n) { saved = m.n; remember(show.data.saved); } }
+    else if (m.t === 'phase') { phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); loadVoices(); }
+    else if (m.t === 'show') { show = m.show; shows = m.n; known(); if (show.data.saved && saved !== m.n) { saved = m.n; remember(show.data.saved); } loadVoices(); }
     else if (m.t === 'photo') photos.set(m.key, m.url);
     else if (m.t === 'live') { live = m.live; showClock(m.clock); }
     else if (m.t === 'yard') yard = m.yard;
@@ -142,7 +147,7 @@ function frame(now: number): void {
   const start = performance.now(), dt = before ? (now - before) / 1000 : .016; before = now; count++;
   if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
   if (now - speedSince > 5000) { speedSince = now; report(picture); }
-  const v = view(); picture.draw(v, dt); showCaption(picture, v.show?.board?.big); board.draw(v.show && picture.staged === shows ? v.show : null, v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows) send({ t: 'staged', n: staged = shows });
+  const v = view(); picture.draw(v, dt); showCaption(picture, v.show?.board?.big); board.draw(v.show && picture.staged === shows ? v.show : null, v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows && sound.has(recordingsOf(v.show.game))) send({ t: 'staged', n: staged = shows });
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n, arrived.get(id) ?? now]); } }
   const { stage, draw } = picture.times; meter.frame(dt * 1000, stage, draw, performance.now() - start - stage - draw);
 }

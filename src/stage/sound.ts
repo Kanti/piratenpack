@@ -16,13 +16,21 @@ export class Sound {
   private ac: AudioContext | null = null; private out: GainNode | null = null; private voices: Record<string, AudioBuffer> = {};
   private rough: AudioBuffer | null = null; private sea!: BiquadFilterNode; private wind!: GainNode; private beat = 0; private next = 0; private creakAt = 0; private wasSad = false;
 
-  /** Each voice as a file. A missing one is no problem, then only the text shows. */
-  async load(files: Record<string, () => Promise<ArrayBuffer>>): Promise<void> {
-    const oc = new OfflineAudioContext(1, 44100, 44100);
-    await Promise.all(Object.entries(files).map(async ([k, get]) => {
-      try { const a = await oc.decodeAudioData(await get()), x = a.getChannelData(0), n = Math.floor(a.sampleRate / 30), E: number[] = []; for (let i = 0; i < x.length; i += n) { let s = 0; for (let j = i; j < Math.min(x.length, i + n); j++) s += x[j]! * x[j]!; E.push(Math.sqrt(s / n)); } this.voices[k] = a; this.loudness[k] = E; }
-      catch (e) { console.warn(`Voice ${k} is missing`, e); }
-    }));
+  private wanted = new Set<string>(); private asked = new Set<string>(); private waits: string[] = []; private busy = 0;
+  /** Only these voices stay in the memory, and the missing ones come from get, the first ones first. A voice that does not come is no problem, then only the text shows. */
+  keep(names: readonly string[], get: (k: string) => Promise<ArrayBuffer>): void {
+    this.wanted = new Set(names); for (const k in this.voices) if (!this.wanted.has(k)) { delete this.voices[k]; delete this.loudness[k]; this.asked.delete(k); }
+    this.waits = names.filter(k => !this.asked.has(k)); while (this.busy < 6 && this.waits.length) void this.fetchNext(get);
+  }
+  /** None of these voices is still on its way. */
+  has(names: readonly string[]): boolean { return names.every(k => this.voices[k] || this.lost.has(k)); }
+  private lost = new Set<string>();
+  // The recordings have 22 kHz. More would only fill the memory.
+  private async fetchNext(get: (k: string) => Promise<ArrayBuffer>): Promise<void> {
+    this.busy++; const oc = new OfflineAudioContext(1, 1, 24000); for (let k = this.waits.shift(); k !== undefined; k = this.waits.shift()) {
+      this.asked.add(k); try { const a = await oc.decodeAudioData(await get(k)), x = a.getChannelData(0), n = Math.floor(a.sampleRate / 30), E: number[] = []; for (let i = 0; i < x.length; i += n) { let s = 0; for (let j = i; j < Math.min(x.length, i + n); j++) s += x[j]! * x[j]!; E.push(Math.sqrt(s / n)); } if (this.wanted.has(k)) { this.voices[k] = a; this.loudness[k] = E; } else this.asked.delete(k); }
+      catch (e) { this.lost.add(k); console.warn(`Voice ${k} is missing`, e); }
+    } this.busy--;
   }
 
   get on(): boolean { return !!this.out && this.ac?.state === 'running'; }
