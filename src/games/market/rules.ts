@@ -4,7 +4,7 @@ import { TRIP } from '../../shared/show.ts';
 import { GEAR, type Gear } from '../show/night.ts';
 import { GOODS, type Line } from './lines.ts';
 
-/** Everybody has this much, and the shout adds up to LOUD. What is left at the end is worth nothing. */
+/** Everybody has this much, and the shout adds up to LOUD. Each bid is gone, also when somebody else wins. What is left at the end is worth nothing. */
 export const FEAR = 100, LOUD = 50;
 /** So long the crew can shout, and so long it can bid */
 export const SHOUTS = 14, BIDS = 11;
@@ -35,16 +35,17 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   if (roars.size) { const [first] = [...roars].sort((a, b) => b[1] - a[1])[0]!; night.medal('market', 'Lauteste Kehle', 'hat am lautesten gebrüllt', roars); if (best > 0) night.remember('Wer hat auf dem Markt am lautesten gebrüllt?', s.name(first), s.crew.map(m => m.name)); }
 
   // One thing after the other. All bids come at the same moment.
+  const pays = (bids: ReadonlyMap<string, number>) => { for (const [id, n] of bids) fear.set(id, rest(id) - n); };
   const goods = s.mix(plan.filter(g => g !== 'telescope')).slice(0, many - 1); let said = 0; const thanks: Line[] = ['t202', 't203', 't204'];
   for (const [i, good] of goods.entries()) {
     const G = GOODS[good]; s.tags(null); s.play('offer', { good, i, sale: null }); s.board({ big: G.name, small: G.helps, icon: good }); yield .5; yield* s.say(G.line!);
-    const bids = yield* bid(s, good, i, rest), winner = top(s, bids, loud); sales.push({ good, bids: [...bids], winner });
-    show(s, bids, winner); s.play('sold', { sale: { good, winner } }); if (winner) { fear.set(winner, rest(winner) - bids.get(winner)!); night.give(winner, good); s.mood([winner], 'joy'); yield 1.1; yield* s.say(thanks[said++ % 3]!); s.mood([winner], 'calm'); } else { yield .9; yield* s.say('t205'); }
+    const bids = yield* bid(s, good, i, rest, goods.length + 1 - i), winner = top(s, bids, loud); sales.push({ good, bids: [...bids], winner });
+    show(s, bids, winner); pays(bids); s.play('sold', { sale: { good, winner } }); if (winner) { night.give(winner, good); s.mood([winner], 'joy'); yield 1.1; yield* s.say(thanks[said++ % 3]!); s.mood([winner], 'calm'); } else { yield .9; yield* s.say('t205'); }
   }
 
   // The golden telescope. But somebody else wants it too.
   s.tags(null); s.play('offer', { good: 'golden', i: goods.length, sale: null }); s.board({ big: 'Goldenes Fernrohr', small: GOODS.telescope.helps, icon: 'golden' }); yield .4; yield* s.say('k212', 'k231');
-  const bids = yield* bid(s, 'telescope', goods.length, rest), winner = top(s, bids, loud) ?? s.one(s.active).id; show(s, bids, winner); yield 1.2;
+  const bids = yield* bid(s, 'telescope', goods.length, rest, 1), winner = top(s, bids, loud) ?? s.one(s.active).id; show(s, bids, winner); pays(bids); yield 1.2;
   s.board(null); s.play('shadow'); s.mood('all', 'fear'); yield 1.9; s.tags(null); s.play('ironTooth'); yield 1.7; yield* s.say('e201'); s.play('takes', { good: null }); yield .8; s.play('mocks', { mocked: winner }); yield* s.say('e202');
   const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit eurem Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; night.choices.telescope = telescope;
   const did = telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers'; s.play(did, { did, by: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e204' : telescope === 'shout' ? 'e203' : 'e205');
@@ -63,12 +64,13 @@ export const TOOTH = (did: 'shout' | 'trip' | 'ignore'): [string, string, string
 const named = (g: Gear): string => { const a = ARTICLE[g]; return `${a[0]!.toUpperCase()}${a.slice(1)} ${GOODS[g].name}`; };
 const ARTICLE: Record<Gear, string> = { compass: 'den', telescope: 'das', rum: 'die', oilskin: 'den', eyepatch: 'die', parrotFood: 'das', sabre: 'den', powder: 'das', amulet: 'das', lockpick: 'den', mapScrap: 'den' };
 
-function bid(s: Show, good: Gear, i: number, rest: (id: string) => number): Script<Map<string, number>> {
+/** left: so many things are still for sale. The practice pirates keep something for each of them. */
+function bid(s: Show, good: Gear, i: number, rest: (id: string) => number, left: number): Script<Map<string, number>> {
   const key = `bid${i}`; return s.ask<number>({
-    seconds: BIDS, least: 2, read: (v, id) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= rest(id) ? v : undefined, bot: id => s.random() < .25 ? 0 : Math.round(rest(id) * s.random() ** 1.3 * .75),
+    seconds: BIDS, least: 2, who: m => rest(m.id) > 0, others: () => ({ kind: 'look', key: 'broke', title: 'Nichts mehr übrig!', small: 'Vor dir hat er keine Angst mehr.' }), read: (v, id) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= rest(id) ? v : undefined, bot: id => s.random() < .2 ? 0 : Math.round(rest(id) * Math.min(1, s.random() * 2 / left)),
     panel: (id, a) => ({ kind: 'number', key, title: GOODS[good].name, small: GOODS[good].helps, min: 0, max: rest(id), step: 1, start: 0, unit: `von ${rest(id)}`, done: a ?? null, send: 'Bieten' }),
   });
 }
 /** The highest bid wins. When two are equal, the louder one gets it. */
 function top(s: Show, bids: ReadonlyMap<string, number>, loud: ReadonlyMap<string, number>): string | null { const L = [...bids].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || (loud.get(b[0]) ?? 0) - (loud.get(a[0]) ?? 0)); return L[0]?.[0] ?? null; }
-function show(s: Show, bids: ReadonlyMap<string, number>, winner: string | null): void { s.tags(Object.fromEntries(s.crew.map(m => [m.id, { text: String(bids.get(m.id) ?? 0), tone: m.id === winner ? 'gold' as const : undefined }]))); }
+function show(s: Show, bids: ReadonlyMap<string, number>, winner: string | null): void { s.tags(Object.fromEntries(s.crew.map(m => [m.id, { text: bids.get(m.id) ? `−${bids.get(m.id)}` : '0', tone: m.id === winner ? 'gold' as const : undefined }]))); }

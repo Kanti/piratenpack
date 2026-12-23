@@ -57,6 +57,10 @@ test('The market works with one player, with a few and with ten', () => {
   }
 });
 test('Phones that never answer do not stop the market', () => { const r = run('market', 3, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); });
+test('Each bid is gone, also when somebody else wins', () => {
+  const most: number[] = []; let broke = false; const r = run('market', 3, 9, { real: true, mine: 'p1', look: s => { const p = s.panel('p1'); if (p?.kind === 'number' && p.done === null) { most.push(p.max); s.act('p1', p.key, most.length < 3 ? 30 : p.max); } if (p?.key === 'broke') broke = true; } });
+  assert.deepEqual(most.map(n => most[0]! - n), [0, 30, 60], 'He pays each time.'); assert.ok(broke, 'Who has nothing any more cannot bid.'); assert.ok(r.beats.filter(b => b === 'offer').length > 3);
+});
 test('Real phones can bid, but never more than they have', () => {
   const r = run('market', 3, 9, { real: true, look: s => { const p = s.panel('p1'); if (p?.kind === 'number') { assert.ok(p.max <= 150); s.act('p1', p.key, 9999); s.act('p1', p.key, -5); s.act('p1', p.key, 1.5); } } }); checkLines(r);
 });

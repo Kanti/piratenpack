@@ -9,7 +9,7 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Server, TV-Ansicht, Handy-Ansicht | `src/` | läuft |
 | Start in der Taverne | `src/games/harbor/` | anheuern, die eigene Figur anziehen, dann der Weg zum Schiff |
 | Werft-Kritzelei | `src/games/shipyard/` | spielbar: Alle malen auf dem Handy dasselbe Teil des Schiffs, die Crew schlägt Nägel in den besten Entwurf, und der kommt ans Schiff. Je nach Spieldauer drei bis fünf Teile, dann der Stapellauf. Das Schiff bleibt den ganzen Abend so |
-| Krämer-Auktion | `src/games/market/` | spielbar: Alle brüllen in ihr Handy, wer lauter ist, darf mehr bieten. Fünf Gegenstände kommen geheim unter den Hammer |
+| Krämer-Auktion | `src/games/market/` | spielbar: Alle brüllen in ihr Handy, wer lauter ist, darf mehr bieten. Fünf Gegenstände kommen geheim unter den Hammer. Jedes Gebot ist weg, auch wenn man verliert |
 | Seemannsgarn und Schätzrunde | `src/games/tavern/` | spielbar: Ein Gast erzählt eine wahre Geschichte und verschluckt das letzte Wort. Alle erfinden eins und suchen dann das echte. Wer aus Versehen das echte schreibt, hat die Punkte sicher und erfindet noch eine Lüge dazu. Zum Schluss schätzt die Crew Zahlen über die Leute im Raum. |
 | Kampf ums Steuerrad | `src/games/wheel/` | spielbar: Alle kurbeln mit dem Finger. Wer am meisten schafft, trägt den Kapitänshut und wählt allein die Route: Nebel oder Riffe |
 | Der Flug | `src/games/flight/` | läuft: Zwischen den Stationen schwenkt die Kamera in den Himmel. Krakeel fliegt voraus, sagt, wohin es geht, und zieht ein Banner: Wer hat gerade die meisten Dublonen? |
