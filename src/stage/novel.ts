@@ -34,6 +34,12 @@ function build(o: Look) {
   const H = o.h ?? 1, less = (v: number | undefined, k: number): number => 1 + ((v ?? 1) - 1) * k, hd = less(o.head, .6) * HEAD;
   return { W: less(o.w, .52), TH: 78 + (H - 1) * 32, hd, w: 38 * hd * less(o.hw, .6), h: 42 * hd * less(o.hh, .6), J: less(o.jaw, .55), fs: .90 + (H - .70) * .16 };
 }
+/** Where the hands are, seen from the shoulders: when they hold a sheet over the head, and when one hand lifts something. */
+const HOLD = { x: 45, up: 78 }, LIFT_UP = { x: 46, up: 54 };
+/** The middle of the sheet while somebody paints: next to the middle of the body, and so much of the body below the shoulders */
+const SHEET = { x: 16, down: .56 };
+/** The same places on the stage, in drawing points: [to the front, above the feet] */
+export const reach = (o: Look): Record<'hold' | 'raise' | 'paint', readonly [number, number]> => { const { TH, fs } = build(o), at = (x: number, y: number) => [x * fs, (LEGS + TH + y) * fs] as const; return { hold: at(0, HOLD.up), raise: at(LIFT_UP.x, LIFT_UP.up), paint: at(SHEET.x, -TH * SHEET.down) }; };
 /** How high the chin is above the feet, and the upper end of the head below the hat, in drawing points */
 export const chinHeight = (o: Look): number => { const { TH, h, fs } = build(o); return (LEGS + TH + h * .20) * fs; };
 export const crownHeight = (o: Look): number => { const { TH, h, fs } = build(o); return (LEGS + TH + h * 2.30) * fs; };
@@ -80,12 +86,13 @@ export const novelParts = (look: Look): Parts => asPeople(() => {
 });
 
 // ---------------------------------------------------------------- A figure that moves
-/** An arm or a leg from a to b: one calm shape that gets thinner to its end. l: length of one half, bend: to which side the joint goes. The answer is the real end. */
+/** An arm or a leg from a to b: two straight halves with a round joint, thinner to the end. l: length of one half, bend: to which side the joint goes. The answer is the real end. */
 function limb(g: G2, a: Point, b: Point, l: number, bend: number, c: Tones, w0: number, w1: number, f: number, cap = false): [number, number] {
-  let dx = b[0]! - a[0]!, dy = b[1]! - a[1]!; const d = Math.hypot(dx, dy) || 1, m = Math.min(d, l * 1.985); dx /= d; dy /= d; const end: [number, number] = [a[0]! + dx * m, a[1]! + dy * m], q = Math.sqrt(Math.max(0, l * l - m * m / 4)) * bend * .92;
-  const mid = [(a[0]! + end[0]) / 2, (a[1]! + end[1]) / 2] as const, k = [mid[0] + dy * q * 1.5, mid[1] - dx * q * 1.5] as const, L: number[][] = [], R: number[][] = [], N = 14;
+  let dx = b[0]! - a[0]!, dy = b[1]! - a[1]!; const d = Math.hypot(dx, dy) || 1, m = Math.min(d, l * 1.985); dx /= d; dy /= d; const end: [number, number] = [a[0]! + dx * m, a[1]! + dy * m], q = Math.sqrt(Math.max(0, l * l - m * m / 4)) * bend;
+  const mid = [(a[0]! + end[0]) / 2, (a[1]! + end[1]) / 2] as const, k = [mid[0] + dy * q, mid[1] - dx * q] as const, L: number[][] = [], R: number[][] = [], N = 18, turn = .36, near = [lerp(k[0], a[0]!, turn), lerp(k[1], a[1]!, turn)] as const, on = [lerp(k[0], end[0], turn), lerp(k[1], end[1], turn)] as const;
   for (let i = 0; i <= N; i++) {
-    const t = i / N, u = 1 - t, x = u * u * a[0]! + 2 * u * t * k[0] + t * t * end[0], y = u * u * a[1]! + 2 * u * t * k[1] + t * t * end[1], X = u * (k[0] - a[0]!) + t * (end[0] - k[0]), Y = u * (k[1] - a[1]!) + t * (end[1] - k[1]), n = Math.hypot(X, Y) || 1, r = lerp(w0, w1, t) / 2; L.push([x - Y / n * r, y + X / n * r]); R.push([x + Y / n * r, y - X / n * r]);
+    const t = i / N, v = sat((t - .27) / .46), u = 1 - v, straight = t < .27 ? t / .27 : t > .73 ? (t - .73) / .27 : -1; let x = u * u * near[0] + 2 * u * v * k[0] + v * v * on[0], y = u * u * near[1] + 2 * u * v * k[1] + v * v * on[1]; if (straight >= 0) { const [p, q] = t < .5 ? [a, near] : [on, end]; x = lerp(p[0]!, q[0]!, straight); y = lerp(p[1]!, q[1]!, straight); }
+    const X = u * (k[0] - a[0]!) + v * (end[0] - k[0]), Y = u * (k[1] - a[1]!) + v * (end[1] - k[1]), n = Math.hypot(X, Y) || 1, r = lerp(w0, w1, t) / 2; L.push([x - Y / n * r, y + X / n * r]); R.push([x + Y / n * r, y - X / n * r]);
     if (!i && cap) { const s = Math.atan2(-Y, -X); for (let j = 5; j > 0; j--) { const e = s + (j / 6 - .5) * Math.PI; R.unshift([x + Math.cos(e) * r, y + Math.sin(e) * r]); } }
   }
   form(g, L.reverse().concat(R), { c, ink: 4.6, f }); return end;
@@ -107,32 +114,37 @@ export const drawNovel = (g: G2, p: Puppet): void => asPeople(() => {
   const leg = (i: 0 | 1): void => {
     const f = foot(i), a = [side[i] * 12 * W, hip + 4], c = i ? shade(o.pants, .22) : o.pants;
     if (o.peg && !i) { const k = [lerp(a[0]!, f[0], .46), lerp(a[1]!, f[1], .46)]; form(g, [[k[0]! - 5, k[1]! - 4], [k[0]! + 5, k[1]! - 4], [f[0] + 4, f[1] - 1], [f[0] - 4, f[1] - 1]], { c: ['#b98a5c', '#9a6c46', '#5a3a2c'], ink: 4, f: 3 }); limb(g, a, k, 30, 0, c, 22 * W, 19, 6); return; }
-    const e = limb(g, a, [f[0], f[1] - 24], LEGS * .5, run || p.air || dk ? 1 : 0, c, 23 * W, 18, 7); img(boot, e[0] + 1, e[1] + 10, f[2]);
+    const e = limb(g, a, [f[0], f[1] - 24], lerp(LEGS * .5, 25, dk), dk ? side[i] : run || p.air ? 1 : 0, c, 23 * W, 18, 7); img(boot, e[0] + 1, e[1] + 10, f[2]);
   };
 
-  // Arms. Each line is one pose, and the last one that fits wins.
-  const hand = (i: 0 | 1): readonly [number, number] => {
-    const s = side[i], x = s * (i ? 35 : 37) * W + 1, y = hip + 6 + breathe * 1.5; let q: [number, number] = [lerp(x, sw * -s * 40 + 6, run), lerp(y, hip - 10 - Math.abs(sw) * 8, run)];
-    if (p.air) q = [s * 84 * W, hip - TH - 4 - (p.vy > 0 ? 26 : -14)]; if (talk && !run) { const k = Math.sin(t * 6.1 + i * 2.1), m = Math.sin(t * 2.7 + i); q = i ? [x + m * 3, y - Math.max(0, m) * 6] : [58 + k * 9, hip - TH * .50 - k * 11 - p.op * 7]; }
-    if (sit) q = i ? [6, hip - 14] : [50, hip - 34]; if (p.mode === 'mug' && !i && !talk) { const k = smooth(.55, .8, Math.sin(t * .9)); q = [lerp(50, 36, k), lerp(hip - 38, hip - TH - 14, k)]; }
-    if (ch) q = [lerp(q[0], s * 66 * W + Math.sin(t * 17 + i) * 6, ch), lerp(q[1], hip - TH - 44 + Math.sin(t * 15) * 9, ch)]; if (dk) q = [lerp(q[0], s * 22, dk), lerp(q[1], hip - TH - 40, dk)];
-    if (p.row !== null) { const k = Math.sin(p.row * TAU) * .5 + .5; q = [s * lerp(46, 34, k) * W + 6, lerp(hip - 6, hip - TH * .55, k)]; }   // both hands at the oars: reach forward, pull back
-    if (hips) q = [s * 25 * W + 2, hip - 8]; if (md === 'fear' && !talk && !ch) q = [s * (22 + 14 * W) + 6 + Math.sin(t * 31 + i) * 2, hip - TH - h * .5]; if (p.mood === 'relief' && !i) q = [16 + 24 * W, hip - TH - h * .6]; return q;
+  // Arms. Each line is one pose, and the last one that fits wins. Both arms are always behind the body, so each hand stays next to it.
+  const top = hip - TH, hand = (i: 0 | 1): readonly [number, number] => {
+    const s = side[i], x = s * 38 * W, y = hip + 6 + breathe * 1.5; let q: [number, number] = [lerp(x, s * 34 * W - s * sw * 16 + 4, run), lerp(y, hip - 8 - Math.abs(sw) * 8, run)];
+    if (p.air) q = [s * 84 * W, top - 4 - (p.vy > 0 ? 26 : -14)]; if (talk && !run) { const k = Math.sin(t * 6.1 + i * 2.1), m = Math.sin(t * 2.7 + i); q = i ? [x + m * 3, y - Math.max(0, m) * 6] : [62 + k * 9, top + TH * .46 - k * 11 - p.op * 7]; }
+    if (sit) q = [s * 46 * W, hip - 26]; if (p.mode === 'mug' && !i && !talk) { const k = smooth(.55, .8, Math.sin(t * .9)); q = [lerp(54, 40, k), lerp(hip - 34, top - 14, k)]; }
+    if (ch) q = [lerp(q[0], s * 62 * W + Math.sin(t * 17 + i) * 6, ch), lerp(q[1], top - 46 + Math.sin(t * 15) * 9, ch)]; if (dk) q = [lerp(q[0], s * (w + 6), dk), lerp(q[1], top - h * .9, dk)];
+    if (p.row !== null) { const k = Math.sin(p.row * TAU) * .5 + .5; q = [s * lerp(50, 45, k) * W + 2, lerp(hip - 2, top + TH * .62, k)]; }   // both hands at the oars: reach forward, pull back
+    if (hips) q = [s * 29 * W, hip - 10]; if (md === 'fear' && !talk && !ch && !p.arms) q = [s * (w + 5) + 3 + Math.sin(t * 31 + i) * 2, top - h * .45]; if (p.mood === 'relief' && !i) q = [w + 5, top - h * 1.1];
+    if (p.arms === 'hold') q = [s * HOLD.x, top - HOLD.up]; if (p.arms === 'raise') q = i ? [s * 29 * W, hip - 10] : [LIFT_UP.x, top - LIFT_UP.up]; if (p.arms === 'paint') q = i ? [SHEET.x - 40, top + TH * SHEET.down + 8] : [SHEET.x + 30 + Math.cos(t) * 9, top + TH * SHEET.down - 38 - Math.sin(t) * 7]; return q;
   };
-  const arm = (i: 0 | 1): void => {
-    const a = [side[i] * (i ? 25 : 24) * W + lean * TH * .9, hip - TH + 15] as const, H = hand(i), up = H[1] < a[1], far = Math.hypot(H[0] - a[0], H[1] - a[1]), works = talk || p.mode === 'mug';
-    const e = limb(g, a, H, Math.min(39 + TH * .05, Math.max(26, far * (up || works ? .60 : hips ? .70 : .512))), i ? (up ? 1 : -1) : up || works ? -1 : 1, i ? shade(o.coat, .25) : o.coat, 24, 16.5, 6, true), q = Math.atan2(e[1] - a[1], e[0] - a[0]);
-    if (o.hook && !i) { g.save(); g.translate(e[0], e[1]); g.rotate(q); form(g, [[-5, -11], [9, -9], [9, 9], [-5, 11]], { c: ['#7a5844', '#5a3f32', SOLE], ink: 4, f: 4 }); g.lineCap = 'round'; for (const [c, lw] of [[INK, 8], ['#aeb6c2', 4.4]] as const) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(9, 0); g.lineTo(16, 0); g.arc(24, 9, 11.4, -2.36, 2.0); g.stroke(); } g.restore(); return; }
-    if (!i && p.mode === 'mug') mug(g, e[0] + 24, e[1] + 10, .82, -1); form(g, ell(e[0] + Math.cos(q) * 4, e[1] + Math.sin(q) * 4, 9.4, 8.6, q, 18), { c: i ? shade(o.skin, .2) : o.skin, ink: 4, f: 3.4 });
+  const arm = (i: 0 | 1): (() => void) => {
+    const a = [side[i] * 25 * W + lean * TH * .9, top + 14] as const, H = hand(i), up = H[1] < a[1], far = Math.hypot(H[0] - a[0], H[1] - a[1]), akimbo = hips || (p.arms === 'raise' && i === 1), low = up || (!i && (talk || p.mode === 'mug')), brush = p.arms === 'paint' && !i;
+    const e = limb(g, a, H, Math.min(p.arms === 'hold' ? 50 : 39 + TH * .05, Math.max(26, far * (p.arms === 'hold' ? .53 : low ? .60 : akimbo ? .70 : p.row !== null ? .53 : .508))), low && !brush ? -side[i] : side[i], shade(o.coat, .10), 24, 17, 6, true), q = Math.atan2(e[1] - a[1], e[0] - a[0]);
+    return () => {
+      if (o.hook && !i && !brush) { g.save(); g.translate(e[0], e[1]); g.rotate(q); form(g, [[-5, -11], [9, -9], [9, 9], [-5, 11]], { c: ['#7a5844', '#5a3f32', SOLE], ink: 4, f: 4 }); g.lineCap = 'round'; for (const [c, lw] of [[INK, 8], ['#aeb6c2', 4.4]] as const) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(9, 0); g.lineTo(16, 0); g.arc(24, 9, 11.4, -2.36, 2.0); g.stroke(); } g.restore(); return; }
+      if (brush) { line(g, [[e[0] - 7, e[1] + 14], [e[0] + 13, e[1] - 27]], 8); line(g, [[e[0] - 7, e[1] + 14], [e[0] + 13, e[1] - 27]], 4, '#c08a5e'); }
+      if (!i && p.mode === 'mug') mug(g, e[0] + 24, e[1] + 10, .82, -1); form(g, ell(e[0] + Math.cos(q) * 4, e[1] + Math.sin(q) * 4, 9.4, 8.6, q, 18), { c: o.skin, ink: 4, f: 3.4 });
+    };
   };
-  arm(1); if (tail) img(tail, 0, hip, lean * .5 + run * .06); if (o.skirt && !run) for (const i of [1, 0] as const) { const f = foot(i); img(boot, f[0] + 1, f[1] - 14, f[2]); } else { leg(1); leg(0); } img(torso, 0, hip, lean, 1 + breathe * .006, 1 + breathe * .008);
+  // The hands come after the head when they are next to the face.
+  const hands = [arm(1), arm(0)], face = md === 'fear' || p.mood === 'relief' || dk > 0 || p.mode === 'mug'; if (!face) for (const f of hands) f(); if (tail) img(tail, 0, hip, lean * .5 + run * .06); if (o.skirt && !run) for (const i of [1, 0] as const) { const f = foot(i); img(boot, f[0] + 1, f[1] - 14, f[2]); } else { leg(1); leg(0); } img(torso, 0, hip, lean, 1 + breathe * .006, 1 + breathe * .008);
 
   // The head: eyes, nose, mouth, hat
   const ny = hip - TH - h * 1.34 + dk * 14 + (md === 'sad' ? 5 : 0) + (run ? Math.sin(p.ph * TAU * 2 + .6) * 1.6 : 0), nod = (talk ? Math.sin(t * 7.3) * .025 + Math.sin(t * 3.1) * .03 : Math.sin(t * 1.1) * .018) - ch * .10 + lean * .25 + (md === 'sad' ? .10 : md === 'relief' ? -.07 : md === 'joy' && !ch ? -.06 : 0), cross = !!o.grin || (o.brow ?? 0) < -.6;
   g.save(); g.translate(lean * TH * 1.15 + 2, ny + h * 1.1); g.rotate(nod); g.translate(0, -h * 1.1 - p.op); img(head, 0, 0); eyes(g, p, md, cross, ch > 0, talk, p.blink < 0 || dk > .5 || md === 'relief' || (md === 'joy' && !(talk && p.op < .3))); img(nose, ex, ey);
   g.save(); g.translate(w * .34, h * .64); g.scale(HEAD * .92, HEAD * .92); const open = Math.max(p.op, p.air ? .5 : 0); if (o.grin) ironMouth(g, md, open); else mouth(g, md, open, p.vis, o, cross, !!p.text); g.restore();
   if (md === 'fear') { sweat(g, -w * .66, -h * .26, 1); sweat(g, -w * .50, h * .30, .8); } if (md === 'relief') sweat(g, -w * .62, -h * .22, 1);
-  if (hat) img(hat, 0, -h * .25 - Math.max(0, p.hatY), p.hatY * -.012); g.restore(); if (pet) img(pet, -25 * W + lean * TH, hip - TH + 5 + breathe, Math.sin(t * 2.3) * .04, .8, .8); arm(0); g.restore();
+  if (hat) img(hat, 0, -h * .25 - Math.max(0, p.hatY), p.hatY * -.012); g.restore(); if (pet) img(pet, -25 * W + lean * TH, hip - TH + 5 + breathe, Math.sin(t * 2.3) * .04, .8, .8); if (face) for (const f of hands) f(); g.restore();
 });
 
 // ---------------------------------------------------------------- Faces

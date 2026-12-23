@@ -2,7 +2,7 @@
 // The phone and the TV paint the same figure, so everybody finds the own one.
 import { CREAM, CREW, GOLD, INK, PART, RED, SK, TAU, bandana, ell, form, keepColor, mix, paintParts, sp, strawHat, tricorn, type G2, type Hat, type Look, type Point, type Tones } from './paintbox.js';
 import { COLORS } from '../shared/protocol.ts';
-import { chinHeight } from './novel.ts';
+import { chinHeight, reach } from './novel.ts';
 import { firstOutfit, packOutfit, readOutfit, type Outfit } from '../shared/outfit.ts';
 
 const shape = (g: G2, P: readonly Point[], c: Tones, more: Partial<Parameters<typeof form>[2]> = {}) => form(g, sp(P), { c, ink: 5, n: 20, ...more });
@@ -90,6 +90,8 @@ const lookOf = (look: string): Look => { const m = /^player(\d+)(?:-(\d+))?$/.ex
 export function needParts(look: string): void { if (!PART[look]) PART[look] = paintParts(lookOf(look)); }
 /** How high the chin is above the feet, in units of the scene. A picture of the face needs that, because some bodies are long and some are short. */
 export const chinOf = (look: string): number => chinHeight(lookOf(look)) / 100;
+/** Where the hands of this figure hold something: [to the front, above the feet] */
+export const reachOf = (look: string) => { const r = reach(lookOf(look)), at = ([x, y]: readonly [number, number]) => [x / 100, y / 100] as const; return { hold: at(r.hold), raise: at(r.raise), paint: at(r.paint) }; };
 /** Nobody wears this any more. */
 export function forgetParts(look: string): void { if (look.startsWith('player')) delete PART[look]; }
 

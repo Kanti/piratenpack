@@ -160,7 +160,7 @@ const CREW = {
 // ---------------------------------------------------------------- Puppet: walk, jump, talk, cheer, sit, dance
 const PART = {}, ART = {}; const VIS = { a: 'A', ä: 'A', e: 'E', i: 'E', y: 'E', o: 'O', u: 'O', ö: 'O', ü: 'O', m: 'M', b: 'M', p: 'M', f: 'F', v: 'F', w: 'F', ' ': 'M', '.': 'M', ',': 'M', '!': 'M', '?': 'M' };
 class Puppet {
-  constructor(id, x, o = {}) { Object.assign(this, { id, x, y: 0, dir: 1, S: 1.25, v: 0, vy: 0, air: 0, goal: null, ph: Math.random(), t: Math.random() * 9, mode: 'idle', sq: 0, sqv: 0, hatY: 0, hatV: 0, blink: rrand(1, 4), text: '', said: 0, col: '#fff', op: 0, vis: 'M', cheer: 0, duck: 0, look: 0, mood: '', row: null, speed: 215, pitch: 180 }, o); this.p = PART[id]; }
+  constructor(id, x, o = {}) { Object.assign(this, { id, x, y: 0, dir: 1, S: 1.25, v: 0, vy: 0, air: 0, goal: null, ph: Math.random(), t: Math.random() * 9, mode: 'idle', sq: 0, sqv: 0, hatY: 0, hatV: 0, blink: rrand(1, 4), text: '', said: 0, col: '#fff', op: 0, vis: 'M', cheer: 0, duck: 0, look: 0, mood: '', row: null, arms: '', speed: 215, pitch: 180 }, o); this.p = PART[id]; }
   say(text, done) { this.text = text; this.said = 0; this.hold = 1.1 + text.length * .022; this.done = done; }
   hush() { const d = this.done; this.text = ''; this.done = null; this.vis = 'M'; if (d) d(); }
   jump(v = 560) { if (this.air || this.pre) return; this.pre = .10; this.jv = v; }
