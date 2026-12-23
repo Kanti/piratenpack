@@ -6,12 +6,14 @@ import type { Part } from '../../shared/drawing.ts';
 export const BURNS: Record<Part, number> = { hull: 50, sail: 45, flag: 40, figure: 45, cannon: 40 };
 /** In the first round the candle waits until everybody has painted something. But not longer than this. */
 export const LATEST_LIGHT = 16;
+/** And not earlier than this: First he gives the command. Then the candle burns, and for EXPLAINS seconds he tells that the time ends with it. */
+export const FIRST_LIGHT = 3.8, EXPLAINS = 3.8;
 /** So long at least everybody paints, also when all are ready at once. The command is over then. */
 export const LEAST_DRAW = 5.5;
 /** The last stroke of a slow phone still counts. */
 export const GRACE = .8;
-/** When he gives the command, seconds after the start of the round. He calls who still has an empty sheet after CALLS seconds. */
-export const COMMAND = .3, CALLS = 9;
+/** When he gives the command, seconds after the start of the round. He calls who still has an empty sheet after CALLS seconds, and is ready at CALLED. */
+export const COMMAND = .3, CALLS = 9, CALLED = 13.2;
 /** Krakeel warns when the candle has only so many seconds left. Nobody interrupts him: The round goes on until he has finished. */
 export const WARNING = 9, WARNS_FOR = 2.4;
 

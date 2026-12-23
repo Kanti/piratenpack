@@ -48,12 +48,14 @@ export class YardStage {
   hide(): void { this.line.visible = this.bottle.visible = false; for (const m of [...this.bits, ...this.splashes, ...this.papers.values()]) m.visible = false; this.bench.burn(0, 1, false, false); this.seen = false; }
 
   // ---------------------------------------------------------------- Moments: things that happen once
+  /** When the first candle began to burn */
+  private lit = -1;
   private moments(v: ReefView, y: YardState, w: number, crew: readonly Mate[]): number {
     const key = `${y.round} ${y.step}`, t = v.clock - y.at; if (key !== this.key) { this.before = this.key || t < 1 ? -1 : t; this.key = key; } if (t - this.before > 3 && this.before >= 0) this.before = t;
     const b = this.before, now = (m: number) => b < m && t >= m, S = this.sound, V = this.voice, name = (id: string | null | undefined) => crew.find(c => c.id === id)?.name ?? 'der Crew', shout = (id: string | null | undefined, words: Parameters<Voice['shout']>[0], won = false) => { const c = crew.find(q => q.id === id); if (c) V.shout(words, VOICES[c.color % VOICES.length]!, 0, true, won ? c.id : undefined); }, hit = (s: number) => { this.hit = { at: w, s }; };
     if (y.step === 'draw') {
       if (now(COMMAND)) V.say(COMMANDS[y.part], 3); if (now(CALLS) && y.waiting.length && !y.round) V.call(`${name(y.waiting[0])}! Mal einfach drauflos!`, 2);
-      if (y.out !== null && y.lit !== null) { const u = v.clock - y.out, q = u - (t - b); if (q < -WARNING && u >= -WARNING && crew.some(c => !y.done.includes(c.id))) V.say('w8', .5); if (y.round === 0 && v.clock - y.lit < .2 && v.clock - y.lit >= 0 && v.clock - y.lit - (t - b) < 0) S.pop(); }
+      if (y.out !== null && y.lit !== null) { const u = v.clock - y.out, q = u - (t - b); if (q < -WARNING && u >= -WARNING && crew.some(c => !y.done.includes(c.id))) V.say('w8', .5); if (y.round === 0 && y.lit !== this.lit && v.clock >= y.lit) { this.lit = y.lit; if (v.clock - y.lit < 2.5) { S.pop(); V.say('w22', 6); } } }
     } else if (y.step === 'vote') { if (now(ASKS)) V.say((['w5', 'w6', 'w7', 'w6', 'w20'] as const)[y.round]!, 3); for (let i = 0; i < y.drafts; i++) if (now(HANG.from + i * HANG.gap)) S.pop(); }
     else if (y.step === 'nails') {
       const R = revealAt(y.nails.length, !!y.tie), author = y.authors[y.winner ?? 0]; if (now(.2) && author === null) V.say('w11', 3); y.nails.forEach((_, i) => { if (now(NAIL.from + i * NAIL.gap)) { S.crash(.42); hit(.16); } });

@@ -5,7 +5,7 @@ import { HIGH, MOST_DOTS, MOST_LETTERS, PARTS, fits, isPainted, isStroke, letter
 import { doodle } from '../src/games/shipyard/doodles.ts';
 import { Shipyard, yardMood, type Mate } from '../src/games/shipyard/rules.ts';
 import { LINES, type Line } from '../src/games/shipyard/lines.ts';
-import { ASKS, BUILD, BURNS, CALLS, CHOOSE, COMMAND, GRACE, LATEST_LIGHT, LAUNCH, LEAST_DRAW, LEAST_VOTE, LEAVE, NAIL, NAMES_FOR, WARNING, WARNS_FOR, hungAt, nailsEnd, revealAt, tieAt } from '../src/games/shipyard/timing.ts';
+import { ASKS, BUILD, BURNS, CALLED, CALLS, CHOOSE, COMMAND, EXPLAINS, FIRST_LIGHT, GRACE, LATEST_LIGHT, LAUNCH, LEAST_DRAW, LEAST_VOTE, LEAVE, NAIL, NAMES_FOR, WARNING, WARNS_FOR, hungAt, nailsEnd, revealAt, tieAt } from '../src/games/shipyard/timing.ts';
 
 const seeded = (n = 7) => () => { n = n * 16807 % 2147483647; return n / 2147483647; };
 const LINE = writeStroke({ tool: 'b', color: 2, more: false, dots: [[10, 20], [500, 300.25]] });
@@ -31,15 +31,17 @@ test('Each motif of the practice pirates is a correct drawing inside the sheet',
 });
 
 test('The candle waits for the first stroke of everybody, but not forever', () => {
-  const a = new Yard('ab', 'z').wait(3); assert.equal(a.y.state().lit, null); assert.deepEqual(a.y.state().waiting, ['a', 'b']); a.paint('a', false).wait(.1); assert.equal(a.y.state().lit, null); a.paint('b', false).wait(.1); const { lit, out } = a.y.state(); assert.ok(lit); assert.ok(Math.abs(out! - lit - BURNS.hull) < .001);
+  const e = new Yard('ab').paint('ab', false).wait(FIRST_LIGHT - .2); assert.equal(e.y.state().lit, null, 'first he gives the command'); e.wait(.3); assert.ok(e.y.state().lit);
+  const a = new Yard('ab', 'z').wait(FIRST_LIGHT + .2); assert.equal(a.y.state().lit, null); assert.deepEqual(a.y.state().waiting, ['a', 'b']); a.paint('a', false).wait(.1); assert.equal(a.y.state().lit, null); a.paint('b', false).wait(.1); const { lit, out } = a.y.state(); assert.ok(lit); assert.ok(Math.abs(out! - lit - BURNS.hull) < .001);
   a.wait(BURNS.hull + GRACE - .3); assert.equal(a.y.step, 'draw'); a.wait(.5); assert.equal(a.y.step, 'vote'); assert.equal(a.y.drafts.length, 3);
   const b = new Yard('ab').wait(LATEST_LIGHT - .2); assert.equal(b.y.state().lit, null); b.wait(.4); assert.ok(b.y.state().lit);
-  const c = new Yard('ab').wait(1); c.crew[1]!.here = false; c.paint('a', false).wait(.1); assert.ok(c.y.state().lit, 'nobody waits for a phone that is away');
+  const c = new Yard('ab').wait(FIRST_LIGHT); c.crew[1]!.here = false; c.paint('a', false).wait(.1); assert.ok(c.y.state().lit, 'nobody waits for a phone that is away');
 });
 
 test('When all are ready the crew does not wait for the candle', () => {
-  const a = new Yard('abc').wait(1).paint('abc').wait(LEAST_DRAW - 1.2); assert.equal(a.y.step, 'draw', 'Krakeel finishes his command'); a.wait(.4); assert.equal(a.y.step, 'vote');
-  const b = new Yard('ab').paint('ab'); b.y.ready('a', 0, false); b.wait(LEAST_DRAW + 1); assert.equal(b.y.step, 'draw', 'somebody wants to change something'); b.y.ready('a', 0, true); b.wait(.1); assert.equal(b.y.step, 'vote');
+  const a = new Yard('abc').wait(1).paint('abc').wait(FIRST_LIGHT + EXPLAINS - 1.2); assert.equal(a.y.step, 'draw', 'Krakeel finishes what he says about the candle'); a.wait(.4); assert.equal(a.y.step, 'vote');
+  const d = new Yard('ab').paint('a').wait(CALLS + 1).paint('b').wait(CALLED + EXPLAINS - CALLS - 1.2); assert.equal(d.y.step, 'draw', 'he has called somebody first'); d.wait(.4); assert.equal(d.y.step, 'vote');
+  const b = new Yard('ab').paint('ab'); b.y.ready('a', 0, false); b.wait(FIRST_LIGHT + EXPLAINS + 1); assert.equal(b.y.step, 'draw', 'somebody wants to change something'); b.y.ready('a', 0, true); b.wait(.1); assert.equal(b.y.step, 'vote');
 });
 
 test('One nail for each player, never for the own part, and the most nails win', () => {
@@ -74,8 +76,8 @@ test('The sheet has an end, and undo makes room again', () => {
 test('Krakeel finishes each sentence before the next thing happens', () => {
   // The voices are MP3 files with a constant bit rate of 56 kbit/s, so the size tells the length. The speaker waits .2 s after each one. A line with a name has no recording.
   const long = (k: Line) => statSync(new URL(`../src/games/shipyard/voices/${k}.mp3`, import.meta.url)).size * 8 / 56_000 + .2, call = (text: string) => 1.6 + text.length * .055, name = 'Kapitän Wolfga';
-  const until = (from: number, k: Line | number, to: number, what: string) => { const n = typeof k === 'number' ? k : long(k); assert.ok(from + n <= to, `${what}: ${from} + ${n.toFixed(2)} > ${to}`); }; assert.equal(Object.keys(LINES).length, 21); assert.equal(name.length, 14, 'the longest name');
-  for (const k of ['w1', 'w2', 'w3', 'w4', 'w19'] as const) until(COMMAND, k, LEAST_DRAW, k); until(CALLS, call(`${name}! Mal einfach drauflos!`), LATEST_LIGHT, 'call'); until(0, 'w8', WARNS_FOR, 'w8'); assert.ok(WARNS_FOR < WARNING);
+  const until = (from: number, k: Line | number, to: number, what: string) => { const n = typeof k === 'number' ? k : long(k); assert.ok(from + n <= to, `${what}: ${from} + ${n.toFixed(2)} > ${to}`); }; assert.equal(Object.keys(LINES).length, 22); assert.equal(name.length, 14, 'the longest name');
+  for (const k of ['w1', 'w2', 'w3', 'w4', 'w19'] as const) until(COMMAND, k, LEAST_DRAW, k); until(CALLS, call(`${name}! Mal einfach drauflos!`), CALLED, 'call'); assert.ok(CALLED < LATEST_LIGHT); until(COMMAND, 'w1', FIRST_LIGHT, 'w1'); until(0, 'w22', EXPLAINS, 'w22'); until(0, 'w8', WARNS_FOR, 'w8'); assert.ok(WARNS_FOR < WARNING);
   for (const k of ['w5', 'w6', 'w7', 'w20'] as const) until(ASKS, k, LEAST_VOTE, k); until(tieAt(3), 'w9', revealAt(3, true), 'w9'); until(tieAt(3), 'w10', revealAt(3, true), 'w10'); until(.2, 'w11', nailsEnd(0, false), 'w11'); until(.25, call(`Das ist von ${name}!`), NAMES_FOR, 'name'); assert.ok(NAIL.from > .5);
   for (const k of ['w12', 'w13', 'w14', 'w21'] as const) until(BUILD.say, k, BUILD.gold, k); assert.ok(BUILD.gold + 1.6 < BUILD.end);
   until(LAUNCH.tada, 'w15', LAUNCH.name, 'w15'); until(LAUNCH.name, call(`${name} tauft sie! Als Kapitän auf Probe.`), LAUNCH.throws + .5, 'baptism'); until(LAUNCH.name, 'w17', LAUNCH.throws, 'w17'); until(LAUNCH.say, 'w16', LAUNCH.call, 'w16'); until(LAUNCH.call, 'w18', LAUNCH.board, 'w18');

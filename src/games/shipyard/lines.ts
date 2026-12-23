@@ -23,6 +23,7 @@ export const LINES = {
   w19: 'Und jetzt Kanonen! Damit uns keiner mehr auslacht!',
   w20: 'Und welche davon macht am meisten Krach?',
   w21: 'Das kracht! Dafür gibt es Dublonen.',
+  w22: 'Die Kerze brennt! Ihr habt nur so lange Zeit, bis sie aus ist.',
 };
 export type Line = keyof typeof LINES;
 /** His command for each part. It is all that he explains. */

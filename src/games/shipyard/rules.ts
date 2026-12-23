@@ -3,7 +3,7 @@
 import { PARTS, fits, isPainted, isStroke, undone, type Drawing, type Part, type ShipParts } from '../../shared/drawing.ts';
 import type { Mood } from '../reef-slalom/mood.ts';
 import { doodle } from './doodles.ts';
-import { BUILD, BURNS, CHOOSE, GRACE, LATEST_LIGHT, LAUNCH, LEAST_DRAW, LEAST_VOTE, LEAVE, WARNING, WARNS_FOR, hungAt, nailsEnd, revealAt } from './timing.ts';
+import { BUILD, BURNS, CALLED, CALLS, CHOOSE, EXPLAINS, FIRST_LIGHT, GRACE, LATEST_LIGHT, LAUNCH, LEAST_DRAW, LEAST_VOTE, LEAVE, WARNING, WARNS_FOR, hungAt, nailsEnd, revealAt } from './timing.ts';
 
 /** leave: somebody ends it early, and the clouds close. */
 export type Step = 'draw' | 'vote' | 'nails' | 'build' | 'launch' | 'leave';
@@ -62,8 +62,8 @@ export class Shipyard {
     this.clock = clock; this.crew = crew; const t = clock - this.at, here = crew.filter(c => c.here && !c.bot); let news = false;
     if (this.step === 'draw') {
       for (const c of crew) if (c.bot && !this.sheets.get(c.id)?.done && t >= this.plan(c.id, 7, 20)) { const { drawing, motif } = doodle(this.part, this.random, this.motifs); this.motifs.push(motif); this.sheets.set(c.id, { drawing: [...drawing], done: true }); news = true; }
-      if (this.lit === null && (t >= LATEST_LIGHT || (here.length > 0 && here.every(c => isPainted(this.drawing(c.id)))))) { this.light(); news = true; }
-      const all = crew.filter(c => c.here || c.bot), left = this.out === null ? Infinity : this.out - clock, speaks = left < WARNING && left > WARNING - WARNS_FOR; if ((this.out !== null && clock >= this.out + GRACE) || (t >= LEAST_DRAW && !speaks && all.length > 0 && all.every(c => this.sheets.get(c.id)?.done))) { this.collect(); return true; }
+      if (this.lit === null && (t >= LATEST_LIGHT || (t >= FIRST_LIGHT && here.length > 0 && here.every(c => isPainted(this.drawing(c.id)))))) { this.light(); news = true; }
+      const all = crew.filter(c => c.here || c.bot), left = this.out === null ? Infinity : this.out - clock, speaks = (left < WARNING && left > WARNING - WARNS_FOR) || (!this.round && clock < this.explained); if ((this.out !== null && clock >= this.out + GRACE) || (t >= LEAST_DRAW && !speaks && all.length > 0 && all.every(c => this.sheets.get(c.id)?.done))) { this.collect(); return true; }
     } else if (this.step === 'vote') {
       const hung = hungAt(this.drafts.length); for (const c of crew) if (c.bot && !this.votes.has(c.id) && t >= hung + this.plan(c.id, .8, 6)) { const L = this.drafts.map((_, i) => i).filter(i => this.drafts[i]!.id !== c.id); if (L.length) { this.votes.set(c.id, this.one(L)); news = true; } }
       if (t >= hung + CHOOSE || (t >= Math.max(LEAST_VOTE, hung) && crew.filter(c => c.here || c.bot).every(c => this.votes.has(c.id)))) { this.count(); return true; }
@@ -73,6 +73,8 @@ export class Shipyard {
   }
   private go(step: Step): void { this.step = step; this.at = this.clock; this.plans.clear(); }
   private light(): void { this.lit = this.clock; this.out = this.lit + BURNS[this.part]; }
+  /** In the first round he explains the candle. When he calls somebody at that moment, he finishes that first. */
+  private get explained(): number { const lit = this.lit ?? this.clock, u = lit - this.at; return (u > CALLS && u < CALLED ? this.at + CALLED : lit) + EXPLAINS; }
   private paint(): void { this.go('draw'); this.sheets.clear(); this.votes.clear(); this.drafts = []; this.nails = []; this.tie = this.winner = this.lit = this.out = null; this.motifs = []; if (this.round) this.light(); }
   /** The candle is out, or all are ready. Nobody knows who made which draft. */
   private collect(): void {
