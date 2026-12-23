@@ -3,6 +3,7 @@ export const LINES = {
   k601: 'Das war kein Donner, das war mein Herz! Alle Mann an Deck!',
   k602: 'Auf eurem Handy stehen ein Befehl und eine Arbeit. Den Befehl muss ein anderer machen. Also brüllt ihn, so laut ihr könnt!',
   k621: 'Und hört gut zu, wer eure Arbeit ruft! Sind wir zu langsam, läuft das Schiff voll.',
+  k623: 'Jeder Befehl, der zu spät kommt, schlägt ein Leck in den Rumpf. Und jeder erledigte Befehl stopft eins.',
   k603: 'Es wird schlimmer! Jeder bekommt noch eine Arbeit dazu.',
   k604: 'Da kommt eine Riesenwelle! Kippt alle das Handy zur anderen Seite!',
   k605: 'Die nächste Welle!',

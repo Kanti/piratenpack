@@ -82,8 +82,8 @@ export type Panel = Common & (
   | { kind: 'path'; done: boolean }
   /** Strokes with the oar. side: -1 left, 1 right */
   | { kind: 'row'; side: -1 | 1; go: boolean; /** strokes so far, and how good the last one was */ n: number; last: number }
-  /** The work on the deck. The title is an order for somebody else, and things is what this player has. lean: everybody tilts to this side now. n: how often this player has worked, ok: somebody wanted the last one */
-  | { kind: 'deck'; things: readonly { name: string; move: Move }[]; lean: -1 | 0 | 1; n: number; ok: boolean }
+  /** The work on the deck. The title is an order for somebody else, and things is what this player has. lean: everybody tilts to this side now. n: how often something has happened here, ok: it was good, tell: what it was. water: how full the ship is, from 0 to 1. calls: a practice pirate must do the order, and hears it when the player taps on it */
+  | { kind: 'deck'; things: readonly { name: string; move: Move }[]; lean: -1 | 0 | 1; n: number; ok: boolean; tell: string; water: number; calls?: boolean }
   /** Three secret crates, and what this player tells the customs about them */
   | { kind: 'load'; crates: readonly { name: string; icon: string; worth: number; bad: boolean }[]; options: readonly Option[]; chosen: number | null }
   /** The officer puts a stamp on each one: go through, or open the crates. At least one, and not more than most */

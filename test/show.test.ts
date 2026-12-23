@@ -21,6 +21,7 @@ import { SPARE, TITLES, awards } from '../src/games/finale/titles.ts';
 import { LEAST, MIDDLE, MOST, backFor, counted, peekFor, placesOf, pledges, worthOf } from '../src/games/treasure/rules.ts';
 import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { claimsFor, isBad, loadOf } from '../src/games/customs/rules.ts';
+import type { LiveStorm } from '../src/games/storm/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
 import { MINUTES, NEEDS, roundsOf } from '../src/games/length.ts';
@@ -150,6 +151,15 @@ test('The storm works with one player, with a few and with ten, and everybody ge
     const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g > 0 && g <= 252, `${n}: ${all}`); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Sturmbezwinger')); assert.ok(r.show.ids.every(k => !k.startsWith('guest-')));
   }
   assert.ok(ends.has('done'), [...ends].join());
+});
+test('In the storm it counts what the players do, also with practice pirates', () => {
+  // One player with practice pirates. It works at once, works slowly, or only looks.
+  const sail = (react: number, hold: boolean) => { const at = new Map<string, number>(); let leaks = 0; const r = run('storm', 1, 7, { real: true, mine: 'p0', look: s => {
+    leaks = Math.max(leaks, (s.live?.() as LiveStorm | undefined)?.leaks?.length ?? 0); const p = s.panel('p0'); if (p?.kind !== 'deck' || !p.water || p.title === 'Das ist deine Arbeit!') return; if (p.lean) { if (hold) s.act('p0', p.key, { tilt: p.lean }); return; }
+    const due = (k: string) => { if (!at.has(k)) at.set(k, s.clock + react); return s.clock >= at.get(k)!; }; if (p.calls && due(p.burn!)) s.act('p0', p.key, { call: true });
+    for (const [i, t] of p.things.entries()) { const call = THINGS.find(q => q.name === t.name)!.call, wanted = s.crew.some(m => { const q = m.id === 'p0' ? null : s.panel(m.id); return q?.kind === 'deck' && q.left !== undefined && q.title === call; }); if (!wanted) at.delete(call); else if (due(call)) { s.act('p0', p.key, { did: i }); at.delete(call); } }
+  } }); return { end: r.evening.night.choices.storm, leaks }; };
+  const good = sail(2, true), slow = sail(12, true), none = sail(999, false); assert.equal(good.end, 'done'); assert.notEqual(slow.end, 'done'); assert.equal(none.end, 'failed'); assert.ok(none.leaks > 2 && good.leaks < none.leaks, `${good.leaks} ${none.leaks}`);
 });
 test('An order in the storm is always for somebody else, and only the right one can do it', () => {
   let orders = 0, waves = 0; const r = run('storm', 4, 5, { real: true, mine: 'p1', look: s => {

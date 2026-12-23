@@ -11,7 +11,7 @@ const fixed = (around: number): Need => ({ around, each: 0, least: 1, most: 1 })
 /** Measured with crews that answer at normal speed. A test compares them with the scripts. */
 export const NEEDS: Record<Station | 'yard', Need> = {
   yard: { around: 45, each: 88, least: 3, most: 5 }, market: { around: 110, each: 18, least: 4, most: 9 }, yarn: { around: 25, each: 70, least: 2, most: 7 }, guess: { around: 35, each: 38, least: 0, most: 7 }, wheel: fixed(90),
-  fog: fixed(120), reef: fixed(200), storm: { around: 40, each: 5, least: 7, most: 14 }, customs: { around: 75, each: 65, least: 2, most: 4 }, glitter: { around: 70, each: 16, least: 3, most: 6 },
+  fog: fixed(120), reef: fixed(200), storm: { around: 47, each: 5, least: 7, most: 14 }, customs: { around: 75, each: 65, least: 2, most: 4 }, glitter: { around: 70, each: 16, least: 3, most: 6 },
   spy: { around: 130, each: 22, least: 3, most: 5 }, duel: { around: 65, each: 5, least: 10, most: 20 }, oracle: { around: 95, each: 41, least: 4, most: 12 }, cave: { around: 120, each: 52, least: 2, most: 6 }, treasure: fixed(155), finale: fixed(140),
 };
 /** The flight before a station takes some seconds too. The chart takes a little more, but the crew hardly feels it. */

@@ -81,8 +81,8 @@ const MOVES: Record<Move, { hint: string; times: number; picture: string }> = {
   tap: { hint: 'Schnell tippen', times: 6, picture: `<circle class="ring" r="34" fill="none" stroke="#fffdf2" stroke-width="7"/><circle r="17" fill="#ffd670" stroke="#1b1836" stroke-width="4"/>` },
 };
 const deck: Maker<'deck'> = (box, send, first) => {
-  let p = first, shown = '', leans = 0, dragged = 0, tiltedTo = 0; const list = el('div', 'things'), wave = el('div', 'level'), timer = window.setInterval(() => tick(), 60); let cards: { move: Move; n: number; e: HTMLElement; dots: HTMLElement; at: number }[] = [], sent = 9;
-  wave.innerHTML = `${SVG('-200 -130 400 260', `<g class="want"><path d="M-150 0L-86 -52V-22H-40V22H-86V52Z" ${ARROW}/></g><g class="boat"><path d="M-96 6C-90 62 -60 84 0 84C60 84 90 62 96 6Z" fill="#b98258"/><path d="M-5 6V-104H5V6Z" fill="#7e4732"/><path d="M12 -98C70 -84 78 -40 70 -12H12Z" fill="#fffdf2"/></g>`)}`; box.append(list, wave); const boat = wave.querySelector<SVGElement>('.boat')!;
+  let p = first, shown = '', leans = 0, dragged = 0, tiltedTo = 0; const list = el('div', 'things'), wave = el('div', 'level'), sea = el('div', 'rising'), call = el('button', 'paper calls', 'Brüllen!'), tells = el('div', 'tells'), timer = window.setInterval(() => tick(), 60); let cards: { move: Move; n: number; e: HTMLElement; dots: HTMLElement; at: number }[] = [], sent = 9;
+  wave.innerHTML = `${SVG('-200 -130 400 260', `<g class="want"><path d="M-150 0L-86 -52V-22H-40V22H-86V52Z" ${ARROW}/></g><g class="boat"><path d="M-96 6C-90 62 -60 84 0 84C60 84 90 62 96 6Z" fill="#b98258"/><path d="M-5 6V-104H5V6Z" fill="#7e4732"/><path d="M12 -98C70 -84 78 -40 70 -12H12Z" fill="#fffdf2"/></g>`)}`; box.append(sea, call, list, wave, tells); call.onclick = () => { buzz([40, 30, 90]); send({ call: true }); }; const boat = wave.querySelector<SVGElement>('.boat')!;
   /** One part of the movement. When it is complete, the server hears about it. */
   const did = (move: Move) => { const i = cards.findIndex(c => c.move === move), c = cards[i]; if (!c || p.lean) return; const now = performance.now(); c.n = now - c.at > 2600 ? 1 : c.n + 1; c.at = now; buzz(12); c.e.classList.remove('bumps'); void c.e.offsetWidth; c.e.classList.add('bumps'); if (c.n >= MOVES[move].times) { c.n = 0; send({ did: i }); } dots(c); };
   const dots = (c: typeof cards[number]) => { [...c.dots.children].forEach((d, i) => { d.className = i < c.n ? 'on' : ''; }); };
@@ -104,8 +104,8 @@ const deck: Maker<'deck'> = (box, send, first) => {
   return {
     update(q) {
       const text = JSON.stringify(q.things); if (text !== shown) { shown = text; const old = cards; cards = q.things.map((t, i) => old[i]?.move === t.move && old[i]!.e.querySelector('b')?.textContent === t.name ? old[i]! : card(t)); list.replaceChildren(...cards.map(c => c.e)); if (old.length && cards.length > old.length) buzz([60, 60, 60]); }
-      list.hidden = !!q.lean; wave.hidden = !q.lean; if (q.lean !== p.lean || q === first) { wave.style.setProperty('--to', String(-q.lean)); if (q.lean) buzz([90, 50, 90, 50, 160]); }
-      if (q.n !== p.n) { list.dataset.how = q.ok ? 'good' : 'bad'; list.classList.remove('tells'); void list.offsetWidth; list.classList.add('tells'); if (q.ok) buzz([30, 30, 80]); } p = q;
+      list.hidden = !!q.lean; wave.hidden = !q.lean; call.hidden = !q.calls || !!q.lean; sea.style.height = `${q.water * 82}%`; sea.classList.toggle('high', q.water > .66); if (q.lean !== p.lean || q === first) { wave.style.setProperty('--to', String(-q.lean)); if (q.lean) buzz([90, 50, 90, 50, 160]); }
+      if (q.n !== p.n) { tells.textContent = q.tell; tells.dataset.how = q.ok ? 'good' : 'bad'; tells.classList.remove('on'); void tells.offsetWidth; tells.classList.add('on'); buzz(q.ok ? [30, 30, 80] : [220]); } p = q;
     }, end() { clearInterval(timer); motion.onStroke = null; box.onpointerdown = box.onpointermove = box.onpointerup = box.onpointercancel = null; },
   };
 };
