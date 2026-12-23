@@ -4,7 +4,7 @@ import { WEIGHT, together, type Success } from '../show/purse.ts';
 import { GOAL, SHIP, START, costOf, lengthOf, makeBay, placeOn, pointAt, readCourse, type Point } from './bay.ts';
 
 /** So long the fog is open, with the telescope one second longer. So long the crew can draw, and so long it can row. */
-export const OPEN = 1.3, DRAWS = 32, ROWS = 75;
+export const OPEN = 2, DRAWS = 32, ROWS = 100;
 /** Seconds between two beats of the drum */
 export const EVERY = 1.35;
 /** A stroke this near to the beat is perfect, and a stroke this near is still good. */
@@ -42,7 +42,7 @@ export function* fog(s: Show): Script {
       clock += dt; const err = aim(); if (drum()) for (const m of s.crew) if (m.bot) { const want = .78 - (side.get(m.id) ?? 1) * err * 1.5; if (want > .22) plans.set(m.id, { at: beat * EVERY + s.random() * .3, v: Math.min(1, want) }); }
       for (const [id, p] of plans) if (clock >= p.at) { plans.delete(id); stroke(id, p.v); }
       // The current helps a little, so nobody goes in circles.
-      const calm = Math.exp(-dt * .75); left *= calm; right *= calm; a += ((left - right) * 1.25 + err * .5) * dt; a = Math.max(-2.2, Math.min(2.2, a)); v += (1.1 + (left + right) * 3.2 - v) * (1 - Math.exp(-dt * 1.6)); x += Math.sin(a) * v * dt; y -= Math.cos(a) * v * dt;
+      const calm = Math.exp(-dt * .75); left *= calm; right *= calm; a += ((left - right) * 1.25 + err * .5) * dt; a = Math.max(-2.2, Math.min(2.2, a)); v += (.9 + (left + right) * 2.5 - v) * (1 - Math.exp(-dt * 1.6)); x += Math.sin(a) * v * dt; y -= Math.cos(a) * v * dt;
       for (const [i, r] of rocks.entries()) { const dx = x - r.x, dy = y - r.y, d = Math.hypot(dx, dy) || .01, most = r.r + SHIP; if (d >= most) continue; x = r.x + dx / d * most; y = r.y + dy / d * most; const out = Math.atan2(dx, -dy); a += turn(out - a) * Math.min(1, dt * 1.6); if (hits.includes(i)) continue; hits.push(i); v = -1.4; left *= .3; right *= .3; s.mood('all', 'fear'); hurt = clock; if (clock - spoke > 6) { spoke = clock; s.start((['k508', 'k509', 'k510'] as const)[calls++ % 3]!); } }
       if (hurt >= 0 && clock - hurt > 1.4) { hurt = -1; s.mood('all', 'calm'); } if (x < 6) { x = 6; a += dt; } if (x > 94) { x = 94; a -= dt; } y = Math.min(97, y); if (y < 12) a += turn(Math.atan2(GOAL[0] - x, y - GOAL[1] + 5) - a) * Math.min(1, dt * 3); if (y <= GOAL[1]) through = true;
     },

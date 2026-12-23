@@ -162,7 +162,7 @@ export abstract class ShowStage {
     const g = this.v.show.gold; if (g && g.n !== this.gold) { this.gold = g.n; this.goldAt = this.w - Math.min(9, Math.max(0, this.v.clock - g.at)); this.pays = []; const most = Math.max(1, ...g.list.map(q => Math.abs(q[1]))), each = Math.max(1, Math.floor(COINS / Math.max(1, g.list.length))); g.list.forEach(([id, n], i) => { const k = Math.min(each, Math.max(1, Math.round(Math.abs(n) / most * 7))); for (let j = 0; j < k; j++) this.pays.push({ id, from: i * .07 + j * .13, out: n < 0 }); }); }
     const u = this.w - this.goldAt; let n = 0; if (u < 4) for (const [i, c] of this.pays.entries()) {
       const a = this.actors.get(c.id), q = (u - c.from) / .62; if (!a || q <= 0 || n >= COINS) continue; if (q >= 1) { if (q - .03 < 1 && i % 2 === 0) this.sound.coin(i); continue; }
-      const P = a.pirate.G.position, side = (h1(i + 5) - .5) * 1.5, k = c.out ? 1 - q : q; DUMMY.position.set(P.x + side * (1 - k), P.y + 1.3 + (1 - k * k) * 6.4, P.z + .5); DUMMY.rotation.set(Math.PI / 2 + u * 9 + i, u * 5 + i, 0); DUMMY.scale.setScalar(1); DUMMY.updateMatrix(); this.coins.setMatrixAt(n++, DUMMY.matrix); if (q < .05) a.hop = this.w - .02;
+      const P = a.pirate.G.position, S = Math.min(1, a.pirate.G.scale.y), side = (h1(i + 5) - .5) * 1.5, k = c.out ? 1 - q : q; DUMMY.position.set(P.x + side * (1 - k) * S, P.y + (1.3 + (1 - k * k) * 6.4) * S, P.z + .5 * S); DUMMY.rotation.set(Math.PI / 2 + u * 9 + i, u * 5 + i, 0); DUMMY.scale.setScalar(S); DUMMY.updateMatrix(); this.coins.setMatrixAt(n++, DUMMY.matrix); if (q < .05) a.hop = this.w - .02;
     }
     this.coins.count = n; this.coins.instanceMatrix.needsUpdate = true;
   }
