@@ -61,8 +61,8 @@ test('Nobody has to vote, and nobody has to paint', () => {
   const c = new Yard('a').paint('a').wait(9, 'nails'); assert.equal(c.y.step, 'nails', 'a single draft wins without a vote'); assert.deepEqual(c.y.state().authors, ['a']);
 });
 
-test('With practice pirates the ship is ready after four parts, and the crew has a captain', () => {
-  const a = new Yard('', 'wxyz'); a.wait(400, 'launch'); assert.deepEqual(Object.keys(a.y.ship).sort(), [...PARTS].sort()); assert.ok(a.y.captain); assert.ok(!a.y.finished); a.wait(LAUNCH.end + .1); assert.ok(a.y.finished);
+test('With practice pirates the ship is ready after five parts, and the crew has a captain', () => {
+  const a = new Yard('', 'wxyz'); a.wait(500, 'launch'); assert.deepEqual(Object.keys(a.y.ship).sort(), [...PARTS].sort()); assert.ok(a.y.captain); assert.ok(!a.y.finished); a.wait(LAUNCH.end + .1); assert.ok(a.y.finished);
   const b = new Yard('a', 'z').wait(2); assert.ok(b.y.leave()); assert.ok(!b.y.leave()); b.wait(LEAVE + .1); assert.ok(b.y.finished);
 });
 
@@ -74,9 +74,9 @@ test('The sheet has an end, and undo makes room again', () => {
 test('Krakeel finishes each sentence before the next thing happens', () => {
   // The voices are MP3 files with a constant bit rate of 56 kbit/s, so the size tells the length. The speaker waits .2 s after each one. A line with a name has no recording.
   const long = (k: Line) => statSync(new URL(`../src/games/shipyard/voices/${k}.mp3`, import.meta.url)).size * 8 / 56_000 + .2, call = (text: string) => 1.6 + text.length * .055, name = 'Kapitän Wolfga';
-  const until = (from: number, k: Line | number, to: number, what: string) => { const n = typeof k === 'number' ? k : long(k); assert.ok(from + n <= to, `${what}: ${from} + ${n.toFixed(2)} > ${to}`); }; assert.equal(Object.keys(LINES).length, 18); assert.equal(name.length, 14, 'the longest name');
-  for (const k of ['w1', 'w2', 'w3', 'w4'] as const) until(COMMAND, k, LEAST_DRAW, k); until(CALLS, call(`${name}! Mal einfach drauflos!`), LATEST_LIGHT, 'call'); until(0, 'w8', WARNS_FOR, 'w8'); assert.ok(WARNS_FOR < WARNING);
-  for (const k of ['w5', 'w6', 'w7'] as const) until(ASKS, k, LEAST_VOTE, k); until(tieAt(3), 'w9', revealAt(3, true), 'w9'); until(tieAt(3), 'w10', revealAt(3, true), 'w10'); until(.2, 'w11', nailsEnd(0, false), 'w11'); until(.25, call(`Das ist von ${name}!`), NAMES_FOR, 'name'); assert.ok(NAIL.from > .5);
-  for (const k of ['w12', 'w13', 'w14'] as const) until(BUILD.say, k, BUILD.gold, k); assert.ok(BUILD.gold + 1.6 < BUILD.end);
+  const until = (from: number, k: Line | number, to: number, what: string) => { const n = typeof k === 'number' ? k : long(k); assert.ok(from + n <= to, `${what}: ${from} + ${n.toFixed(2)} > ${to}`); }; assert.equal(Object.keys(LINES).length, 21); assert.equal(name.length, 14, 'the longest name');
+  for (const k of ['w1', 'w2', 'w3', 'w4', 'w19'] as const) until(COMMAND, k, LEAST_DRAW, k); until(CALLS, call(`${name}! Mal einfach drauflos!`), LATEST_LIGHT, 'call'); until(0, 'w8', WARNS_FOR, 'w8'); assert.ok(WARNS_FOR < WARNING);
+  for (const k of ['w5', 'w6', 'w7', 'w20'] as const) until(ASKS, k, LEAST_VOTE, k); until(tieAt(3), 'w9', revealAt(3, true), 'w9'); until(tieAt(3), 'w10', revealAt(3, true), 'w10'); until(.2, 'w11', nailsEnd(0, false), 'w11'); until(.25, call(`Das ist von ${name}!`), NAMES_FOR, 'name'); assert.ok(NAIL.from > .5);
+  for (const k of ['w12', 'w13', 'w14', 'w21'] as const) until(BUILD.say, k, BUILD.gold, k); assert.ok(BUILD.gold + 1.6 < BUILD.end);
   until(LAUNCH.tada, 'w15', LAUNCH.name, 'w15'); until(LAUNCH.name, call(`${name} tauft sie! Als Kapitän auf Probe.`), LAUNCH.throws + .5, 'baptism'); until(LAUNCH.name, 'w17', LAUNCH.throws, 'w17'); until(LAUNCH.say, 'w16', LAUNCH.call, 'w16'); until(LAUNCH.call, 'w18', LAUNCH.board, 'w18');
 });

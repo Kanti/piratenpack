@@ -2,10 +2,10 @@
 // A drawing is a list of strokes. A stroke is a tool, a colour, and its points with two letters for each coordinate.
 
 /** The parts of the ship, in the order of the rounds */
-export const PARTS = ['hull', 'sail', 'flag', 'figure'] as const;
+export const PARTS = ['hull', 'sail', 'flag', 'figure', 'cannon'] as const;
 export type Part = (typeof PARTS)[number];
 /** Each sheet is 1000 wide. This is its height. */
-export const HIGH: Record<Part, number> = { hull: 390, sail: 684, flag: 667, figure: 1000 };
+export const HIGH: Record<Part, number> = { hull: 390, sail: 684, flag: 667, figure: 1000, cannon: 400 };
 export type Drawing = readonly string[];
 /** The parts that the crew has made for its ship */
 export type ShipParts = Partial<Record<Part, Drawing>>;

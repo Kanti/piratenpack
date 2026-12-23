@@ -36,7 +36,7 @@ export const isStation = (s: unknown): s is Station => typeof s === 'string' && 
 /** On a short evening the crew can leave out one of each pair. The reef stands for both ways at the fork. */
 const PAIRS: readonly (readonly [Station, Station])[] = [['market', 'yarn'], ['wheel', 'reef'], ['storm', 'customs'], ['glitter', 'oracle']];
 
-const PAINTED: Record<string, string> = { sail: 'Wer hat das große Segel gemalt?', flag: 'Wer hat die Flagge gemalt?', figure: 'Wer hat die Galionsfigur gemalt?' };
+const PAINTED: Record<string, string> = { sail: 'Wer hat das große Segel gemalt?', flag: 'Wer hat die Flagge gemalt?', figure: 'Wer hat die Galionsfigur gemalt?', cannon: 'Wer hat unsere Kanonen gemalt?' };
 
 export class Evening {
   readonly night = new Night(); private done = -1;

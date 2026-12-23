@@ -8,14 +8,19 @@ type Outline = readonly (readonly number[])[];
 const SAIL: Outline = [[8, 10, 1], [992, 10, 1], [974, 340], [992, 672, 1], [916, 640], [750, 674], [584, 640], [416, 674], [250, 640], [84, 674], [8, 672, 1], [26, 340]];
 const FLAG: Outline = [[8, 24, 1], [260, 10], [520, 30], [760, 14], [992, 28, 1], [984, 340], [992, 640, 1], [740, 654], [500, 634], [250, 656], [8, 642, 1], [14, 330]];
 const FIGURE: Outline = [[10, 14, 1], [520, 8], [988, 12, 1], [992, 500], [986, 990, 1], [480, 994], [12, 988, 1], [8, 500]];
+/** A barrel from its back end to its mouth: place along it, and radius. The cannons on the TV are round and use the same numbers. */
+export const BARREL: readonly (readonly [x: number, r: number])[] = [[8, 6], [24, 46], [62, 60], [98, 48], [118, 70], [124, 184], [188, 188], [196, 166], [430, 146], [434, 164], [486, 162], [490, 140], [800, 110], [806, 126], [842, 124], [848, 108], [900, 128], [938, 166], [984, 170], [992, 156]];
+/** Radius of the hole */
+export const MUZZLE = 92;
+const CANNON: Outline = [...BARREL.map(([x, r]) => [x, 200 - r, 1]), ...[...BARREL].reverse().map(([x, r]) => [x, 200 + r, 1])];
 /** The edge of a part */
-export const outlineOf = (part: Part): number[][] => sp(part === 'hull' ? hullOutline() : part === 'sail' ? SAIL : part === 'flag' ? FLAG : FIGURE);
+export const outlineOf = (part: Part): number[][] => sp(part === 'hull' ? hullOutline() : part === 'sail' ? SAIL : part === 'flag' ? FLAG : part === 'cannon' ? CANNON : FIGURE);
 const trace = (g: G2, P: Outline) => { g.beginPath(); P.forEach((q, i) => i ? g.lineTo(q[0]!, q[1]!) : g.moveTo(q[0]!, q[1]!)); g.closePath(); };
 const PLANKS = ['#d9ad80', '#d0a274', '#dfb58a', '#c99a6c'];
 
 /** The part before anybody paints it */
 export function paintBlank(g: G2, part: Part, whole = false): void {
-  const H = HIGH[part], P = outlineOf(part); g.save(); if (!whole) { trace(g, P); g.clip(); } g.fillStyle = part === 'hull' ? '#cfa173' : part === 'figure' ? '#fbf0d6' : '#f7ead0'; g.fillRect(0, 0, 1000, H);
+  const H = HIGH[part], P = outlineOf(part); g.save(); if (!whole) { trace(g, P); g.clip(); } g.fillStyle = part === 'hull' ? '#cfa173' : part === 'figure' ? '#fbf0d6' : part === 'cannon' ? '#c3c6d6' : '#f7ead0'; g.fillRect(0, 0, 1000, H);
   if (part === 'hull') { reseed(31); for (let y = 6, r = 0; y < H; y += 32, r++) for (let x = -rr(0, 160); x < 1000;) { const w = rr(120, 240); g.fillStyle = PLANKS[Math.floor(rr(0, 4))]!; g.fillRect(x, y, w - 2, 30); x += w; } }
   g.restore();
 }
@@ -27,6 +32,10 @@ export function paintSeams(g: G2, part: Part, whole = false): void {
     if (!whole) { g.fillStyle = 'rgba(16,40,86,.20)'; g.fillRect(0, WATER, 1000, H); g.strokeStyle = 'rgba(251,240,214,.55)'; g.lineWidth = 3; g.beginPath(); for (let x = 0; x <= 1000; x += 10) g.lineTo(x, WATER + Math.sin(x / 15) * 3); g.stroke(); }   // Below this line is water later.
   }
   if (part === 'sail') { g.strokeStyle = 'rgba(138,122,154,.32)'; g.lineWidth = 5; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(1000 * i / 6, 0); g.lineTo(1000 * i / 6, H); g.stroke(); } const S = g.createLinearGradient(0, 0, 0, H * .24); S.addColorStop(0, 'rgba(74,68,104,.30)'); S.addColorStop(1, 'rgba(74,68,104,0)'); g.fillStyle = S; g.fillRect(0, 0, 1000, H * .24); }
+  if (part === 'cannon') {   // light from above, and the edges of the rings: So it stays round and of iron.
+    const S = g.createLinearGradient(0, 0, 0, H); for (const [at, c] of [[0, 'rgba(255,253,242,0)'], [.2, 'rgba(255,253,242,.30)'], [.34, 'rgba(255,253,242,0)'], [.62, 'rgba(27,24,54,0)'], [1, 'rgba(27,24,54,.42)']] as const) S.addColorStop(at, c); g.fillStyle = S; g.fillRect(0, 0, 1000, H);
+    g.strokeStyle = 'rgba(27,24,54,.42)'; g.lineWidth = 6; for (const x of [121, 192, 432, 488, 803, 845]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  }
   g.restore(); if (part !== 'figure' && !whole) { trace(g, P); g.strokeStyle = 'rgba(27,24,54,.55)'; g.lineWidth = part === 'hull' ? 4 : 5; g.lineJoin = 'round'; g.stroke(); }
   if (part === 'hull') { const top = hullOutline().slice(0, 71); g.lineCap = g.lineJoin = 'round'; for (const [c, w] of [['#7e4732', 15], ['#f2bd5c', 9]] as const) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (const [x, y] of top) g.lineTo(x, y + 5); g.stroke(); } }
   g.restore();

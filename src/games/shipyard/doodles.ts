@@ -55,7 +55,14 @@ const FIGURE: ((h: Hand) => void)[] = [
   h => { h.skull(500, 380, 2.4, WHITE, INK); h.line([[270, 260], [500, 180], [730, 260]], h.one(RED, BLUE), 'c'); h.line([[290, 220], [500, 130], [710, 220]], h.one(RED, VIOLET), 'c'); },
   h => { h.line([[260, 240], [300, 520], [480, 720], [760, 780]], GOLD, 'c'); h.line([[310, 230], [350, 480], [520, 660], [770, 730]], GOLD, 'c'); h.line([[360, 240], [400, 440], [560, 600], [790, 690]], GOLD, 'c'); h.dot(260, 215, INK, 'b'); h.dot(500, 560, INK, 'b'); h.dot(590, 640, INK, 'b'); h.ring(560, 590, 80, 60, INK, 'a', .6, 2.6); },   // a banana with a face
 ];
-const ALL: Record<Part, ((h: Hand) => void)[]> = { hull: HULL, sail: SAIL, flag: FLAG, figure: FIGURE };
+const CANNON: ((h: Hand) => void)[] = [
+  h => { h.fill(h.one(INK, RED)); for (let i = 0; i < 3; i++) h.line([[190, 90 + i * 110], [380, 60 + i * 110], [520, 120 + i * 90], [640, 90 + i * 100], [760, 150 + i * 60]], [GOLD, ORANGE, GOLD][i]!, 'c'); },   // flames
+  h => { h.fill(BLUE); h.blob(820, 130, 40, 34, WHITE); h.dot(826, 132, INK, 'b'); h.line([[700, 290], [740, 230], [780, 290], [820, 230], [860, 290], [900, 230], [940, 290]], WHITE, 'b'); h.line([[330, 110], [400, 40], [440, 130]], WHITE, 'b'); },   // a shark
+  h => { h.fill(h.one(GREEN, VIOLET)); for (const x of [270, 380, 560, 670, 760]) h.line([[x, 30], [x + 20, 200], [x, 370]], WHITE, 'c'); },
+  h => { h.fill(h.one(VIOLET, BLUE)); for (const [x, y] of [[270, 200], [370, 130], [560, 230], [660, 160], [750, 220]] as const) h.star(x, y, .42, GOLD); },
+  h => { h.fill(h.one(ORANGE, GOLD)); for (const x of [600, 730]) { h.blob(x, 150, 48, 46, WHITE); h.dot(x + 8, 156, INK); } h.ring(665, 220, 90, 60, INK, 'b', .3, 2.85); h.dot(270, 140, RED); h.dot(340, 230, RED); h.dot(270, 300, RED); },   // a face
+];
+const ALL: Record<Part, ((h: Hand) => void)[]> = { hull: HULL, sail: SAIL, flag: FLAG, figure: FIGURE, cannon: CANNON };
 
 /** not: numbers of motifs that somebody else has already. Gives the drawing and the number of its motif. */
 export function doodle(part: Part, random: Random, not: readonly number[] = []): { drawing: Drawing; motif: number } {

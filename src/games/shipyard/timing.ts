@@ -3,7 +3,7 @@
 import type { Part } from '../../shared/drawing.ts';
 
 /** So long the candle burns for each part */
-export const BURNS: Record<Part, number> = { hull: 50, sail: 45, flag: 40, figure: 45 };
+export const BURNS: Record<Part, number> = { hull: 50, sail: 45, flag: 40, figure: 45, cannon: 40 };
 /** In the first round the candle waits until everybody has painted something. But not longer than this. */
 export const LATEST_LIGHT = 16;
 /** So long at least everybody paints, also when all are ready at once. The command is over then. */

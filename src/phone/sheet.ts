@@ -4,7 +4,7 @@ import type { PhoneYard } from '../games/shipyard/rules.ts';
 import { Ink, clipTo, layer, paintBlank, paintSeams } from '../stage/drawing.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const TITLES: Record<Part, string> = { hull: 'Bemale den Rumpf!', sail: 'Bemale das Segel!', flag: 'Bemale die Flagge!', figure: 'Male eine Galionsfigur!' };
+const TITLES: Record<Part, string> = { hull: 'Bemale den Rumpf!', sail: 'Bemale das Segel!', flag: 'Bemale die Flagge!', figure: 'Male eine Galionsfigur!', cannon: 'Bemale die Kanone!' };
 type Say = { t: 'stroke'; round: number; s: string } | { t: 'undo'; round: number } | { t: 'ready'; round: number; done: boolean };
 /** Points nearer than this say nothing new. In units of the sheet */
 const NEAR = 5;

@@ -24,12 +24,12 @@ interface Look { p: V3; b: V3 }
 const BENCH = { x: 40.2, z: 2.9 }, AT_THE_BOW: readonly [number, number] = [48.0, 1.3], D = 7;
 const WORK: Look = { p: [39.8, 4.5, 16.4], b: [39.8, 3.45, -2] }, THANKS: Look = { p: [39.6, 4.3, 14.2], b: [39.6, 2.9, -1] };
 /** Where the camera looks while a part goes on the ship */
-const CLOSE: Record<Part, Look> = { hull: { p: [40.4, 4.6, 15.2], b: [40.4, 3.0, -4] }, sail: { p: [42.4, 7.4, 13.8], b: [41.4, 7.2, -6] }, flag: { p: [43.4, 11.4, 9.5], b: [42.8, 13.4, -6] }, figure: { p: [51.6, 4.9, 9.8], b: [50.6, 3.7, -6] } };
+const CLOSE: Record<Part, Look> = { hull: { p: [40.4, 4.6, 15.2], b: [40.4, 3.0, -4] }, sail: { p: [42.4, 7.4, 13.8], b: [41.4, 7.2, -6] }, flag: { p: [43.4, 11.4, 9.5], b: [42.8, 13.4, -6] }, figure: { p: [51.6, 4.9, 9.8], b: [50.6, 3.7, -6] }, cannon: { p: [41.8, 3.9, 13.6], b: [41.2, 2.7, -4] } };
 const TADA: Look = { p: [41.4, 7.3, 25.6], b: [41.4, 7.8, -5] }, BAPTISM: Look = { p: [47.0, 4.7, 13.0], b: [47.0, 3.5, -3] }, BOARDING: Look = { p: [41.2, 6.4, 23.6], b: [41.2, 5.9, -4] };
 /** A new part before it is on the ship: the middle of its upper edge, how wide it is, and how it is turned. In the ship. */
-const PLACE: Record<Part, { at: V3; w: number; turn: number }> = (() => { const s = (onSheet(1, 0)[0] - onSheet(0, 0)[0]), left = -onSheet(0, 0)[0] / s, up = railY(XA) + .1; return { hull: { at: [left + 500 / s, up, 2.55], w: 1000 / s, turn: 0 }, sail: { at: [1.45, DECK + 6, .3], w: 4.9, turn: .95 }, flag: { at: [2.72, DECK + 11.9, .1], w: 2.7, turn: 0 }, figure: { at: [10.05, 4.3, .1], w: 3.2, turn: 0 } }; })();
+const PLACE: Record<Part, { at: V3; w: number; turn: number }> = (() => { const s = (onSheet(1, 0)[0] - onSheet(0, 0)[0]), left = -onSheet(0, 0)[0] / s, up = railY(XA) + .1; return { hull: { at: [left + 500 / s, up, 2.55], w: 1000 / s, turn: 0 }, sail: { at: [1.45, DECK + 6, .3], w: 4.9, turn: .95 }, flag: { at: [2.72, DECK + 11.9, .1], w: 2.7, turn: 0 }, figure: { at: [10.05, 4.3, .1], w: 3.2, turn: 0 }, cannon: { at: [1.6, 2.1, 2.9], w: 2.1, turn: 0 } }; })();
 /** Where Krakeel stands while he nails it on */
-const NAILS_AT: Record<Part, V3> = { hull: [2.2, 3.0, 2.7], sail: [-.6, 6.4, 1.6], flag: [.9, 12.9, .3], figure: [7.6, 3.75, 1.2] };
+const NAILS_AT: Record<Part, V3> = { hull: [2.2, 3.0, 2.7], sail: [-.6, 6.4, 1.6], flag: [.9, 12.9, .3], figure: [7.6, 3.75, 1.2], cannon: [-.1, 2.72, 2.35] };
 const RAIL: V3 = [-1.5, 2.72, 2.35], BOW: V3 = [6.4, railY(6.4) + .06, 1.35], HELM: V3 = [-3.35, railY(-3.6) + .06, 2.0], WHEEL: V3 = [-5.9, AFTERDECK, .3];
 
 export class YardStage {
@@ -54,13 +54,13 @@ export class YardStage {
     if (y.step === 'draw') {
       if (now(COMMAND)) V.say(COMMANDS[y.part], 3); if (now(CALLS) && y.waiting.length && !y.round) V.call(`${name(y.waiting[0])}! Mal einfach drauflos!`, 2);
       if (y.out !== null && y.lit !== null) { const u = v.clock - y.out, q = u - (t - b); if (q < -WARNING && u >= -WARNING && crew.some(c => !y.done.includes(c.id))) V.say('w8', .5); if (y.round === 0 && v.clock - y.lit < .2 && v.clock - y.lit >= 0 && v.clock - y.lit - (t - b) < 0) S.pop(); }
-    } else if (y.step === 'vote') { if (now(ASKS)) V.say((['w5', 'w6', 'w7', 'w6'] as const)[y.round]!, 3); for (let i = 0; i < y.drafts; i++) if (now(HANG.from + i * HANG.gap)) S.pop(); }
+    } else if (y.step === 'vote') { if (now(ASKS)) V.say((['w5', 'w6', 'w7', 'w6', 'w20'] as const)[y.round]!, 3); for (let i = 0; i < y.drafts; i++) if (now(HANG.from + i * HANG.gap)) S.pop(); }
     else if (y.step === 'nails') {
       const R = revealAt(y.nails.length, !!y.tie), author = y.authors[y.winner ?? 0]; if (now(.2) && author === null) V.say('w11', 3); y.nails.forEach((_, i) => { if (now(NAIL.from + i * NAIL.gap)) { S.crash(.42); hit(.16); } });
       if (y.tie && now(tieAt(y.nails.length))) V.say(y.tie === 'captain' ? 'w10' : 'w9', 3); if (y.tie === 'coin') { const T = tieAt(y.nails.length); if (now(T + COIN.from)) S.whoosh(); if (now(T + COIN.lands)) { S.coin(2); hit(.1); } } if (now(R)) { if (author) { S.win(); shout(author, ['s8'], true); } else S.squawk(); } if (now(R + .25) && author && crew.length > 1) V.call(`Das ist von ${name(author)}!`, 2);
     } else if (y.step === 'build') {
       const author = y.authors[y.winner ?? 0]; if (now(BUILD.fly)) S.whoosh(); for (const [d, s] of [[0, 1], [.32, .7], [.62, .7]] as const) if (now(BUILD.there + d)) { S.crash(s); hit(s * .7); if (!d) { const q = this.world(NAILS_AT[y.part]); this.burst = { at: w, x: q.x, y: q.y, z: q.z + .6 }; } }
-      if (now(BUILD.say) && author) V.say((['w12', 'w13', 'w14', 'w13'] as const)[y.round]!, 3); if (author) for (let i = 0; i < this.coins.length; i++) if (now(BUILD.gold + .55 + i * .12)) S.coin(i);
+      if (now(BUILD.say) && author) V.say((['w12', 'w13', 'w14', 'w13', 'w21'] as const)[y.round]!, 3); if (author) for (let i = 0; i < this.coins.length; i++) if (now(BUILD.gold + .55 + i * .12)) S.coin(i);
     } else if (y.step === 'launch') {
       if (now(LAUNCH.tada)) { V.say('w15', 3); S.win(); } if (now(LAUNCH.name)) { if (y.captain) V.call(`${name(y.captain)} tauft sie! Als Kapitän auf Probe.`, 3); else V.say('w17', 3); } if (now(LAUNCH.throws)) S.whoosh();
       if (now(LAUNCH.smash)) { S.crash(.9); S.coin(3); S.splash(.8); hit(.5); const q = this.world([8.3, 2.2, 1.0]); this.burst = { at: w, x: q.x, y: q.y, z: q.z }; } if (now(LAUNCH.say)) V.say('w16', 3); if (now(LAUNCH.call)) V.say('w18', 3);
@@ -82,7 +82,7 @@ export class YardStage {
     return { focus: this.focus, range: this.range };
   }
   /** A new part comes on the ship only when it is nailed on. */
-  private wearParts(ship: ShipParts, y: YardState, t: number): void { const { [y.part]: fresh, ...old } = ship; this.wreck.ship.wear(y.step === 'build' && t < BUILD.there ? old : fresh ? { ...old, [y.part]: fresh } : old); }
+  private wearParts(ship: ShipParts, y: YardState, t: number): void { const { [y.part]: fresh, ...old } = ship; this.wreck.ship.wear(y.step === 'build' && t < BUILD.there ? old : fresh ? { ...old, [y.part]: fresh } : old); this.wreck.ship.roll(y.part === 'cannon' && y.step === 'build' ? spring((t - BUILD.there - .3) / .8) : 1); }
 
   private poseShip(w: number, y: YardState, t: number): void {
     const S = this.wreck.ship, B = this.berth, u = w - this.hit.at, q = u < .5 ? (1 - u / .5) * this.hit.s : 0, launch = y.step === 'launch' || y.step === 'leave' ? t : -1; this.wreck.loose.visible = false; S.visible = true; S.wave(w);

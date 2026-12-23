@@ -20,7 +20,10 @@ export const LINES = {
   w16: 'Kapitän wird man nicht durch Malen. Kapitän ist, wer das Ruder hält.',
   w17: 'Dann taufe ich sie eben selbst!',
   w18: 'Alle an Bord! Und dann ab ins Wasser!',
+  w19: 'Und jetzt Kanonen! Damit uns keiner mehr auslacht!',
+  w20: 'Und welche davon macht am meisten Krach?',
+  w21: 'Das kracht! Dafür gibt es Dublonen.',
 };
 export type Line = keyof typeof LINES;
 /** His command for each part. It is all that he explains. */
-export const COMMANDS: Record<Part, Line> = { hull: 'w1', sail: 'w2', flag: 'w3', figure: 'w4' };
+export const COMMANDS: Record<Part, Line> = { hull: 'w1', sail: 'w2', flag: 'w3', figure: 'w4', cannon: 'w19' };

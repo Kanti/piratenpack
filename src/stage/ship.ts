@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { ART, BW, CREAM, GOLD, HZ, INK, TAU, barrel, cloudsS, crate, ell, form, gullArt, lerp, mix, paperPalm, reseed, rgba, rr, sat, skyS, smooth, sp, trace, type G2, type Palette, type Tones } from './paintbox.js';
 import { HIGH, type Drawing, type ShipParts } from '../shared/drawing.ts';
 import { bucket, cutOut, paintPart } from './drawing.ts';
+import { barrels, gunPicture, muzzles, type Place } from './gun.ts';
+import { pictureOf } from './pictures.ts';
 import { KEEL, XA, XB, along, halfWidth, lean, mainY, onSheet, railY } from './hull.ts';
 import { Card, cardboard, depthMaterial, drawing, lambert, piece, textureOf, toColor, type CardOptions } from './cardboard.ts';
 
@@ -24,6 +26,8 @@ export class Ship extends THREE.Group {
   declare wheel: Card; declare pennant: Flag;
   /** What the crew has painted: the flag on its pole, and the figurehead. They are here from the start, but nobody sees them. */
   declare flag: Flag; declare pole: THREE.Mesh; declare figure: Card; declare gull: Card;
+  /** The cannons, all with the same drawing, and what belongs to one side of the ship */
+  guns = new THREE.Group(); private rows: THREE.Group[] = []; private barrels: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] = [];
   sides: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>[] = []; stern!: Card; paintStern!: (fill: string) => HTMLCanvasElement;
   /** What belongs to the wreck only. A new hull hides it. */
   damage: THREE.Object3D[] = [];
@@ -36,7 +40,7 @@ export class Ship extends THREE.Group {
   /** Puts the parts on the ship that the crew has painted. It paints only what is new. */
   wear(parts: ShipParts, patched = false): void {
     this.patches.visible = patched;
-    const { hull, sail, flag, figure } = parts, was = this.worn; if (hull === was.hull && sail === was.sail && flag === was.flag && figure === was.figure) return; this.worn = { hull, sail, flag, figure };
+    const { hull, sail, flag, figure, cannon } = parts, was = this.worn; if (hull === was.hull && sail === was.sail && flag === was.flag && figure === was.figure && cannon === was.cannon) return; this.worn = { hull, sail, flag, figure, cannon };
     if (hull && hull !== was.hull) {
       const map = pictureOf(hull, () => paintPart('hull', hull, 1.6, true)); for (const m of this.sides) { m.material.map = map; const P = m.geometry.attributes.position!, U = m.geometry.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < P.count; i++) { const [x, y] = onSheet(P.getX(i), P.getY(i)); U.setXY(i, x / 1000, 1 - y / HIGH.hull); } U.needsUpdate = true; }
       const fill = bucket(hull); if (fill) this.stern.show(textureOf(this.paintStern(fill))); for (const m of this.damage) m.visible = false;
@@ -45,6 +49,19 @@ export class Ship extends THREE.Group {
     if (sail && sail !== was.sail) { const big = pictureOf(sail, () => paintPart('sail', sail, 1)), fill = bucket(sail), plain = this.sails.map((s, i) => i === 1 || i === 3 ? big : textureOf(this.plainSail(s, fill))); this.sails.forEach((s, i) => { s.show(plain[i]!); s.visible = true; s.rotation.z = 0; s.scale.y = 1; }); }
     if (flag && flag !== was.flag) { const m = this.flag.material, map = pictureOf(flag, () => paintPart('flag', flag, .8)); m.map = m.emissiveMap = map; this.flag.visible = this.pole.visible = true; this.pennant.visible = false; }
     if (figure && figure !== was.figure) { const c = cutOut(figure, .8); if (c) { const F = this.figure, s = Math.min(3.0 / c.w, 3.4 / c.h); F.show(textureOf(c.canvas)); F.scale.set(s * c.w, s * c.h, 1); F.position.set(FIGURE.x + s * c.w * .5, FIGURE.y, 0); F.visible = true; this.gull.visible = false; } }
+    if (cannon && cannon !== was.cannon) { const map = gunPicture(cannon); for (const m of this.barrels) m.material.map = map; this.guns.visible = true; }
+  }
+  /** Rolls the cannons out of their holes. 0: inside, 1: ready to fire */
+  roll(k: number): void { this.rows.forEach((G, i) => { const in_ = (1 - k) * -1.5; G.position.set(Math.cos(GUN.turn) * in_, 0, Math.sin(GUN.turn) * in_ * (i ? -1 : 1)); }); }
+  /** The holes in the hull with their frames, and the cannons on both sides. They are here from the start, but nobody sees them. */
+  arm(map: THREE.Texture): void {
+    const frame = lambert({ color: toColor('#dcae80') }), dark = lambert({ color: toColor('#1b1836') }), box = (w: number, d: number) => new THREE.BoxGeometry(w, w * .94, d);
+    for (const s of [1, -1]) {
+      const at = GUN.at.map(x => { const v = paintAt(x, GUN.y), z = (q: number) => halfWidth(q) * bulge(v); return { x, z: z(x), turn: Math.atan2(z(x - .3) - z(x + .3), .6) }; }), turn = -GUN.turn * s, P: Place[] = at.map(q => ({ at: [q.x - Math.cos(GUN.turn) * GUN.inside, GUN.y, (q.z - Math.sin(GUN.turn) * GUN.inside) * s], turn, long: GUN.long })), G = new THREE.Group();
+      for (const q of at) for (const [w, d, m] of [[.88, .12, frame], [.70, .16, dark]] as const) { const b = new THREE.Mesh(box(w, d), m); b.position.set(q.x, GUN.y, q.z * s); b.rotation.set(0, q.turn * s, 0); b.receiveShadow = true; this.guns.add(b); }
+      const skin = new THREE.Mesh(barrels(P), lambert({ map })), hole = new THREE.Mesh(muzzles(P), dark); skin.castShadow = skin.receiveShadow = true; G.add(skin, hole); this.barrels.push(skin); this.rows.push(G); this.guns.add(G);
+    }
+    this.guns.visible = false; this.add(this.guns);
   }
   /** A sail as before, but in one colour, and without the holes of the wreck */
   private plainSail(s: Card, fill: string | null): HTMLCanvasElement {
@@ -56,11 +73,10 @@ export class Ship extends THREE.Group {
 /** The back of a sail: The paint shows through the cloth. */
 const seenThrough = (map: THREE.Texture) => lambert({ map, color: 0xd9cfc6, alphaTest: .5, alphaToCoverage: true, side: THREE.BackSide });
 export type Flag = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>;
+/** The cannons: their places along the hull, and their height. They point to the side and forward. turn: from the bow to the side */
+export const GUN = { at: [-5.5, -3.35, -1.2, .95, 3.1], y: 1.62, turn: .72, long: 1.95, inside: .42 } as const;
 /** Where the figurehead starts, at the bow and under the bowsprit */
 const FIGURE = { x: 8.55, y: 2.55 };
-/** Both ships, at the quay and on the sea, use the same picture of a part. */
-const pictures = new WeakMap<Drawing, THREE.CanvasTexture>();
-function pictureOf(d: Drawing, paint: () => HTMLCanvasElement): THREE.CanvasTexture { let t = pictures.get(d); if (!t) pictures.set(d, t = textureOf(paint())); return t; }
 export function buildShip(): Ship {
   const S = new Ship(), add = <T extends THREE.Object3D>(m: T, x = 0, y = 0, z = 0, P: THREE.Object3D = S): T => { m.position.set(x, y, z); P.add(m); return m; }, W: Tones = ['#dcae80', '#b98258', '#7e4732'], TEAL: Tones = ['#4cb89c', '#1f9486', '#126068'];
   // Side of the hull, from the bottom: planks, green band, golden strip, and at the stern one more storey with windows
@@ -102,6 +118,7 @@ export function buildShip(): Ship {
     const f = S.figure = cardboard(drawing(100, 100, g => { g.fillStyle = CREAM[0]!; g.fillRect(0, 0, 100, 100); }, 1), 100, 100, 50, 50, { d: .12, n: 3 }); f.visible = false; add(f); }
   // Shrouds: rope ladders on the left and right of the masts
   const shroud = textureOf(drawing(200, 500, g => { g.strokeStyle = '#4c2c48'; g.lineWidth = 6; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(100 + (i - 2) * 6, 0); g.lineTo(100 + (i - 2) * 46, 500); g.stroke(); } g.lineWidth = 4; for (let k = 1; k < 13; k++) { const y = k * 38, w = 12 + y * .184; g.beginPath(); g.moveTo(100 - w, y); g.lineTo(100 + w, y); g.stroke(); } }, 1.4)); for (const [x, h] of [[1.3, 6.4], [4.9, 5.0], [-4.4, 4.3]] as const) for (const s of [1, -1]) { const b = halfWidth(x), y0 = railY(x), g = new THREE.PlaneGeometry(1.9, 1, 1, 1), A = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < 4; i++) { const t = A.getY(i) > 0; A.setXYZ(i, A.getX(i), t ? y0 + h : y0, t ? s * .1 : s * b); } g.computeVertexNormals(); const m = add(new THREE.Mesh(g, lambert({ map: shroud, alphaTest: .4, alphaToCoverage: true, side: THREE.DoubleSide })), x, 0, 0); m.customDepthMaterial = depthMaterial(shroud); m.castShadow = true; if (s > 0) S.frontShrouds.push(m); }
+  S.arm(st);
   // Two short beams at the bow. The anchor hangs from the right one.
   for (const s of [1, -1]) { const m = add(new THREE.Mesh(new THREE.BoxGeometry(.2, .2, 1.25), lambert({ color: 0xa8704a })), CATHEAD.x, CATHEAD.y, s * (CATHEAD.z - .5)); m.castShadow = m.receiveShadow = true; const c = add(new THREE.Mesh(new THREE.BoxGeometry(.26, .26, .1), lambert({ color: 0xffd670 })), CATHEAD.x, CATHEAD.y, s * (CATHEAD.z + .16)); c.castShadow = true; }
   // Wheel, lantern, barrels, crates
