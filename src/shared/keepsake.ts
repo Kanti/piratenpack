@@ -1,5 +1,5 @@
 // What a player can leave for one evening: a photo for the wanted poster, and an own cry for a victory.
-// Nobody must do it. Both stay only in the memory of the server and of the TV, and after the evening both are gone.
+// Nobody must do it. Only the server and the TV of the party have them, and after the evening both are gone, also from the disk.
 export type Keepsake = 'face' | 'cry';
 /** Pixels of the photo, in the shape of the picture on the poster, and the most characters of its message */
 export const FACE = { w: 240, h: 206, longest: 16_000 };

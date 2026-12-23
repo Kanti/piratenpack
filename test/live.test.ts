@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,8 +22,7 @@ test('On the server a push goes live by itself, the party continues, and a broke
   git(dev, 'add', '-A'); git(dev, 'commit', '-qm', 'First'); git(dev, 'push', '-q', '-u', 'origin', 'HEAD:main'); git(tmp, 'clone', '-q', origin, app); symlinkSync(join(ROOT, 'node_modules'), join(app, 'node_modules'));
 
   let log = '';
-  const live = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts', '--live'], { cwd: app, env: { ...process.env, PORT: String(port), PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_LIVE_SECONDS: '2' } });
-  live.stdout.on('data', b => { log += b; }); live.stderr.on('data', b => { log += b; });
+  const start = () => { const live = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts', '--live'], { cwd: app, env: { ...process.env, PORT: String(port), PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_LIVE_SECONDS: '2' } }); live.stdout.on('data', b => { log += b; }); live.stderr.on('data', b => { log += b; }); return live; }; let live = start();
   const logs = async (text: string, n = 1) => { for (let i = 0; i < 120; i++) { if (log.split(text).length > n) return; await pause(100); } throw new Error(`Missing in the log: ${text}\n${log}`); };
   /** Sends one message and gives the first answers by type. */
   const ask = async (m: M, ...types: string[]): Promise<M[]> => {
@@ -45,5 +44,11 @@ test('On the server a push goes live by itself, the party continues, and a broke
     const [, third] = await ask(hello, 'welcome', 'version'); assert.equal(third!.f, second!.f);
 
     push('src/server/room.ts', s => s.replace("throw new Error('broken');", '// fixed')); await logs('Es läuft', 3); await ask(hello, 'welcome');
+
+    // An evening runs. The update waits for its end, and when the whole container starts again, the evening is still there.
+    const player = new WebSocket(`ws://localhost:${port}/ws`, { origin: `http://localhost:${port}` }); player.on('error', () => { }); await new Promise(ok => player.once('open', ok)); player.send(JSON.stringify(hello)); await pause(200);
+    const w = new WebSocket(`ws://localhost:${port}/ws`, { origin: `http://localhost:${port}` }); w.on('error', () => { }); await new Promise(ok => w.once('open', ok)); w.send(JSON.stringify({ t: 'tv', room: room!.code, host: room!.host })); await pause(200); w.send(JSON.stringify({ t: 'go', from: 'wheel' })); await pause(300);
+    push('src/phone/index.html', s => s.replace('<body', '<!-- newer --><body')); await logs('sobald kein Abend läuft', 4); await pause(1000); assert.equal(w.readyState, 1, 'The evening goes on'); assert.ok(readdirSync(join(app, 'data')).some(f => f.startsWith('party-')));
+    const gone = new Promise(ok => live.once('exit', ok)); live.kill('SIGTERM'); await gone; player.terminate(); w.terminate(); live = start(); await logs('Es läuft', 4); const [phase] = await ask({ t: 'tv', room: room!.code, host: room!.host }, 'phase'); assert.equal(phase!.phase, 'lobby'); assert.match(log, /eine Party geht weiter/); await ask(hello, 'welcome');
   } finally { live.kill('SIGTERM'); await new Promise(ok => live.once('exit', ok)); rmSync(tmp, { recursive: true, force: true }); }
 });

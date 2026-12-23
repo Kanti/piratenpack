@@ -16,6 +16,7 @@ import { Show, type Mate } from '../games/show/engine.ts';
 import { ANSWERS } from '../games/show/lines.ts';
 import type { Drawing, ShipParts } from '../shared/drawing.ts';
 import { randomKey, shortCode, type RoomKey } from './settings.ts';
+import { FORMAT, copy, refill, type SavedRoom } from './saved.ts';
 import { startTestPhone } from './test-phone.ts';
 
 interface Player { id: string; device: string; name: string; color: number; outfit: string; dressed: boolean; ws: WebSocket | null; bot: boolean; test: boolean; ms: number | null; ms95: number | null; parts: PlayerInfo['parts']; load: PlayerInfo['load']; n: number; /** time when the last input came, or 0 when the TV has it */ at: number; /** so long the last input waited here, in ms */ hold: number; since: number; /** smallest and largest input in this practice, to the side and forward */ low: [number, number]; high: [number, number]; feeling: Feeling; /** for this evening, see keepsake.ts */ face: string | null; cry: string | null; /** when the last one came */ kept: number }
@@ -31,6 +32,8 @@ const REACTS = 350;
 const KEEPS = 500;
 /** So long a show waits for the stage of the TV */
 const LATEST_STAGE = 15;
+/** After so many seconds without a phone the evening on the TV is over. */
+const FORGETS = 30 * 60;
 const BOT_NAMES = ['Holzbein-Hein', 'Rum-Rosi', 'Einauge Ede', 'Kiel-Kalle'];
 
 export function send(ws: WebSocket | null, m: ToPhone | ToTv): void {
@@ -77,10 +80,35 @@ export class Room {
   private soon: NodeJS.Timeout | null = null;
   private last = performance.now();
   private crewStale = false;
+  /** Something is new that must survive a restart. now: it is important, for example the next chapter. */
+  onChange: (now: boolean) => void = () => { };
+  /** The evening before the chapter that runs now. After a restart this chapter begins again. */
+  private mark: unknown = null;
+  /** The server has started again, or all phones were away. The crew meets on the ship, and with the next command its evening goes on here. alone: so many seconds nobody is there */
+  private paused: 'yard' | 'evening' | null = null; private alone = 0;
 
-  constructor(private maxPlayers: number, readonly owner = '', fixed?: RoomKey) {
+  constructor(private maxPlayers: number, readonly owner = '', fixed?: RoomKey, saved?: SavedRoom | null) {
     this.code = fixed?.code ?? randomKey(4); this.key = fixed?.key ?? randomKey(); this.host = fixed?.host ?? randomKey(); this.short = fixed?.short ?? shortCode();
+    if (saved) this.restore(saved);
     this.timer = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  // ---------------------------------------------------------------- Before and after a restart, see saved.ts
+  save(): SavedRoom {
+    const { phase, code, key, host, short } = this, place = this.paused ?? (phase === 'tavern' || phase === 'intro' ? 'tavern' : phase === 'yard' ? 'yard' : 'evening');
+    return {
+      format: FORMAT, room: { code, key, host, short }, place, time: place === 'yard' ? this.time : 0, shows: this.shows, yard: this.yard, evening: place === 'evening' && !this.paused ? { ...this.mark as object, clock: this.evening.clock } : this.evening,
+      players: this.players.map(({ id, device, name, color, outfit, dressed, bot, test, face, cry }) => ({ id, device, name, color, outfit, dressed, bot, test, face, cry })),
+    };
+  }
+  private restore(s: SavedRoom): void {
+    this.players = s.players.slice(0, this.maxPlayers).map(q => ({ ...this.stranger(q.id, q.device), ...q, outfit: packOutfit(readOutfit(q.outfit) ?? firstOutfit(q.color)) })); for (const q of this.players) if (q.test) this.testDevices.add(q.device);
+    this.shows = (Number(s.shows) || 0) + 1;   // The TV still knows the old number. The next show needs another one.
+    if (s.format === FORMAT) { refill(this.evening, s.evening); refill(this.yard, s.yard); if (s.place === 'yard' || s.place === 'evening') { this.paused = s.place; this.time = Number(s.time) || 0; this.phase = 'lobby'; } }
+    const { cries } = this.evening.night; cries.clear(); for (const q of this.players) if (q.cry) cries.add(q.id);
+  }
+  private resume(): void {
+    const at = this.paused; this.paused = null; if (at === 'evening') return this.goOn(); this.yard.resume(this.time, this.mates); this.sendYard(); this.switchTo('yard'); for (const s of this.players) this.sendSheet(s);
   }
 
   private tick(): void { const now = performance.now(), ms = now - this.last; if (ms < LEAST_MS) return; this.last = now; this.advance(Math.min(.1, ms / 1000)); }
@@ -109,7 +137,12 @@ export class Room {
   addTestPhone(address: string): void {
     if (!this.waiting || this.testDevices.size >= MAX_TEST_PHONES || this.players.length >= this.maxPlayers) return;
     const device = randomKey(); this.testDevices.add(device);
-    this.stopTests.push(startTestPhone({ address, room: this.code, key: this.key, device, name: `Testhandy ${this.testDevices.size}`, random: () => randomInt(1 << 30) / (1 << 30), steering: id => this.phase === 'race' ? this.game.botSteering(id) : { x: Math.sin(performance.now() / 700) * .6, y: Math.sin(performance.now() / 1100) * .5 } }));
+    this.startTest(address, device, `Testhandy ${this.testDevices.size}`);
+  }
+  /** After a restart they come back like the real phones, as soon as the TV is there. */
+  wakeTestPhones(address: string): void { if (!this.stopTests.length) for (const s of this.players) if (s.test && !s.ws) this.startTest(address, s.device, s.name); }
+  private startTest(address: string, device: string, name: string): void {
+    this.stopTests.push(startTestPhone({ address, room: this.code, key: this.key, device, name, random: () => randomInt(1 << 30) / (1 << 30), steering: id => this.phase === 'race' ? this.game.botSteering(id) : { x: Math.sin(performance.now() / 700) * .6, y: Math.sin(performance.now() / 1100) * .5 } }));
   }
 
   get state(): Phase { return this.phase; }
@@ -123,7 +156,7 @@ export class Room {
     if (old) {
       if (old.ws && old.ws !== ws) { send(old.ws, { t: 'refused', reason: 'Du spielst jetzt in einem anderen Fenster weiter.' }); old.ws.close(4001); }
       old.ws = ws; old.name = clean(name); old.since = Date.now();
-      this.greet(old);
+      this.greet(old); this.onChange(false);
       return old.id;
     }
     if (this.players.length >= this.maxPlayers) {
@@ -136,11 +169,12 @@ export class Room {
 
   private create(device: string, name: string, ws: WebSocket | null, bot: boolean, outfit?: string): Player {
     const color = Math.max(0, COLORS.findIndex((_, i) => !this.players.some(s => s.color === i))), test = this.testDevices.has(device);
-    const s: Player = { id: randomKey(6), device, name, color, outfit: packOutfit(readOutfit(outfit) ?? firstOutfit(color)), dressed: bot || test, ws, bot, test, ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0], feeling: new Feeling(), face: null, cry: null, kept: 0 };
+    const s: Player = { ...this.stranger(randomKey(6), device), name, color, outfit: packOutfit(readOutfit(outfit) ?? firstOutfit(color)), dressed: bot || test, ws, bot, test };
     this.players.push(s);
-    this.greet(s);
+    this.greet(s); this.onChange(false);
     return s;
   }
+  private stranger(id: string, device: string): Player { return { id, device, name: '', color: 0, outfit: '', dressed: false, ws: null, bot: false, test: false, ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0], feeling: new Feeling(), face: null, cry: null, kept: 0 }; }
 
   private greet(s: Player): void {
     this.sentState.delete(s.id);
@@ -148,8 +182,9 @@ export class Room {
     this.crew();
     if (this.phase === 'practice') this.sendPhase();
     this.sendStates();
-    if (this.phase === 'yard' && this.yard.step === 'draw') send(s.ws, { t: 'sheet', round: this.yard.round, strokes: this.yard.drawing(s.id) });   // after the state, because the phone must know the round first
+    this.sendSheet(s);   // after the state, because the phone must know the round first
   }
+  private sendSheet(s: Player): void { if (this.phase === 'yard' && this.yard.step === 'draw') send(s.ws, { t: 'sheet', round: this.yard.round, strokes: this.yard.drawing(s.id) }); }
 
   phoneLeaves(id: string, ws: WebSocket): void {
     const s = this.players.find(q => q.id === id);
@@ -164,13 +199,13 @@ export class Room {
   /** A player chooses clothes. done: the figure is ready. While the boats are in the water nobody changes it. */
   dress(id: string, outfit: unknown, done: boolean): void {
     const s = this.players.find(q => q.id === id), o = readOutfit(outfit); if (!s || !o || this.phase === 'practice' || this.phase === 'race' || this.phase === 'ending') return;
-    s.outfit = packOutfit(o); s.dressed = done; this.crewStale = true;
+    s.outfit = packOutfit(o); s.dressed = done; this.crewStale = true; this.onChange(false);
   }
 
-  /** A photo for the poster, or an own cry. Nothing of it goes to the disk or into a log. */
+  /** A photo for the poster, or an own cry. Nothing of it goes into a log. The file of the party has it only until the evening ends. */
   keep(id: string, what: unknown, data: unknown): void {
     const s = this.players.find(q => q.id === id), now = Date.now(); if (!s || (what !== 'face' && what !== 'cry') || !(data === null || (what === 'face' ? isFace(data) : isCry(data))) || (data && now - s.kept < KEEPS)) return; if (data) s.kept = now;
-    const kept = s[what] = data as string | null; send(this.tv, { t: 'keep', id, what, data: kept, fresh: true }); if (what === 'cry') { const { cries } = this.evening.night; if (data) cries.add(id); else cries.delete(id); }
+    const kept = s[what] = data as string | null; send(this.tv, { t: 'keep', id, what, data: kept, fresh: true }); if (what === 'cry') { const { cries } = this.evening.night; if (data) cries.add(id); else cries.delete(id); } this.onChange(!data);
   }
   private sendKeepsakes(): void { for (const s of this.players) for (const what of ['face', 'cry'] as const) if (s[what]) send(this.tv, { t: 'keep', id: s.id, what, data: s[what], fresh: false }); }
   /** After the evening all photos and cries are gone. */
@@ -204,12 +239,12 @@ export class Room {
 
   /** The TV can give the command, and the player who enlisted first. In the tavern it starts the intro, on the ship the next race. */
   go(id: string | null, from?: unknown): void {
-    if (!this.waiting || !this.commands(id) || !this.ready.length) return; if (id === null && isStation(from)) { this.evening.jump(from); return this.goOn(); }
-    if (this.phase === 'lobby') return this.castOff(); this.time = 0; this.switchTo('intro');
+    if (!this.waiting || !this.commands(id) || !this.ready.length) return; if (this.paused) return this.resume(); if (id === null && isStation(from)) { this.evening.jump(from); return this.goOn(); }
+    this.time = 0; this.switchTo('intro');
   }
   private get length(): Length { return this.evening.length ?? 'middle'; }
   /** How long the crew wants to play. Who gives the command chooses it in the tavern. */
-  plan(id: string | null, length: unknown): void { if (this.phase === 'tavern' && this.commands(id) && LENGTHS.includes(length as Length) && length !== this.evening.length) { this.evening.length = length as Length; this.sendPhase(); this.sendStates(); } }
+  plan(id: string | null, length: unknown): void { if (this.phase === 'tavern' && this.commands(id) && LENGTHS.includes(length as Length) && length !== this.evening.length) { this.evening.length = length as Length; this.sendPhase(); this.sendStates(); this.onChange(false); } }
   /** Ends the intro. The clouds close at once. Only the TV can also end the shipyard. */
   skip(id: string | null): void {
     if (this.phase === 'intro' && this.commands(id) && this.time < CURTAIN) { this.time = CURTAIN; this.sendPhase(); this.sendStates(); }
@@ -226,11 +261,12 @@ export class Room {
 
   // ---------------------------------------------------------------- One chapter after the other
   private goOn(): void {
-    this.show = null; if (!this.ready.length) return this.startAgain();
-    const next = this.evening.next(); if (next === 'reef') return this.castOff(); if (!next) return this.startAgain(); this.begin(next);
+    this.show = null; if (!this.ready.length) { this.paused = 'evening'; this.time = this.alone = 0; return this.switchTo('lobby'); }   // All phones are asleep. The evening waits for them.
+    this.remember(); const next = this.evening.next(); if (next === 'reef') return this.castOff(); if (!next) return this.startAgain(); this.begin(next);
   }
+  private remember(): void { this.mark = copy(this.evening); }
   /** A new evening for the same crew: an old ship without paint, an empty purse, and no captain */
-  private startAgain(): void { this.forgetKeepsakes(); this.time = 0; this.evening = new Evening(this.length); this.yard = newYard(); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
+  private startAgain(): void { this.forgetKeepsakes(); this.paused = null; this.time = 0; this.evening = new Evening(this.length); this.yard = newYard(); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
   private begin(game: GameId): void {
     const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l);
     this.shows++; this.staged = false; this.waited = 0; this.time = 0; this.switchTo('show'); this.sendShow();
@@ -256,9 +292,9 @@ export class Room {
 
   // ---------------------------------------------------------------- The shipyard
   private get mates(): Mate[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, bot: s.bot, here: s.bot || !!s.ws })); }
-  private yardNews(): void { this.sendYard(); this.sendStates(); }
-  stroke(id: string, round: unknown, s: unknown): void { if (this.phase === 'yard' && this.yard.stroke(id, round, s)) this.sendYard(); }
-  undo(id: string, round: unknown): void { if (this.phase === 'yard' && this.yard.undo(id, round)) this.sendYard(); }
+  private yardNews(): void { this.sendYard(); this.sendStates(); this.onChange(false); }
+  stroke(id: string, round: unknown, s: unknown): void { if (this.phase !== 'yard') return; if (this.yard.stroke(id, round, s)) this.sendYard(); this.onChange(false); }
+  undo(id: string, round: unknown): void { if (this.phase !== 'yard') return; if (this.yard.undo(id, round)) this.sendYard(); this.onChange(false); }
   handIn(id: string, round: unknown, done: boolean): void { if (this.phase === 'yard' && this.yard.ready(id, round, done)) this.yardNews(); }
   vote(id: string, round: unknown, on: unknown): void { if (this.phase === 'yard' && this.yard.vote(id, round, on)) this.yardNews(); }
   /** The drawings are large, so the TV gets them only when they change. */
@@ -268,7 +304,7 @@ export class Room {
   }
 
   // ---------------------------------------------------------------- The clock
-  private switchTo(p: Phase): void { this.phase = p; this.phaseAt = this.time; this.sendPhase(); this.sendStates(); }
+  private switchTo(p: Phase): void { this.phase = p; this.phaseAt = this.time; this.sendPhase(); this.sendStates(); this.onChange(true); }
 
   /** The race waits for a connected phone that has not steered yet. */
   private waitsFor(s: Player): boolean { return !s.bot && !!s.ws && this.racing.has(s.id) && Math.max(s.high[0] - s.low[0], s.high[1] - s.low[1]) < FIRST_MOVE; }
@@ -277,6 +313,7 @@ export class Room {
   advance(dt: number): void {
     if (!this.waiting && this.tv) this.evening.clock += dt;
     if (this.phase === 'show') return this.play(dt);
+    if (this.paused && (this.alone = this.ready.length ? 0 : this.alone + dt) > FORGETS) return this.startAgain();
     const spot = spotAt(this.time); if (!this.waiting) this.time += dt;
     if (this.phase === 'intro') {
       if (this.time >= (this.time < CURTAIN ? END : CURTAIN_END)) { if (this.ready.length) { this.yard.begin(this.time, this.mates, this.evening.rounds('yard')); this.sendYard(); this.switchTo('yard'); } else { this.time = 0; this.switchTo('tavern'); } }
@@ -293,7 +330,7 @@ export class Room {
       const before = this.planksLeft();
       for (const s of this.players) if (s.bot && this.racing.has(s.id)) { const { x, y } = this.game.botSteering(s.id); this.game.input(s.id, x, y); }
       this.game.step(dt);
-      if (this.game.finished) { this.ranking = this.game.ranking(); this.evening.payReef(this.ranking); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
+      if (this.game.finished) { this.ranking = this.game.ranking(); this.evening.payReef(this.ranking); this.remember(); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
       else if (this.planksLeft() !== before) this.sendStates();
     } else if (this.phase === 'ending' && this.time - this.phaseAt >= (this.game.world().last?.lost === null ? THROUGH : ALONE).end) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.goOn(); }
     const world = this.game.world(), now = performance.now();

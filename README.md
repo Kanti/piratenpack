@@ -32,12 +32,13 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server): Handys kommen aus jedem Netz herein und lenken durch Neigen: links, rechts, vor und zurück.
 
 1. Am Laptop, der am Fernseher hängt, die Adresse öffnen und auf „Lobby starten“ klicken. `F` schaltet auf Vollbild.
-2. Alle scannen den QR-Code auf dem Fernseher und tippen auf „Anheuern“. Dann zieht jeder auf dem Handy seinen Piraten an. Danach kommt der eigene Steckbrief: Wer mag, macht ein Foto dafür und nimmt sein „Arrr!“ auf. Das Foto hängt später auf der Seekarte, und den Schrei hören alle, wenn dieser Pirat eine Runde gewinnt. Beides ist freiwillig, liegt nur im Arbeitsspeicher und ist nach dem Abend weg. Ohne Kamera geht es auch: auf der Startseite die vier Buchstaben eintippen, die unter dem QR-Code stehen.
+2. Alle scannen den QR-Code auf dem Fernseher und tippen auf „Anheuern“. Dann zieht jeder auf dem Handy seinen Piraten an. Danach kommt der eigene Steckbrief: Wer mag, macht ein Foto dafür und nimmt sein „Arrr!“ auf. Das Foto hängt später auf der Seekarte, und den Schrei hören alle, wenn dieser Pirat eine Runde gewinnt. Beides ist freiwillig und wird nach dem Abend gelöscht. Ohne Kamera geht es auch: auf der Startseite die vier Buchstaben eintippen, die unter dem QR-Code stehen.
 3. Wer zuerst angeheuert hat, wählt die Spieldauer (kurz, mittel oder lang) und startet mit „Alle da? Los!“. Das Spiel verteilt die Zeit auf alle Stationen. Braucht ihr länger, bekommen die späteren Stationen weniger Runden. An einem kurzen Abend fragt das Spiel viermal, ob ihr eine Station auslassen wollt. Am Laptop geht es auch mit der Eingabetaste. Der Film am Anfang dauert knapp eine Minute. Wer ihn schon kennt, tippt auf „Überspringen“, am Laptop erscheint der Knopf, sobald sich die Maus bewegt.
 4. In der Werft malt jeder auf dem Handy: erst den Rumpf, dann das Segel und die Flagge, und wenn der Abend lang genug ist, auch die Galionsfigur und die Kanonen. Mit diesen Kanonen schießt ihr später im Duell. Eine Runde dauert so lange, wie die Kerze brennt, oder bis alle auf „Fertig“ tippen. Danach hängen die Entwürfe am Fernseher, und jeder schlägt auf dem Handy einen Nagel in das beste fremde Teil. Bei gleich vielen Nägeln zählt der des Kapitäns doppelt, sonst entscheidet eine Münze. Die ganze Werft überspringt nur der Laptop.
 5. Auf dem Markt braucht das Handy das Mikrofon. Hier misst es nur, wie laut du brüllst, nimmt nichts auf und schickt nur eine Zahl. Ohne Mikrofon haust du stattdessen auf den Bildschirm. Beim Glitzer-Tribut braucht es die Kamera. Die Fotos sind winzig, gehen nur an den Fernseher eurer Runde und werden nirgends gespeichert.
-6. Alles Weitere sagt Krakeel. Während der Fernseher erzählt, zeigt das Handy vier Knöpfe: jubeln, buhen, Tomaten werfen, Rum hochhalten. Sie entscheiden nichts, aber manchmal antwortet eine Figur. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach dem Sturm wartet die Crew an Deck, und „Leinen los“ startet das nächste Rennen. „Party beenden“ bringt den Fernseher und alle Handys zurück auf die Startseite.
+6. Alles Weitere sagt Krakeel. Während der Fernseher erzählt, zeigt das Handy vier Knöpfe: jubeln, buhen, Tomaten werfen, Rum hochhalten. Sie entscheiden nichts, aber manchmal antwortet eine Figur. Das Rennen beginnt, sobald alle einmal gelenkt haben, spätestens nach einer halben Minute. Nach der Siegerehrung beginnt in der Taverne ein neuer Abend. „Party beenden“ bringt den Fernseher und alle Handys zurück auf die Startseite.
 7. Wer später kommt, heuert einfach mitten im Abend an: Bewegt am Laptop die Maus, dann erscheint der QR-Code unten links. Neue starten mit so vielen Dublonen, wie die anderen im Schnitt haben. Wer sein Handy weglegt, schläft in der Hängematte, und die Spiele laufen ohne ihn. Kommt das Handy zurück, wacht die Figur auf und hat noch alle Dublonen.
+8. Fällt das Spiel mitten im Abend aus, ist nichts verloren: Startet es wieder, trifft sich die Crew an Deck. „Weiter geht’s“ macht mit derselben Station weiter, mit allen Dublonen, dem gemalten Schiff und den Fotos. Die Station beginnt dabei von vorn, in der Werft bleiben sogar die halb fertigen Bilder. Genauso wartet der Abend, wenn am Ende einer Station alle Handys schlafen.
 
 Allein geht es auch: Dann kommt nach einer Dreiviertelminute das offene Meer. Gegner ohne Handy gibt es nur auf Wunsch, mit „Übungspirat dazu“. Jedes Boot hat drei Planken, und jeder Treffer kostet eine. Wer am weitesten kommt, gewinnt. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links. Zu jedem Handy stehen dort auch FPS und JavaScript-Zeit pro Bild. Die Prozentzahl sagt, wie viel der Zeit das Handy rechnet, sie ist ein Maß für den Akku.
 
@@ -60,7 +61,7 @@ Im WLAN lenkt man **mit dem Finger statt durch Neigen**: nach links und rechts, 
 
 ## Live: neue Commits kommen von selbst
 
-`./start.sh live` startest du einmal am Abend. Alle 15 Sekunden schaut es ins Repo. Gibt es einen neuen Commit auf dem Branch, holt es ihn und startet das Spiel neu, nie mitten in einem Rennen.
+`./start.sh live` startest du einmal am Abend. Alle 15 Sekunden schaut es ins Repo. Gibt es einen neuen Commit auf dem Branch, holt es ihn und startet das Spiel neu, nie mitten in einem Abend.
 
 - Adresse, QR-Code und Schlüssel bleiben gleich, Fernseher und Handys verbinden sich von selbst wieder.
 - Hat sich die Handy-Seite geändert, lädt sie neu. Dann tippt jeder noch einmal auf „Anheuern“.
@@ -105,7 +106,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 
 | Ordner | Inhalt |
 |---|---|
-| `src/server/` | Räume, Schlüssel, WLAN-Eingang, Auto-Update |
+| `src/server/` | Räume, Schlüssel, WLAN-Eingang, Auto-Update. `saved.ts` ist der Spielstand auf der Platte |
 | `src/tv/`, `src/phone/` | TV-Ansicht, Handy-Ansicht mit der Startseite |
 | `src/games/reef-slalom/` | `rules.ts` die Spielregeln ohne Grafik und ohne Netz, `timing.ts` der Ablauf, `lines.ts` Krakeels Sätze, `mood.ts` die Gesichter, `oars.ts` die Ruder, `stage.ts` das Bild, `voices/` Krakeels Stimme und die Ausrufe der Crew |
 | `src/games/shipyard/` | die Werft: `rules.ts` Runden, Nägel und Kapitän, `timing.ts` der Ablauf, `doodles.ts` was die Übungspiraten malen, `lines.ts`, `stage.ts`, `voices/` wie im Riff |
@@ -183,7 +184,8 @@ Die Adresse ist öffentlich. Darum stehen dort keine Namen, keine Netzadressen u
 
 - Der QR-Code enthält einen zufälligen Party-Schlüssel mit 128 Bit. Ohne ihn lehnt der Server jede Verbindung ab. Er steht hinter dem `#` in der Adresse und landet darum in keinem Zugriffsprotokoll.
 - Jeder darf eine Lobby starten, ein Passwort gibt es nicht. Eine laufende Party übernimmt trotzdem niemand: Den Schlüssel für die TV-Ansicht hat nur der Browser, der sie gestartet hat.
-- „Party beenden“ macht den QR-Code ungültig.
+- „Party beenden“ macht den QR-Code ungültig und löscht alles, was der Server über die Party weiß.
+- Der [Spielstand](#spielstand) auf der Platte enthält Schlüssel, Namen, Fotos und Schreie. Nur der Benutzer des Servers darf die Dateien lesen, und sie verschwinden mit der Party.
 - Grenzen: 10 Spieler, 90 Nachrichten pro Sekunde und Handy, 2 KB pro Nachricht, 50 Lobbys zugleich und 10 pro Anschluss. Wird es voll, weicht die älteste verlassene Lobby.
 - Auf dem Laptop lauscht das Spiel nur auf `127.0.0.1` und auf der WLAN-Adresse. Am Router ist nichts offen. Ohne WLAN-Eingang geht es mit `PARTYBOX_WIFI=off`.
 - Der Weg über das WLAN ist nicht verschlüsselt. Wer im selben WLAN mitliest, kann mitspielen und die Party stören. An den Laptop kommt er damit nicht.
@@ -196,35 +198,89 @@ Die Adresse ist öffentlich. Darum stehen dort keine Namen, keine Netzadressen u
 DOMAIN=party.example.de
 ```
 
-Dann `docker compose up -d`. Der erste Start holt das Repo und die Pakete. Am Fernseher öffnest du `https://<DOMAIN>` und tippst auf „Lobby starten“. Jeder Klick darauf öffnet eine neue Lobby. `https://<DOMAIN>/tv` macht dagegen mit der letzten Party dieses Browsers weiter, wenn es sie noch gibt.
+Dann startest du es:
+
+```bash
+docker compose up -d
+```
+
+Der erste Start holt das Repo und die Pakete. Am Fernseher öffnest du `https://<DOMAIN>` und tippst auf „Lobby starten“. Jeder Klick darauf öffnet eine neue Lobby. `https://<DOMAIN>/tv` macht dagegen mit der letzten Party dieses Browsers weiter, wenn es sie noch gibt.
 
 Danach aktualisiert sich der Server selbst:
 
 - Alle 5 Sekunden schaut er nach `main`. Ein Push ist nach wenigen Sekunden live.
-- Er wartet, bis kein Rennen läuft. Partys und QR-Codes bleiben, Fernseher und Handys verbinden sich von selbst wieder.
+- Läuft gerade ein Abend, wartet er bis zu dessen Ende. Ein Push stört also keine Party. Lobbys und QR-Codes bleiben, Fernseher und Handys verbinden sich von selbst wieder.
 - Startet eine Fassung nicht, läuft die letzte gute weiter.
 - Was auf `main` landet, läuft ohne Rückfrage auf dem Server.
 
-`docker compose logs -f` zeigt, welche Fassung läuft. Ein anderer Reverse Proxy geht auch. Er braucht HTTPS, muss WebSockets durchreichen, den `Host`-Kopf unverändert lassen und `X-Forwarded-For` setzen.
+Ein anderer Reverse Proxy geht auch. Er braucht HTTPS, muss WebSockets durchreichen, den `Host`-Kopf unverändert lassen und `X-Forwarded-For` setzen.
 
-Ohne Auto-Update geht es mit dem fertigen Image. Jeder Push auf `main`, der die Tests besteht, veröffentlicht es neu:
+### Spielstand
+
+Jede Party ist eine kleine Datei in dem Ordner, den `PARTYBOX_DATA` nennt. Bei `compose.yaml` liegt er im Volume `home`: Darin sind das Repo, die Pakete und unter `data/` die Partys. Darum geht ein Abend nach jedem Neustart weiter, egal ob der Container neu ist, das Spiel abstürzt oder der ganze Server neu startet.
+
+| Was passiert | Was mit dem Abend ist |
+|---|---|
+| Push auf `main` | stört nicht, das Update kommt nach dem Abend |
+| Absturz, `docker compose restart`, `down` und `up -d`, Neustart des Servers | „Kurze Flaute!“ auf dem Fernseher, dann weiter mit derselben Station |
+| `docker compose down -v` | weg, denn `-v` löscht das Volume |
+
+- **Was gespeichert wird:** Schlüssel, Namen, Kleider, Fotos, Schreie, Dublonen, Gegenstände, Entscheidungen und das gemalte Schiff. Bei jeder neuen Station sofort, sonst nach höchstens drei Sekunden.
+- **Wann es gelöscht wird:** Fotos und Schreie am Ende des Abends. Die ganze Datei bei „Party beenden“ oder wenn `PARTYBOX_IDLE_MINUTES` lang niemand da war.
+- **Pause bis morgen:** Mit `PARTYBOX_IDLE_MINUTES: 1440` hebt der Server einen Abend einen Tag lang auf. Am nächsten Tag öffnest du im selben Browser `https://<DOMAIN>/tv`.
+- **Ältere `compose.yaml`:** Ohne `PARTYBOX_DATA` liegen die Partys unter `app/data/`. Das ist dasselbe Volume, du musst also nichts ändern.
+
+### Bedienen
+
+Was gerade läuft, wo der Spielstand liegt und wie viele Partys weitergehen:
 
 ```bash
-docker run -d -p 8080:8080 -e PARTYBOX_ADDRESS=https://party.example.de ghcr.io/kanti/piratenpack:latest
+docker compose logs -f
 ```
+
+Neu starten, zum Beispiel nach einer Änderung an `compose.yaml` oder `.env`:
+
+```bash
+docker compose up -d --force-recreate
+```
+
+Die gespeicherten Partys ansehen:
+
+```bash
+docker compose exec piratenpack ls -l /home/node/data
+```
+
+Alle Partys wegwerfen und leer anfangen. Das löscht das ganze Volume, der nächste Start mit `docker compose up -d` holt Repo und Pakete neu:
+
+```bash
+docker compose down -v
+```
+
+### Ohne Auto-Update
+
+Dafür gibt es das fertige Image. Jeder Push auf `main`, der die Tests besteht, veröffentlicht es neu. Der Spielstand liegt unter `/data`, darum gehört dort ein Volume hin:
+
+```bash
+docker run -d --name piratenpack --restart unless-stopped -p 8080:8080 -v piratenpack:/data -e PARTYBOX_ADDRESS=https://party.example.de ghcr.io/kanti/piratenpack:latest
+```
+
+### Einstellungen
+
+Alle Einstellungen sind Umgebungsvariablen. In `compose.yaml` stehen sie unter `environment`.
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `PARTYBOX_MODE` | `laptop` | `server` öffnet das Spiel nach außen und verlangt eine Adresse |
 | `PARTYBOX_ADDRESS` | leer | öffentliche HTTPS-Adresse des Servers |
+| `PARTYBOX_DATA` | `data` neben der README, in `compose.yaml` `/home/node/data`, im Image `/data` | Ordner für den Spielstand. `off` speichert nichts, dann ist nach einem Neustart alles weg |
 | `PARTYBOX_LIVE_SECONDS` | 15, in `compose.yaml` 5 | so oft schaut der Live-Start ins Repo |
 | `PARTYBOX_MAX_ROOMS` | 50 | gleichzeitige Lobbys |
 | `PARTYBOX_MAX_ROOMS_EACH` | 10 | davon höchstens so viele pro Anschluss |
 | `PARTYBOX_MAX_PLAYERS` | 10 | Spieler pro Party |
 | `PARTYBOX_MAX_MESSAGES` | 90 | pro Sekunde und Handy |
-| `PARTYBOX_IDLE_MINUTES` | 30 | danach verschwindet ein verlassener Raum |
+| `PARTYBOX_IDLE_MINUTES` | 30 | danach verschwindet eine verlassene Party, auch von der Platte |
 | `PARTYBOX_WIFI` | `find` | Eingang im WLAN auf dem Laptop: `off` schaltet ihn ab, eine IP-Adresse legt ihn fest |
-| `PARTYBOX_CONTROL_PORT` | leer, im Image 8081 | nur im Container erreichbar, für Updates mit zwei Containern: `GET /racing` sagt, ob ein Rennen läuft, `GET /rooms` und `POST /rooms` ziehen die Partys um |
+| `PARTYBOX_CONTROL_PORT` | leer, im Image 8081 | nur im Container erreichbar, für Updates mit zwei Containern: `GET /racing` sagt, ob ein Abend läuft, `GET /rooms` und `POST /rooms` ziehen die Partys um. Haben beide Container dasselbe Volume, kommt der Spielstand mit |
 | `PORT` | 8080 | Port |
 
 ## Wenn etwas klemmt

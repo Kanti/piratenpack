@@ -10,7 +10,7 @@ export const inRace = (box: Partybox) => [...box.rooms.values()].some(r => !r.wa
 export async function startControl(box: Partybox, port: number): Promise<{ port: number; close(): void }> {
   const s = createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/racing') { res.end(inRace(box) ? 'yes' : 'no'); return; }
-    if (req.method === 'GET' && req.url === '/rooms') { res.end(writeRooms(box.rooms.values())); return; }
+    if (req.method === 'GET' && req.url === '/rooms') { box.save(); res.end(writeRooms(box.rooms.values())); return; }
     if (req.method !== 'POST' || req.url !== '/rooms') { res.writeHead(404).end(); return; }
     let text = ''; req.setEncoding('utf8');
     req.on('data', (part: string) => { text += part; if (text.length > 100_000) req.destroy(); });

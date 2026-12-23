@@ -3,6 +3,7 @@ node_modules
 measurements.txt
 messwerte.txt
 speed.txt
+/data
 scenes/out
 __pycache__
 *.onnx

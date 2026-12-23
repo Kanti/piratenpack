@@ -23,6 +23,7 @@ export class Sound {
   private wanted = new Set<string>(); private asked = new Set<string>(); private waits: string[] = []; private busy = 0;
   /** Only these voices stay in the memory, and the missing ones come from get, the first ones first. A voice that does not come is no problem, then only the text shows. */
   keep(names: readonly string[], get: (k: string) => Promise<ArrayBuffer>): void {
+    for (const k of this.lost) this.asked.delete(k); this.lost.clear();   // The server was away for a moment. Now they can come.
     this.wanted = new Set(names); for (const k in this.voices) if (!this.wanted.has(k)) { delete this.voices[k]; delete this.loudness[k]; this.asked.delete(k); }
     this.waits = names.filter(k => !this.asked.has(k)); while (this.busy < 6 && this.waits.length) void this.fetchNext(get);
   }

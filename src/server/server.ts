@@ -11,6 +11,7 @@ import { SCENES } from '../games/words.ts';
 import type { Placing, PlayerInfo, FromPhone, FromTv } from '../shared/protocol.ts';
 import { randomKey, readShort, type RoomKey, type Settings } from './settings.ts';
 import { Room, send } from './room.ts';
+import { Store, type SavedRoom } from './saved.ts';
 import { SpeedLog, machineLine, phoneLine, speedLine } from './speedlog.ts';
 import { wifiNetwork, type Network } from './wifi.ts';
 
@@ -48,6 +49,8 @@ export interface Partybox {
   rooms: Map<string, Room>;
   /** Takes over the parties of another server. */
   adopt(list: RoomKey[]): void;
+  /** Writes all that is new to the disk, before the end. */
+  save(): void;
   close(): Promise<void>;
   /** A room is new or gone. */
   onRooms: () => void;
@@ -59,7 +62,7 @@ export interface Partybox {
 }
 
 export async function startServer(e: Settings): Promise<Partybox> {
-  const pages = await files(e.address), rooms = new Map<string, Room>(), speed = new SpeedLog(e.speedFile);
+  const pages = await files(e.address), rooms = new Map<string, Room>(), speed = new SpeedLog(e.speedFile), store = new Store(e.dataDir, e.idleMinutes);
 
   const server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0]!, f = req.method === 'GET' || req.method === 'HEAD' ? pages.get(path) : undefined;
@@ -101,21 +104,25 @@ export async function startServer(e: Settings): Promise<Partybox> {
   let near: Server | null = null, closed = false;
   const box: Partybox = {
     server, port: e.port, address: '', rooms, wifi: null, onRooms: () => { }, onResult: () => { },
-    adopt(list) { for (const r of list) if (!rooms.has(r.code)) newRoom('', r); },
-    async close() { closed = true; clearInterval(sweep); for (const r of rooms.values()) r.shutDown(e.mode === 'laptop' ? { t: 'refused', reason: 'Die Party ist vorbei.' } : undefined); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
+    // Both servers can use one folder. Then the file is newer than what this server has read at its start.
+    adopt(list) { for (const r of list) { const old = rooms.get(r.code); if (old && !old.empty) continue; const saved = store.one(r.code); if (old && !saved) continue; old?.shutDown(); store.cancel(r.code); newRoom('', r, saved); } },
+    save() { store.flush(rooms.values()); },
+    async close() { closed = true; clearInterval(sweep); if (e.mode === 'laptop') for (const r of rooms.keys()) store.drop(r); else box.save(); for (const r of rooms.values()) r.shutDown(e.mode === 'laptop' ? { t: 'refused', reason: 'Die Party ist vorbei.' } : undefined); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
   };
 
-  const remove = (r: Room) => { r.shutDown({ t: 'end' }); rooms.delete(r.code); box.onRooms(); };
-  const newRoom = (owner: string, fixed?: RoomKey): Room => {
-    let r = new Room(e.maxPlayers, owner, fixed); while (!fixed && byShort(r.short)) { r.shutDown(); r = new Room(e.maxPlayers, owner); }
-    r.onResult = (s, l) => box.onResult(s, l, r.picture); r.seconds = line => (pages.get(`/voices/${line}.mp3`)?.content.length ?? 14_000) / VOICE_BYTES; rooms.set(r.code, r); box.onRooms(); return r;
+  const remove = (r: Room) => { r.shutDown({ t: 'end' }); rooms.delete(r.code); store.drop(r.code); box.onRooms(); };
+  const newRoom = (owner: string, fixed?: RoomKey, saved?: SavedRoom | null): Room => {
+    let r = new Room(e.maxPlayers, owner, fixed, saved); while (!fixed && byShort(r.short)) { r.shutDown(); r = new Room(e.maxPlayers, owner); }
+    r.onResult = (s, l) => box.onResult(s, l, r.picture); r.seconds = line => (pages.get(`/voices/${line}.mp3`)?.content.length ?? 14_000) / VOICE_BYTES; rooms.set(r.code, r); r.onChange = now => store.changed(r, now); if (!saved) store.changed(r, true); box.onRooms(); return r;
   };
   /** Anybody can start a lobby. When there is no more space, the oldest empty one goes away. A party with people in it always stays. */
   const newLobby = (owner: string): Room | null => {
     const makeSpace = (list: Room[], max: number) => { if (list.length < max) return true; const old = list.filter(r => r.empty && Date.now() - r.emptySince > e.graceSeconds * 1000).sort((a, b) => a.emptySince - b.emptySince)[0]; if (old) remove(old); return !!old; };
     return makeSpace([...rooms.values()].filter(r => r.owner === owner), e.maxRoomsEach) && makeSpace([...rooms.values()], e.maxRooms) ? newRoom(owner) : null;
   };
-  for (const r of e.rooms) newRoom('', r);   // They exist before the TV does, so that a fast phone finds its room after a restart.
+  // They exist before the TV does, so that a fast phone finds its room after a restart.
+  for (const s of store.load()) try { newRoom('', s.room, s); } catch (f) { console.error(`  Ein Spielstand ist unlesbar, diese Party beginnt neu: ${(f as Error).message}`); newRoom('', s.room); }
+  for (const r of e.rooms) if (!rooms.has(r.code)) newRoom('', r);
   /** Id of a view. When it changes, the open page reloads itself. */
   const version = (...names: string[]) => { const h = createHash('sha256'); for (const n of names) h.update(pages.get(n)!.content); return h.digest('base64url').slice(0, 12); };
 
@@ -145,7 +152,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
           if (!room) return refuse('Gerade laufen schon genug Partys. Versuch es später noch einmal.');
           isTv = true;
           send(ws, { t: 'version', f: version('/tv', '/tv.js', '/painter.js') });
-          room.tvJoins(ws);
+          room.tvJoins(ws); room.wakeTestPhones(box.address);
           void sendRoom(room);
         } else if (m.t === 'find') {
           // Somebody typed the short code. The answer is the same link as in the QR code.
@@ -204,7 +211,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
   });
 
   // The server removes empty rooms.
-  const sweep = setInterval(() => { for (const [a, w] of wrong) if (Date.now() - w.since > WRONG_MS) wrong.delete(a); for (const r of rooms.values()) if (r.empty && Date.now() - r.emptySince > e.idleMinutes * 60_000) remove(r); }, 30_000);
+  const sweep = setInterval(() => { for (const [a, w] of wrong) if (Date.now() - w.since > WRONG_MS) wrong.delete(a); for (const r of rooms.values()) if (r.empty && Date.now() - r.emptySince > e.idleMinutes * 60_000) remove(r); store.alive(rooms.values()); }, 30_000);
   sweep.unref();
 
   wss.on('error', () => { /* The server reports the same error again. It is handled there. */ });

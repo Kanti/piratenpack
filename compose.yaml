@@ -13,6 +13,7 @@ services:
       - |
         [ -d app ] || { rm -rf new && git clone -q https://github.com/Kanti/piratenpack.git new && mv new app; }
         cd app && { git fetch -q && git reset -q --hard @{u}; exec ./start.sh live; }
+    # Everything that must stay is in this volume: the code, the packages, and in data/ the parties. A new container goes on with them.
     volumes:
       - home:/home/node
     environment:
@@ -21,6 +22,7 @@ services:
       PARTYBOX_MODE: server
       PARTYBOX_ADDRESS: https://${DOMAIN:?}
       PARTYBOX_LIVE_SECONDS: 5
+      PARTYBOX_DATA: /home/node/data
 
 volumes:
   home:

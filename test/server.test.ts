@@ -24,7 +24,7 @@ const link = (m: M) => new URLSearchParams(String(m.address).split('#')[1]);
 let tv: Wire, r = '', k = '', host = '';
 
 before(async () => {
-  box = await startServer({ ...settings({ PARTYBOX_MAX_PLAYERS: '3' }, ['--local']), port: 0, speedFile: null });
+  box = await startServer({ ...settings({ PARTYBOX_MAX_PLAYERS: '3' }, ['--local']), port: 0, speedFile: null, dataDir: null });
   tv = new Wire(); tv.send({ t: 'tv' }); const m = await tv.until(q => q.t === 'room'), l = link(m); host = m.host; r = l.get('r')!; k = l.get('k')!;
 });
 after(() => box.close());
@@ -60,7 +60,7 @@ test('Icons, link preview and search engines: all files are there, only the star
 });
 
 test('On the server the pages know their full address', async () => {
-  const page = async (address: string) => { const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: address }, []), port: 0, speedFile: null }); try { return await (await fetch(`http://localhost:${own.port}/`)).text(); } finally { await own.close(); } };
+  const page = async (address: string) => { const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: address }, []), port: 0, speedFile: null, dataDir: null }); try { return await (await fetch(`http://localhost:${own.port}/`)).text(); } finally { await own.close(); } };
   const html = await page('https://party.example.de/'); assert.doesNotMatch(html, /\{address\}/);
   for (const line of ['<link rel="canonical" href="https://party.example.de/">', '<meta property="og:url" content="https://party.example.de/">', '<meta property="og:image" content="https://party.example.de/preview.jpg">']) assert.ok(html.includes(line), line);
   assert.equal(JSON.parse(/<script type="application\/ld\+json">(.*)<\/script>/.exec(html)![1]!).url, 'https://party.example.de/');
@@ -150,7 +150,7 @@ test('After the end of the party the QR code is dead', async () => {
 });
 
 test('The short code from the TV opens the party, nobody can try all codes', async () => {
-  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de' }, []), port: 0, speedFile: null });
+  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de' }, []), port: 0, speedFile: null, dataDir: null });
   const ask = async (from: string, first: M): Promise<M> => { const w = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}`, headers: { 'x-forwarded-for': from } }); w.on('open', () => w.send(JSON.stringify(first))); return new Promise(ok => w.on('message', b => { const m = JSON.parse(String(b)); if (['room', 'party', 'refused'].includes(m.t)) ok(m); })); };
   try {
     const room = await ask('1.1.1.1', { t: 'tv' }), l = link(room), find = (from: string, short: unknown) => ask(from, { t: 'find', short });
@@ -164,7 +164,7 @@ test('The short code from the TV opens the party, nobody can try all codes', asy
 });
 
 test('Anybody can start a lobby, nobody can take over the lobby of somebody else', async () => {
-  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_MAX_ROOMS: '4', PARTYBOX_MAX_ROOMS_EACH: '2' }, []), port: 0, speedFile: null, graceSeconds: .2 });
+  const own = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_MAX_ROOMS: '4', PARTYBOX_MAX_ROOMS_EACH: '2' }, []), port: 0, speedFile: null, dataDir: null, graceSeconds: .2 });
   const open = async (from: string, m: M = {}): Promise<{ m: M; close(): void }> => { const w = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}`, headers: { 'x-forwarded-for': `9.9.9.9, ${from}` } }); w.on('open', () => w.send(JSON.stringify({ t: 'tv', ...m }))); return { m: await new Promise<M>(ok => w.on('message', b => { const q = JSON.parse(String(b)); if (q.t === 'room' || q.t === 'refused') ok(q); })), close: () => w.close() }; };
   const pause = (ms: number) => new Promise(ok => setTimeout(ok, ms));
   try {
@@ -186,7 +186,7 @@ test('On the server an HTTPS address is mandatory', () => {
 test('Names are cleaned', () => { assert.equal(clean('\u202Eabc\n\tdef'), 'abc def'); assert.equal(clean(''), 'Landratte'); assert.equal(clean('🏴‍☠️'.repeat(20)), '🏴‍☠️'.repeat(14)); });
 
 test('A test phone comes in through the address, measures and never leads', async () => {
-  const own = await startServer({ ...settings({}, ['--local']), port: 0, speedFile: null });
+  const own = await startServer({ ...settings({}, ['--local']), port: 0, speedFile: null, dataDir: null });
   try {
     const f = new WebSocket(`ws://localhost:${own.port}/ws`, { origin: `http://localhost:${own.port}` }), all: M[] = [];
     f.on('message', b => { const m = JSON.parse(String(b)); all.push(m); if (m.t === 'world') for (const [id, n] of Object.entries(m.n)) f.send(JSON.stringify({ t: 'seen', id, n, picture: 5, back: 0 })); });

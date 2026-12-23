@@ -86,16 +86,16 @@ class Theatre implements Picture {
   private ahead(v: ReefView): void { const s = v.show!, n = (['chart', s.next] as const).find(g => g && !this.shows.has(stageOf(g).key)); if (!n || !s.time || v.clock - s.time.from < 1.5 || this.clock - this.builtAt < 1.5) return; this.builtAt = this.clock; void this.warm(this.buildShow(n)); }
   private builtAt = -9;
   /** The clouds between two places */
-  private clouds(v: ReefView, there: boolean): number {
+  private clouds(v: ReefView, there: boolean, dt: number): number {
     if (v.phase === 'show') { if (!there) return 1; this.opens = true; return v.show!.closes !== null ? Math.max(this.level, sat((v.clock - v.show!.closes) / CLOSES)) : 1 - sat((v.clock - OPEN_AFTER) / OPENS); }
     const y = v.phase === 'yard' ? v.yard : null, closes = v.phase === 'intro' ? v.clock - CURTAIN : y?.step === 'leave' ? v.clock - y.at : y?.step === 'launch' ? v.clock - y.at - LAUNCH.curtain : -1;
-    if (closes > 0) { this.opens = true; return closes / CLOSED; } if (!this.opens) return 0; if (!there) return 1;
+    if (closes > 0) { this.opens = true; return closes / CLOSED; } if (!this.opens) return 0; if (!there) return Math.min(1, this.level + dt / CLOSES);
     const k = v.phase === 'film' || v.phase === 'yard' ? 1 - (v.clock - v.at - OPEN_AFTER) / OPENS : 0; if (k <= 0) { this.opens = false; this.clean(v); } return k;
   }
   draw(v: ReefView, dt: number): void {
     const show = v.phase === 'show' && v.show; if (show && !this.toShow(v, Math.min(.1, dt))) { this.curtain.close(this.level); if (this.old) this.paint(this.old, dt); return; }
-    if (inHarbor(v.phase) && !this.harbor) void this.warm(this.buildHarbor());   // The crew has left, and the next one starts in the tavern again.
-    const stage = this.stageFor(v), there = !!stage && this.ready.has(stage); if (show && there) this.staged = v.shows; this.curtain.close(this.level = sat(this.clouds(v, there))); if (!there) return; this.old = v; if (show) this.ahead(v); this.paint(v, dt);
+    if (inHarbor(v.phase) && !this.harbor) { void this.warm(this.buildHarbor()); this.opens = true; }   // The crew has left, and the next one starts in the tavern again. Or the shipyard goes on after a break.
+    const stage = this.stageFor(v), there = !!stage && this.ready.has(stage); if (show && there) this.staged = v.shows; this.curtain.close(this.level = sat(this.clouds(v, there, Math.min(.1, dt)))); if (!there) return; this.old = v; if (show) this.ahead(v); if (v.phase === 'lobby') this.clean(v); this.paint(v, dt);   // After a break each chapter begins on a new stage.
   }
   private paint(v: ReefView, dt: number): void {
     const stage = this.stageFor(v); if (!stage) return; if (this.last !== stage) { this.last = stage as Stage; this.renderer.resize(); }

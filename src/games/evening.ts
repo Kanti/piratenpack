@@ -23,6 +23,7 @@ import { WEIGHT, byPlace } from './show/purse.ts';
 export type Station = Exclude<GameId, 'chart'> | 'reef';
 /** Where each thing from the market helps */
 export const HELPS: Record<Gear, Station> = { compass: 'wheel', telescope: 'fog', rum: 'reef', oilskin: 'storm', eyepatch: 'customs', parrotFood: 'glitter', sabre: 'spy', powder: 'duel', amulet: 'oracle', lockpick: 'cave', mapScrap: 'treasure' };
+/** A saved party knows its place in this list as a number. After a change here, count up FORMAT in src/server/saved.ts. */
 const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'wheel', 'fog', 'reef', 'storm', 'customs', 'glitter', 'spy', 'duel', 'oracle', 'cave', 'treasure', 'finale'];
 /** At the fork the captain chooses one of these two. */
 const ROUTES: Partial<Record<Station, 'north' | 'south'>> = { fog: 'north', reef: 'south' };

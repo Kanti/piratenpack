@@ -68,9 +68,11 @@ function showSpeed(): void {
   $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS · ${picture?.lines ?? 0}p`;
 }
 function updateButtons(): void {
-  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('buttons').hidden = !lobby; $('lobby').hidden = !room || $('notice').hidden === false; $('lobby').classList.toggle('late', !lobby); $('length').hidden = phase.phase !== 'tavern'; const [name, time] = LENGTH_NAMES[phase.length]; $('length').replaceChildren(name, el('small', '', time)); ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
-  $('bot').hidden = full || crew.filter(c => c.bot).length >= 4; $('test').hidden = full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
+  const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Weiter geht’s'; showInvite(phase.phase === 'lobby'); for (const id of ['go', 'end']) $(id).hidden = !lobby; $('buttons').hidden = !lobby && sound.on; $('buttons').classList.toggle('silent', !lobby); $('lobby').hidden = !room || $('notice').hidden === false; $('lobby').classList.toggle('late', !lobby); $('length').hidden = phase.phase !== 'tavern'; const [name, time] = LENGTH_NAMES[phase.length]; $('length').replaceChildren(name, el('small', '', time)); ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
+  $('bot').hidden = !lobby || full || crew.filter(c => c.bot).length >= 4; $('test').hidden = !lobby || full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
 }
+/** After a break the same sheet tells that nothing is lost, and who is missing can come back. */
+function showInvite(pause: boolean): void { for (const [id, text] of [['title', pause ? 'Kurze Flaute!' : 'Piratenpack'], ['ask', pause ? 'Euer Abend ist noch da, mit allen Dublonen. Wer fehlt, scannt den Code und tippt auf „Anheuern“.' : 'Scanne den Code mit der Handykamera und tippe auf „Anheuern“.']] as const) if ($(id).textContent !== text) $(id).textContent = text; }
 /** The party waits for the command: in the tavern, or later on the ship */
 /** After the evening only two things stay here: what the crew has decided, and how its ship looks. */
 let saved = -1; const remember = (choices: unknown) => { try { localStorage.setItem('voyage', JSON.stringify({ version: 1, choices, ship })); } catch { /* The next voyage starts without it. */ } };

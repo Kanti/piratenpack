@@ -37,6 +37,8 @@ async function main(): Promise<void> {
   // A live start from before the English names cannot talk to this version.
   if (process.env.PARTYBOX_KIND) throw new Error('Der Live-Start selbst hat eine neue Fassung. Beende ihn mit Strg+C und starte ihn neu.');
   const e = settings(), box = await startServer(e);
+  process.on('exit', () => box.save());   // An update, a crash, or the end of the container
+  if (e.mode === 'server' || box.rooms.size) console.log(`  Spielstand: ${e.dataDir ?? 'nur im Arbeitsspeicher'}${box.rooms.size ? `, ${box.rooms.size === 1 ? 'eine Party geht' : `${box.rooms.size} Partys gehen`} weiter` : ''}`);
   const parent = process.env.PARTYBOX_CHILD === '1' && !!process.send;
   let ended = false;
   const end = async () => { if (ended) return; ended = true; await Promise.race([box.close(), new Promise(ok => setTimeout(ok, 1500))]); process.exit(0); };

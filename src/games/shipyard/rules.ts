@@ -38,6 +38,8 @@ export class Shipyard {
 
   /** parts: so many of them the crew paints. The others stay old. */
   begin(clock: number, crew: readonly Mate[], parts: number = PARTS.length): void { this.last = Math.min(parts, PARTS.length) - 1; this.clock = clock; this.crew = crew; this.round = 0; this.makers = []; this.paint(); }
+  /** After a break of the whole game: The same step starts again. All drawings and nails are still there, and the candle is new. */
+  resume(clock: number, crew: readonly Mate[]): void { this.clock = clock; this.crew = crew; this.go(this.step); if (this.step === 'draw' && this.lit !== null) this.light(); }
   get part(): Part { return PARTS[this.round]!; }
   get finished(): boolean { return this.clock - this.at >= (this.step === 'launch' ? LAUNCH.end : this.step === 'leave' ? LEAVE : Infinity); }
 

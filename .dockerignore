@@ -5,4 +5,6 @@ tools
 README.md
 .git
 measurements.txt
+speed.txt
+data
 compose.yaml

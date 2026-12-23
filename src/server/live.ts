@@ -1,5 +1,5 @@
 // ./start.sh live and live.cmd: keeps the game up to date. This process looks at the repo. The game runs as its child.
-// When there are new commits, only the child restarts, never during a race. Address, QR codes and keys stay the same.
+// When there are new commits, only the child restarts, never during an evening. Address, QR codes and keys stay the same.
 // On the server the container runs the same command. There it follows the branch exactly and goes back when a version does not start.
 import { execFile, fork, spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -71,7 +71,7 @@ export async function live(): Promise<void> {
     const files = await changed(disk, fresh.head); head = disk = fresh.head; crashes = 0;
     const what = await git('log', '-1', '--format=%h %s');
     if (!files.some(d => d.startsWith('src/') || d.startsWith('package'))) { say(`Neu: ${what}. Das Spiel selbst hat sich nicht geändert.`); continue; }
-    say(`Neu: ${what}. Das Spiel startet neu, sobald kein Rennen läuft …`);
+    say(`Neu: ${what}. Das Spiel startet neu, sobald kein Abend läuft …`);
     await stopChild(); if (ended) return;
     await install(files);
     if (await startChild()) { good = head; say(`Es läuft ${what}`); }

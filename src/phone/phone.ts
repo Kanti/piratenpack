@@ -93,14 +93,14 @@ function showTexts(): void {
   // Before the ship leaves, everybody can change the clothes.
   if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
   if (waits && !posted) return poster();
-  show('ride'); $('react').hidden = true; showLength(s.leader && s.phase === 'tavern' ? s.length : null); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Leinen los'; $('skip').hidden = !(s.leader && s.phase === 'intro');
+  show('ride'); $('react').hidden = true; showLength(s.leader && s.phase === 'tavern' ? s.length : null); $('change').hidden = !waits; $('go').hidden = !(s.leader && waits); $('go').textContent = s.phase === 'tavern' ? 'Alle da? Los!' : 'Weiter geht’s'; $('skip').hidden = !(s.leader && s.phase === 'intro');
   // The boat comes only when the player steers it. Before that, the own pirate stands on the ship. At the end the ship picks up everybody.
   // After a crash the pirate swims for a moment, and then the ship picks this one up.
   const ending = s.phase === 'ending', swims = lost && !ending && performance.now() < swimUntil; view.show(s.phase === 'tavern' || s.phase === 'intro' ? s.spot : swims ? 'wreck' : !atSea || s.phase === 'film' || lost ? 'deck' : 'boat', ending && wins);
   $('move').toggleAttribute('hidden', !(s.phase === 'practice' && s.racing && !s.steered)); $('move').classList.toggle('finger', !sensor);
   const [big, small] = s.phase === 'tavern' ? ['Angeheuert!', s.leader ? 'Zuerst da! Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : s.phase === 'intro' ? s.spot === 'inn' ? ['Schau nach vorn!', ''] : s.spot === 'quay' ? ['Rausgeflogen!', ''] : ['Deine Planke!', 'Halt sie gut fest. Die Möwe braucht sie.']
-    : s.phase === 'lobby' ? [`${name}, an Bord!`, s.leader ? 'Du hast zuerst angeheuert. Du gibst das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
+    : s.phase === 'lobby' ? ['Kurze Flaute!', s.leader ? 'Euer Abend ist noch da. Sind alle wieder an Bord, gibst du das Kommando.' : `${s.leaderName || 'Der Fernseher'} gibt das Kommando.`]
     : !atSea ? ['Gleich bist du dran', 'Diese Fahrt läuft schon. Bei der nächsten bist du dabei.']
     : s.phase === 'film' ? ['Schau nach vorn!', s.planks > 3 ? 'Der Rum macht dein Boot stark: Es hat eine Planke mehr.' : '']
     : s.phase === 'race' && lost ? swims ? ['Gekracht!', `Du bist ${s.way} m weit gekommen.`] : ['Wieder an Bord!', s.outOf > 1 ? 'Die Möwe hat dich herausgefischt. Feuere die anderen an!' : 'Die Möwe hat dich herausgefischt.']
