@@ -4,6 +4,8 @@ import type { Option, Panel, Purse } from '../shared/show.ts';
 import { numberAt, placeOf } from '../games/show/bots.ts';
 import { hasIcon, iconUrl } from '../stage/icons.ts';
 import { Shouter } from './shout.ts';
+import { faceOf } from './view.ts';
+import { COLORS } from '../shared/protocol.ts';
 
 type Of<K extends Panel['kind']> = Extract<Panel, { kind: K }>;
 /** One panel on the screen. update gets each new state with the same key. */
@@ -21,7 +23,7 @@ const choice: Maker<'choice'> = (box, send, first) => {
   const tap = (i: number) => { if (p.fixed && p.chosen.length) return; buzz(20); if (p.picks) { mine = mine.includes(i) ? mine.filter(q => q !== i) : [...mine, i].slice(-p.picks); if (mine.length === p.picks || p.picks > 1) send(mine); } else { mine = [i]; send(i); } mark(); };
   const mark = () => { [...list.children].forEach((b, i) => { b.setAttribute('aria-pressed', String(mine.includes(i))); (b as HTMLButtonElement).disabled = !!p.options[i]?.off || (!!p.fixed && p.chosen.length > 0 && !p.chosen.includes(i)); }); };
   return { update(q) {
-    p = q; secret.textContent = q.hint ?? ''; secret.hidden = !q.hint; const text = JSON.stringify(q.options); if (text !== shown) { shown = text; list.style.setProperty('--many', String(q.options.length)); list.dataset.size = q.options.length > 6 ? 'small' : q.options.some(o => hasIcon(o.icon)) ? 'icons' : 'words'; list.replaceChildren(...q.options.map((o: Option, i) => { const b = el<HTMLButtonElement>('button', 'paper'), words = el('div'); words.append(el('b', '', o.text)); if (o.small) words.append(el('small', '', o.small)); b.append(...picture(o.icon), words); b.onclick = () => tap(i); return b; })); }
+    p = q; secret.textContent = q.hint ?? ''; secret.hidden = !q.hint; const text = JSON.stringify(q.options); if (text !== shown) { shown = text; list.style.setProperty('--many', String(q.options.length)); list.dataset.size = q.options.some(o => o.figure) ? 'people' : q.options.length > 6 ? 'small' : q.options.some(o => hasIcon(o.icon)) ? 'icons' : 'words'; list.replaceChildren(...q.options.map((o: Option, i) => { const b = el<HTMLButtonElement>('button', 'paper'), words = el('div'); words.append(el('b', '', o.text)); if (o.small) words.append(el('small', '', o.small)); if (o.figure) { b.style.setProperty('--own', COLORS[o.figure.color] ?? ''); b.append(faceOf(o.figure.color, o.figure.outfit)); } b.append(...picture(o.icon), words); b.onclick = () => tap(i); return b; })); }
     if (q.chosen.length || q.fixed) mine = [...q.chosen]; mark();
   } };
 };

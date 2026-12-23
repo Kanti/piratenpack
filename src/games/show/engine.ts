@@ -85,6 +85,8 @@ export class Show {
   set(more: Record<string, unknown>): void { this.state = { ...this.state, data: { ...this.state.data, ...more } }; this.news = true; }
   board(b: Board | null): void { this.state = { ...this.state, board: b }; this.news = true; }
   tags(t: Record<string, Tag> | null): void { this.state = { ...this.state, tags: t ?? {} }; this.news = true; }
+  /** The names hang above the figures as long as somebody must know who is who. */
+  names(on: boolean): void { this.state = { ...this.state, names: on }; this.news = true; }
   time(seconds: number | null): void { this.state = { ...this.state, time: seconds === null ? null : { from: this.clock, to: this.clock + seconds } }; this.news = true; }
   mood(ids: readonly string[] | 'all', m: Mood): void { const moods = { ...this.state.moods }; for (const id of ids === 'all' ? this.crew.map(c => c.id) : ids) moods[id] = m; this.state = { ...this.state, moods }; this.news = true; }
   waiting(ids: readonly string[]): void { this.state = { ...this.state, waiting: [...ids] }; this.news = true; }

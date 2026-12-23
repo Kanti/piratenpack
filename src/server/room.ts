@@ -10,7 +10,7 @@ import { ALONE, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '..
 import { CURTAIN, CURTAIN_END, END, moodAt, spotAt } from '../games/harbor/timing.ts';
 import { Shipyard, yardMood } from '../games/shipyard/rules.ts';
 import { Evening, isStation } from '../games/evening.ts';
-import { LENGTHS, REACTIONS, type GameId, type Length, type Reaction, type Who } from '../shared/show.ts';
+import { LENGTHS, REACTIONS, type GameId, type Length, type Panel, type Reaction, type Who } from '../shared/show.ts';
 import { LINES } from '../games/words.ts';
 import { Show, type Mate } from '../games/show/engine.ts';
 import { ANSWERS } from '../games/show/lines.ts';
@@ -383,11 +383,17 @@ export class Room {
       const m: ToPhone = {
         t: 'state', phase: this.phase, held: this.held && { ...this.held }, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', length: this.length, racing,
         planks: this.game.planks(s.id), out: racing && this.game.out(s.id), way: this.game.way(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length, yard: this.phase === 'yard' ? this.yard.phone(s.id) : null,
-        game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.show?.panel(s.id) ?? null : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
+        game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.figures(this.show?.panel(s.id) ?? null) : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
       };
       // In a show the news is often for somebody else. A clock that goes on is no news.
       const text = JSON.stringify(m, (k, v) => k === 'left' ? undefined : v as unknown); if (this.phase === 'show' && this.sentState.get(s.id) === text) continue; this.sentState.set(s.id, text); send(s.ws, m);
     }
+  }
+
+  /** Where the options are players, the phone also gets their clothes and colours. */
+  private figures(p: Panel | null): Panel | null {
+    if (p?.kind !== 'choice' || !p.options.some(o => o.who)) return p; const crew = [...this.infos(), ...this.show?.view().guests ?? []];
+    return { ...p, options: p.options.map(o => { const c = crew.find(q => q.id === o.who); return c ? { ...o, figure: { color: c.color, outfit: c.outfit } } : o; }) };
   }
 
   get empty(): boolean { return !this.tv && !this.players.some(s => s.ws); }

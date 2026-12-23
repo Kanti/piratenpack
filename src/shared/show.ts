@@ -41,6 +41,8 @@ export interface ShowState {
   moods: Record<string, Mood>;
   /** Figures that only help in this chapter, because the crew is too small */
   guests: PlayerInfo[];
+  /** The name of each player hangs above the figure. */
+  names?: boolean;
   /** The chapter is over, and the picture closes since this time. */
   closes: number | null;
   /** The show after this one, if the evening knows it already */
@@ -50,7 +52,8 @@ export interface ShowState {
 }
 
 // ---------------------------------------------------------------- The phone
-export interface Option { text: string; small?: string; icon?: string; off?: boolean }
+/** who: this option is somebody in the crew. The server adds the figure, so nobody must guess who it is. */
+export interface Option { text: string; small?: string; icon?: string; off?: boolean; who?: string; figure?: { color: number; outfit: string } }
 interface Common {
   /** Another key is another question. An answer for an old one does nothing. */
   key: string; title: string; small?: string;

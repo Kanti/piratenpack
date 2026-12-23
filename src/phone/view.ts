@@ -74,6 +74,15 @@ function buildBoat(color: number, name: string, k: number): Boat {
 /** The own pirate in these clothes */
 const buildPirate = (look: string, seed: number, k: number): Drawings => new Drawings(SIZE.pirate, { look, i: seed, k, scale: k / 1.1, only: POSES });
 
+/** The face of somebody in the crew, for a button. The other thread paints it, so it can come a moment later. */
+const known = new Map<string, HTMLCanvasElement>();
+export function faceOf(color: number, outfit: string): HTMLCanvasElement {
+  const look = lookName(color, outfit), old = known.get(look), c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 176; c.height = 168; c.className = 'face'; if (old) { g.drawImage(old, 0, 0); return c; }
+  const drawings = new Drawings(SIZE.pirate, { look, i: color + 1, k: 1, scale: 1 / 1.1, only: [4] }), k = c.width / 176, from = performance.now(), put = () => {
+    if (!drawings.painted && performance.now() - from < 9000) { setTimeout(put, 60); return; } g.setTransform(k, 0, 0, k, c.width / 2, c.height + (chinOf(look) * 100 - 6) * k); drawings.put(g, 4); drawings.dispose(); if (known.size > 24) known.clear(); known.set(look, c);
+  }; put(); return c;
+}
+
 interface Strip { c: HTMLCanvasElement; y: number; s: number; j: number }
 interface Sea { back: HTMLCanvasElement; rows: Strip[] }
 export class PhoneView {
