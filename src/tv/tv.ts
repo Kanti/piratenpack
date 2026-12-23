@@ -1,5 +1,5 @@
 import { COLORS, type FromTv, type Held, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
-import { LENGTHS, LENGTH_NAMES } from '../shared/show.ts';
+import { LENGTHS, LENGTH_NAMES, type Gold } from '../shared/show.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { recordingsFor, recordingsOf } from '../games/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
@@ -15,6 +15,8 @@ import { Trials } from './trials.ts';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null, reef: reefFor(3) };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
+/** The gold of the shipyard and the reef */
+let paid: Gold | null = null;
 let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {}, show: ReefView['show'] = null, shows = 0, live: unknown = null;
 let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null, length: 'middle', trial: null };
 /** The server writes this in: a new value when a recording is new */
@@ -146,7 +148,7 @@ function connect(): void {
     if (m.t === 'world') { for (const id in m.n) if (inputs[id] !== m.n[id]) arrived.set(id, performance.now()); world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
     else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
-    else if (m.t === 'phase') { if (testing && m.phase === 'tavern') { testing = false; if (!m.trial) send({ t: 'trial', run: true }); } phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); loadVoices(); }
+    else if (m.t === 'phase') { if (testing && m.phase === 'tavern') { testing = false; if (!m.trial) send({ t: 'trial', run: true }); } phase = m; paid = null; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); loadVoices(); }
     else if (m.t === 'show') { show = m.show; shows = m.n; known(); if (show.data.saved && saved !== m.n) { saved = m.n; remember(show.data.saved); } loadVoices(); }
     else if (m.t === 'react') { const who = picture?.react(m.id, m.what); if (who) send({ t: 'meant', id: m.id, what: m.what, who }); }
     else if (m.t === 'keep') { if (m.what === 'face') keepFace(m.id, m.data); else { sound.keepCry(m.id, m.data ? unpackCry(m.data) : null, CRY.rate); if (m.fresh && m.data) picture?.cry(m.id); } }
@@ -154,6 +156,7 @@ function connect(): void {
     else if (m.t === 'live') { live = m.live; showClock(m.clock); }
     else if (m.t === 'hold') hold(m.held, m.clock);
     else if (m.t === 'yard') yard = m.yard;
+    else if (m.t === 'paid') paid = m.gold;
     else if (m.t === 'drafts') drafts = m.drafts;
     else if (m.t === 'ship') ship = m.parts;
     else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; $('address').textContent = m.home; $('short').textContent = m.short; updateButtons(); }
@@ -169,17 +172,19 @@ connect();
 /** The show that the TV has told the server that its stage stands */
 let staged = 0;
 const view = (): ReefView => ({ clock: serverClock(), phase: phase.phase, at: phase.at, world: worldNow(), boats: phase.boats, waiting: phase.waiting, crew: show?.guests.length ? [...crew, ...show.guests] : crew, winner: phase.ranking[0]?.id ?? null, yard, drafts, ship, show, shows, live });
+/** What hangs in the picture as text */
+const papers = (v: ReefView) => v.show ? picture?.staged === shows ? v.show : null : paid && (v.phase === 'yard' || v.phase === 'ending') ? { gold: paid } : null;
 const reported = new Map<string, { n: number; t: number }>(); let picture: Picture | null = null, before = 0, pending: [string, number, number][] = [], count = 0, countSince = 0;
 function frame(now: number): void {
   requestAnimationFrame(frame); if (!picture) return;
   // While the game stands still, some pictures in a minute are enough, for example after a new size of the window.
-  if (held) { showCount(); before = now; if (now - drawn < 400) return; drawn = now; const v = view(); picture.draw(v, .0001); board.draw(v.show && picture.staged === shows ? v.show : null, v.clock, v.crew, picture.heads()); return; }
+  if (held) { showCount(); before = now; if (now - drawn < 400) return; drawn = now; const v = view(); picture.draw(v, .0001); board.draw(papers(v), v.clock, v.crew, picture.heads()); return; }
   // The last picture is on the screen now: Only now an input counts as seen.
   for (const [id, n, came] of pending) send({ t: 'seen', id, n, picture: performance.now() - came, back: ping.half ?? 0 }); pending = [];
   const start = performance.now(), dt = before ? (now - before) / 1000 : .016; before = now; count++;
   if (now - countSince > 1000) { fps = countSince ? count / (now - countSince) * 1000 : 0; count = 0; countSince = now; if (fps > 0) send({ t: 'picture', fps, lines: picture.lines }); showSpeed(); }
   if (now - speedSince > 5000) { speedSince = now; report(picture); }
-  const v = view(); picture.draw(v, dt); showCaption(picture, v.show?.board?.big); board.draw(v.show && picture.staged === shows ? v.show : null, v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows && sound.has(recordingsOf(v.show.game))) send({ t: 'staged', n: staged = shows });
+  const v = view(); picture.draw(v, dt); showCaption(picture, v.show?.board?.big); board.draw(papers(v), v.clock, v.crew, picture.heads()); if (v.show && picture.staged === shows && staged !== shows && sound.has(recordingsOf(v.show.game))) send({ t: 'staged', n: staged = shows });
   for (const id in inputs) { const g = reported.get(id), n = inputs[id]!; if (n > 0 && (!g || (g.n !== n && now - g.t > 100))) { reported.set(id, { n, t: now }); pending.push([id, n, arrived.get(id) ?? now]); } }
   const { stage, draw } = picture.times; meter.frame(dt * 1000, stage, draw, performance.now() - start - stage - draw);
 }

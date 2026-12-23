@@ -31,16 +31,21 @@ interface Sheet { drawing: string[]; done: boolean }
 export class Shipyard {
   /** Who has painted the parts that are on the ship */
   makers: [part: Part, id: string][] = [];
+  /** So many rounds have paid their gold. */
+  paid = 0;
   round = 0; step: Step = 'draw'; at = 0; ship: ShipParts = {}; captain: string | null = null; drafts: { id: string | null; drawing: Drawing }[] = [];
   private lit: number | null = null; private out: number | null = null; private sheets = new Map<string, Sheet>(); private votes = new Map<string, number>(); private nails: Nail[] = []; private tie: YardState['tie'] = null; private winner: number | null = null;
   private wins = new Map<string, number>(); private praise = new Map<string, number>(); private crew: readonly Mate[] = []; private plans = new Map<string, number>(); private motifs: number[] = []; private clock = 0; private last = PARTS.length - 1;
   constructor(private random: () => number = Math.random) { }
 
   /** parts: so many of them the crew paints. The others stay old. */
-  begin(clock: number, crew: readonly Mate[], parts: number = PARTS.length): void { this.last = Math.min(parts, PARTS.length) - 1; this.clock = clock; this.crew = crew; this.round = 0; this.makers = []; this.paint(); }
+  begin(clock: number, crew: readonly Mate[], parts: number = PARTS.length): void { this.last = Math.min(parts, PARTS.length) - 1; this.clock = clock; this.crew = crew; this.round = this.paid = 0; this.makers = []; this.paint(); }
   /** After a break of the whole game: The same step starts again. All drawings and nails are still there, and the candle is new. */
   resume(clock: number, crew: readonly Mate[]): void { this.clock = clock; this.crew = crew; this.go(this.step); if (this.step === 'draw' && this.lit !== null) this.light(); }
   get part(): Part { return PARTS[this.round]!; }
+  get rounds(): number { return this.last + 1; }
+  /** It is time for the gold of this round. */
+  get pays(): boolean { return this.step === 'build' && this.paid <= this.round && this.clock - this.at >= BUILD.paid; }
   get finished(): boolean { return this.clock - this.at >= (this.step === 'launch' ? LAUNCH.end : this.step === 'leave' ? LEAVE : Infinity); }
 
   // ---------------------------------------------------------------- What the players do. Each answer is true when others must know it.
@@ -52,6 +57,8 @@ export class Shipyard {
   vote(id: string, round: unknown, on: unknown): boolean { const d = typeof on === 'number' ? this.drafts[on] : undefined; if (this.step !== 'vote' || round !== this.round || !d || d.id === id || this.votes.get(id) === on) return false; this.votes.set(id, on as number); return true; }
   /** What each one has done for the ship: parts that are on it, and nails in the own drafts */
   scores(ids: readonly string[]): { id: string; wins: number; praise: number }[] { return ids.map(id => ({ id, wins: this.wins.get(id) ?? 0, praise: this.praise.get(id) ?? 0 })); }
+  /** The same, but only for the part of this round */
+  scoresNow(ids: readonly string[]): { id: string; wins: number; praise: number }[] { return ids.map(id => { const own = this.drafts.findIndex(d => d.id === id); return { id, wins: own >= 0 && own === this.winner ? 1 : 0, praise: own < 0 ? 0 : this.nails.filter(q => q.on === own).length }; }); }
   drawing(id: string): Drawing { return this.sheets.get(id)?.drawing ?? []; }
   /** Ends everything. What is on the ship stays there. */
   leave(): boolean { if (this.step === 'leave' || (this.step === 'launch' && this.clock - this.at > LAUNCH.curtain - .5)) return false; this.go('leave'); return true; }

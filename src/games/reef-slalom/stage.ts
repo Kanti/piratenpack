@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TAU, form, lerp, sat, smooth, sp } from '../../stage/paintbox.js';
 import { Card, Figure, Parrot, Pirate, blinkAt, cardboard, lambert, mesh, parrotState, piece, textureOf, toColor } from '../../stage/cardboard.ts';
-import type { Cast } from '../../stage/cast.ts';
+import { headsOf, type Cast } from '../../stage/cast.ts';
 import { AFTERDECK, CATHEAD, DECK, buildShip } from '../../stage/ship.ts';
 import { COAST_STEP, COAST_W, Q, REEF, Rock, beforeSea, buildBoat, buildCoast, buildOpenSea, buildRibbon, buildShark, buildSky, coinPicture, h1, splashPicture, spring, type Boat } from '../../stage/reef.ts';
 import { ease, easeMore, pathAt, type Shots, type V3 } from '../../stage/path.ts';
@@ -48,6 +48,7 @@ export class ReefStage {
   /** Place of Krakeel on the screen, from 0 (left) to 1 (right) */
   speakerX = .5;
   private gull = new THREE.Group(); private ship; private sea; private sky; private anchor; private chain; private captain; private bird = parrotState(); private rocks: Rock[]; private sideRocks: Rock[]; private coast: THREE.Mesh[]; private sharks: Card[]; private splashes: Splash[]; private coins: Card[]; private amb; private sun;
+  heads(): { id: string; x: number; y: number }[] { return headsOf([...this.players].map(([id, p]) => [id, p.pirate.G]), this.camera); }
   private players = new Map<string, Player>(); private wrecks = new Map<string, Wreck>(); private slots = new Map<number, { n: number; shark: boolean; w?: number }>(); private since = new Map<number, number>();
   private idle = 0; private lobbySince = 0; private t = FILM_FROM; private phase: Phase = 'lobby'; private cue = 0; private lightning = -9; private vE = 0; private winnerX = 0; private boatX = 0; private called = 0; private known = false; private lastSeen = -9; private hits = new Map<string, { hit: number; at: number }>(); private hitSaid = false; private passed = -Infinity; private shipX = 0; private shipTurn = 0; private shake = { at: -9, s: 0 };
   private crashLine = 0; private nearLine = 0; private lastNear = -9; private strongCurrent = false; private nearSeen = 0;

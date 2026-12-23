@@ -257,7 +257,7 @@ test('A finger that is too early has to wait', () => {
 test('Every question about the evening has a recording, and every riddle has one right answer', () => {
   for (const L of Object.values(RIDDLES)) { assert.ok(L.length > 10); for (const q of L) { assert.ok(q.line && q.line in LINES); assert.equal(new Set([q.right, ...q.wrong]).size, 4); for (const t of [q.right, ...q.wrong]) assert.ok(t.length < 30, t); } }
   const seen = new Set<string>(); for (let seed = 1; seed < 9; seed++) for (const g of ['market', 'yarn', 'wheel', 'fog', 'storm', 'customs', 'glitter', 'spy', 'duel'] as const) for (const m of run(g, seed % 2 ? 5 : 9, seed, { before: e => { if (g === 'fog') e.night.choices.route = 'north'; } }).evening.night.moments) seen.add(m.question);
-  const e = new Evening(); e.night.meet(crew(3)); e.payYard([0, 1, 2].map(i => ({ id: `p${i}`, wins: i, praise: 0 })), [['sail', 'p1'], ['flag', 'p2'], ['figure', 'p2'], ['hull', 'p2']]); e.payReef([0, 1, 2].map(i => ({ id: `p${i}`, place: i + 1 }))); for (const m of e.night.moments) seen.add(m.question); assert.ok(seen.size > 25); for (const question of seen) assert.ok(asked({ question, answer: 'a', wrong: ['b'] }).line, question);
+  const e = new Evening(); e.night.meet(crew(3)); e.leaveYard([0, 1, 2].map(i => ({ id: `p${i}`, wins: i, praise: 0 })), [['sail', 'p1'], ['flag', 'p2'], ['figure', 'p2'], ['hull', 'p2']]); e.payReef([0, 1, 2].map(i => ({ id: `p${i}`, place: i + 1 }))); for (const m of e.night.moments) seen.add(m.question); assert.ok(seen.size > 25); for (const question of seen) assert.ok(asked({ question, answer: 'a', wrong: ['b'] }).line, question);
 });
 
 test('The cave works with one player, with a few and with ten', () => {

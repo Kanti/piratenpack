@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { lerp, sat } from './paintbox.js';
 import { Figure, Talker, blinkAt, parrotState, textureOf, toColor, type Parrot, type Pirate } from './cardboard.ts';
-import type { Cast } from './cast.ts';
+import { headsOf, type Cast } from './cast.ts';
 import { ease, easeMore, type V3 } from './path.ts';
 import { coinPicture, h1 } from './reef.ts';
 import { moveSun, type Shot } from './renderer.ts';
@@ -90,7 +90,7 @@ export abstract class ShowStage {
   protected hide(who: Who): void { const T = this.talkers[who]; if (T) T.G.visible = false; }
   private across(x: number, y: number, z: number): number { return this.aim.set(x, y, z).project(this.cam).x / 2 + .5; }
   /** A place in the picture for each head, so that a paper can hang above it: x and y from 0 to 1 */
-  heads(): { id: string; x: number; y: number }[] { return [...this.actors.values()].filter(a => a.pirate.G.visible).map(a => { const P = a.pirate.G; this.aim.set(P.position.x, P.position.y + 2.95 * P.scale.y, P.position.z).project(this.cam); return { id: a.id, x: this.aim.x / 2 + .5, y: .5 - this.aim.y / 2 }; }); }
+  heads(): { id: string; x: number; y: number }[] { return headsOf([...this.actors.values()].map(a => [a.id, a.pirate.G]), this.cam); }
 
   // ---------------------------------------------------------------- One picture
   update(v: ShowView, dt: number): Shot {

@@ -17,7 +17,7 @@ export class BoardView {
   private box = el('div'); private heads = el('div'); private shown = ''; private tags = new Map<string, { e: HTMLElement; text: string; at: string }>(); private names = '';
   constructor() { this.box.id = 'board'; this.heads.id = 'tags'; this.box.hidden = true; document.body.append(this.heads, this.box); }
   /** at: where the heads are, from 0 to 1 */
-  draw(show: ShowState | null, clock: number, crew: readonly PlayerInfo[], at: readonly { id: string; x: number; y: number }[]): void {
+  draw(show: Partial<Pick<ShowState, 'board' | 'gold' | 'tags' | 'names'>> | null, clock: number, crew: readonly PlayerInfo[], at: readonly { id: string; x: number; y: number }[]): void {
     const b = show?.board ?? null, people = crew.map(c => `${c.id}${c.color}`).join(), text = b ? JSON.stringify(b) + people : ''; if (text !== this.shown) { this.shown = text; this.paint(b, crew); }
     const g = show?.gold, u = g ? clock - g.at : 9, gold = g && u > .4 && u < GOLD_SHOWS ? Object.fromEntries(g.list.map(([id, n]): [string, Tag] => [id, { text: `${n > 0 ? '+' : ''}${n}`, tone: n > 0 ? 'gold' : 'bad' }])) : null, own: Record<string, Tag> = gold ?? show?.tags ?? {}, all: Record<string, Tag & { name?: string; color?: string }> = show?.names ? Object.fromEntries(crew.map(c => [c.id, { text: '', ...own[c.id], name: c.name, color: COLORS[c.color] }])) : own;
     for (const [id, q] of this.tags) if (!all[id] || !at.some(h => h.id === id && inside(h.x))) { q.e.remove(); this.tags.delete(id); }

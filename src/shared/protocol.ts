@@ -7,7 +7,7 @@ import type { ReefWorld } from '../games/reef-slalom/rules.ts';
 import type { PhoneYard, YardState } from '../games/shipyard/rules.ts';
 import type { Drawing, ShipParts } from './drawing.ts';
 import type { Parts } from './latency.ts';
-import type { GameId, Length, Panel, Purse, ShowState, Reaction, Who } from './show.ts';
+import type { GameId, Gold, Length, Panel, Purse, ShowState, Reaction, Who } from './show.ts';
 import type { GpuTimes } from '../stage/gpu-clock.ts';
 
 /**
@@ -130,6 +130,7 @@ export type ToTv =
   | { t: 'react'; id: string; what: Reaction }
   /** What a player has left for this evening. fresh: just now, and not because the TV has asked again */
   | { t: 'keep'; id: string; what: Keepsake; data: string | null; fresh: boolean }
+  | { t: 'paid'; gold: Gold }   // chapters without a script show their gold with this
   | { t: 'live'; clock: number; live: unknown }   // what moves in a show, many times in a second
   | { t: 'pong'; z: number }
   | { t: 'end' }

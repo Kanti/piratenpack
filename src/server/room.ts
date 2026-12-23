@@ -358,7 +358,9 @@ export class Room {
       else if (spotAt(this.time) !== spot) this.sendStates();
     } else if (this.phase === 'yard') {
       if (this.yard.update(this.time, this.mates)) this.yardNews();
-      if (this.yard.finished) { const ids = this.ready.map(s => s.id); this.evening.night.meet(this.mates); this.evening.payYard(this.yard.scores(ids), this.yard.makers); this.goOn(); }
+      const { yard } = this, ids = () => this.ready.map(s => s.id); if (yard.pays) { this.evening.night.meet(this.mates); const list = this.evening.payParts(yard.scoresNow(ids()), 1 / yard.rounds); yard.paid++; this.showGold(list); }
+      // Who ends it early still gets the rest of the gold.
+      if (yard.finished) { const rest = yard.rounds - yard.paid; this.evening.night.meet(this.mates); if (rest > 0) this.evening.payParts(yard.scores(ids()), rest / yard.rounds); this.evening.leaveYard(yard.scores(ids()), yard.makers); this.goOn(); }
     } else if (this.phase === 'film' && this.time >= PUSH_OFF) { for (const s of this.players) { s.low = [Infinity, Infinity]; s.high = [-Infinity, -Infinity]; } this.switchTo('practice'); }
     else if (this.phase === 'practice') {
       this.players.forEach((s, i) => { if (s.bot) this.game.input(s.id, Math.sin(this.time * 1.9 + i * 2.1) * .6, Math.sin(this.time * 1.3 + i * 1.7) * .4); });
@@ -368,9 +370,10 @@ export class Room {
       const before = this.planksLeft();
       for (const s of this.players) if (s.bot && this.racing.has(s.id)) { const { x, y } = this.game.botSteering(s.id); this.game.input(s.id, x, y); }
       this.game.step(dt);
-      if (this.game.finished) { this.ranking = this.game.ranking(); this.evening.payReef(this.ranking); this.remember(); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
+      if (this.game.finished) { this.ranking = this.game.ranking(); this.owed = this.evening.payReef(this.ranking); this.remember(); this.switchTo('ending'); this.onResult(this.infos(), this.ranking); }
       else if (this.planksLeft() !== before) this.sendStates();
-    } else if (this.phase === 'ending' && this.time - this.phaseAt >= (this.game.world().last?.lost === null ? THROUGH : ALONE).end) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.goOn(); }
+    } else if (this.phase === 'ending' && this.owed && this.time - this.phaseAt >= this.ends.gold + .5) { const list = this.owed; this.owed = null; this.showGold(list); }
+    else if (this.phase === 'ending' && this.time - this.phaseAt >= this.ends.end) { this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.goOn(); }
     const world = this.game.world(), now = performance.now();
     if (now - this.felt > 90) { this.felt = now; this.sendMoods(world, now / 1000); }
     if (this.tv) {
@@ -380,6 +383,11 @@ export class Room {
       if (this.crewStale) this.crew();
     }
   }
+
+  private get ends(): { gold: number; end: number } { return this.game.world().last?.lost === null ? THROUGH : ALONE; }
+  /** Gold that is in the purses already, but nobody has seen it yet. It comes at the right moment of the film. */
+  private owed: ReadonlyMap<string, number> | null = null;
+  private showGold(list: ReadonlyMap<string, number>): void { send(this.tv, { t: 'paid', gold: { n: 0, at: this.time, list: [...list] } }); this.sendStates(); }
 
   /** A show stands still when the TV is away, because nobody would see the story. It begins when its stage stands. */
   private play(dt: number): void {
@@ -410,7 +418,7 @@ export class Room {
       const m: ToPhone = {
         t: 'state', phase: this.phase, held: this.held && { ...this.held }, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', trial: this.nextTest, length: this.length, racing,
         planks: this.game.planks(s.id), out: racing && this.game.out(s.id), way: this.game.way(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length, yard: this.phase === 'yard' ? this.yard.phone(s.id) : null,
-        game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.figures(this.show?.panel(s.id) ?? null) : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
+        game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.figures(this.show?.panel(s.id) ?? null) : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id) - (this.owed?.get(s.id) ?? 0), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
       };
       // In a show the news is often for somebody else. A clock that goes on is no news.
       const text = JSON.stringify(m, (k, v) => k === 'left' ? undefined : v as unknown); if (this.phase === 'show' && this.sentState.get(s.id) === text) continue; this.sentState.set(s.id, text); send(s.ws, m);

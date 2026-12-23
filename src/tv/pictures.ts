@@ -53,7 +53,7 @@ export interface Picture {
   readonly machine: Machine | null;
 }
 
-interface Stage { readonly scene: THREE.Scene; readonly speakerX: number; update(v: ReefView, dt: number): Shot }
+interface Stage { readonly scene: THREE.Scene; readonly speakerX: number; update(v: ReefView, dt: number): Shot; heads(): { id: string; x: number; y: number }[] }
 
 /** All stages share the figures, the voices and the graphics card: the harbour for the start of the evening, the reef, and one for each show. */
 class Theatre implements Picture {
@@ -105,7 +105,7 @@ class Theatre implements Picture {
   /** Somebody in the crew cheers, boos or throws something. */
   cry(id: string): void { this.voice.cry(id, 8); }
   react(id: string, what: Reaction): Who | null { const v = this.old; return v?.phase === 'show' && this.level < 1 ? (this.stageFor(v) as ShowStage | null)?.react(id, what) ?? null : null; }
-  heads(): { id: string; x: number; y: number }[] { const v = this.old; return v?.phase === 'show' && this.level < 1 ? (this.stageFor(v) as ShowStage | null)?.heads() ?? [] : []; }
+  heads(): { id: string; x: number; y: number }[] { const v = this.old; return v && this.level < 1 && this.stageFor(v)?.heads() || []; }
   /** The ship in the reef gets the same parts. During the baptism there is time for it. */
   private dress(v: ReefView): void { if (this.reef && (!inHarbor(v.phase) || v.yard?.step === 'launch' || v.yard?.step === 'leave')) this.reef.wear(v.ship); }
   resize(): void { this.renderer.resize(); }

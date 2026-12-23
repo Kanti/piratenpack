@@ -142,7 +142,7 @@ function showReactions(): void {
 /** In the shipyard: paint, choose, and look at the TV for everything else */
 let told = 0, wonAt = -1;
 function showYard(y: PhoneYard): void {
-  sheet.update(y); if (y.step === 'draw' && !y.done) { view.show('bench'); show('draw'); return; }
+  purse.show(y.step === 'build' || y.step === 'launch' ? state?.purse ?? { gold: 0, place: 1, of: 1, plus: 0 } : null); sheet.update(y); if (y.step === 'draw' && !y.done) { view.show('bench'); show('draw'); return; }
   if (y.step === 'vote' && Array.from({ length: y.drafts }).some((_, i) => i !== y.own)) {
     const cards = $('cards'); if (cards.childElementCount !== y.drafts) cards.replaceChildren(...Array.from({ length: y.drafts }, (_, i) => { const b = document.createElement('button'); b.className = 'paper'; b.innerHTML = '<svg viewBox="0 0 44 44"><path d="M19 20H25L23 44H21Z" fill="#6a6a88" stroke="#1b1836" stroke-width="3"/><circle cx="22" cy="14" r="12"/></svg><span></span>'; b.onclick = () => { navigator.vibrate?.(20); for (const q of cards.children) q.setAttribute('aria-pressed', String(q === b)); send({ t: 'vote', round: state?.yard?.round ?? 0, on: i }); }; return b; }));
     cards.style.setProperty('--across', String(innerWidth > innerHeight ? y.drafts <= 4 ? y.drafts : Math.ceil(y.drafts / 2) : y.drafts <= 4 ? 2 : 3)); [...cards.children].forEach((q, i) => { const b = q as HTMLButtonElement; b.disabled = i === y.own; b.lastElementChild!.textContent = i === y.own ? 'Deins' : String(i + 1); b.setAttribute('aria-pressed', String(i === y.vote)); }); view.show('bench'); show('vote'); return;
