@@ -34,7 +34,7 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
     { name: 'Verlieren', todo: ['Kurbel gar nicht. Ein anderer wird Kapitän und entscheidet.'] },
   ] },
   fog: { name: 'Nebel', runs: [
-    { name: 'Gut rudern', gear: 'telescope', todo: ['Zeichne einen Kurs um die Felsen.', 'Wisch genau im Takt der Trommel.'] },
+    { name: 'Gut rudern', gear: 'telescope', todo: ['Zeichne einen Kurs um die Felsen.', 'Wisch lang und kräftig.'] },
     { name: 'Schlecht rudern', todo: ['Zeichne quer durch die Felsen.', 'Wisch falsch oder gar nicht.'] },
   ] },
   reef: { name: 'Haizahn-Riffe', runs: [

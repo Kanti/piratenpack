@@ -80,8 +80,8 @@ export type Panel = Common & (
   | { kind: 'spin'; go: boolean }
   /** Draws a way on a map with the size 100 x 100 */
   | { kind: 'path'; done: boolean }
-  /** Strokes with the oar, at the beat of the drum. side: -1 left, 1 right */
-  | { kind: 'row'; side: -1 | 1; /** it goes up with each beat */ beat: number; go: boolean; /** strokes so far, and how good the last one was */ n: number; last: number }
+  /** Strokes with the oar. side: -1 left, 1 right */
+  | { kind: 'row'; side: -1 | 1; go: boolean; /** strokes so far, and how good the last one was */ n: number; last: number }
   /** The work on the deck. The title is an order for somebody else, and things is what this player has. lean: everybody tilts to this side now. n: how often this player has worked, ok: somebody wanted the last one */
   | { kind: 'deck'; things: readonly { name: string; move: Move }[]; lean: -1 | 0 | 1; n: number; ok: boolean }
   /** Three secret crates, and what this player tells the customs about them */

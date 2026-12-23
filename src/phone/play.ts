@@ -58,15 +58,15 @@ const path: Maker<'path'> = (box, send) => {
 const thin = (way: [number, number][]): [number, number][] => { const n = Math.min(60, way.length), L = Array.from({ length: n }, (_, i) => way[Math.round(i / (n - 1) * (way.length - 1))]!); return L.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]); };
 addKind('path', path);
 
-// ---------------------------------------------------------------- The oar: one stroke for each beat of the drum
+// ---------------------------------------------------------------- The oar: a long way of the finger is a strong stroke
 const row: Maker<'row'> = (box, send, first) => {
-  let p = first, from: number | null = null, sent = false; const w = el('div', 'oar'), word = el('p', 'paper say', 'Warte auf die Trommel'); w.dataset.side = first.side < 0 ? 'left' : 'right'; w.innerHTML = `<i class="beat"></i><i class="beat two"></i>${SVG('-60 -200 120 400', '<g><rect x="-9" y="-190" width="18" height="290" rx="8" fill="#dcae80"/><path d="M-9 70C-34 96 -36 160 -22 188Q0 200 22 188C36 160 34 96 9 70Z" fill="#b98258"/><path d="M-9 70C-34 96 -36 160 -22 188Q0 200 22 188C36 160 34 96 9 70Z" fill="none"/></g>')}`; box.append(w, word); const oar = w.querySelector<SVGElement>('svg')!;
+  let p = first, from: number | null = null, sent = false; const w = el('div', 'oar'), word = el('p', 'paper say', 'Gleich geht es los.'); w.dataset.side = first.side < 0 ? 'left' : 'right'; w.innerHTML = `<i class="ring"></i><i class="ring two"></i>${SVG('-60 -200 120 400', '<g><rect x="-9" y="-190" width="18" height="290" rx="8" fill="#dcae80"/><path d="M-9 70C-34 96 -36 160 -22 188Q0 200 22 188C36 160 34 96 9 70Z" fill="#b98258"/><path d="M-9 70C-34 96 -36 160 -22 188Q0 200 22 188C36 160 34 96 9 70Z" fill="none"/></g>')}`; box.append(w, word); const oar = w.querySelector<SVGElement>('svg')!;
   const pull = (k: number) => { oar.style.transform = `translateY(${k * 24}%) rotate(${-p.side * (k - .3) * 22}deg)`; };
   w.onpointerdown = e => { w.setPointerCapture(e.pointerId); from = e.clientY; sent = false; oar.style.transition = 'none'; };
   w.onpointermove = e => { if (from === null) return; const k = Math.abs(e.clientY - from) / w.clientHeight; pull(Math.max(-1, Math.min(1.3, (e.clientY - from) / w.clientHeight * 2.4))); if (k > .24 && !sent) { sent = true; if (p.go) send(1); buzz(14); } };
   w.onpointerup = w.onpointercancel = e => { if (from !== null && !sent && p.go) { const k = Math.abs(e.clientY - from) / w.clientHeight; if (k > .07) send(Math.round(k / .24 * 100) / 100); } from = null; oar.style.transition = ''; oar.style.transform = ''; };
   return { update(q) {
-    if (q.beat !== p.beat && q.go) { buzz(18); w.classList.toggle('odd'); } if (q.n !== p.n) { word.textContent = q.last >= .95 ? 'Genau im Takt!' : q.last >= .6 ? 'Gut!' : 'Nicht im Takt!'; word.dataset.how = q.last >= .95 ? 'gold' : q.last >= .6 ? 'good' : 'bad'; } else if (q.go && !p.go) word.textContent = 'Wisch nach unten!'; p = q;
+    if (q.n !== p.n) { w.classList.toggle('odd'); word.textContent = q.last >= .85 ? 'Kräftig!' : q.last >= .55 ? 'Gut!' : 'Länger ziehen!'; word.dataset.how = q.last >= .85 ? 'gold' : q.last >= .55 ? 'good' : 'bad'; } else if (q.go && !p.go) word.textContent = 'Wisch nach unten!'; p = q;
   } };
 };
 addKind('row', row);

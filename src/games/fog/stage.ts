@@ -1,7 +1,7 @@
 // The bay in the fog, seen from the top of the mast. While the crew draws, it stands on both sides, like around a small theatre. Then it jumps on board and rows, and the camera sails behind the ship.
 import * as THREE from 'three';
-import { TAU, beam, form, lerp, paperPalm, reseed, rr, sat, sp, type G2, type Point as Dot, type Tones } from '../../stage/paintbox.js';
-import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
+import { TAU, barrel, beam, form, lerp, reseed, rr, sat, sp, type G2, type Point as Dot, type Tones } from '../../stage/paintbox.js';
+import { drawing, lambert, palmPiece, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
 import { lantern } from '../../stage/inn.ts';
 import { cloudsOf } from '../../stage/mist.ts';
 import { ease, easeMore } from '../../stage/path.ts';
@@ -25,13 +25,12 @@ const mixed = (a: Pose, b: Pose, k: number): Pose => ({ p: [0, 1, 2].map(i => le
 const LOOKS: Record<string, Pose> = { enter: { p: [0, 3.6, 24.4], b: [0, 2.5, 8], push: .1 }, rise: { ...TOP, move: 2.6 }, dark: { p: [0, 4.6, -5], b: [0, 5.4, -26], move: 2.2 } };
 interface Patch { x: number; y: number; z: number; size: number; kind: number; open: number; late: number }
 
-const drum = (g: G2): void => { cut(g, [[-52, -78, 1], [52, -78, 1], [44, 0], [0, 10], [-44, 0]], ['#d8503c', '#bd3b3a', '#7c2c44']); g.strokeStyle = '#ffd670'; g.lineWidth = 6; g.beginPath(); for (let i = 0; i <= 6; i++) g.lineTo(-46 + i * 15.3, i % 2 ? -8 : -66); g.stroke(); form(g, sp([[-56, -78], [0, -96], [56, -78], [0, -62]]), { c: ['#fffdf2', '#fbf0d6', '#c9b8a0'], ink: 5, n: 8 }); };
 const oar = (g: G2): void => { cut(g, box(-5, -150, 10, 210), ['#dcae80', '#b98258', '#7e4732'], 4); cut(g, [[-5, 40, 1], [-17, 64], [-15, 118], [0, 128], [15, 118], [17, 64], [5, 40, 1]], ['#a8704a', '#8a5a4c', '#4c2c48'], 4); };
 const bolt = (g: G2): void => cut(g, [[10, -260, 1], [60, -250, 1], [20, -150, 1], [62, -140, 1], [-30, 20, 1], [0, -100, 1], [-44, -108, 1]], ['#fffdf2', '#fff5bc', '#ffd670']);
 
 export class FogStage extends ShowStage {
-  private ship = buildShip(); private patches: Patch[]; private clouds: THREE.InstancedMesh[]; private rocks: Rock[] = []; private foam: THREE.InstancedMesh; private lines: { m: THREE.Mesh; id: string }[] = []; private course: THREE.Mesh | null = null; private drum: Card; private oars: Card[]; private bolt: Card; private lamps: Card[]; private wake: THREE.InstancedMesh; private trail: { x: number; z: number; at: number }[] = [];
-  private key = ''; private beatAt = -9; private last = 0; private hits = 0; private folds: number[] = []; private pulls = new Map<string, { n: number; at: number }>(); private at = { x: START[0], y: START[1], a: 0 }; private night = 0; private seen: readonly Reef[] = [];
+  private ship = buildShip(); private patches: Patch[]; private clouds: THREE.InstancedMesh[]; private rocks: Rock[] = []; private foam: THREE.InstancedMesh; private lines: { m: THREE.Mesh; id: string }[] = []; private course: THREE.Mesh | null = null; private seat: Card; private oars: Card[]; private bolt: Card; private lamps: Card[]; private wake: THREE.InstancedMesh; private trail: { x: number; z: number; at: number }[] = [];
+  private key = ''; private hits = 0; private folds: number[] = []; private pulls = new Map<string, { n: number; at: number }>(); private at = { x: START[0], y: START[1], a: 0 }; private night = 0; private seen: readonly Reef[] = [];
   constructor(kit: Kit) {
     super(kit); const sc = this.scene, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number): T => { m.position.set(x, y, z); sc.add(m); return m; }; sc.fog = new THREE.Fog(toColor('#a9b9d2'), 60, 130); this.sky = toColor('#a9b9d2'); this.sunFrom.set(-13, 30, 12);
     this.amb.color.set('#e6eefc'); this.amb.groundColor.set('#5a6a98'); this.amb.intensity = 1.9; this.sun.color.set('#e8f0ff'); this.sun.intensity = 1.8;
@@ -43,13 +42,13 @@ export class FogStage extends ShowStage {
     }
     this.lamps = [-1, 1].map(s => { put(piece(80, 300, 40, 284, g => beam(g, 0, 0, 0, -270, 20, ['#dcae80', '#b98258', '#7e4732']), { d: .2 }), s * 3.4, .8, Z(3)).rotation.x = LEANS * .6; const m = put(piece(120, 190, 60, 10, g => lantern(g, 0, 0, 26), { d: .1, glow: .8, k: 1.8 }), s * 3.4, 3.5, Z(3) - 1.2); m.rotation.x = LEANS; return m; });
     put(this.ship, 0, 0, 0).scale.setScalar(SMALL); this.ship.gull.visible = true;
-    for (const s of [-1, 1]) for (const [k, [x, z, h]] of ([[25.6, -15.5, 210], [21.4, -20, 170], [24, 15, 200]] as const).entries()) { const m = put(piece(280, 290, 140, 270, g => { reseed(60 + k); paperPalm(g, 0, 0, h, s * (k - 1) * 14); }, { d: .1, k: 1.2 }), s * x, .95, z); m.scale.setScalar(2.1); m.rotation.x = LEANS; }
+    for (const s of [-1, 1]) for (const [k, [x, z, h]] of ([[25.6, -15.5, 210], [21.4, -20, 170], [24, 15, 200]] as const).entries()) { reseed(60 + k); const m = put(palmPiece(h, s * (k - 1) * 14, { d: .1, k: 1.2 }), s * x, .95, z); m.scale.setScalar(2.1); m.rotation.x = LEANS; }
     // The fog is a mosaic of clouds. Each one can open for itself.
     this.patches = []; for (let r = 0; r < 11; r++) for (let q = 0; q < 10; q++) { const i = r * 10 + q; this.patches.push({ x: (q - 4.5) * 3.5 + (r % 2 ? .85 : -.85) + (h1(i) - .5) * .9, y: FOG_Y + h1(i + 3) * .9, z: -18.4 + r * 3.55 + (h1(i + 5) - .5) * .8, size: 1.95 + h1(i + 9) * .35, kind: i % 3, open: 0, late: h1(i + 1) }); }
     this.clouds = [0, 1, 2].map(k => { const m = cloudsOf(k, 50); sc.add(m); return m; });
     const ring = textureOf(drawing(128, 128, g => { g.translate(64, 64); g.fillStyle = 'rgba(230,240,248,.92)'; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * TAU, r = 54 + Math.sin(a * 9) * 6; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); }, 1)), flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2);
     const rings = (n: number, o: number) => { const m = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: ring, transparent: true, opacity: o, depthWrite: false }), n); m.frustumCulled = false; m.count = 0; sc.add(m); return m; }; this.foam = rings(16, .85); this.wake = rings(40, .5);
-    this.drum = put(piece(140, 130, 70, 112, drum, { d: .3, k: 1.8 }), 20.2, .9, 15); this.drum.scale.setScalar(2.1); this.drum.rotation.x = LEANS * .8; this.oars = Array.from({ length: 10 }, () => put(piece(50, 300, 25, 160, oar, { d: .1, k: 1.3 }), 0, 0, 0)); this.bolt = put(piece(140, 310, 70, 280, bolt, { d: .1, glow: 1, k: 1, cast: false }), 8.5, 2.6, -37); this.bolt.visible = false; for (const m of this.oars) m.visible = false;
+    this.seat = put(piece(140, 130, 70, 112, g => { reseed(7); barrel(g, 0, 0, 92, 92); }, { d: .3, k: 1.8 }), 20.2, .9, 15); this.seat.scale.setScalar(2.1); this.seat.rotation.x = LEANS * .8; this.oars = Array.from({ length: 10 }, () => put(piece(50, 300, 25, 160, oar, { d: .1, k: 1.3 }), 0, 0, 0)); this.bolt = put(piece(140, 310, 70, 280, bolt, { d: .1, glow: 1, k: 1, cast: false }), 8.5, 2.6, -37); this.bolt.visible = false; for (const m of this.oars) m.visible = false;
   }
   private get live(): LiveFog | null { return this.v.live as LiveFog | null; }
   /** From 0 (the crew stands around the bay) to 1 (the crew is on the ship) */
@@ -71,22 +70,22 @@ export class FogStage extends ShowStage {
     return { ...shore, x: lerp(shore.x, P.x, on), y: lerp(shore.y!, P.y, on) + hop, z: lerp(shore.z, P.z, on), size: lerp(big, lerp(ROWER, SAILOR, wide), on), tilt: LEANS * (this.is('enter', 'dark', '') ? 0 : 1 - wide), jump: true };
   }
   protected perch(): Perch {
-    const P = this.ship.position, beat = Math.max(0, .25 - (this.w - this.beatAt)); if (this.is('enter', 'dark')) return { at: [P.x, 3.32, P.z - .36], turn: -1, size: this.is('dark') ? .8 : .62 }; const k = this.aboard, D = this.drum.position, s = lerp(2.3, lerp(.62, .4, this.broad), k);
-    return { at: [D.x, D.y + (1.8 + beat * 1.6) * s / 2.3, D.z - 1.2 * s / 2.3], turn: -1, size: s, tilt: LEANS * (1 - this.broad), jump: this.is('seats', 'row', 'through') };
+    const P = this.ship.position; if (this.is('enter', 'dark')) return { at: [P.x, 3.32, P.z - .36], turn: -1, size: this.is('dark') ? .8 : .62 }; const k = this.aboard, D = this.seat.position, s = lerp(2.3, lerp(.62, .4, this.broad), k);
+    return { at: [D.x, D.y + 2.02 * s / 2.3, D.z - 1.2 * s / 2.3], turn: -1, size: s, tilt: LEANS * (1 - this.broad), jump: this.is('seats', 'row', 'through') };
   }
   protected music(): Music { const row = this.is('row'); return { speed: row ? 12 : 9, race: false, ending: -1, storm: this.is('dark') ? .8 : .12, film: true, scene: row ? undefined : 'quiet', wood: row ? .5 : .2 }; }
   protected override light(): number { return this.is('dark') ? Math.max(lerp(1, .5, ease(this.t / 1.5)), this.bolt.visible ? 1 : 0) : 1; }
 
   protected play(dt: number): void {
     const w = this.w, t = this.t, S = this.sound, L = this.live, D = this.data, rocks = (D.rocks ?? []) as readonly Reef[]; if (rocks !== this.seen && JSON.stringify(rocks) !== this.key) { this.key = JSON.stringify(rocks); for (const r of this.rocks) r.removeFromParent(); this.rocks = rocks.map((_, i) => { const m = new Rock(i); this.scene.add(m); return m; }); } this.seen = rocks;
-    if (L && L.beat !== this.last) { this.last = L.beat; this.beatAt = w; S.tom(this.is('row') ? 1 : .5); } if (L) for (const [id, n] of Object.entries(L.strokes)) { const p = this.pulls.get(id); if (!p || p.n !== n) { this.pulls.set(id, { n, at: p ? w : -9 }); if (p && Math.random() < .5) S.splash(.16); } }
+    if (L) for (const [id, n] of Object.entries(L.strokes)) { const p = this.pulls.get(id); if (!p || p.n !== n) { this.pulls.set(id, { n, at: p ? w : -9 }); if (p && Math.random() < .7) S.splash(.2); } }
 
     // The ship: on the deck view it waits, later it follows the live values.
     const to = L && this.is('row', 'through', 'dark') ? L : { x: START[0], y: START[1], a: 0 }, k = 1 - Math.exp(-dt * 10), at = this.at; at.x += (to.x - at.x) * k; at.y += (to.y - at.y) * k; at.a += (to.a - at.a) * k; const gone = this.is('through', 'dark') ? ease(t / 3) * 14 : 0, sx = X(at.x), sz = Z(at.y - (this.is('dark') ? 14 : gone)), G = this.ship; G.position.set(sx, .12 + Math.sin(w * 1.3) * .05, sz); G.rotation.set(Math.sin(w * 1.1) * .03, Math.PI / 2 - at.a * (1 - this.broad) - this.broad * 1.45, Math.sin(w * .9) * .02); { const calm = this.is('row') || (this.is('seats') && t > .9); for (const m of G.sails) m.visible = !calm; } G.wave(w); G.wear(this.v.ship);
     if (L && L.hits.length !== this.hits) { if (L.hits.length > this.hits) { S.crash(1); this.shake(1.6); } this.hits = L.hits.length; } const tail = this.trail; if (this.is('row', 'through') && (!tail.length || Math.hypot(tail.at(-1)!.x - sx, tail.at(-1)!.z - sz) > .5)) { tail.push({ x: sx - Math.sin(at.a) * 1.6, z: sz + Math.cos(at.a) * 1.6, at: w }); if (tail.length > 40) tail.shift(); }
     { const m = this.wake; let n = 0; for (const p of tail) { const u = (w - p.at) / 5; if (u > 1) continue; DUMMY.position.set(p.x, .03 + n * .0006, p.z); DUMMY.rotation.set(0, n, 0); DUMMY.scale.setScalar((.7 + u * 1.5) * (1 - u * u)); DUMMY.updateMatrix(); m.setMatrixAt(n++, DUMMY.matrix); } m.count = n; m.instanceMatrix.needsUpdate = true; }
 
-    this.poseFog(dt, sx, sz, rocks, L); this.poseLines(); { const k = this.is('enter', 'dark', '') ? 0 : this.aboard, P = this.onDeck(-6.1, AFTERDECK, .9); this.drum.visible = !this.is('enter', 'dark', ''); this.drum.position.set(lerp(20.2, P.x, k), lerp(.9, P.y, k), lerp(15, P.z, k)); this.drum.scale.setScalar(lerp(2.1, .58, k) * (1 + Math.max(0, .22 - (w - this.beatAt)) * .5)); this.drum.rotation.x = LEANS * .8 * (1 - this.broad); } this.lamps.forEach((m, i) => { m.rotation.z = Math.sin(w * 1.2 + i * 2) * .08; });
+    this.poseFog(dt, sx, sz, rocks, L); this.poseLines(); { const k = this.is('enter', 'dark', '') ? 0 : this.aboard, P = this.onDeck(-6.1, AFTERDECK, .9); this.seat.visible = !this.is('enter', 'dark', ''); this.seat.position.set(lerp(20.2, P.x, k), lerp(.9, P.y, k), lerp(15, P.z, k)); this.seat.scale.setScalar(lerp(2.1, .58, k)); this.seat.rotation.x = LEANS * .8 * (1 - this.broad); } this.lamps.forEach((m, i) => { m.rotation.z = Math.sin(w * 1.2 + i * 2) * .08; });
     if (this.is('open') && this.once(.05)) S.whoosh(); if (this.is('open') && this.once(.45 + Number(D.open ?? 1))) S.whoosh(); if (this.is('best') && this.once(.1)) S.win(); if (this.is('lines')) for (let i = 0; i < 6; i++) if (this.once(.1 + i * .12)) S.pop(); if (this.is('through') && this.once(.1)) S.win();
     // At the end the fog gets dark, and the first lightning comes.
     this.night += ((this.is('dark') ? 1 : 0) - this.night) * (1 - Math.exp(-dt * 1.8)); const q = this.night, flash = this.is('dark') ? Math.max(0, 1 - Math.abs(t - 1.9) / .22) + Math.max(0, 1 - Math.abs(t - 2.35) / .14) : 0; this.sky.set('#a9b9d2').lerp(DARK, q * .85 * (1 - flash)); (this.scene.fog as THREE.Fog).color.copy(this.sky); this.amb.intensity = lerp(1.9, .8, q) + flash * 1.6; this.sun.intensity = lerp(1.8, .5, q) + flash; this.bolt.visible = flash > .1; this.bolt.scale.setScalar(3.6); if (this.is('dark') && this.once(1.9)) { S.thunder(); this.shake(1); }
