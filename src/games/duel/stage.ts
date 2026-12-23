@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { INK, ell, form, lerp, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
 import { buildDeck, cotton, twin, type Board } from '../../stage/deck.ts';
-import { buildEnemy, onEnemy } from '../../stage/enemy.ts';
+import { ON_DECK, buildEnemy, onEnemy } from '../../stage/enemy.ts';
 import { barrels, gunPicture, muzzles, type Place as Barrel } from '../../stage/gun.ts';
 import { Eye, rock } from '../../stage/eye.ts';
 import { NIGHT } from '../../stage/harbor.ts';
@@ -66,8 +66,8 @@ export class DuelStage extends ShowStage {
   private spot(i: number, n: number): { x: number; s: number } { const step = Math.min(3.7, 18.4 / n), s = n > 7 ? .8 : n > 5 ? .92 : 1; return { x: (i - (n - 1) / 2) * step, s }; }
 
   protected camera(beat: string): Pose {
-    const X = Math.round(this.X * 2) / 2; if (beat === 'dark' || beat === '' || beat === 'hole') return { p: [0, HOLE, 30.5], b: [0, HOLE - .2, 0], move: 0, push: .02 }; const near: Pose = { p: [X - .9, 2.5, FAR + 12], b: [X - .2, 1.5, FAR], move: 1.6, push: .1 };
-    if (beat === 'tooth') return { ...near, move: 2.6 }; if (beat === 'mast') return { p: [X * .7, 2.8, -6], b: [X, 2.2, FAR], move: this.data.won ? .9 : 0, push: .06 }; if (beat === 'tangled' || beat === 'boast') return near; if (beat === 'threat') return { p: [X - .5, 2.1, FAR + 9.4], b: [X - .1, 1.7, FAR], move: 1.4, push: .12 };
+    const X = Math.round(this.X * 2) / 2; if (beat === 'dark' || beat === '' || beat === 'hole') return { p: [0, HOLE, 30.5], b: [0, HOLE - .2, 0], move: 0, push: .02 }; const near: Pose = { p: [X - .9, 1.9, FAR + 12], b: [X - .2, .8, FAR], move: 1.6, push: .1 };
+    if (beat === 'tooth') return { ...near, move: 2.6 }; if (beat === 'mast') return { p: [X * .7, 2.8, -6], b: [X, 2.2, FAR], move: this.data.won ? .9 : 0, push: .06 }; if (beat === 'tangled' || beat === 'boast') return near; if (beat === 'threat') return { p: [X - .5, 1.5, FAR + 9.4], b: [X - .1, .8, FAR], move: 1.4, push: .12 };
     if (beat === 'beaten') return { p: [0, 5.2, 13], b: [0, 1.7, -1], move: 1.2, push: .05 }; if (beat === 'gold') return { p: [0, 5.8, 17], b: [0, 2.7, -3], move: 0, push: .03 }; if (beat === 'rock') return { p: [0, 5.8, 17.5], b: [0, 4.6, -40], move: 2.4, push: .12 };
     return { p: [0, 6.3, 16.8], b: [0, 2.3, -8], move: 2.2, push: .02 };
   }
@@ -102,7 +102,7 @@ export class DuelStage extends ShowStage {
     if (down > 0 && this.fell[0]! < 0) { this.fell[0] = this.is('drill', 'fight') && this.v.live ? w : 0; if (this.is('drill', 'fight')) { S.crash(1); S.creak(1, .7); } } const falls = this.is('mast') && t > (this.data.won ? .5 : 1.5), gone = falls || this.is('tangled', 'threat', 'gold', 'rock'); if (gone && this.fell[1]! < 0) this.fell[1] = this.is('mast') ? w : 0;
     E.fall(0, this.fell[0]! < 0 ? 0 : sat((w - this.fell[0]!) / 1.5), w); E.fall(1, this.fell[1]! < 0 ? 0 : sat((w - this.fell[1]!) / 2.2) * .999 + (w - this.fell[1]! > 2.2 ? 1 : 0), w);
     if (this.is('mast')) { const at = this.data.won ? .5 : 1.5; if (!this.data.won && this.once(.7)) { S.boom(1); this.effect('bang', X - 3 * K, .2, FAR + .8, 1.6 * K); this.smoke(X - 3 * K, .2, FAR + 1, 4, 1.3 * K); } if (this.once(at)) { S.boom(.9); S.crash(1); this.shake(1.4); this.effect('bang', X - .8 * K, 1.1, FAR + .8, 2.4 * K); this.flash = .7; this.smoke(X - .6 * K, 1, FAR + 1, 6, 1.7 * K, 3 * K); } if (this.once(at + .4)) S.creak(1, .6); if (this.once(at + 1.7)) { S.splash(1); this.effect('splash', X + 8.5 * K, SEA, FAR + 1, 2.6 * K); this.effect('splash', X + 6 * K, SEA, FAR + 1.4, 2 * K); } }
-    if ((over || this.hp < .5) && w > this.smoked) { this.smoked = w + (over ? .3 : .8); if (E.visible && !this.is('gold')) this.effect('puff', E.position.x + (h1(w) - .5) * 7 * K, -.5, FAR - .5, (1.6 + h1(w * 3)) * K, -1.2, 1.4); }
+    if ((over || this.hp < .5) && w > this.smoked) { this.smoked = w + (over ? .3 : .8); if (E.visible && !this.is('gold')) this.effect('puff', E.position.x + (h1(w) - .5) * 7 * K, -.5, FAR - 1.9, (1.6 + h1(w * 3)) * K, -1.2, 1.4); }
     this.poseTooth(t, w);
 
     // The own rail breaks part by part.
@@ -122,10 +122,10 @@ export class DuelStage extends ShowStage {
     this.flash = Math.max(0, this.flash - dt * 3.4); this.flares.intensity = this.flash * 40; this.amb.intensity = 1.6 + this.flash * .5; this.sun.color.set('#ffe9c4').lerp(RED, this.is('rock') ? 0 : .22);
     const R = this.rock; R.visible = this.is('rock'); if (this.is('rock')) { if (this.once(.02)) { for (let i = 0; i < 16; i++) this.effect('puff', (i % 8 - 3.5) * 3.4, 1 + Math.floor(i / 8) * 4.4, -9 - i * .3, 4.4 + h1(i) * 1.6, (i % 8 - 3.5) * 1.5, .5); } if (this.once(1.4)) S.creak(1, .5); if (this.once(2.2)) S.thunder(); }
   }
-  /** He stands on his deck between the masts. At the end he is a parcel. */
+  /** He stands on his deck between the masts, also when the ship leans. At the end he is a parcel. */
   private poseTooth(t: number, w: number): void {
-    const S = this.sound, tied = this.is('tangled', 'threat'), here = this.enemy.visible && !this.is('gold', 'rock'), x = this.X + .5 * K, y = SEA + 2.35 * BIG + this.enemy.body.position.y; this.rope.visible = here && tied; if (!here) return this.hide('ironTooth'); const k = this.is('tangled') ? spring(sat(t / .7)) : 1, hop = tied ? Math.abs(Math.sin(w * 6)) * .12 : 0; if (this.is('tangled') && this.once(.05)) { S.whoosh(); S.pop(); }
-    this.speaker('ironTooth', [x, y + hop, FAR - .15], { turn: -1, furious: !this.is('boast') || tied, armsUp: this.is('boast', 'tooth') && this.speaks('ironTooth') && Math.sin(w * 3) > 0, lean: tied ? Math.sin(w * 5) * .09 : 0 }); this.rope.position.set(x, y + hop - .17, FAR + .45); this.rope.rotation.z = Math.sin(w * 5) * .09; this.rope.scale.set(1.34 * k, 1.02, 1);
+    const S = this.sound, tied = this.is('tangled', 'threat'), here = this.enemy.visible && !this.is('gold', 'rock'), at = this.enemy.body.localToWorld(AIM.set(ON_DECK.x, ON_DECK.y, ON_DECK.z)), { x, y, z } = at; this.rope.visible = here && tied; if (!here) return this.hide('ironTooth'); const k = this.is('tangled') ? spring(sat(t / .7)) : 1, hop = tied ? Math.abs(Math.sin(w * 6)) * .12 : 0; if (this.is('tangled') && this.once(.05)) { S.whoosh(); S.pop(); }
+    this.speaker('ironTooth', [x, y + hop, z], { turn: -1, furious: !this.is('boast') || tied, armsUp: this.is('boast', 'tooth') && this.speaks('ironTooth') && Math.sin(w * 3) > 0, lean: tied ? Math.sin(w * 5) * .09 : 0 }); this.rope.position.set(x, y + hop - .17, z + .12); this.rope.rotation.z = Math.sin(w * 5) * .09; this.rope.scale.set(1.34 * k, 1.02, 1);
     if (this.is('boast') && this.once(1.6)) S.roar(.6, .8);
   }
   private poseBalls(dt: number, L: readonly Ball[], slot: ReadonlyMap<string, number>): void {

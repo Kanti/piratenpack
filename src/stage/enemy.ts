@@ -14,10 +14,12 @@ export class Enemy extends THREE.Group {
   /** A mast falls: k from 0 (it stands) to 1 (it is gone). */
   fall(i: number, k: number, w = 0): void { const m = this.masts[i]!; m.visible = k < 1; m.rotation.z = Math.sin(w * .7 + i) * .008 + (i ? -1 : 1) * k * k * 1.75; m.position.y = (WATER - MASTS[i]![1]) / 100 - Math.max(0, k - .6) * 9; }
 }
+/** Where the captain stands, in the coordinates of body: on the deck between the masts, behind the rail, so his boots are hidden */
+export const ON_DECK = { x: .3, y: 1.22, z: -.5 };
 /** A place in the picture, in the coordinates of side */
 export const onEnemy = (x: number, y: number): readonly [number, number] => [(x - 520) / 100, (WATER - y) / 100];
 export function buildEnemy(): Enemy {
   const E = new Enemy(), F = E.side, all = paintRig('ironTooth'), k = all.width / SW; F.scale.x = -1;
-  E.masts = MASTS.map(([x, y], i) => { const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = all.width; c.height = all.height; g.scale(k, k); g.beginPath(); for (const p of CUT) g.lineTo(p[0]!, p[1]!); g.lineTo(i ? SW : 0, SH); g.lineTo(i ? SW : 0, 0); g.clip(); g.drawImage(all, 0, 0, SW, SH); const m = cardboard(c, SW, SH, x, y, { d: .12 }); m.position.set((x - 520) / 100, (WATER - y) / 100, i ? -.35 : -.45); F.add(m); return m; });
+  E.masts = MASTS.map(([x, y], i) => { const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = all.width; c.height = all.height; g.scale(k, k); g.beginPath(); for (const p of CUT) g.lineTo(p[0]!, p[1]!); g.lineTo(i ? SW : 0, SH); g.lineTo(i ? SW : 0, 0); g.clip(); g.drawImage(all, 0, 0, SW, SH); const m = cardboard(c, SW, SH, x, y, { d: .12 }); m.position.set((x - 520) / 100, (WATER - y) / 100, i ? -.8 : -.9); F.add(m); return m; });
   E.hull = cardboard(paintHull('ironTooth'), SW, SH, 520, WATER, { d: .3, n: 4 }); F.add(E.hull); E.body.add(F); E.add(E.body); return E;
 }
