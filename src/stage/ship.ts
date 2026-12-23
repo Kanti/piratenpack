@@ -9,6 +9,8 @@ import { KEEL, XA, XB, along, halfWidth, lean, mainY, onSheet, railY } from './h
 import { Card, cardboard, depthMaterial, drawing, lambert, piece, textureOf, toColor, type CardOptions } from './cardboard.ts';
 
 export const DECK = 1.95, AFTERDECK = 3.45, BULKHEAD = -2.9;
+/** The flag at the top of the mast, and how far it climbs */
+export const FLAG = { x: 2.72, y: DECK + 11.0, climb: 6.2 };
 /** The beam that holds the anchor */
 export const CATHEAD = { x: 6.35, y: 3.42, z: 1.72 };
 // The paint of the hull goes by height, not by the rail: 0 is the keel, 1 the main rail, more is the storey under the afterdeck.
@@ -46,11 +48,17 @@ export class Ship extends THREE.Group {
       const fill = bucket(hull); if (fill) this.stern.show(textureOf(this.paintStern(fill))); for (const m of this.damage) m.visible = false;
     }
     // The two large sails show the drawing. The small ones have its colour.
-    if (sail && sail !== was.sail) { const big = pictureOf(sail, () => paintPart('sail', sail, 1)), fill = bucket(sail), plain = this.sails.map((s, i) => i === 1 || i === 3 ? big : textureOf(this.plainSail(s, fill))); this.sails.forEach((s, i) => { s.show(plain[i]!); s.visible = true; s.rotation.z = 0; s.scale.y = 1; }); }
+    if (sail && sail !== was.sail) { const big = pictureOf(sail, () => paintPart('sail', sail, 1)), fill = bucket(sail), plain = this.sails.map((s, i) => i === 1 || i === 3 ? big : textureOf(this.plainSail(s, fill))); this.sails.forEach((s, i) => { s.show(plain[i]!); s.visible = true; s.rotation.z = 0; s.scale.y = 1; }); this.long = null; }
     if (flag && flag !== was.flag) { const m = this.flag.material, map = pictureOf(flag, () => paintPart('flag', flag, .8)); m.map = m.emissiveMap = map; this.flag.visible = this.pole.visible = true; this.pennant.visible = false; }
     if (figure && figure !== was.figure) { const c = cutOut(figure, .8); if (c) { const F = this.figure, s = Math.min(3.0 / c.w, 3.4 / c.h); F.show(textureOf(c.canvas)); F.scale.set(s * c.w, s * c.h, 1); F.position.set(FIGURE.x + s * c.w * .5, FIGURE.y, 0); F.visible = true; this.gull.visible = false; } }
     if (cannon && cannon !== was.cannon) { const map = gunPicture(cannon); for (const m of this.barrels) m.material.map = map; this.guns.visible = true; }
   }
+  /** Rolls the sails up to their yards. open: how far each one hangs down, from 0 to 1. null: all are as before. */
+  furl(open: ((i: number) => number) | null): void { if (!open && !this.long) return; const L = this.long ??= this.sails.map(s => s.scale.y); this.sails.forEach((s, i) => { s.scale.y = L[i]! * (open ? Math.max(.05, open(i)) : 1); }); if (!open) this.long = null; }
+  private long: number[] | null = null;
+  /** Pulls the flag up on its rope. 0: low at the mast, 1: at the top */
+  hoist(k: number): void { const low = (1 - k) * FLAG.climb, r = this.rope; this.flag.position.set(FLAG.x, FLAG.y - low, Math.min(.9, low * .5)); r.visible = this.flag.visible && k < .995; if (r.visible) { r.position.set(FLAG.x - 1.38, FLAG.y + .9 - low / 2, this.flag.position.z * .6); r.scale.y = low + 1.8; } }
+  declare rope: THREE.Mesh;
   /** Rolls the cannons out of their holes. 0: inside, 1: ready to fire */
   roll(k: number): void { this.rows.forEach((G, i) => { const in_ = (1 - k) * -1.5; G.position.set(Math.cos(GUN.turn) * in_, 0, Math.sin(GUN.turn) * in_ * (i ? -1 : 1)); }); }
   /** The holes in the hull with their frames, and the cannons on both sides. They are here from the start, but nobody sees them. */
@@ -124,7 +132,7 @@ export function buildShip(): Ship {
   // Wheel, lantern, barrels, crates
   const O = ART.places; { const r = O.wheel, k = cardboard(r, r.w, r.h, r.ox, r.oy); k.inner.scale.setScalar(.62); k.inner.position.multiplyScalar(.62); k.rotation.y = -Math.PI / 2; add(k, -5.04, AFTERDECK + 1.1, 0); S.wheel = k; add(pole(.09, .13, 1.2), -4.88, AFTERDECK + .6, 0); }
   const pennant = new THREE.PlaneGeometry(1.9, .8, 14, 1); { const c = drawing(190, 80, g => form(g, sp([[2, 4, 1], [186, 26], [160, 40, 1], [188, 58], [2, 76, 1]]), { c: ['#e8693f', '#bd3b3a', '#7c2c44'] })), m = new THREE.Mesh(pennant, lambert({ map: textureOf(c), alphaTest: .5, side: THREE.DoubleSide })); add(m, 2.3, DECK + 10.35, 0); S.pennant = m;
-    const f = S.flag = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.8, 14, 3), lambert({ map: m.material.map, emissive: 0xffffff, emissiveMap: m.material.map, emissiveIntensity: .28, alphaTest: .5, side: THREE.DoubleSide })); f.castShadow = true; add(f, 2.72, DECK + 11.0, 0); S.pole = add(pole(.10, .06, 2.4), 1.3, DECK + 10.9, 0); f.visible = S.pole.visible = false; }
+    const f = S.flag = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.8, 14, 3), lambert({ map: m.material.map, emissive: 0xffffff, emissiveMap: m.material.map, emissiveIntensity: .28, alphaTest: .5, side: THREE.DoubleSide })); f.castShadow = true; add(f, FLAG.x, FLAG.y, 0); S.pole = add(pole(.10, .06, 2.4), 1.3, DECK + 10.9, 0); S.rope = add(new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1, 5), lambert({ color: 0xdcae80 })), FLAG.x, FLAG.y, 0); f.visible = S.pole.visible = S.rope.visible = false; }
   for (const [x, z, w, h] of [[2.75, 1.15, 62, 78], [-1.9, -1.3, 60, 76], [6.2, .4, 54, 70]] as const) add(piece(w + 40, h + 40, w / 2 + 20, h + 24, g => { reseed(x * 7 + 9); barrel(g, 0, 0, w, h); }, { d: .16, n: 4 }), x, DECK, z); for (const [x, z, w, h] of [[-1.1, -1.4, 84, 74], [3.7, -1.2, 78, 70]] as const) add(piece(w + 40, h + 40, w / 2 + 20, h + 24, g => { reseed(x * 5 + 20); crate(g, -w / 2, 0, w, h); }, { d: .3, n: 5 }), x, DECK, z);
   // Patches on both sides of the hull, on a sail and around the mast
   { const P = S.patches; P.visible = false; S.add(P); for (const s of [1, -1]) for (const [x, y, kind, k] of [[-3.4, 1.9, 1, .52], [.6, 1.15, 2, .5], [4.2, 1.7, 3, .5], [6.6, 1.5, 1, .42]] as const) { const m = patchCard(kind); m.scale.setScalar(k); m.rotation.set(0, s > 0 ? 0 : Math.PI, (kind - 2) * .16); add(m, x, y, s * (halfWidth(x) * bulge(paintAt(x, y)) + .1), P); } for (const [x, y, z, kind] of [[1.95, DECK + 5.6, 1.15, 0], [5.4, DECK + 4.6, 1.0, 3]] as const) { const m = patchCard(kind); m.scale.setScalar(.6); m.rotation.y = .95 - Math.PI / 2 + .62; add(m, x, y, z, P); } }

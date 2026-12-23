@@ -90,7 +90,7 @@ export class Evening {
   payParts(scores: readonly { id: string; wins: number; praise: number }[], share: number): ReadonlyMap<string, number> { return this.pay(byPlace(scores.map(s => ({ id: s.id, score: s.wins * 100 + s.praise })), WEIGHT.early * share)); }
   leaveYard(scores: readonly { id: string; wins: number; praise: number }[], makers: readonly (readonly [part: string, id: string])[] = []): void {
     if (scores.length < 2) return;
-    this.night.medal('yard', 'Meisterkritzler', 'hat die meisten Schiffsteile gemalt', scores.map(s => [s.id, s.wins] as const), 0); this.night.medal('yard', 'Krummer Kiel', 'hat die wenigsten Nägel bekommen', scores.map(s => [s.id, -s.praise] as const));
+    this.night.medal('yard', 'Meisterkritzler', 'hat die meisten Schiffsteile gemalt', scores.map(s => [s.id, s.wins] as const), 0); this.night.medal('yard', 'Krummer Kiel', 'hat die wenigsten Stimmen bekommen', scores.map(s => [s.id, -s.praise] as const));
     const N = (id: string) => this.night.names.get(id) ?? 'Jemand'; for (const [part, id] of makers) if (part in PAINTED) this.night.remember(PAINTED[part]!, N(id), scores.map(s => N(s.id)));
   }
   payReef(ranking: readonly { id: string; place: number }[]): ReadonlyMap<string, number> {

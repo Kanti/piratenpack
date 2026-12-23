@@ -1,7 +1,7 @@
 // The things of the shipyard: the workbench with its candle, the sheets of the crew, the line with the drafts, and the nails.
 import * as THREE from 'three';
 import { HIGH, PARTS, type Drawing, type Part } from '../shared/drawing.ts';
-import { CREAM, GOLD, INK, beam, ell, form, reseed, rr, sp, type G2, type Point, type Tones } from './paintbox.js';
+import { CREAM, GOLD, INK, beam, ell, form, mix, reseed, rr, sp, type G2, type Point, type Tones } from './paintbox.js';
 import { Card, cardboard, drawing, lambert, mesh, piece, textureOf, toColor } from './cardboard.ts';
 import { paintPart } from './drawing.ts';
 
@@ -50,6 +50,9 @@ export function buildNail(color: string): THREE.Group {
   for (const [m, z] of [[head, .125], [rim, .11], [pin, 0]] as const) { m.rotation.x = Math.PI / 2; m.position.z = z; G.add(m); } return G;
 }
 const PEG: Tones = ['#e6bb8e', '#c08a5e', '#7e4732'];
+const buildPeg = (c: Tones): Card => { const p = piece(54, 120, 27, 42, g => { cut(g, box(-18, -36, 36, 102), c); g.fillStyle = INK; g.fillRect(-18, -4, 36, 6); g.fillRect(-2, 2, 4, 64); }, { d: .1, n: 1, k: 1.2, glow: .3, cast: false, recv: false }); p.inner.scale.setScalar(1 / 3); p.inner.position.multiplyScalar(1 / 3); return p; };
+/** A peg in the colour of a player. It holds on to the lower edge of a sheet that takes no nails. */
+export function buildVote(color: string): THREE.Group { const G = new THREE.Group(), p = buildPeg([mix(color, '#ffffff', .25), color, mix(color, INK, .5)]); p.rotation.z = Math.PI; p.position.set(0, .01, .05); G.add(p); return G; }
 /** One draft on the line. Its size is one unit of width. The board is there from the start, only the picture on it changes. */
 export class Draft extends THREE.Group {
   private boards = new Map<Part, Card>(); private plate: Card; private pegs = new THREE.Group(); shown: Drawing | null = null; /** Canvas pixels for each unit of the sheet */ sharp = 0; private numbers: THREE.CanvasTexture[];
@@ -57,7 +60,7 @@ export class Draft extends THREE.Group {
     super(); this.numbers = numbers;
     for (const p of PARTS) { const h = HIGH[p] / 10, c = drawing(100, h, g => { g.fillStyle = CREAM[0]!; g.fillRect(0, 0, 100, h); }, 1), b = cardboard(c, 100, h, 50, 0, { d: .035, n: 2, glow: .34, cast: false, recv: false }); b.visible = false; this.boards.set(p, b); this.add(b); }
     this.plate = cardboard(numbers[0]!.image as HTMLCanvasElement, 100, 100, 50, 50, { map: numbers[0], d: .1, n: 1, glow: .34, cast: false, recv: false }); this.add(this.plate);
-    const peg = () => piece(18, 40, 9, 14, g => { cut(g, box(-6, -12, 12, 34), PEG); g.fillStyle = INK; g.fillRect(-6, -1, 12, 2.5); }, { d: .05, n: 1, k: 2.4, glow: .3, cast: false, recv: false }); const a = peg(), b = peg(); a.rotation.z = .08; b.rotation.z = -.06; this.pegs.add(a, b); this.add(this.pegs);
+    const a = buildPeg(PEG), b = buildPeg(PEG); a.rotation.z = .08; b.rotation.z = -.06; this.pegs.add(a, b); this.add(this.pegs);
   }
   /** Paints the picture. It takes some milliseconds, so the stage does only one in each frame. */
   show(part: Part, d: Drawing, i: number, k: number): void { if (this.shown !== d || this.sharp !== k) { this.shown = d; this.sharp = k; const B = this.boards.get(part)!, old = B.map; B.show(textureOf(paintPart(part, d, k))); old.dispose(); for (const [p, b] of this.boards) b.visible = p === part; } this.plate.show(this.numbers[i]!); }

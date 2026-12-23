@@ -2,6 +2,7 @@ import { TRIALS, runOf } from '../games/trial.ts';
 import { Keepsakes } from './keepsakes.ts';
 import { SWIM } from '../games/reef-slalom/mood.ts';
 import { COLORS, type ToPhone, type FromPhone } from '../shared/protocol.ts';
+import { isWood } from '../shared/drawing.ts';
 import type { PhoneYard } from '../games/shipyard/rules.ts';
 import { LatencyMeter } from '../shared/latency.ts';
 import { ForwardTilt, slope, steerValue, tilt } from './tilt.ts';
@@ -148,14 +149,14 @@ let told = 0, wonAt = -1;
 function showYard(y: PhoneYard): void {
   purse.show(y.step === 'build' || y.step === 'launch' ? state?.purse ?? { gold: 0, place: 1, of: 1, plus: 0 } : null); sheet.update(y); if (y.step === 'draw' && !y.done) { view.show('bench'); show('draw'); return; }
   if (y.step === 'vote' && Array.from({ length: y.drafts }).some((_, i) => i !== y.own)) {
-    const cards = $('cards'); if (cards.childElementCount !== y.drafts) cards.replaceChildren(...Array.from({ length: y.drafts }, (_, i) => { const b = document.createElement('button'); b.className = 'paper'; b.innerHTML = '<svg viewBox="0 0 44 44"><path d="M19 20H25L23 44H21Z" fill="#6a6a88" stroke="#1b1836" stroke-width="3"/><circle cx="22" cy="14" r="12"/></svg><span></span>'; b.onclick = () => { navigator.vibrate?.(20); for (const q of cards.children) q.setAttribute('aria-pressed', String(q === b)); send({ t: 'vote', round: state?.yard?.round ?? 0, on: i }); }; return b; }));
-    cards.style.setProperty('--across', String(innerWidth > innerHeight ? y.drafts <= 4 ? y.drafts : Math.ceil(y.drafts / 2) : y.drafts <= 4 ? 2 : 3)); [...cards.children].forEach((q, i) => { const b = q as HTMLButtonElement; b.disabled = i === y.own; b.lastElementChild!.textContent = i === y.own ? 'Deins' : String(i + 1); b.setAttribute('aria-pressed', String(i === y.vote)); }); view.show('bench'); show('vote'); return;
+    const cards = $('cards'); if (cards.childElementCount !== y.drafts) cards.replaceChildren(...Array.from({ length: y.drafts }, (_, i) => { const b = document.createElement('button'); b.className = 'paper'; b.innerHTML = '<svg viewBox="0 0 44 44"><g class="nail"><path d="M19 20H25L23 44H21Z" fill="#6a6a88" stroke="#1b1836" stroke-width="3"/><circle cx="22" cy="14" r="12"/></g><path class="peg" d="M15 2H29V44H24V24H20V44H15Z"/></svg><span></span>'; b.onclick = () => { navigator.vibrate?.(20); for (const q of cards.children) q.setAttribute('aria-pressed', String(q === b)); send({ t: 'vote', round: state?.yard?.round ?? 0, on: i }); }; return b; }));
+    cards.style.setProperty('--across', String(innerWidth > innerHeight ? y.drafts <= 4 ? y.drafts : Math.ceil(y.drafts / 2) : y.drafts <= 4 ? 2 : 3)); [...cards.children].forEach((q, i) => { const b = q as HTMLButtonElement; b.disabled = i === y.own; b.lastElementChild!.textContent = i === y.own ? 'Deins' : String(i + 1); b.setAttribute('aria-pressed', String(i === y.vote)); }); { const wood = isWood(y.part); $('vote').classList.toggle('wood', wood); $('vote').firstElementChild!.textContent = wood ? 'Nagel ins beste Teil!' : 'Klammer ans beste Teil!'; } view.show('bench'); show('vote'); return;
   }
   // The TV shows first who has won.
   clearTimeout(told); const secret = y.tells > 0; if (secret) told = window.setTimeout(() => { if (state?.yard === y && !state.held) { y.tells = 0; showTexts(); } }, y.tells * 1000 + 100);
   const known = !secret && (y.step === 'nails' || y.step === 'build'), won = known && y.winner !== null && y.winner === y.own, captain = y.step === 'launch' && !secret && y.captain; if (won && wonAt !== y.round) { wonAt = y.round; navigator.vibrate?.([60, 40, 60, 40, 140]); }
   show('ride'); for (const k of ['change', 'cry', 'go', 'skip', 'length', 'react']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); $('more').hidden = y.step !== 'draw'; view.show('quay', won || captain);
-  words(...(y.step === 'draw' ? ['Abgegeben!', 'Gleich hängt dein Teil an der Leine.'] : won ? ['Dein Teil gewinnt!', 'Es kommt ans Schiff. Dafür gibt es Dublonen.'] : captain ? ['Kapitän auf Probe!', 'Du hast die meisten Teile gebaut.'] : known && y.own !== null && y.drafts > 1 ? [y.nails === 0 ? 'Kein Nagel für dich' : y.nails === 1 ? 'Ein Nagel für dich' : `${y.nails} Nägel für dich`, y.last ? '' : 'Das nächste Teil wird deins!'] : ['Schau nach vorn!', '']) as [string, string]);
+  words(...(y.step === 'draw' ? ['Abgegeben!', 'Gleich hängt dein Teil an der Leine.'] : won ? ['Dein Teil gewinnt!', 'Es kommt ans Schiff. Dafür gibt es Dublonen.'] : captain ? ['Kapitän auf Probe!', 'Du hast die meisten Teile gebaut.'] : known && y.own !== null && y.drafts > 1 ? [y.nails === 0 ? 'Keine Stimme für dich' : y.nails === 1 ? 'Eine Stimme für dich' : `${y.nails} Stimmen für dich`, y.last ? '' : 'Das nächste Teil wird deins!'] : ['Schau nach vorn!', '']) as [string, string]);
 }
 /** Who gives the command also says how long the evening is. null: there is nothing to choose now */
 function showLength(now: Length | null): void {

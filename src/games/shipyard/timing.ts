@@ -23,7 +23,7 @@ export const hungAt = (drafts: number): number => HANG.from + drafts * HANG.gap 
 /** So long the players can choose, and so long at least the picture stays, because Krakeel speaks */
 export const ASKS = .2, CHOOSE = 24, LEAST_VOTE = 4.6;
 
-/** The nails come one after the other. When all nails are equal, the nail of the captain counts double, or a coin decides. It is not Krakeel who decides, he is only the parrot. */
+/** The nails or pegs come one after the other. When all are equal, the one of the captain counts double, or a coin decides. It is not Krakeel who decides, he is only the parrot. */
 export const NAIL = { from: .9, gap: .55 };
 export const tieAt = (nails: number): number => NAIL.from + nails * NAIL.gap + .3;
 /** The coin starts and lands so long after the start of the tie. */
@@ -33,8 +33,8 @@ export const nailsEnd = (nails: number, tie: boolean): number => revealAt(nails,
 /** So long the best part hangs alone in the picture, and Krakeel says the name. */
 export const NAMES_FOR = 3.8;
 
-/** The part flies to the ship, Krakeel nails it on, and the winner gets the gold. paid: Now the gold is in the purses, and the TV shows how much. */
-export const BUILD = { fly: .2, there: 1.6, say: 2.6, gold: 5.25, paid: 5.7, end: 8.7 };
+/** The part flies to the ship, Krakeel puts it on, and the winner gets the gold. hoist: so long a flag climbs up the mast, the sails fall open, or the cannons roll. paid: Now the gold is in the purses, and the TV shows how much. */
+export const BUILD = { fly: .2, there: 1.6, hoist: 1.1, say: 2.6, gold: 5.25, paid: 5.7, end: 8.7 };
 
 /** After the last part: The captain on trial throws a bottle against the bow, all go on board, and the ship slides into the water and leaves. */
 export const LAUNCH = { tada: .5, name: 4.1, throws: 8.5, smash: 9.2, say: 10.1, call: 14.0, board: 16.5, aboard: 18.7, slide: 19.0, plash: 20.1, go: 21.3, curtain: 26.9, end: 28.6 };

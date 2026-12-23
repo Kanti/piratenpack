@@ -4,6 +4,8 @@
 /** The parts of the ship, in the order of the rounds */
 export const PARTS = ['hull', 'sail', 'flag', 'figure', 'cannon'] as const;
 export type Part = (typeof PARTS)[number];
+/** Only wood gets nails. A sail and a flag go up on a rope, and cannons roll to their holes. */
+export const isWood = (part: Part): boolean => part === 'hull' || part === 'figure';
 /** Each sheet is 1000 wide. This is its height. */
 export const HIGH: Record<Part, number> = { hull: 390, sail: 684, flag: 667, figure: 1000, cannon: 400 };
 export type Drawing = readonly string[];

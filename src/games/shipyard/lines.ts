@@ -10,12 +10,12 @@ export const LINES = {
   w6: 'Und? Welches nageln wir an?',
   w7: 'Schön ist anders. Aber eins davon müssen wir nehmen.',
   w8: 'Die Kerze ist fast aus! Beeilung!',
-  w9: 'Gleich viele Nägel! Dann entscheidet die Münze.',
-  w10: 'Gleich viele Nägel! Der Nagel vom Kapitän zählt doppelt.',
+  w9: 'Gleichstand! Dann entscheidet die Münze.',
+  w10: 'Gleichstand! Die Stimme vom Kapitän zählt doppelt.',
   w11: 'Keiner malt? Dann mache ich das eben selbst!',
   w12: 'Hält! Hier sind Dublonen für alle!',
   w13: 'Sitzt! Und wieder klimpert es für alle.',
-  w14: 'Angenagelt! Es regnet Dublonen!',
+  w14: 'Und hoch damit! Es regnet Dublonen!',
   w15: 'Die Rostige Möwe! Jetzt ist sie wirklich ein Schiff. Fast.',
   w16: 'Vom Malen wird man kein Kapitän. Kapitän ist, wer das Ruder hält.',
   w17: 'Dann taufe ich sie eben selbst!',
@@ -24,6 +24,7 @@ export const LINES = {
   w20: 'Und welche davon macht am meisten Krach?',
   w21: 'Das kracht! Und die Dublonen klimpern dazu.',
   w22: 'Die Kerze brennt! Ihr habt nur so lange Zeit, bis sie aus ist.',
+  w23: 'Und welches Segel setzen wir?',
 };
 export type Line = keyof typeof LINES;
 /** His command for each part. It is all that he explains. */
