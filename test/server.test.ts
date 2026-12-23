@@ -42,6 +42,10 @@ test('Only known files, no path tricks', async () => {
   const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(host)); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /Lobby starten/);
 });
 
+test('The TV asks for the recordings with an address that changes with them, because browsers keep them for a day', async () => {
+  const js = await (await fetch(`http://localhost:${box.port}/tv.js`)).text(); assert.match(js, /\.mp3\?v=[0-9a-f]{10}`/); assert.doesNotMatch(js, /\bVOICES\b/); assert.equal((await fetch(`http://localhost:${box.port}/voices/h2.mp3?v=0123456789`)).status, 200);
+});
+
 test('Each line has a voice, and no two lines share a name', () => {
   const all = Object.entries(SCENES).flatMap(([scene, L]) => Object.keys(L).map(id => [scene, id] as const));
   assert.ok(all.length >= 40); assert.equal(new Set(all.map(l => l[1])).size, all.length);

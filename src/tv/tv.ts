@@ -16,6 +16,8 @@ const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacl
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
 let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {}, show: ReefView['show'] = null, shows = 0, live: unknown = null;
 let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null, length: 'middle' };
+/** The server writes this in: a new value when a recording is new */
+declare const VOICES: string;
 let version = '', room = '', host = '';
 // The party of this tab, or else the last party of this browser. From the start page always a new one.
 if (location.hash === '#new') history.replaceState(null, '', location.pathname);
@@ -48,7 +50,7 @@ document.addEventListener('visibilitychange', () => sound.pause(document.hidden)
 let voicesFor = ''; function loadVoices(): void {
   if (phase.phase === 'show' && !show) return;   // The show itself comes in the next message.
   const game = show?.game ?? null, next = show ? show.next : phase.next, k = `${phase.phase} ${game} ${next}`; if (k === voicesFor) return; voicesFor = k;
-  sound.keep(recordingsFor(phase.phase, game, next), async v => { const r = await fetch(`/voices/${v}.mp3`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
+  sound.keep(recordingsFor(phase.phase, game, next), async v => { const r = await fetch(`/voices/${v}.mp3?v=${VOICES}`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
 }
 
 // ---------------------------------------------------------------- User interface

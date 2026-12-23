@@ -28,16 +28,18 @@ const SITE_TYPES: Record<string, string> = { '.svg': 'image/svg+xml', '.ico': 'i
 const withAddress = (html: string, address: string | null) => address ? html.replaceAll('{address}', () => address.replace(/[&"'<>]/g, c => `&#${c.charCodeAt(0)};`)) : html.replace(/^.*\{address\}.*\n/gm, '');
 
 async function files(address: string | null): Promise<Map<string, FileEntry>> {
+  const m = new Map<string, FileEntry>(), js = 'text/javascript; charset=utf-8', html = 'text/html; charset=utf-8', heard = createHash('sha256');
+  for (const scene of Object.keys(SCENES)) { const voices = fromHere(`../games/${scene}/voices/`); for (const f of (await readdir(voices).catch(() => [])).sort()) { const content = await readFile(voices + f); m.set(`/voices/${f}`, { type: 'audio/mpeg', content }); heard.update(f).update(content); } }
   const r = await build({
+    // The browser keeps a recording for a day. After a change the address is new, so nobody hears an old one.
+    define: { VOICES: JSON.stringify(heard.digest('hex').slice(0, 10)) },
     entryPoints: { tv: fromHere('../tv/tv.ts'), phone: fromHere('../phone/phone.ts'), painter: fromHere('../stage/painter.ts') },
     bundle: true, minify: true, format: 'iife', target: ['es2020', 'safari15'], write: false, outdir: 'out',
   });
-  const m = new Map<string, FileEntry>(), js = 'text/javascript; charset=utf-8', html = 'text/html; charset=utf-8';
   for (const f of r.outputFiles) m.set('/' + f.path.split(/[\\/]/).pop()!, { type: js, content: Buffer.from(f.contents) });
   m.set('/', { type: html, content: Buffer.from(withAddress(await readFile(fromHere('../phone/index.html'), 'utf8'), address)) });
   m.set('/tv', { type: html, content: await readFile(fromHere('../tv/index.html')) });
   m.set('/londrina.woff2', { type: 'font/woff2', content: await readFile(fileURLToPath(import.meta.resolve('@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2'))) });
-  for (const scene of Object.keys(SCENES)) { const voices = fromHere(`../games/${scene}/voices/`); for (const f of await readdir(voices).catch(() => [])) m.set(`/voices/${f}`, { type: 'audio/mpeg', content: await readFile(voices + f) }); }
   const site = fromHere('../site/'); for (const f of await readdir(site)) { const type = SITE_TYPES[extname(f)]; if (type) m.set(`/${f}`, { type, content: await readFile(site + f) }); }
   m.set('/health', { type: 'text/plain; charset=utf-8', content: Buffer.from('ahoi') });
   return m;
