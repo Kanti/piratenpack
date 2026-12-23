@@ -67,6 +67,8 @@ export class Evening {
   get after(): GameId | null { if (this.bound) return this.bound === 'reef' ? null : this.bound; let i = this.done + 1; while (this.skips(WAY[i])) i++; const s = WAY[i]; if (s && ROUTES[s] && !this.night.choices.route) return null; return !s || s === 'reef' ? null : s; }
   /** Goes to this chapter, for a test */
   jump(to: Station): void { this.done = WAY.indexOf(to) - 1; this.jumped = true; this.bound = null; const way = ROUTES[to]; if (way) this.night.choices.route = way; if (this.length) { const seconds = MINUTES[this.length] * 60, whole = WAY.filter(s => s !== 'fog'); this.clock = seconds - planned(this.later, whole, seconds); } }
+  /** An evening on which the crew can leave out exactly these stations. This is for a test. */
+  shorten(stations: readonly Station[]): void { this.length = 'short'; this.flexible = new Set(stations); }
   script(game: GameId, rounds?: number): Chapter {
     // On a short evening Berta has too many guests, and her own game falls away.
     if (this.length && game === 'yarn' && this.rounds('guess') < 2) this.night.dropped.add('guess'); this.night.asks = this.asks; return SCRIPTS[game](this, rounds ?? (this.length && game !== 'chart' ? this.rounds(game) : undefined));

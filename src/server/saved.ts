@@ -8,7 +8,7 @@ import { readRooms, writeRooms, type RoomKey } from './settings.ts';
 export const FORMAT = 1;
 export interface SavedPlayer { id: string; device: string; name: string; color: number; outfit: string; dressed: boolean; bot: boolean; test: boolean; face: string | null; cry: string | null }
 /** place: where the party was. evening: from the start of the chapter that ran, because a show can only begin at its start. */
-export interface SavedRoom { format: number; room: RoomKey; players: SavedPlayer[]; place: 'tavern' | 'yard' | 'evening'; time: number; shows: number; evening: unknown; yard: unknown }
+export interface SavedRoom { format: number; room: RoomKey; players: SavedPlayer[]; place: 'tavern' | 'yard' | 'evening'; time: number; shows: number; evening: unknown; yard: unknown; /** the runs of the test mode that are over */ tested?: string[] }
 
 // ---------------------------------------------------------------- Maps, sets and own classes as JSON
 const write = (_: string, v: unknown): unknown => v instanceof Map ? { $map: [...v] } : v instanceof Set ? { $set: [...v] } : v;

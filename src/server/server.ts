@@ -179,6 +179,8 @@ export async function startServer(e: Settings): Promise<Partybox> {
       if (isTv) {
         if (room.tv !== ws) return;
         if (m.t === 'go') room.go(null, 'from' in m ? m.from : undefined);
+        else if (m.t === 'trial') room.try(m.run);
+        else if (m.t === 'forward') room.forward();
         else if (m.t === 'length') room.plan(null, m.length);
         else if (m.t === 'staged') room.stands(m.n);
         else if (m.t === 'meant') room.meant(m.id, m.what, m.who);

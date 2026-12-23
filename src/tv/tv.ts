@@ -10,14 +10,17 @@ import { Sound } from '../stage/sound.ts';
 import { Meter } from './meter.ts';
 import { BoardView, fit } from './board.ts';
 import { openPicture, type Picture } from './pictures.ts';
+import { Trials } from './trials.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const NO_WORLD: ReefWorld = { time: 0, distance: 0, speed: 9, boats: [], obstacles: [], last: null, reef: reefFor(3) };
 let ws: WebSocket | null = null, crew: PlayerInfo[] = [], world = NO_WORLD, worldClock = 0, inputs: Record<string, number> = {}, over = false, measuring = true, attempt = 0;
 let yard: ReefView['yard'] = null, drafts: ReefView['drafts'] = [], ship: ReefView['ship'] = {}, show: ReefView['show'] = null, shows = 0, live: unknown = null;
-let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null, length: 'middle' };
+let phase: Extract<ToTv, { t: 'phase' }> = { t: 'phase', phase: 'tavern', clock: 0, at: 0, boats: [], waiting: [], ranking: [], next: null, length: 'middle', trial: null };
 /** The server writes this in: a new value when a recording is new */
 declare const VOICES: string;
+/** /tv?test opens the test mode at once. */
+let testing = new URLSearchParams(location.search).has('test');
 let version = '', room = '', host = '';
 // The party of this tab, or else the last party of this browser. From the start page always a new one.
 if (location.hash === '#new') history.replaceState(null, '', location.pathname);
@@ -80,9 +83,11 @@ function showCrew(): void {
 function showSpeed(): void {
   $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS · ${picture?.lines ?? 0}p`;
 }
+const trials = new Trials(run => send({ t: 'trial', run }));
 function updateButtons(): void {
   const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Weiter geht’s'; showInvite(phase.phase === 'lobby'); for (const id of ['go', 'end']) $(id).hidden = !lobby; $('buttons').hidden = !lobby && sound.on; $('buttons').classList.toggle('silent', !lobby); $('lobby').hidden = !room || $('notice').hidden === false; $('lobby').classList.toggle('late', !lobby); $('length').hidden = phase.phase !== 'tavern'; const [name, time] = LENGTH_NAMES[phase.length]; $('length').replaceChildren(name, el('small', '', time)); ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
-  $('bot').hidden = !lobby || full || crew.filter(c => c.bot).length >= 4; $('test').hidden = !lobby || full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on || !!held; if (held) $('skip').hidden = true;
+  $('bot').hidden = !lobby || full || crew.filter(c => c.bot).length >= 4; $('test').hidden = !lobby || full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on || !!held; const { trial } = phase, runs = !!trial?.now && !lobby; if (runs) $('skip').hidden = false; $('skip').textContent = runs ? 'Zurück zur Liste' : 'Überspringen'; $('forward').hidden = !runs || !!held || (phase.phase !== 'show' && phase.phase !== 'film'); if (held) $('skip').hidden = true;
+  $('trial').hidden = phase.phase !== 'tavern'; $('trial').textContent = trial ? 'Testmodus beenden' : 'Testmodus'; if (trial) for (const id of ['go', 'bot', 'end']) $(id).hidden = true; trials.show(trial, lobby);
 }
 /** After a break the same sheet tells that nothing is lost, and who is missing can come back. */
 function showInvite(pause: boolean): void { for (const [id, text] of [['title', pause ? 'Kurze Flaute!' : 'Piratenpack'], ['ask', pause ? 'Euer Abend ist noch da, mit allen Dublonen. Wer fehlt, scannt den Code und tippt auf „Anheuern“.' : 'Scanne den Code mit der Handykamera und tippe auf „Anheuern“.']] as const) if ($(id).textContent !== text) $(id).textContent = text; }
@@ -104,18 +109,20 @@ function showCaption(p: Picture, onBoard?: string): void {
 
 const board = new BoardView();
 /** ?from=name starts the evening with this chapter. That is for tests. */
-const from = new URLSearchParams(location.search).get('from') ?? undefined, go = () => send({ t: 'go', from });
+const asked = new URLSearchParams(location.search), from = asked.get('from') ?? undefined, go = () => send({ t: 'go', from });
 $('go').onclick = go;
 /** Each click takes the next length. */
 $('length').onclick = () => send({ t: 'length', length: LENGTHS[(LENGTHS.indexOf(phase.length) + 1) % LENGTHS.length]! });
 $('skip').onclick = () => send({ t: 'skip' });
+$('trial').onclick = () => send({ t: 'trial', run: !phase.trial });
+$('forward').onclick = () => send({ t: 'forward' });
 $('pause').onclick = () => send({ t: 'hold', on: false });
 $('bot').onclick = () => send({ t: 'bot' });
 $('test').onclick = () => send({ t: 'testPhone' });
 $('end').onclick = () => { if (confirm('Party beenden? Alle Handys gehen zurück zur Startseite.')) send({ t: 'end' }); };
 $('again').onclick = () => { location.hash = 'new'; location.reload(); };
 $('buttons').addEventListener('click', e => { if (e.detail) (document.activeElement as HTMLElement | null)?.blur(); });   // After a mouse click, Enter must give the command and not press this button again.
-addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) go(); if (e.key === 'p') send({ t: 'hold', on: !held || held.back !== null }); if (e.key === 'm') { measuring = !measuring; showCrew(); showSpeed(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
+addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) go(); if (e.key === 'p') send({ t: 'hold', on: !held || held.back !== null }); if (e.key === 'm') { measuring = !measuring; showCrew(); showSpeed(); } if (e.key === 'ArrowRight' && phase.trial) send({ t: 'forward' }); if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
 
 // The button for the impatient shows only when somebody moves the mouse.
 let awake = 0; addEventListener('pointermove', () => { document.body.classList.add('awake'); clearTimeout(awake); awake = window.setTimeout(() => document.body.classList.remove('awake'), 2500); });
@@ -139,7 +146,7 @@ function connect(): void {
     if (m.t === 'world') { for (const id in m.n) if (inputs[id] !== m.n[id]) arrived.set(id, performance.now()); world = m.w; worldClock = m.clock; inputs = m.n; setClock(m.clock); }
     else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
-    else if (m.t === 'phase') { phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); loadVoices(); }
+    else if (m.t === 'phase') { if (testing && m.phase === 'tavern') { testing = false; if (!m.trial) send({ t: 'trial', run: true }); } phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); loadVoices(); }
     else if (m.t === 'show') { show = m.show; shows = m.n; known(); if (show.data.saved && saved !== m.n) { saved = m.n; remember(show.data.saved); } loadVoices(); }
     else if (m.t === 'react') { const who = picture?.react(m.id, m.what); if (who) send({ t: 'meant', id: m.id, what: m.what, who }); }
     else if (m.t === 'keep') { if (m.what === 'face') keepFace(m.id, m.data); else { sound.keepCry(m.id, m.data ? unpackCry(m.data) : null, CRY.rate); if (m.fresh && m.data) picture?.cry(m.id); } }
@@ -149,7 +156,7 @@ function connect(): void {
     else if (m.t === 'yard') yard = m.yard;
     else if (m.t === 'drafts') drafts = m.drafts;
     else if (m.t === 'ship') ship = m.parts;
-    else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; $('address').textContent = m.home; $('short').textContent = m.short; }
+    else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; $('address').textContent = m.home; $('short').textContent = m.short; updateButtons(); }
     else if (m.t === 'version') { if (version && version !== m.f) location.reload(); version = m.f; }
     else if (m.t === 'refused') showNotice(m.reason);
     else if (m.t === 'end') { over = true; keep(''); try { sessionStorage.setItem('ended', '1'); } catch { /* no problem */ } location.replace('/'); }   // The start page says thank you

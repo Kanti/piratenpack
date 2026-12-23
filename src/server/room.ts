@@ -1,4 +1,5 @@
 // One party: one TV, up to ten phones, its own key. Rooms know nothing about each other.
+import { nextRun, prepare, runOf, type TrialState } from '../games/trial.ts';
 import { isCry, isFace } from '../shared/keepsake.ts';
 import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
@@ -36,7 +37,7 @@ const LATEST_STAGE = 15;
 const FORGETS = 30 * 60;
 /** After a break of the crew the game goes on so many seconds after somebody has said it. */
 const COUNTS = 3;
-const BOT_NAMES = ['Holzbein-Hein', 'Rum-Rosi', 'Einauge Ede', 'Kiel-Kalle'];
+const BOT_NAMES = ['Holzbein-Hein', 'Rum-Rosi', 'Einauge Ede', 'Kiel-Kalle'], MORE_BOTS = ['Anker-Anni', 'Pökel-Piet', 'Klabauter-Karl', 'Haken-Hanna'];
 
 export function send(ws: WebSocket | null, m: ToPhone | ToTv): void {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
@@ -100,13 +101,14 @@ export class Room {
     const { phase, code, key, host, short } = this, place = this.paused ?? (phase === 'tavern' || phase === 'intro' ? 'tavern' : phase === 'yard' ? 'yard' : 'evening');
     return {
       format: FORMAT, room: { code, key, host, short }, place, time: place === 'yard' ? this.time : 0, shows: this.shows, yard: this.yard, evening: place === 'evening' && !this.paused ? { ...this.mark as object, clock: this.evening.clock } : this.evening,
-      players: this.players.map(({ id, device, name, color, outfit, dressed, bot, test, face, cry }) => ({ id, device, name, color, outfit, dressed, bot, test, face, cry })),
+      ...(this.trial && { tested: this.trial.done }), players: this.players.map(({ id, device, name, color, outfit, dressed, bot, test, face, cry }) => ({ id, device, name, color, outfit, dressed, bot, test, face, cry })),
     };
   }
   private restore(s: SavedRoom): void {
     this.players = s.players.slice(0, this.maxPlayers).map(q => ({ ...this.stranger(q.id, q.device), ...q, outfit: packOutfit(readOutfit(q.outfit) ?? firstOutfit(q.color)) })); for (const q of this.players) if (q.test) this.testDevices.add(q.device);
     this.shows = (Number(s.shows) || 0) + 1;   // The TV still knows the old number. The next show needs another one.
     if (s.format === FORMAT) { refill(this.evening, s.evening); refill(this.yard, s.yard); if (s.place === 'yard' || s.place === 'evening') { this.paused = s.place; this.time = Number(s.time) || 0; this.phase = 'lobby'; } }
+    if (s.tested) { this.trial = { done: s.tested, now: null }; if (this.phase === 'lobby') { this.paused = null; this.time = 0; this.phase = 'tavern'; this.evening = new Evening(this.length); this.yard = newYard(); } }
     const { cries } = this.evening.night; cries.clear(); for (const q of this.players) if (q.cry) cries.add(q.id);
   }
   private resume(): void {
@@ -130,8 +132,8 @@ export class Room {
 
   seen(id: string, n: number, picture: number, back: number): void { const s = this.players.find(q => q.id === id), ms = (x: number) => x >= 0 && x < 10000 ? Math.round(x * 10) / 10 : 0; if (s) send(s.ws, { t: 'seen', n, server: ms(s.hold), picture: ms(picture), back: ms(back) }); }
 
-  addBot(): void {
-    const name = BOT_NAMES.find(q => !this.players.some(s => s.bot && s.name === q));
+  addBot(many = false): void {
+    const name = (many ? [...BOT_NAMES, ...MORE_BOTS] : BOT_NAMES).find(q => !this.players.some(s => s.bot && s.name === q));
     if (this.waiting && this.players.length < this.maxPlayers && name) this.create(`bot-${name}`, name, null, true);
   }
 
@@ -242,14 +244,37 @@ export class Room {
   /** The TV can give the command, and the player who enlisted first. In the tavern it starts the intro, on the ship the next race. */
   go(id: string | null, from?: unknown): void {
     if (!this.waiting || !this.commands(id) || !this.ready.length) return; if (this.paused) return this.resume(); if (id === null && isStation(from)) { this.evening.jump(from); return this.goOn(); }
-    this.time = 0; this.switchTo('intro');
+    if (this.trial) return this.try(this.nextTest); this.time = 0; this.switchTo('intro');
   }
+  // ---------------------------------------------------------------- The test mode, see src/games/trial.ts
+  private trial: TrialState | null = null;
+  /** true: the TV shows the list of all games. false: a normal evening again. A name: this run begins. */
+  try(run: unknown): void {
+    if (!this.waiting) return; if (typeof run === 'boolean') { if (run === !!this.trial) return; this.trial = run ? { done: [], now: null } : null; return this.fresh(); }
+    const R = runOf(run), who = this.leader ?? this.ready[0]; if (!this.trial || !R) return; this.fill(R.run.bots ?? 3); const { ready } = this; if (!ready.length) return;
+    this.trial = { ...this.trial, now: run as string }; const { night } = this.evening, ids = ready.map(s => s.id), first = who?.id ?? ids[0]!; this.time = 0; if (R.game === 'intro') return this.switchTo('intro'); night.meet(this.mates); if (R.run.short) this.evening.shorten(R.run.short);
+    if (R.game === 'yard') { this.yard.begin(0, this.mates, this.evening.rounds('yard')); this.sendYard(); return this.switchTo('yard'); } prepare(night, R.run, ids, first); this.evening.jump(R.game); this.goOn();
+  }
+  /** So many practice pirates come along. */
+  private fill(many: number): void { const L = this.players.filter(s => s.bot); for (const s of L.slice(many)) this.players.splice(this.players.indexOf(s), 1); for (let k = L.length; k < many; k++) this.addBot(true); this.crewStale = true; }
+  /** The run is over, and the list comes again. */
+  private tested(done: boolean): void { const { now, done: D } = this.trial!; this.trial = { done: done && now && !D.includes(now) ? [...D, now] : D, now: null }; this.tried = now; this.held = null; this.sendHeld(); this.racing.clear(); this.ranking = []; this.game = new ReefSlalom(); this.show = null; this.fresh(); }
+  /** The run before this one */
+  private tried: string | null = null;
+  private get nextTest(): string | null { return this.trial && nextRun(this.trial, this.tried); }
+  /** Goes on until a player has something new to do. The TV sees only the end of it. */
+  forward(): void {
+    if (!this.trial || this.held) return; if (this.phase === 'film') { this.time = Math.max(this.time, PUSH_OFF); return this.sendPhase(); } const s = this.show; if (this.phase !== 'show' || !s || !this.staged) return;
+    const sees = () => this.ready.filter(q => !q.bot).map(q => { const p = s.panel(q.id); return !p || p.kind === 'look' ? '' : `${p.kind} ${p.key}`; }).join(), from = sees(); let now = from;
+    for (let k = 0; k < 9000 && !s.finished && (now === from || !now.replaceAll(',', '')); k++) { this.time += 1 / 50; s.update(1 / 50, this.mates); now = sees(); } if (s.finished) this.goOn(); else this.sendShow();
+  }
+
   private get length(): Length { return this.evening.length ?? 'middle'; }
   /** How long the crew wants to play. Who gives the command chooses it in the tavern. */
   plan(id: string | null, length: unknown): void { if (this.phase === 'tavern' && this.commands(id) && LENGTHS.includes(length as Length) && length !== this.evening.length) { this.evening.length = length as Length; this.sendPhase(); this.sendStates(); this.onChange(false); } }
   /** Ends the intro. The clouds close at once. Only the TV can also end the shipyard. */
   skip(id: string | null): void {
-    if (this.held) return;
+    if (this.trial?.now && !this.waiting && this.commands(id)) return this.tested(false); if (this.held) return;
     if (this.phase === 'intro' && this.commands(id) && this.time < CURTAIN) { this.time = CURTAIN; this.sendPhase(); this.sendStates(); }
     if (this.phase === 'yard' && id === null && this.yard.leave()) this.yardNews();
     if (this.phase === 'show' && id === null) this.goOn();
@@ -271,12 +296,14 @@ export class Room {
 
   // ---------------------------------------------------------------- One chapter after the other
   private goOn(): void {
+    if (this.trial?.now && (this.show?.finished || this.phase === 'yard' || this.phase === 'ending')) return this.tested(true);
     this.show = null; if (!this.ready.length) { this.paused = 'evening'; this.time = this.alone = 0; return this.switchTo('lobby'); }   // All phones are asleep. The evening waits for them.
     this.remember(); const next = this.evening.next(); if (next === 'reef') return this.castOff(); if (!next) return this.startAgain(); this.begin(next);
   }
   private remember(): void { this.mark = copy(this.evening); }
   /** A new evening for the same crew: an old ship without paint, an empty purse, and no captain */
-  private startAgain(): void { this.forgetKeepsakes(); this.paused = null; this.time = 0; this.evening = new Evening(this.length); this.yard = newYard(); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
+  private startAgain(): void { this.forgetKeepsakes(); this.fresh(); }
+  private fresh(): void { this.paused = null; this.time = 0; this.evening = new Evening(this.length); this.yard = newYard(); const { cries } = this.evening.night; for (const s of this.players) if (s.cry) cries.add(s.id); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
   private begin(game: GameId): void {
     const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l);
     this.shows++; this.staged = false; this.waited = 0; this.time = 0; this.switchTo('show'); this.sendShow();
@@ -327,7 +354,7 @@ export class Room {
     if (this.paused && (this.alone = this.ready.length ? 0 : this.alone + dt) > FORGETS) return this.startAgain();
     const spot = spotAt(this.time); if (!this.waiting) this.time += dt;
     if (this.phase === 'intro') {
-      if (this.time >= (this.time < CURTAIN ? END : CURTAIN_END)) { if (this.ready.length) { this.yard.begin(this.time, this.mates, this.evening.rounds('yard')); this.sendYard(); this.switchTo('yard'); } else { this.time = 0; this.switchTo('tavern'); } }
+      if (this.time >= (this.time < CURTAIN ? END : CURTAIN_END)) { if (this.trial) this.tested(true); else if (this.ready.length) { this.yard.begin(this.time, this.mates, this.evening.rounds('yard')); this.sendYard(); this.switchTo('yard'); } else { this.time = 0; this.switchTo('tavern'); } }
       else if (spotAt(this.time) !== spot) this.sendStates();
     } else if (this.phase === 'yard') {
       if (this.yard.update(this.time, this.mates)) this.yardNews();
@@ -373,7 +400,7 @@ export class Room {
   // ---------------------------------------------------------------- Messages
   infos(): PlayerInfo[] { const boss = this.evening.night.crowned; return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, outfit: s.id === boss ? withCaptainsHat(s.outfit) : s.outfit, dressed: s.dressed, here: s.bot || !!s.ws, bot: s.bot, test: s.test, ms: s.ms, ms95: s.ms95, parts: s.parts, load: s.load })); }
   private crew(): void { this.crewStale = false; send(this.tv, { t: 'crew', players: this.infos() }); }
-  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking, next: this.evening.after, length: this.length }); }
+  private sendPhase(): void { send(this.tv, { t: 'phase', phase: this.phase, clock: this.time, at: this.phaseAt, boats: [...this.racing], waiting: this.phase === 'practice' ? this.players.filter(s => this.waitsFor(s)).map(s => s.id) : [], ranking: this.ranking, next: this.evening.after, length: this.length, trial: this.trial }); }
 
   private sendStates(): void {
     const leader = this.leader, { purse } = this.evening.night, ids = this.players.map(s => s.id);
@@ -381,7 +408,7 @@ export class Room {
       if (!s.ws) continue;
       const racing = this.racing.has(s.id), place = this.ranking.find(p => p.id === s.id)?.place ?? null;
       const m: ToPhone = {
-        t: 'state', phase: this.phase, held: this.held && { ...this.held }, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', length: this.length, racing,
+        t: 'state', phase: this.phase, held: this.held && { ...this.held }, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', trial: this.nextTest, length: this.length, racing,
         planks: this.game.planks(s.id), out: racing && this.game.out(s.id), way: this.game.way(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length, yard: this.phase === 'yard' ? this.yard.phone(s.id) : null,
         game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.figures(this.show?.panel(s.id) ?? null) : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
       };

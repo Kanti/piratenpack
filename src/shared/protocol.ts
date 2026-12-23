@@ -1,4 +1,5 @@
 // Everything that goes over the wire. Server, TV and phone use the same types.
+import type { TrialState } from '../games/trial.ts';
 import type { Keepsake } from './keepsake.ts';
 import type { Spot } from '../games/harbor/timing.ts';
 import type { Mood } from '../games/reef-slalom/mood.ts';
@@ -82,7 +83,7 @@ export type FromPhone =
 
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string; outfit: string; dressed: boolean }
-  | { t: 'state'; phase: Phase; held: Held | null; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; length: Length; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null; /** what this player can do in a show */ game: GameId | null; panel: Panel | null; /** wears the hat of the captain */ boss: boolean; purse: Purse | null }
+  | { t: 'state'; phase: Phase; held: Held | null; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; /** the name of the next run, when the crew only tests */ trial: string | null; length: Length; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null; /** what this player can do in a show */ game: GameId | null; panel: Panel | null; /** wears the hat of the captain */ boss: boolean; purse: Purse | null }
   | { t: 'sheet'; round: number; strokes: Drawing }   // what this phone has painted so far, after it was away
   | { t: 'mood'; m: Mood }         // the face of the own pirate
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
@@ -95,6 +96,8 @@ export type ToPhone =
 export type FromTv =
   | { t: 'tv'; room?: string; host?: string }   // the party that this page showed before. Without it a new one starts.
   | { t: 'go'; from?: string }   // from: starts with this chapter, for a test
+  | { t: 'trial'; run: string | boolean }   // true and false: the test mode begins or ends. A name starts this run.
+  | { t: 'forward' }   // in the test mode: on to the next moment in which a player does something
   | { t: 'length'; length: Length }
   | { t: 'skip' }
   | { t: 'hold'; on: boolean }
@@ -114,7 +117,7 @@ export type ToTv =
   | { t: 'room'; code: string; short: string; home: string; host: string; address: string; qr: string; reach: Reach }
   | { t: 'crew'; players: PlayerInfo[] }
   /** clock: seconds of the chapter. at: the clock when this phase started. boats: the players in it. waiting: they have not steered yet. */
-  | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[]; /** The show after this phase. Its voices can come early. */ next: GameId | null; length: Length }
+  | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[]; /** The show after this phase. Its voices can come early. */ next: GameId | null; length: Length; /** the test mode, see src/games/trial.ts */ trial: TrialState | null }
   | { t: 'hold'; held: Held | null; clock: number }
   | { t: 'yard'; yard: YardState }
   | { t: 'drafts'; drafts: Drawing[] }
