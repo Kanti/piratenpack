@@ -1,6 +1,7 @@
 // The way through the evening: which chapter comes next, and what all chapters share.
 import type { GameId } from '../shared/show.ts';
 import { market } from './market/rules.ts';
+import { guesses, yarns } from './tavern/rules.ts';
 import type { Chapter } from './show/engine.ts';
 import { GEAR, Night, type Gear } from './show/night.ts';
 import { WEIGHT, byPlace } from './show/purse.ts';
@@ -9,9 +10,9 @@ import { WEIGHT, byPlace } from './show/purse.ts';
 export type Station = GameId | 'reef';
 /** Where each thing from the market helps */
 export const HELPS: Record<Gear, Station> = { compass: 'wheel', telescope: 'fog', rum: 'reef', oilskin: 'storm', eyepatch: 'customs', parrotFood: 'glitter', sabre: 'spy', powder: 'duel', amulet: 'oracle', lockpick: 'cave', mapScrap: 'treasure' };
-const WAY: readonly Station[] = ['market', 'reef'];
+const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'reef'];
 const SCRIPTS: Partial<Record<GameId, (e: Evening) => Chapter>> = {
-  market: e => s => market(s, e.goods),
+  market: e => s => market(s, e.goods), yarn: () => s => yarns(s), guess: () => s => guesses(s),
 };
 export const isStation = (s: unknown): s is Station => typeof s === 'string' && (WAY as readonly string[]).includes(s);
 

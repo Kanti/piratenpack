@@ -1,0 +1,82 @@
+// The tavern on the second evening: a guest at the round table whose mug gets empty, then Berta with her lantern that shines on one of the crew.
+import * as THREE from 'three';
+import { INK, beam, ell, form, lerp, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
+import { drawing, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
+import { ROOM, buildTavern } from '../../stage/harbor.ts';
+import { mug } from '../../stage/inn.ts';
+import { paintIcon } from '../../stage/icons.ts';
+import { ease, easeMore, type V3 } from '../../stage/path.ts';
+import { ShowStage, rows, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
+import type { Mood as Music } from '../../stage/sound.ts';
+
+const cut = (g: G2, P: readonly Point[], c: Tones, ink = 5) => form(g, sp(P), { c, ink, n: 14 });
+const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
+const WOOD: Tones = ['#b98258', '#a8704a', '#5a3450'], IRON: Tones = ['#6a6a88', '#4a4468', '#1b1836'], TABLE = { x: -4.7, z: 1.1 }, LEVELS = 8;
+
+const LOOKS: Record<string, Pose> = {
+  arrive: { p: [-.6, 4.6, 14.6], b: [-.6, 3.3, 0], push: .10 }, guest: { p: [-3.0, 3.7, 9.4], b: [-3.6, 3.1, 0], move: 1.3, push: .06 }, wide: { p: [-.8, 5.2, 15.2], b: [-.8, 4.5, 0], move: 1.8 },
+  sits: { p: [-3.0, 3.8, 9.6], b: [-3.5, 3.2, 0], move: 1.6 }, notes: { p: [1.5, 3.7, 7.4], b: [1.5, 3.2, -1.2], move: 1.6, push: .08 }, water: { p: [2.5, 3.8, 9.6], b: [2.4, 3.0, 0], move: 1.0 }, leave: { p: [1.2, 4.7, 14.6], b: [1.4, 3.5, 0], move: 2.0 },
+};
+const NEAR = ['arrive', 'guest', 'story', 'hiccup', 'sits', 'notes', 'water', 'leave'];
+
+/** A large glass mug. k: how full it is, from 0 to 1 */
+function glass(g: G2, k: number): void {
+  g.strokeStyle = INK; g.lineWidth = 19; g.beginPath(); g.arc(50, -62, 28, -1.35, 1.35); g.stroke(); g.strokeStyle = '#a9b4d0'; g.lineWidth = 10; g.stroke();
+  cut(g, [[-52, -124, 1], [52, -124, 1], [46, 0, 1], [-46, 0, 1]], ['#e4ecf4', '#b9c6dc', '#7f8db0']); const top = lerp(-14, -112, k); if (k > .02) cut(g, [[lerp(-41, -45, k), top, 1], [lerp(41, 45, k), top, 1], [40, -9, 1], [-40, -9, 1]], ['#ffd670', '#eda53a', '#b0662c'], 0);
+  if (k > .02) { const y = top; cut(g, [[-47, y + 5], [-49, y - 10], [-30, y - 20], [-6, y - 15], [16, y - 22], [40, y - 15], [50, y - 4], [45, y + 7]], ['#fffdf2', '#fbf0d6', '#d9c49c'], 3); } g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(-32, -104, 9, 84); for (const x of [-8, 18]) { g.fillStyle = 'rgba(27,24,54,.16)'; g.fillRect(x, -118, 4, 112); }
+}
+function table(g: G2): void { cut(g, [[-26, 0, 1], [-14, -26], [-13, -118, 1], [13, -118, 1], [14, -26], [26, 0, 1]], WOOD); for (const x of [-1, 1]) cut(g, [[x * 12, -34], [x * 62, -8], [x * 70, 0, 1], [x * 44, 0, 1], [x * 12, -16]], WOOD, 4); cut(g, box(-126, -136, 252, 24), ['#dcae80', '#c89468', '#7e4732']); }
+/** The lantern in Berta's hand. on: how bright */
+function handLantern(g: G2): void { g.strokeStyle = INK; g.lineWidth = 7; g.beginPath(); g.arc(0, -96, 26, Math.PI, 0); g.stroke(); cut(g, [[-34, -70, 1], [-16, -98, 1], [16, -98, 1], [34, -70, 1]], IRON); cut(g, [[-28, -72, 1], [28, -72, 1], [24, -10, 1], [-24, -10, 1]], ['#fff3b0', '#ffd670', '#f6a54e']); cut(g, [[0, -62], [11, -36], [0, -18], [-11, -36]], ['#fffdf2', '#fffdf2', '#ffd670'], 0); beam(g, 0, -72, 0, -10, 5, IRON, 0); cut(g, box(-33, -14, 66, 14), IRON); }
+/** A paper with a way on it: clouds, or the teeth of a shark */
+const note = (g: G2, icon: string): void => { cut(g, [[-80, -186, 1], [-20, -192], [76, -184, 1], [82, -90], [78, -4, 1], [10, -8], [-76, -2, 1], [-84, -100]], ['#fffdf2', '#fbf0d6', '#d9c49c']); g.save(); g.translate(0, -98); g.scale(.72, .72); paintIcon(g, icon); g.restore(); cut(g, ell(0, -184, 8, 8), ['#d8503c', '#bd3b3a', '#7c2c44'], 3); };
+
+export class TavernStage extends ShowStage {
+  private tavern = buildTavern(); private mugs: Card[]; private lantern: Card; private cone: THREE.Mesh; private spot = new THREE.PointLight(0xffc870, 0, 9, 1.1); private fire = new THREE.PointLight(0xffb060, 9, 16, 1.1); private notes: Card[]; private water: Card; private aimAt = new THREE.Vector3(1, 2, 1); private bright = 0; private lampAt = new THREE.Vector3();
+  constructor(kit: Kit) {
+    super(kit); const sc = this.scene, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number): T => { m.position.set(x, y, z); sc.add(m); return m; }; sc.fog = new THREE.Fog(toColor('#28182e'), 40, 120); this.sky = toColor('#1b1230'); this.sunFrom.set(-7, 18, 26);
+    this.amb.color.set('#ffdcb0'); this.amb.groundColor.set('#6a3a44'); this.amb.intensity = 1.4; this.sun.color.set('#ffd6a0'); this.sun.intensity = 1.7; this.fire.position.set(1.4, 4.9, 1.9); sc.add(this.tavern, this.fire, this.spot); this.tavern.open(0); for (const m of this.tavern.smoke) m.visible = false;
+    put(piece(290, 170, 145, 152, table, { d: .5 }), TABLE.x, 0, TABLE.z); this.mugs = Array.from({ length: LEVELS + 1 }, (_, i) => put(piece(190, 180, 80, 158, g => glass(g, i / LEVELS), { d: .22, k: 1.6 }), TABLE.x + .92, 1.36, TABLE.z + .12)); put(piece(80, 80, 40, 68, g => mug(g, 0, 0, 1.1), { d: .12, k: 1.3 }), TABLE.x - .85, 1.36, TABLE.z - .05);
+    this.lantern = put(piece(120, 160, 60, 140, handLantern, { d: .16, k: 1.5, glow: .8, cast: false }), 0, 0, 0);
+    // A beam of light: a flat cone that is brighter where it starts
+    { const c = drawing(64, 256, g => { const G = g.createLinearGradient(0, 0, 0, 256); G.addColorStop(0, 'rgba(255,214,112,.85)'); G.addColorStop(.8, 'rgba(255,190,90,.12)'); G.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = G; g.beginPath(); g.moveTo(26, 0); g.lineTo(38, 0); g.lineTo(64, 256); g.lineTo(0, 256); g.fill(); }, 1), geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, -.5, 0); this.cone = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: textureOf(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); this.cone.renderOrder = 4; sc.add(this.cone); }
+    this.notes = ['fogWay', 'reefWay'].map((q, i) => put(piece(200, 220, 100, 206, g => note(g, q), { d: .05, k: 1.6 }), [.3, 3.0][i]!, 1.9, -.95)); this.water = put(piece(190, 180, 80, 158, g => { glass(g, 0); cut(g, [[-43, -78, 1], [43, -78, 1], [40, -9, 1], [-40, -9, 1]], ['#a8dce0', '#7cbcc4', '#3f82a8'], 0); }, { d: .2, k: 1.4 }), 1.72, 1.88, -.72);
+    this.water.scale.setScalar(.62); this.add('berta', 'berta', 1.22); this.add('guest', 'guest', 1.22); for (const m of [...this.mugs, ...this.notes, this.water, this.lantern, this.cone]) m.visible = false;
+  }
+  private get guessing(): boolean { return this.v.show.game === 'guess'; }
+  private get counter(): boolean { return this.is('notes', 'water', 'leave'); }
+
+  protected camera(beat: string): Pose { const n = this.v.crew.length, L = LOOKS[NEAR.includes(beat) ? { story: 'guest', hiccup: 'guest' }[beat] ?? beat : 'wide'] ?? LOOKS.wide!; return n > 6 && L === LOOKS.wide ? { ...L, p: [-.7, 5.4, 16.2], b: [-.7, 4.75, 0] } : L; }
+  protected place(i: number, n: number, id: string): Place {
+    if (this.is('leave')) { const q = rows(i, n, 1.6, 2.2, 8.4, 1.3); return { x: Math.min(ROOM.right + 3, q.x + Math.max(0, this.t - 1.2 - (n - i) * .08) * 3.4), z: q.z, turn: 1, cheer: this.t < 1.4 }; }
+    if (this.is('water') && id === this.data.target) return { x: 3.7, z: .3, turn: -1 }; if (this.counter) { const left = i % 2 === 0, k = Math.floor(i / 2); return { x: left ? -1.5 - k * 1.25 : 4.9 + k * 1.0, z: .9 + (k % 2) * 1.1, turn: left ? 1 : -1 }; }
+    const m = n > 6 ? Math.ceil(n / 2) : n, wide = Math.min(8.2, 1.75 * m), q = rows(i, n, 6.7 - wide / 2, 1.9, wide, 1.5), by = this.data.by as string[] | undefined, found = this.data.found as string[] | undefined; return { ...q, turn: this.is('truth') && this.guessing && this.data.target === id ? 1 : -1, cheer: (this.is('lie') && !!by?.includes(id)) || (this.is('truth') && !!found?.includes(id)) || this.is('laugh') };
+  }
+  protected perch(): Perch { if (this.counter) return this.is('leave') ? { at: [1.2 + this.t * 1.6, 4.4, 1], fly: true, turn: 1 } : { at: [4.45, 1.9, -1.2], turn: -1, size: 1.3 }; return { at: [-6.6, 2.24, -1.15], turn: 1, size: 1.5 }; }
+  protected override light(): number { return this.guessing && this.is('ask', 'question', 'hush') ? .8 : 1; }
+  protected music(): Music { const left = this.left; return { speed: 9, race: false, ending: -1, storm: 0, film: false, scene: this.is('hush', 'hiccup') ? 'quiet' : 'tavern', hurry: left === null ? .2 : 1 - left, wood: .1 }; }
+
+  protected play(dt: number): void {
+    const w = this.w, t = this.t, S = this.sound, flicker = 1 + Math.sin(w * 9.1) * .03 + Math.sin(w * 5.3 + 1) * .05, dark = this.guessing && this.is('ask', 'question', 'hush') ? 1 : 0; this.bright += (dark - this.bright) * (1 - Math.exp(-dt * 3)); this.fire.intensity = lerp(9, 3.5, this.bright) * flicker; this.amb.intensity = lerp(1.4, .95, this.bright); this.sun.intensity = lerp(1.7, .95, this.bright);
+    this.tavern.lanterns.forEach((m, i) => { m.rotation.z = Math.sin(w * .9 + i * 2) * .03; }); this.tavern.open(this.is('leave') ? ease((t - .9) / .7) : 0); if (this.is('leave') && this.once(.9)) S.step(1.2);
+
+    // The guest and his mug. He drinks while the crew thinks, and swallows the last word.
+    const tells = !this.guessing, left = this.left, sip = tells && left !== null ? Math.max(0, Math.sin(w * .62)) ** 14 : 0, hic = this.is('hiccup') ? Math.max(0, Math.sin(sat(t / .34) * Math.PI)) : 0; if (this.is('hiccup')) { if (this.once(.02)) { S.hiccup(); this.shake(.3); } }
+    if (tells) this.speaker('guest', [TABLE.x - .3, .42 + hic * .8, TABLE.z - .75], { armsUp: hic > .15 || this.is('laugh') || (this.is('guest') && t < .5), furious: this.is('truth', 'laugh'), lean: Math.sin(w * 1.3) * .035 + hic * .12 - sip * .1 }); else this.hide('guest');
+    { const k = !tells ? 0 : left !== null ? left : this.is('papers', 'lie', 'truth', 'laugh') ? 0 : 1, n = Math.ceil(k * LEVELS - .001); this.mugs.forEach((m, i) => { m.visible = tells && i === n; m.position.set(TABLE.x + .92 - sip * .6, 1.36 + sip * 1.5 + hic * .2, TABLE.z + .12); m.rotation.z = sip * .8; }); }
+    if (this.is('papers')) for (let k = 0; k < 4; k++) if (this.once(.05 + k * .12)) S.pop(); if (this.is('lie') && this.once(.05)) { S.crash(.35); for (const id of (this.data.by as string[] | undefined) ?? []) this.jump(id); } if (this.is('truth') && this.once(.05)) S.win(); if (this.is('laugh') && this.once(.3)) this.cry(this.v.crew[0]?.id, ['s9']);
+
+    // Berta: behind her counter, then at the table with the lantern
+    const seat = this.guessing && !this.counter, came = this.is('sits') ? easeMore(t / 1.5) : 1, at: V3 = seat ? [lerp(-1.6, TABLE.x - .1, came), lerp(.1, .3, came) + Math.abs(Math.sin(came * Math.PI * 3)) * .22 * (came < 1 ? 1 : 0), lerp(-.4, TABLE.z - .75, came)] : [this.counter ? 1.75 : -.75, .62, -2.15];
+    this.speaker('berta', at, { armsUp: (this.is('notes') && t < .7) || (this.is('arrive') && t < 1), furious: this.is('water', 'hush') || (this.is('arrive') && t < 3.5) });
+    this.notes.forEach((m, i) => { m.visible = this.counter; m.position.y = 1.9 + Math.sin(sat((t - .3 - i * .15) / .35) * Math.PI) * .5 * (this.is('notes') ? 1 : 0); m.scale.setScalar(this.is('notes') ? Math.max(.01, ease((t - .3 - i * .15) / .3))  : 1); m.scale.multiplyScalar(.88); m.rotation.z = (i ? -1 : 1) * .05 + Math.sin(w * 1.4 + i) * .01; }); this.water.visible = this.is('water', 'leave') && (this.is('leave') || t > .4); if (this.is('water') && this.once(.4)) { S.step(.8); S.splash(.25); } if (this.is('notes')) for (const q of [.3, .45]) if (this.once(q)) S.pop();
+    this.poseLight(at, seat, dt, flicker);
+  }
+  /** The lantern shines on the one whom Berta asks. It gets weaker while the time runs. */
+  private poseLight(at: V3, seat: boolean, dt: number, flicker: number): void {
+    const L = this.lantern, a = this.actor(this.data.target), k = this.left ?? 1, w = this.w; L.visible = seat; this.lampAt.set(at[0] + 1.35, at[1] + 1.95 + Math.sin(w * 1.7) * .05, at[2] + .5); L.position.copy(this.lampAt); L.rotation.z = Math.sin(w * 1.7) * .06; this.lampAt.y += .42;
+    const on = seat && this.is('ask', 'question', 'hush', 'truth') && this.bright > .02, G = a?.pirate.G.position, to = G ? GOAL.set(G.x, G.y + 1.6, G.z + .35) : GOAL.set(3.2 + Math.sin(w * .8) * 2.6, 1.6, 2.2); this.aimAt.lerp(to, 1 - Math.exp(-dt * 4)); const C = this.cone, d = GOAL.copy(this.aimAt).sub(this.lampAt), long = d.length() + 2; C.visible = on; if (this.is('ask') && this.once(.1)) this.sound.whoosh();
+    C.position.copy(this.lampAt); C.scale.set(G ? 3.4 : 4.4, long, 1); C.rotation.set(0, 0, Math.atan2(d.x, -d.y)); (C.material as THREE.MeshBasicMaterial).opacity = this.bright * (.25 + .6 * k) * flicker; this.spot.position.set(this.aimAt.x - .4, this.aimAt.y + 1.2, this.aimAt.z + 2); this.spot.intensity = on ? this.bright * (2 + 9 * k) * flicker : 0;
+  }
+}
+const GOAL = new THREE.Vector3();

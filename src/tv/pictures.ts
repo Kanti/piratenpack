@@ -73,7 +73,8 @@ class Theatre implements Picture {
   }
   /** Before a show the clouds close, whatever the picture shows. Then its stage gets ready, and the server begins with it. */
   private toShow(v: ReefView, dt: number): boolean {
-    if (this.shown === v.shows) return true; this.level = Math.min(1, this.level + dt / CLOSES); if (this.level < 1) return false;
+    if (this.shown === v.shows) return true; const old = this.old?.phase === 'show' ? this.old.show : null; if (old && old.closes === null && stageOf(old.game).key === stageOf(v.show!.game).key) { this.shown = v.shows; return true; }   // Two chapters on one stage go into each other.
+    this.level = Math.min(1, this.level + dt / CLOSES); if (this.level < 1) return false;
     this.shown = v.shows; this.voice.clear(); const s = this.buildShow(v.show!.game); if (!this.ready.has(s)) void this.warm(s); this.clean(v); return true;
   }
   /** While the players look at their phones, the stage for the next show gets ready. */

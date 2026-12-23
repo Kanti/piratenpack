@@ -1,0 +1,118 @@
+// Two games at one table. First a guest tells a true story, and its last word is missing: Everybody invents one, then looks for the real one.
+// Then Berta asks for a number about somebody in the room. The others guess it, and that one may lie.
+import type { Script, Show } from '../show/engine.ts';
+import { WEIGHT, byPlace } from '../show/purse.ts';
+import type { Slip } from '../../shared/show.ts';
+import { LINES, QUESTIONS, YARNS, type Question, type Yarn } from './lines.ts';
+
+/** So long the crew can write, choose, ask and guess */
+export const WRITES = 50, CHOOSES = 25, ANSWERS = 20, GUESSES = 45;
+/** Points for the truth, and for each one who believes the own lie */
+export const TRUTH = 2, FOOLED = 1;
+/** With so many players the crew guesses the sum of all. Then nobody waits. */
+export const MANY = 6;
+/** A game about others needs at least three. */
+const LEAST = 3;
+
+// ---------------------------------------------------------------- The stories
+/** The same words, without small differences */
+export const plain = (t: string): string => t.toLowerCase().replace(/ß/g, 'ss').replace(/[^a-zäöü0-9 ]/g, '').replace(/^\s*(der|die|das|dem|den|des|ein|eine|einen|einem|einer|ihre|ihren|seine|seinen)\s+/, '').replace(/\s+/g, ' ').trim();
+interface Paper { text: string; /** who has written it. Nobody: it comes from the tavern. */ by: string[]; true: boolean; votes: string[] }
+
+export function* yarns(s: Show, rounds = 3): Script {
+  const { night } = s, tales = s.mix(YARNS).slice(0, rounds), fooled = new Map<string, number>(), naive = new Map<string, number>(); let first = true; s.invite(LEAST);
+  s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' });
+  s.play('arrive', { round: 0 }); s.mood('all', 'joy'); yield 1.4; yield* s.say('b301'); s.mood('all', 'calm'); yield* s.say('k301'); s.play('guest'); yield .5; yield* s.say('p300');
+  for (const [i, Y] of tales.entries()) {
+    if (i) { s.play('guest', { round: i }); yield .4; yield* s.say(i === rounds - 1 ? 'p302' : 'p301'); }
+    s.play('story', { round: i }); s.board({ big: Y.text }); yield* s.say(Y.story); s.play('hiccup'); yield 1.1;
+    if (first) yield* s.say('k302', 'k303');
+    s.play('write'); const lies = yield* write(s, Y, i); s.play('papers'); const papers = mixPapers(s, Y, lies); show(s, Y, papers); yield .6; if (first) yield* s.say('k304'); first = false;
+    const key = `yarn${i}`, options = (id: string) => papers.map(p => p.by.includes(id) ? { text: p.text, small: 'deine Lüge', off: true } : { text: p.text });
+    s.play('choose'); const picks = yield* s.ask<number>({ seconds: CHOOSES, least: 2, panel: (id, a) => ({ kind: 'choice', key, title: 'Was ist wahr?', small: Y.text, options: options(id), chosen: a === undefined ? [] : [a] }), read: (v, id) => typeof v === 'number' && papers[v] && !papers[v]!.by.includes(id) ? v : undefined });
+    for (const [id, v] of picks) papers[v]!.votes.push(id);
+    yield* reveal(s, Y, papers, fooled, naive);
+    const score = new Map(s.ids.map(id => [id, 0])); for (const p of papers) for (const id of p.votes) { if (p.true) score.set(id, score.get(id)! + TRUTH); else for (const liar of p.by) score.set(liar, score.get(liar)! + FOOLED); }
+    yield* s.pay(byPlace([...score].map(([id, n]) => ({ id, score: n })), WEIGHT.early / rounds)); s.board(null); s.tags(null); s.mood('all', 'calm');
+  }
+  const crew = s.crew.filter(m => !m.id.startsWith('guest-')); night.liar = [...fooled].filter(([id]) => !id.startsWith('guest-')).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  if (crew.length > 1) {
+    night.medal('yarn', 'Größter Lügner', 'hat die meisten auf eine Lüge hereinfallen lassen', fooled, 0); night.medal('yarn', 'Gutgläubiger', 'hat in der Taverne die meisten Lügen geglaubt', naive, 0);
+    if (night.liar) night.remember('Wer hat in der Taverne am besten gelogen?', s.name(night.liar), crew.map(m => m.name));
+  }
+  const Y = s.one(tales); night.remember(`Was war wahr? ${Y.text}`, Y.truth, Y.lies.slice(0, 4)); s.play('laugh'); s.mood('all', 'joy'); yield .3; yield* s.say('k307'); s.dismiss();
+}
+/** Everybody writes a lie. Who hits the truth must write another one. */
+function* write(s: Show, Y: Yarn, i: number): Script<Map<string, string>> {
+  const real = [Y.truth, ...Y.also ?? []].map(plain), hit = new Set<string>(), spare = s.mix(Y.lies);
+  return yield* s.ask<string>({
+    seconds: WRITES, least: 3, bot: () => spare.pop() ?? '', panel: (id, a) => ({ kind: 'text', key: `lie${i}`, title: 'Denk dir eine Lüge aus!', small: Y.text, most: 32, hint: 'Deine Lüge', done: a ?? null, note: hit.has(id) ? 'Das stimmt sogar! Denk dir etwas Falsches aus.' : undefined }),
+    read: (v, id) => { if (typeof v !== 'string') return undefined; const t = [...v.replace(/\s+/g, ' ').trim()].slice(0, 32).join(''); if (!plain(t)) return undefined; if (real.includes(plain(t))) { hit.add(id); s.news = true; return undefined; } hit.delete(id); return t; },
+  });
+}
+/** All papers on the wall. Equal lies hang there only once. When there are too few, the tavern adds some. */
+function mixPapers(s: Show, Y: Yarn, lies: ReadonlyMap<string, string>): Paper[] {
+  const L: Paper[] = [{ text: Y.truth, by: [], true: true, votes: [] }]; for (const [id, text] of lies) { if (!plain(text)) continue; const same = L.find(p => !p.true && plain(p.text) === plain(text)); if (same) same.by.push(id); else L.push({ text, by: [id], true: false, votes: [] }); }
+  for (const text of s.mix(Y.lies)) if (L.length < 4 && !L.some(p => plain(p.text) === plain(text))) L.push({ text, by: [], true: false, votes: [] }); return s.mix(L);
+}
+/** shown: these papers have told who wrote them */
+function show(s: Show, Y: Yarn, papers: readonly Paper[], shown: ReadonlySet<Paper> = new Set(), over = false): void {
+  s.board({ big: Y.text, slips: papers.map((p): Slip => shown.has(p) ? { text: p.text, small: p.true ? 'die Wahrheit' : p.by.length ? `von ${p.by.map(id => s.name(id)).join(' und ')}` : 'vom Erzähler', by: p.votes, tone: p.true ? 'gold' : 'bad' } : { text: p.text, tone: over ? 'dim' : undefined }), across: papers.length > 4 ? 3 : 2 });
+}
+function* reveal(s: Show, Y: Yarn, papers: readonly Paper[], fooled: Map<string, number>, naive: Map<string, number>): Script {
+  const shown = new Set<Paper>(), lies = papers.filter(p => !p.true && p.votes.length).sort((a, b) => a.votes.length - b.votes.length); let said = false;
+  for (const p of lies) {
+    shown.add(p); show(s, Y, papers, shown); s.play('lie', { by: p.by, fooled: p.votes }); s.mood(p.votes, 'sad'); s.mood(p.by, 'joy'); for (const id of p.votes) naive.set(id, (naive.get(id) ?? 0) + 1); for (const id of p.by) fooled.set(id, (fooled.get(id) ?? 0) + p.votes.length);
+    if (said) yield 2.3; else yield* s.say('k305'); said = true;
+  }
+  const T = papers.find(p => p.true)!; if (!lies.length && papers.some(p => p.votes.length)) yield* s.say('k306'); s.mood('all', 'calm');
+  shown.add(T); show(s, Y, papers, shown, true); s.play('truth', { found: T.votes }); s.mood(T.votes, 'joy'); yield* s.say(Y.tells);
+}
+
+// ---------------------------------------------------------------- Berta's round
+export function* guesses(s: Show, rounds = 3): Script {
+  const { night } = s; s.invite(LEAST); const sum = s.crew.length >= MANY, n = sum ? Math.min(2, rounds) : rounds, real = s.mix(s.crew.filter(m => !m.id.startsWith('guest-'))).map(m => m.id), asked = [...real, ...s.mix(s.crew.filter(m => m.id.startsWith('guest-'))).map(m => m.id)];
+  const off = new Map<string, number>(), far = new Map<string, number>(), questions = s.mix(QUESTIONS.filter(q => q.most || s.crew.length > 3)).slice(0, n);
+  s.panel = () => ({ kind: 'look', key: 'watch', title: 'Schau nach vorn!' }); s.play('sits', { target: null }); yield 1.6; yield* s.say('b310'); if (sum) yield* s.say('b313'); else yield* s.say('b311');
+  for (const [i, q] of questions.entries()) {
+    const who = asked[i % asked.length]!, most = q.most || s.crew.length - 1; s.tags(null); s.mood('all', 'calm');
+    const result = sum ? yield* together(s, q, i, most) : yield* one(s, q, i, most, who), { truth, guess } = result;
+    // Who is nearest?
+    const miss = (id: string) => Math.abs((guess.get(id) ?? -1e6) - truth), L = s.ids.filter(id => sum || id !== who), best = Math.min(...[...guess.keys()].map(miss)), near = L.filter(id => guess.has(id) && miss(id) === best);
+    s.play('truth', { target: sum ? null : who }); s.board({ big: `${truth.toLocaleString('de')} ${q.unit}`, small: sum ? `${LINES[q.line].replace('äh, ', '')} Alle zusammen.` : `${s.name(who)}: „${q.what}“` }); s.tags(Object.fromEntries([...guess].map(([id, v]) => [id, { text: v.toLocaleString('de'), tone: near.includes(id) ? 'gold' as const : undefined }]))); s.mood(near, 'joy');
+    const wide = L.filter(id => !guess.has(id) || miss(id) > Math.max(most * .02, 1, truth * .5)); if (!sum && wide.length * 2 > L.length) s.mood([who], 'joy'); yield 1.2; yield* s.say(best <= Math.max(1, truth * .15) ? 'b315' : 'b316');
+    for (const id of L) off.set(id, (off.get(id) ?? 0) + Math.min(3, miss(id) / Math.max(1, truth))); if (!sum) far.set(who, wide.length / L.length);
+    // The one with the secret beats everybody who is far away.
+    const rank = [...L].sort((a, b) => miss(a) - miss(b)), score = new Map(L.map(id => [id, -rank.findIndex(o => miss(o) === miss(id))])); if (!sum) score.set(who, -(L.length - wide.length) + .5 - (wide.length ? 0 : 1));
+    yield* s.pay(byPlace([...score].map(([id, x]) => ({ id, score: x })), WEIGHT.early / n)); s.board(null); s.tags(null);
+  }
+  s.mood('all', 'calm'); if (real.length > 1) { night.medal('guess', 'Menschenkenner', 'kennt die Crew am besten', [...off].map(([id, x]) => [id, -x] as const)); if (sum) night.medal('guess', 'Schaumschläger', 'hat am weitesten danebengeschätzt', off); else night.medal('guess', 'Pokergesicht', 'hat die Crew am besten getäuscht', far, 0); } s.dismiss();
+
+  // Two papers, two ways. Who has lied best gets only water.
+  s.play('notes', { target: null }); yield .8; yield* s.say('b340', 'k340'); if (night.liar && s.ids.includes(night.liar)) { s.play('water', { target: night.liar }); s.mood([night.liar], 'sad'); yield .5; yield* s.say('b341'); s.mood([night.liar], 'calm'); }
+  s.play('leave', { target: null }); yield* s.say('k341'); yield* s.leave();
+}
+interface Result { truth: number; guess: Map<string, number> }
+const usual = (s: Show, q: Question, most: number): number => { const a = Math.min(most, q.usual[0]), b = Math.min(most, Math.max(q.usual[1], q.most ? 0 : most)); return Math.round(a + (b - a) * s.random() ** 1.8); };
+
+/** One is asked. The answer and the guesses come at the same time, while the crew talks. */
+function* one(s: Show, q: Question, i: number, most: number, who: string): Script<Result> {
+  const name = s.name(who), key = `guess${i}`, target = s.crew.find(m => m.id === who)!; let truth: number | null = null; s.play('ask', { target: who, round: i }); s.mood([who], 'fear'); yield .7; if (i) yield* s.say('b317'); s.board({ big: LINES[q.line], small: `Berta fragt ${name}` }); yield* s.say(q.line);
+  if (!i) yield* s.say('b312'); s.play('question'); s.mood([who], 'calm'); s.board({ big: LINES[q.line], small: `Fragt ${name} aus!` });
+  // A sailor of the server says something too. It is a lie, or not.
+  if (target.bot) { truth = usual(s, q, most); const says = s.random() < .5 ? Math.min(most, Math.round(truth * (.85 + s.random() * .3))) : usual(s, q, most); s.tags({ [who]: { text: `„${s.one(['Nur', 'Bestimmt', 'Höchstens'])} ${says}!“` } }); }
+  const answers = yield* s.ask<number>({
+    seconds: GUESSES, least: 10, read: v => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= most ? v : undefined, bot: id => id === who ? truth! : usual(s, q, most),
+    panel: (id, a) => id === who ? { kind: 'number', key: `${key}-me`, title: 'Nur du siehst das!', small: LINES[q.line], min: 0, max: most, step: 1, start: 0, curved: most > 60, unit: q.unit, done: a ?? null, send: 'Ehrlich!' } : { kind: 'number', key, title: `Was sagt ${name}?`, small: `„${q.what}“`, min: 0, max: most, step: 1, start: 0, curved: most > 60, unit: q.unit, done: a ?? null, send: 'Schätzen' },
+  });
+  // Somebody who does not answer has an average secret.
+  truth = answers.get(who) ?? usual(s, q, most); answers.delete(who); s.tags(null); s.play('hush'); yield* s.say('b314'); return { truth, guess: answers };
+}
+/** Everybody is asked. Then the crew guesses the sum. */
+function* together(s: Show, q: Question, i: number, most: number): Script<Result> {
+  const read = (max: number) => (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : undefined; s.play('ask', { target: null, round: i }); if (i) yield* s.say('b318'); s.board({ big: LINES[q.line], small: 'Antwortet heimlich und ehrlich!' }); yield* s.say(q.line);
+  const mine = yield* s.ask<number>({ seconds: ANSWERS, read: read(most), bot: () => usual(s, q, most), panel: (_, a) => ({ kind: 'number', key: `mine${i}`, title: 'Nur du siehst das!', small: LINES[q.line], min: 0, max: most, step: 1, start: 0, curved: most > 60, unit: q.unit, done: a ?? null, send: 'Ehrlich!' }) });
+  const all = most * s.crew.length, truth = s.ids.reduce((a, id) => a + (mine.get(id) ?? usual(s, q, most)), 0); s.play('question', { target: null }); s.board({ big: 'Und alle zusammen?', small: `Fragt euch aus! ${LINES[q.line].replace('äh, ', '')}` });
+  const guess = yield* s.ask<number>({ seconds: GUESSES, least: 10, read: read(all), bot: () => { const k = truth * (.4 + s.random() * 1.4); return Math.min(all, Math.round(k)); }, panel: (_, a) => ({ kind: 'number', key: `sum${i}`, title: 'Und alle zusammen?', small: LINES[q.line], min: 0, max: all, step: 1, start: 0, curved: all > 60, unit: q.unit, done: a ?? null, send: 'Schätzen' }) });
+  s.play('hush'); yield* s.say('b314'); return { truth, guess };
+}

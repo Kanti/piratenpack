@@ -17,7 +17,7 @@ export interface Choices {
 }
 
 export class Night {
-  purse = new Purse(); captain: string | null = null; choices: Choices = {}; moments: Moment[] = []; medals: Medal[] = [];
+  purse = new Purse(); captain: string | null = null; /** has lied best in the tavern */ liar: string | null = null; choices: Choices = {}; moments: Moment[] = []; medals: Medal[] = [];
   /** Everybody who ever was in the crew. A phone that is away keeps its name. */
   names = new Map<string, string>(); colors = new Map<string, number>();
   private gear = new Map<string, Set<Gear>>(); private curses = new Map<string, number>();

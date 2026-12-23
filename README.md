@@ -9,7 +9,8 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Server, TV-Ansicht, Handy-Ansicht | `src/` | läuft |
 | Start in der Taverne | `src/games/harbor/` | anheuern, die eigene Figur anziehen, dann der Weg zum Schiff |
 | Werft-Kritzelei | `src/games/shipyard/` | spielbar: Alle malen auf dem Handy dasselbe Teil des Schiffs, die Crew schlägt Nägel in den besten Entwurf, und der kommt ans Schiff. Vier Teile, dann der Stapellauf. Das Schiff bleibt den ganzen Abend so |
-| Krämer-Auktion | `src/games/market/` | spielbar: Alle brüllen in ihr Handy, wer lauter ist, darf mehr bieten. Fünf Gegenstände kommen geheim unter den Hammer. Danach geht es vorerst direkt ins Riff |
+| Krämer-Auktion | `src/games/market/` | spielbar: Alle brüllen in ihr Handy, wer lauter ist, darf mehr bieten. Fünf Gegenstände kommen geheim unter den Hammer |
+| Seemannsgarn und Schätzrunde | `src/games/tavern/` | spielbar: Ein Gast erzählt eine wahre Geschichte und verschluckt das letzte Wort. Alle erfinden eins und suchen dann das echte. Zum Schluss schätzt die Crew Zahlen über die Leute im Raum. Danach geht es vorerst direkt ins Riff |
 | Riff-Slalom | `src/games/reef-slalom/` | spielbar im 3D-Papierlook, von der Abfahrt bis in den Sturm. Man fährt nach links, rechts, vor und zurück. Wer übrig bleibt, muss noch durch das letzte Stück Riff, dann kommt die offene See. Auf echten Laptops noch nicht gemessen |
 | Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | die Probeszene dazu, für einen Spieler ohne Handy |
 | Die Wende | `scenes/the-turn/` | Probeszene, 50 Sekunden Film |
@@ -97,6 +98,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/shipyard/` | die Werft: `rules.ts` Runden, Nägel und Kapitän, `timing.ts` der Ablauf, `doodles.ts` was die Übungspiraten malen, `lines.ts`, `stage.ts`, `voices/` wie im Riff |
 | `src/games/harbor/` | der Start am Hafen: `timing.ts` der Ablauf, `lines.ts` die Sätze, `stage.ts` das Bild, `voices/` die Stimmen |
 | `src/games/market/` | der Markt: `rules.ts` das Drehbuch mit den Regeln, `lines.ts`, `stage.ts`, `voices/` |
+| `src/games/tavern/` | die Taverne am zweiten Abend: `lines.ts` auch mit den Geschichten und Fragen, `rules.ts`, `stage.ts`, `voices/` |
 | `src/games/show/` | die Regie für alle Stationen, die der Server Satz für Satz steuert: `engine.ts` Uhr, Fragen und Antworten, `purse.ts` die Dublonen, `night.ts` was die Crew über den Abend sammelt, `bots.ts` was Übungspiraten antworten |
 | `src/games/evening.ts` | die Reihenfolge der Stationen |
 | `src/shared/` | Protokoll, Kleiderschrank, die Zeichnungen als kurzer Text, Messung und das, was jedes Spiel erfüllen muss |

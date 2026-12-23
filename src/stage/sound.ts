@@ -57,6 +57,8 @@ export class Sound {
   coin(i: number): void { const s = this.now; if (s === null) return; this.pluck(s, 88 + (i * 5) % 12, .12, .5, 'sine', 6000); this.pluck(s + .03, 95 + (i * 7) % 9, .06, .4, 'sine', 6000); }
   /** Something small arrives: a sheet on the line, a flame on the candle. */
   pop(): void { const s = this.now; if (s === null) return; this.pluck(s, 76 + Math.random() * 5, .10, .16, 'triangle', 3000); this.burst(s, .05, 2600, .10, 1.6); }
+  /** Too much rum: the voice jumps up and breaks off. */
+  hiccup(): void { const s = this.now; if (s === null) return; const ac = this.ac!, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(170, s); o.frequency.exponentialRampToValueAtTime(520, s + .11); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.3, s + .03); g.gain.linearRampToValueAtTime(0, s + .14); const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.4; o.connect(f).connect(g).connect(this.out!); o.start(s); o.stop(s + .2); this.burst(s + .1, .05, 1800, .12, 2); }
   whoosh(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 4; i++) this.burst(s + i * .09, .2, 700 + i * 480, .13, 1.1); }
   /** Somebody reads a text that has no recording: short sounds without words. rate: how high the voice is */
   mumble(seconds: number, rate = 1): void {

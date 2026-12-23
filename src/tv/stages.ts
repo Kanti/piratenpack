@@ -1,9 +1,11 @@
 // Which stage each show has. Shows with the same key play on the same stage, one after the other.
 import { MarketStage } from '../games/market/stage.ts';
+import { TavernStage } from '../games/tavern/stage.ts';
 import type { GameId } from '../shared/show.ts';
 import type { Kit, ShowStage } from '../stage/show-stage.ts';
 
 interface Entry { key: string; make: (kit: Kit) => ShowStage }
 const market: Entry = { key: 'market', make: k => new MarketStage(k) };
-const STAGES: Partial<Record<GameId, Entry>> = { market };
+const tavern: Entry = { key: 'tavern', make: k => new TavernStage(k) };
+const STAGES: Partial<Record<GameId, Entry>> = { market, yarn: tavern, guess: tavern };
 export const stageOf = (game: GameId): Entry => STAGES[game] ?? market;

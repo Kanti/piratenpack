@@ -41,7 +41,7 @@ button:disabled{opacity:.55;cursor:default}
 .gone{opacity:.5}
 #buttons button{white-space:nowrap}#fps{position:fixed;left:calc(var(--e)*.9);bottom:calc(var(--e)*.5);font-size:calc(var(--e)*1.5);line-height:1;color:var(--cream);opacity:.85;text-shadow:0 .08em .25em rgba(8,8,34,.9);font-variant-numeric:tabular-nums}
 #buttons{position:fixed;right:calc(var(--e)*1.2);bottom:calc(var(--e)*1.2);display:flex;gap:calc(var(--e)*1.2);align-items:center}
-#caption{position:fixed;--sheet:#fffaf0;top:calc(var(--e)*1.4);max-width:calc(var(--e)*46);width:max-content;padding:.28em .9em .42em;font-size:calc(var(--e)*2.5);line-height:1.1;transform:rotate(-.6deg);will-change:translate;text-wrap:balance}
+#caption{position:fixed;--sheet:#fffaf0;top:calc(var(--e)*1.4);max-width:calc(var(--e)*64);width:max-content;padding:.28em .9em .42em;font-size:calc(var(--e)*2.5);line-height:1.1;transform:rotate(-.6deg);will-change:translate;text-wrap:balance}
 /* In the tavern the guests stand at the bottom. The free place is between the QR code and the names. */
 #caption.inn{left:calc(var(--e)*34);right:auto;max-width:calc(var(--e)*22);font-size:calc(var(--e)*2.1)}
 #caption.low{top:auto;bottom:calc(var(--e)*6.6);left:calc(var(--e)*34);right:calc(var(--e)*3);margin-inline:auto;text-align:center}
@@ -53,7 +53,7 @@ button:disabled{opacity:.55;cursor:default}
 #board ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--across,3),auto);gap:calc(var(--e)*1.3) calc(var(--e)*1.6);justify-content:center}
 #board li{display:flex;align-items:center;justify-content:center;gap:.6em;padding:.38em 1em .55em;font-size:calc(var(--e)*2.6);line-height:1.06;text-align:center;max-width:calc(var(--e)*38);min-width:calc(var(--e)*14)}#board ul[data-many=true] li{font-size:calc(var(--e)*2.15)}
 #board li:nth-child(odd){rotate:.6deg}#board li:nth-child(3n+2){rotate:-.8deg}#board li b{display:block}#board li small{display:block;font-size:.72em;opacity:.75}#board .small{height:calc(var(--e)*4.6);margin:-.3em 0}
-#board .gold,#tags .gold{--sheet:var(--gold)}#board .good,#tags .good{--sheet:#a9d9a4}#board .bad,#tags .bad{--sheet:#eda08c}#board .dim,#tags .dim{opacity:.55}
+#board .gold,#tags .gold{--sheet:var(--gold)}#board .good,#tags .good{--sheet:#a9d9a4}#board .bad,#tags .bad{--sheet:#eda08c}#board .dim,#tags .dim{opacity:.78;--sheet:#c9bba6}
 .by{position:absolute;left:50%;bottom:calc(var(--e)*-1.1);translate:-50% 0;display:flex;gap:calc(var(--e)*.25)}.by i{width:calc(var(--e)*1.9);height:calc(var(--e)*1.9);border-radius:50%;box-shadow:0 0 0 calc(var(--e)*.2) #fffdf2,0 calc(var(--e)*.3) calc(var(--e)*.5) rgba(8,8,34,.6)}
 #tags{position:fixed;inset:0;overflow:hidden;pointer-events:none}.tag{position:absolute;left:0;top:0;will-change:translate}.tag span{position:absolute;display:block;transform:translate(-50%,-112%);white-space:nowrap;padding:.12em .55em .24em;font-size:calc(var(--e)*2.4);line-height:1.05;animation:sticks .3s ease-out}@keyframes sticks{0%{scale:.3}70%{scale:1.12}100%{scale:1}}
 #curtain{position:fixed;inset:0;overflow:hidden;pointer-events:none}#curtain canvas{display:block;will-change:transform}

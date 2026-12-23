@@ -5,7 +5,7 @@ import type { ReefView } from '../games/reef-slalom/stage.ts';
 import { Ping } from '../shared/latency.ts';
 import { Sound } from '../stage/sound.ts';
 import { Meter } from './meter.ts';
-import { BoardView } from './board.ts';
+import { BoardView, fit } from './board.ts';
 import { openPicture, type Picture } from './pictures.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -69,7 +69,7 @@ function showNotice(text: string): void { over = true; $('notice').hidden = fals
 let text = '', place = '', across = 0, wide = 0;
 /** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
 function showCaption(p: Picture): void {
-  const c = $('caption'); if (p.caption !== text) { text = p.caption; c.hidden = !text; if (text) { c.textContent = text; wide = c.offsetWidth; } } if (!text) return;
+  const c = $('caption'); if (p.caption !== text) { text = p.caption; c.hidden = !text; if (text) { const words = document.createElement('span'); words.style.display = 'inline-block'; words.textContent = text; c.replaceChildren(words); fit(words); wide = c.offsetWidth; } } if (!text) return;
   const lobby = waits(), x = Math.max(.12, Math.min(.88, p.speakerX)); c.classList.toggle('low', phase.phase === 'lobby'); c.classList.toggle('inn', phase.phase === 'tavern');
   // It follows him only by a transform. A new left or right would make the browser paint the text again in each picture.
   const side = lobby ? 'low' : x < .5 ? 'left' : 'right'; if (side !== place) { place = side; c.style.left = side === 'left' ? '0' : ''; c.style.right = side === 'right' ? '0' : ''; }

@@ -6,18 +6,20 @@ import { LINES } from '../src/games/words.ts';
 import { answerOf } from '../src/games/show/bots.ts';
 import { Show, type Mate } from '../src/games/show/engine.ts';
 import { byPlace, together } from '../src/games/show/purse.ts';
+import { YARNS } from '../src/games/tavern/lines.ts';
+import { plain } from '../src/games/tavern/rules.ts';
 import type { GameId, Panel, ShowState } from '../src/shared/show.ts';
 
 const seeded = (seed: number) => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 const crew = (n: number, bot = true): Mate[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Pirat ${i}`, color: i, bot, here: true }));
 interface Run { show: Show; evening: Evening; beats: string[]; states: ShowState[]; seconds: number }
-/** Runs a whole chapter. players: real phones, they answer each panel once. look: sees each step */
-function run(game: GameId, n: number, seed: number, o: { real?: boolean; silent?: boolean; before?: (e: Evening) => void; look?: (s: Show) => void } = {}): Run {
+/** Runs a whole chapter. players: real phones, they answer each panel once. look: sees each step. mine: this phone answers only in look */
+function run(game: GameId, n: number, seed: number, o: { real?: boolean; silent?: boolean; before?: (e: Evening) => void; mine?: string; look?: (s: Show) => void } = {}): Run {
   const evening = new Evening(), random = seeded(seed), mates = crew(n, !o.real); evening.night.meet(mates); evening.night.captain = 'p0'; o.before?.(evening);
   const show = new Show(game, evening.script(game), evening.night, mates, random, () => 2.4, l => (LINES as Record<string, string>)[l] ?? l), beats: string[] = [], states: ShowState[] = [], done = new Set<string>();
   for (let i = 0; i < 30 * 600 && !show.finished; i++) {
     show.update(1 / 30, mates); const v = show.view(); if (v !== states.at(-1)) states.push(v); if (v.beat !== beats.at(-1)) beats.push(v.beat); o.look?.(show);
-    for (const m of mates) { const p = show.panel(m.id); if (p) checkPanel(p); if (o.real && !o.silent && p?.left !== undefined && p.left < (p.long ?? 9) - 2 && !done.has(m.id + p.key)) { done.add(m.id + p.key); show.act(m.id, p.key, answerOf(p, random)); } }
+    for (const m of mates) { const p = show.panel(m.id); if (p) checkPanel(p); if (o.real && !o.silent && m.id !== o.mine && p?.left !== undefined && p.left < (p.long ?? 9) - 2 && !done.has(m.id + p.key)) { done.add(m.id + p.key); show.act(m.id, p.key, answerOf(p, random)); } }
   }
   assert.ok(show.finished, `${game} with ${n} players does not end. It stays at ${show.beat}.`); return { show, evening, beats, states, seconds: show.clock };
 }
@@ -43,4 +45,29 @@ test('The shares of the gold are fair', () => {
   const four = byPlace([{ id: 'a', score: 9 }, { id: 'b', score: 5 }, { id: 'c', score: 5 }, { id: 'd', score: 0 }], 1), sum = [...four.values()].reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(sum - 400) < 6, `${sum}`); assert.equal(four.get('b'), four.get('c')); assert.ok(four.get('a')! > four.get('b')! && four.get('c')! > four.get('d')! && four.get('d')! >= 40);
   const pot = (how: 'done' | 'close' | 'failed') => [...together([{ id: 'a', score: 3 }, { id: 'b', score: 1 }], 1, how).values()].reduce((a, b) => a + b, 0); for (const [how, n] of [['done', 200], ['close', 150], ['failed', 100]] as const) assert.ok(Math.abs(pot(how) - n) < 3, `${how} ${pot(how)}`);
+});
+
+test('The stories in the tavern work with one player, with a few and with ten', () => {
+  for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
+    const r = run('yarn', n, seed), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 260, `${r.seconds} s`); assert.equal(r.beats.filter(b => b === 'choose').length, 3); assert.equal(r.show.view().guests.length, 0, 'The sailors go again.');
+    const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g >= 35 && g <= 100 * 2.5 + 3, `${g}`); if (n > 2) assert.ok(Math.abs(all.reduce((a, b) => a + b, 0) - 100 * n) < 3 * n + 3, `${all}`);
+    for (const s of r.states) if (s.beat === 'choose' && s.board?.slips) { const L = s.board.slips.map(q => q.text); assert.ok(L.length >= 4 && L.length <= 11); assert.equal(new Set(L).size, L.length); }
+  }
+});
+test('Nobody can hand in the truth, and nobody can choose the own lie', () => {
+  let tried = 0, own = 0; run('yarn', 3, 4, { real: true, mine: 'p1', look: s => {
+    const p = s.panel('p1'), Y = YARNS.find(y => p?.small === y.text); if (p?.kind === 'text' && p.done === null) { if (!p.note) { s.act('p1', p.key, `  ${Y!.truth.toUpperCase()}! `); assert.equal((s.panel('p1') as typeof p).done, null); assert.ok((s.panel('p1') as typeof p).note); tried++; } else s.act('p1', p.key, 'mein kleiner Trick'); }
+    if (p?.kind === 'choice') { const i = p.options.findIndex(o => o.text === 'mein kleiner Trick'); assert.ok(i >= 0 && p.options[i]!.off); s.act('p1', p.key, i); assert.ok(!(s.panel('p1') as typeof p | null)?.chosen?.includes(i)); own++; }
+  } }); assert.ok(tried >= 3 && own > 0);
+});
+test('Phones that never answer do not stop the tavern', () => { for (const g of ['yarn', 'guess'] as const) for (const n of [1, 3]) { const r = run(g, n, 4, { real: true, silent: true }); assert.ok(r.seconds < 420, `${g} ${r.seconds} s`); } });
+test('Berta asks with one player, with a few and with ten', () => {
+  for (const n of [1, 2, 3, 5, 6, 10]) for (let seed = 1; seed < 6; seed++) {
+    const r = run('guess', n, seed, { real: seed % 2 === 0, before: e => { e.night.liar = 'p0'; } }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 330, `${r.seconds} s`); assert.ok(r.beats.includes('water')); const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g >= 30 && g <= 253, `${n}: ${all}`);
+    assert.equal(r.beats.filter(b => b === 'truth').length, n < 6 ? 3 : 2); if (n > 2) assert.ok(Math.abs(all.reduce((a, b) => a + b, 0) - 100 * n) < 3 * n + 3, `${all}`);
+  }
+});
+test('Only the one who is asked sees the secret question', () => { run('guess', 4, 7, { real: true, look: s => { if (s.beat !== 'question') return; const T = s.view().data.target; for (const m of s.crew) { const p = s.panel(m.id); if (p?.kind === 'number') assert.equal(p.title === 'Nur du siehst das!', m.id === T); } } }); });
+test('Every story has six lies that are not true, and texts that fit', () => {
+  for (const Y of YARNS) { const real = [Y.truth, ...Y.also ?? []].map(plain); assert.equal(new Set(Y.lies.map(plain)).size, 6, Y.truth); for (const l of Y.lies) { assert.ok(!real.includes(plain(l)), l); assert.ok(l.length <= 32, l); } }
 });
