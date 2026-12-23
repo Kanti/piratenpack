@@ -53,6 +53,9 @@ export interface PlayerInfo {
 /** Who can use the QR code: everybody, phones in the same Wi-Fi, or only this computer. */
 export type Reach = 'internet' | 'wifi' | 'here';
 
+/** The game stands still. by: who has stopped it, empty is the TV. back: so many seconds until it goes on, null: nobody has said so yet */
+export interface Held { by: string; back: number | null }
+
 /** way: so far this player got */
 export interface Placing { id: string; place: number; time: number; way: number }
 
@@ -65,6 +68,7 @@ export type FromPhone =
   | { t: 'go' }
   | { t: 'length'; length: Length }   // in the tavern, the one who gives the command also says how long the evening is
   | { t: 'skip' }   // ends the intro
+  | { t: 'hold'; on: boolean }   // stops the game, or lets it go on
   // In the shipyard. round: the part that this player means. A late message for the part before does nothing.
   | { t: 'stroke'; round: number; s: string }
   | { t: 'undo'; round: number }
@@ -78,7 +82,7 @@ export type FromPhone =
 
 export type ToPhone =
   | { t: 'welcome'; id: string; color: number; name: string; outfit: string; dressed: boolean }
-  | { t: 'state'; phase: Phase; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; length: Length; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null; /** what this player can do in a show */ game: GameId | null; panel: Panel | null; /** wears the hat of the captain */ boss: boolean; purse: Purse | null }
+  | { t: 'state'; phase: Phase; held: Held | null; /** where the own pirate is during the intro */ spot: Spot; steered: boolean; leader: boolean; leaderName: string; length: Length; racing: boolean; planks: number; out: boolean; /** so far the boat got when it was lost */ way: number; place: number | null; outOf: number; players: number; yard: PhoneYard | null; /** what this player can do in a show */ game: GameId | null; panel: Panel | null; /** wears the hat of the captain */ boss: boolean; purse: Purse | null }
   | { t: 'sheet'; round: number; strokes: Drawing }   // what this phone has painted so far, after it was away
   | { t: 'mood'; m: Mood }         // the face of the own pirate
   | ({ t: 'seen'; n: number } & Parts)      // the TV has drawn input n
@@ -93,6 +97,7 @@ export type FromTv =
   | { t: 'go'; from?: string }   // from: starts with this chapter, for a test
   | { t: 'length'; length: Length }
   | { t: 'skip' }
+  | { t: 'hold'; on: boolean }
   | { t: 'staged'; n: number }   // the stage for show number n stands, so it can begin
   | { t: 'meant'; id: string; what: Reaction; who: Who }   // this reaction was for this figure
   | { t: 'bot' }
@@ -110,6 +115,7 @@ export type ToTv =
   | { t: 'crew'; players: PlayerInfo[] }
   /** clock: seconds of the chapter. at: the clock when this phase started. boats: the players in it. waiting: they have not steered yet. */
   | { t: 'phase'; phase: Phase; clock: number; at: number; boats: string[]; waiting: string[]; ranking: Placing[]; /** The show after this phase. Its voices can come early. */ next: GameId | null; length: Length }
+  | { t: 'hold'; held: Held | null; clock: number }
   | { t: 'yard'; yard: YardState }
   | { t: 'drafts'; drafts: Drawing[] }
   | { t: 'ship'; parts: ShipParts }   // what the crew has painted, for the whole evening

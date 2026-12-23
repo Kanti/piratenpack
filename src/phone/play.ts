@@ -235,7 +235,7 @@ const peep: Maker<'peep'> = (box, send, first) => {
   let open = false, used = 0, last = 0, frame = 0, sent = false, x = .5; const lock = el('div', 'lock'), hole = el('div', 'keyhole'), sight = insideOf(first.n, first.seed), word = el('p', 'paper say'); hole.append(sight); lock.append(hole); box.append(lock, word);
   const show = () => { lock.classList.toggle('open', open); lock.style.setProperty('--left', String(Math.max(0, 1 - used / first.seconds))); lock.style.setProperty('--look', String(x)); word.textContent = sent ? 'Zu!' : open ? 'Schau dich um!' : used ? 'Du hast noch Zeit!' : 'Drück drauf und halt fest!'; };
   // Only the time with a finger on it counts.
-  const tick = (now: number) => { if (!open) return; used += Math.min(.1, (now - last) / 1000); last = now; if (used >= first.seconds) { open = false; sent = true; buzz(60); send(true); } else frame = requestAnimationFrame(tick); show(); };
+  const tick = (now: number) => { if (!open) return; if (!document.body.classList.contains('held')) used += Math.min(.1, (now - last) / 1000); last = now; if (used >= first.seconds) { open = false; sent = true; buzz(60); send(true); } else frame = requestAnimationFrame(tick); show(); };
   const move = (e: PointerEvent) => { const r = lock.getBoundingClientRect(); x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); }, stop = () => { open = false; cancelAnimationFrame(frame); show(); };
   lock.onpointerdown = e => { if (sent) return; lock.setPointerCapture(e.pointerId); buzz(15); open = true; last = performance.now(); move(e); frame = requestAnimationFrame(tick); }; lock.onpointermove = e => { if (open) move(e); }; lock.onpointerup = lock.onpointercancel = stop; show(); return { update() { show(); }, end: stop };
 };

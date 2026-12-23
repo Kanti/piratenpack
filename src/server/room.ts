@@ -2,7 +2,7 @@
 import { isCry, isFace } from '../shared/keepsake.ts';
 import { randomInt } from 'node:crypto';
 import type { WebSocket } from 'ws';
-import { COLORS, type ToPhone, type ToTv, type Load, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
+import { COLORS, type Held, type ToPhone, type ToTv, type Load, type Phase, type Placing, type PlayerInfo } from '../shared/protocol.ts';
 import { firstOutfit, packOutfit, readOutfit, withCaptainsHat } from '../shared/outfit.ts';
 import { ReefSlalom, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { Feeling, moodOf } from '../games/reef-slalom/mood.ts';
@@ -34,6 +34,8 @@ const KEEPS = 500;
 const LATEST_STAGE = 15;
 /** After so many seconds without a phone the evening on the TV is over. */
 const FORGETS = 30 * 60;
+/** After a break of the crew the game goes on so many seconds after somebody has said it. */
+const COUNTS = 3;
 const BOT_NAMES = ['Holzbein-Hein', 'Rum-Rosi', 'Einauge Ede', 'Kiel-Kalle'];
 
 export function send(ws: WebSocket | null, m: ToPhone | ToTv): void {
@@ -121,7 +123,7 @@ export class Room {
     this.tv = ws;
     this.crew();
     this.sentDrafts = this.sentShip = null!; this.sendYard(); this.sendKeepsakes();
-    this.sendPhase(); this.staged = false; this.waited = 0; if (this.show) this.show.fresh = [...this.show.pictures.keys()]; this.sendShow();
+    this.sendPhase(); this.staged = false; this.waited = 0; if (this.show) this.show.fresh = [...this.show.pictures.keys()]; this.sendShow(); if (this.held) this.sendHeld();
   }
 
   tvLeaves(ws: WebSocket): void { if (this.tv === ws) { this.tv = null; this.emptySince = Date.now(); } }
@@ -247,10 +249,18 @@ export class Room {
   plan(id: string | null, length: unknown): void { if (this.phase === 'tavern' && this.commands(id) && LENGTHS.includes(length as Length) && length !== this.evening.length) { this.evening.length = length as Length; this.sendPhase(); this.sendStates(); this.onChange(false); } }
   /** Ends the intro. The clouds close at once. Only the TV can also end the shipyard. */
   skip(id: string | null): void {
+    if (this.held) return;
     if (this.phase === 'intro' && this.commands(id) && this.time < CURTAIN) { this.time = CURTAIN; this.sendPhase(); this.sendStates(); }
     if (this.phase === 'yard' && id === null && this.yard.leave()) this.yardNews();
     if (this.phase === 'show' && id === null) this.goOn();
   }
+  private held: Held | null = null;
+  /** Everybody can stop the game, and everybody can let it go on. Nothing moves then, and no time runs. Before it goes on, there are some seconds to pick up the phone again. */
+  halt(id: string | null, on: unknown): void {
+    const stands = !!this.held && this.held.back === null, by = id === null ? '' : this.players.find(s => s.id === id)?.name; if (this.waiting || typeof on !== 'boolean' || by === undefined || on === stands || (!on && !this.held)) return;
+    this.held = { by, back: on ? null : COUNTS }; this.sendHeld();
+  }
+  private sendHeld(): void { send(this.tv, { t: 'hold', held: this.held, clock: this.time }); this.sentState.clear(); this.sendStates(); }
   private commands(id: string | null): boolean { return id === null || this.leader?.id === id; }
   private get ready(): Player[] { return this.players.filter(s => s.bot || s.ws); }
   /** One player alone is enough. Practice boats come only when somebody asks for them. */
@@ -311,6 +321,7 @@ export class Room {
 
   /** Goes forward by a short time. The timer calls it 60 times per second. */
   advance(dt: number): void {
+    if (this.held) { if (this.held.back === null || (this.held.back -= dt) > 0) return; this.held = null; this.sendHeld(); }
     if (!this.waiting && this.tv) this.evening.clock += dt;
     if (this.phase === 'show') return this.play(dt);
     if (this.paused && (this.alone = this.ready.length ? 0 : this.alone + dt) > FORGETS) return this.startAgain();
@@ -370,7 +381,7 @@ export class Room {
       if (!s.ws) continue;
       const racing = this.racing.has(s.id), place = this.ranking.find(p => p.id === s.id)?.place ?? null;
       const m: ToPhone = {
-        t: 'state', phase: this.phase, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', length: this.length, racing,
+        t: 'state', phase: this.phase, held: this.held && { ...this.held }, spot: spotAt(this.phase === 'intro' ? this.time : 0), steered: !this.waitsFor(s), leader: leader?.id === s.id, leaderName: leader?.name ?? '', length: this.length, racing,
         planks: this.game.planks(s.id), out: racing && this.game.out(s.id), way: this.game.way(s.id), place: racing ? place : null, outOf: this.racing.size, players: this.players.length, yard: this.phase === 'yard' ? this.yard.phone(s.id) : null,
         game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.show?.panel(s.id) ?? null : null, boss: this.evening.night.crowned === s.id, purse: purse.has(s.id) ? { gold: purse.of(s.id), place: purse.place(s.id, ids), of: ids.length, plus: purse.last(s.id) } : null,
       };

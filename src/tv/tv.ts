@@ -1,4 +1,4 @@
-import { COLORS, type FromTv, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
+import { COLORS, type FromTv, type Held, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
 import { LENGTHS, LENGTH_NAMES } from '../shared/show.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { recordingsFor, recordingsOf } from '../games/lines.ts';
@@ -34,6 +34,17 @@ function setClock(clock: number): void { const d = seconds() - clock; delay = Ma
 let still: number | null = null, lastShow = -1;
 function showClock(clock: number): void { if (clock === lastShow) still = clock; else { if (still !== null) { still = null; delay = seconds() - clock; } setClock(clock); } lastShow = clock; }
 
+/** Somebody has stopped the game. Voices, music and picture stand still, and later they go on from the same place. */
+let held: Held | null = null, goesOn = 0, drawn = 0;
+function hold(h: Held | null, clock: number): void {
+  if (h) { still = clock; goesOn = h.back === null ? 0 : performance.now() + h.back * 1000; } else { still = null; lastShow = -1; delay = seconds() - clock; }
+  held = h; sound.pause(!!h || document.hidden); $('pause').hidden = !h; showCount(); updateButtons();
+}
+function showCount(): void {
+  if (!held) return; const left = Math.ceil((goesOn - performance.now()) / 1000), texts = held.back === null ? ['Pause', held.by ? `${held.by} hat das Spiel angehalten. Weiter geht es mit jedem Handy.` : 'Weiter geht es mit jedem Handy oder mit einem Klick.'] : [String(Math.max(1, left)), 'Gleich geht es weiter!'];
+  ['pauseTitle', 'pauseText'].forEach((id, i) => { if ($(id).textContent !== texts[i]) $(id).textContent = texts[i]!; });
+}
+
 /** The world at this moment: the last one of the server, moved on by the time since then */
 function worldNow(): ReefWorld {
   if (phase.phase !== 'practice' && phase.phase !== 'race') return world;
@@ -43,9 +54,9 @@ function worldNow(): ReefWorld {
 }
 
 // ---------------------------------------------------------------- Sound: only from the TV, the phones stay silent
-const sound = new Sound(), soundOn = () => { sound.start(); setTimeout(updateButtons, 300); };
+const sound = new Sound(), soundOn = () => { if (held) return; sound.start(); setTimeout(updateButtons, 300); };
 for (const t of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(t, soundOn);   // The first one that the browser accepts. A finger counts only when it goes up.
-document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
+document.addEventListener('visibilitychange', () => sound.pause(document.hidden || !!held));
 /** Only the voices for now and for the next chapter. All of them together would fill the memory of a small laptop. */
 let voicesFor = ''; function loadVoices(): void {
   if (phase.phase === 'show' && !show) return;   // The show itself comes in the next message.
@@ -71,7 +82,7 @@ function showSpeed(): void {
 }
 function updateButtons(): void {
   const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Weiter geht’s'; showInvite(phase.phase === 'lobby'); for (const id of ['go', 'end']) $(id).hidden = !lobby; $('buttons').hidden = !lobby && sound.on; $('buttons').classList.toggle('silent', !lobby); $('lobby').hidden = !room || $('notice').hidden === false; $('lobby').classList.toggle('late', !lobby); $('length').hidden = phase.phase !== 'tavern'; const [name, time] = LENGTH_NAMES[phase.length]; $('length').replaceChildren(name, el('small', '', time)); ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
-  $('bot').hidden = !lobby || full || crew.filter(c => c.bot).length >= 4; $('test').hidden = !lobby || full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
+  $('bot').hidden = !lobby || full || crew.filter(c => c.bot).length >= 4; $('test').hidden = !lobby || full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on || !!held; if (held) $('skip').hidden = true;
 }
 /** After a break the same sheet tells that nothing is lost, and who is missing can come back. */
 function showInvite(pause: boolean): void { for (const [id, text] of [['title', pause ? 'Kurze Flaute!' : 'Piratenpack'], ['ask', pause ? 'Euer Abend ist noch da, mit allen Dublonen. Wer fehlt, scannt den Code und tippt auf „Anheuern“.' : 'Scanne den Code mit der Handykamera und tippe auf „Anheuern“.']] as const) if ($(id).textContent !== text) $(id).textContent = text; }
@@ -98,12 +109,13 @@ $('go').onclick = go;
 /** Each click takes the next length. */
 $('length').onclick = () => send({ t: 'length', length: LENGTHS[(LENGTHS.indexOf(phase.length) + 1) % LENGTHS.length]! });
 $('skip').onclick = () => send({ t: 'skip' });
+$('pause').onclick = () => send({ t: 'hold', on: false });
 $('bot').onclick = () => send({ t: 'bot' });
 $('test').onclick = () => send({ t: 'testPhone' });
 $('end').onclick = () => { if (confirm('Party beenden? Alle Handys gehen zurück zur Startseite.')) send({ t: 'end' }); };
 $('again').onclick = () => { location.hash = 'new'; location.reload(); };
 $('buttons').addEventListener('click', e => { if (e.detail) (document.activeElement as HTMLElement | null)?.blur(); });   // After a mouse click, Enter must give the command and not press this button again.
-addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) go(); if (e.key === 'm') { measuring = !measuring; showCrew(); showSpeed(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
+addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) go(); if (e.key === 'p') send({ t: 'hold', on: !held || held.back !== null }); if (e.key === 'm') { measuring = !measuring; showCrew(); showSpeed(); } if (e.key === 'f') void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); });
 
 // The button for the impatient shows only when somebody moves the mouse.
 let awake = 0; addEventListener('pointermove', () => { document.body.classList.add('awake'); clearTimeout(awake); awake = window.setTimeout(() => document.body.classList.remove('awake'), 2500); });
@@ -133,6 +145,7 @@ function connect(): void {
     else if (m.t === 'keep') { if (m.what === 'face') keepFace(m.id, m.data); else { sound.keepCry(m.id, m.data ? unpackCry(m.data) : null, CRY.rate); if (m.fresh && m.data) picture?.cry(m.id); } }
     else if (m.t === 'photo') photos.set(m.key, m.url);
     else if (m.t === 'live') { live = m.live; showClock(m.clock); }
+    else if (m.t === 'hold') hold(m.held, m.clock);
     else if (m.t === 'yard') yard = m.yard;
     else if (m.t === 'drafts') drafts = m.drafts;
     else if (m.t === 'ship') ship = m.parts;
@@ -152,6 +165,8 @@ const view = (): ReefView => ({ clock: serverClock(), phase: phase.phase, at: ph
 const reported = new Map<string, { n: number; t: number }>(); let picture: Picture | null = null, before = 0, pending: [string, number, number][] = [], count = 0, countSince = 0;
 function frame(now: number): void {
   requestAnimationFrame(frame); if (!picture) return;
+  // While the game stands still, some pictures in a minute are enough, for example after a new size of the window.
+  if (held) { showCount(); before = now; if (now - drawn < 400) return; drawn = now; const v = view(); picture.draw(v, .0001); board.draw(v.show && picture.staged === shows ? v.show : null, v.clock, v.crew, picture.heads()); return; }
   // The last picture is on the screen now: Only now an input counts as seen.
   for (const [id, n, came] of pending) send({ t: 'seen', id, n, picture: performance.now() - came, back: ping.half ?? 0 }); pending = [];
   const start = performance.now(), dt = before ? (now - before) / 1000 : .016; before = now; count++;

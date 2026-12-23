@@ -67,6 +67,7 @@ button:disabled{opacity:.55;cursor:default}
 #skip{position:fixed;right:calc(var(--e)*1.2);bottom:calc(var(--e)*1.2);opacity:0;transition:opacity .3s}.awake #skip,#skip:focus-visible{opacity:1}
 #crew small{font-size:.75em;opacity:.7;font-variant-numeric:tabular-nums}
 #latency{width:max-content;margin:calc(var(--e)*1.1) 0 0 auto;font-size:calc(var(--e)*1.35);padding:.4em .9em .5em;font-variant-numeric:tabular-nums}
+#pause{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:rgba(22,38,78,.62);cursor:pointer;z-index:5}#pause .note{padding:calc(var(--e)*2) calc(var(--e)*4) calc(var(--e)*2.6);transform:rotate(-1deg)}#pauseTitle{font-size:calc(var(--e)*8);font-variant-numeric:tabular-nums}#pauseText{font-size:calc(var(--e)*2.5);max-width:calc(var(--e)*42);text-wrap:balance}
 #notice,#noscript{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:rgba(22,38,78,.86);gap:1em}
 #notice .note,#noscript .note{max-width:calc(var(--e)*48);font-size:calc(var(--e)*2.4)}
 #again{margin-top:.8em}
@@ -89,6 +90,7 @@ button:disabled{opacity:.55;cursor:default}
 <div id="caption" class="paper" hidden></div>
 <div id="fps" hidden></div>
 <div id="buttons"><button id="length" class="paper" title="So lang wird der Abend"></button><button id="go" class="paper primary">Alle da? Los!</button><button id="bot" class="paper">Übungspirat dazu</button><button id="test" class="paper">Testhandy dazu</button><button id="sound" class="paper" hidden>Ton an</button><button id="end" class="paper">Party beenden</button></div>
+<div id="pause" hidden><div class="paper note"><h1 id="pauseTitle">Pause</h1><p id="pauseText"></p></div></div>
 <div id="notice" hidden><div class="paper note"><div id="noticeText"></div><button id="again" class="paper primary">Neue Lobby starten</button></div></div>
 <noscript><div id="noscript"><p class="paper note">Das Spiel braucht JavaScript. Schalte es im Browser ein und lade die Seite neu.</p></div></noscript>
 <script src="/tv.js"></script>

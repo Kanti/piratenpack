@@ -183,6 +183,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'staged') room.stands(m.n);
         else if (m.t === 'meant') room.meant(m.id, m.what, m.who);
         else if (m.t === 'skip') room.skip(null);
+        else if (m.t === 'hold') room.halt(null, m.on);
         else if (m.t === 'bot') room.addBot();
         else if (m.t === 'testPhone') room.addTestPhone(box.address);
         else if (m.t === 'seen' && 'id' in m) room.seen(String(m.id), Number(m.n), Number(m.picture), Number(m.back));
@@ -207,6 +208,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'go') room.go(id);
         else if (m.t === 'length') room.plan(id, m.length);
         else if (m.t === 'skip') room.skip(id);
+        else if (m.t === 'hold') room.halt(id, m.on);
       }
     });
     ws.on('close', () => { clearTimeout(deadline); if (!room) return; if (isTv) room.tvLeaves(ws); else if (id) room.phoneLeaves(id, ws); if (room.empty) room.emptySince = Date.now(); });

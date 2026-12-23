@@ -68,6 +68,8 @@ export const addKind = <K extends Panel['kind']>(kind: K, make: Maker<K>): void 
 export class PanelView {
   private part: Part | null = null; private key = ''; private title = el('h2', 'paper'); private small = el('p', 'paper'); private box = el('div'); private fuse = el('div'); private burns = '';
   constructor(private root: HTMLElement, private send: (key: string, v: unknown) => void) { this.box.id = 'panel'; this.fuse.id = 'fuse'; this.fuse.append(el('i')); root.append(this.title, this.fuse, this.small, this.box); }
+  /** While the game stands still, the fuse does not burn. */
+  private held = false; hold(on: boolean): void { if (on === this.held) return; this.held = on; this.burns = ''; }
   /** The kind look only has words, so it is not for this view. */
   show(p: Panel | null): void {
     if (!p || p.kind === 'look') return this.close();
@@ -75,7 +77,7 @@ export class PanelView {
       this.close(); this.key = `${p.kind} ${p.key}`; const make = MAKERS[p.kind] as Maker<Panel['kind']> | undefined; this.box.dataset.kind = p.kind; this.part = make?.(this.box, v => this.send(p.key, v), p) ?? null;
     }
     // The fuse burns down on its own. The server sends its length only with other news.
-    const burn = p.burn ?? 'one'; if (p.left === undefined || !p.long) { this.burns = ''; this.fuse.hidden = true; } else if (this.burns !== burn) { this.burns = burn; buzz(40); this.fuse.hidden = false; const i = this.fuse.firstElementChild as HTMLElement; i.style.transition = 'none'; i.style.width = `${p.left / p.long * 100}%`; void i.offsetWidth; i.style.transition = `width ${p.left}s linear`; i.style.width = '0%'; }
+    const burn = this.held ? 'held' : p.burn ?? 'one'; if (p.left === undefined || !p.long) { this.burns = ''; this.fuse.hidden = true; } else if (this.burns !== burn) { this.burns = burn; if (!this.held) buzz(40); this.fuse.hidden = false; const i = this.fuse.firstElementChild as HTMLElement; i.style.transition = 'none'; i.style.width = `${p.left / p.long * 100}%`; if (!this.held) { void i.offsetWidth; i.style.transition = `width ${p.left}s linear`; i.style.width = '0%'; } }
     this.title.textContent = p.title; this.small.textContent = p.small ?? ''; this.small.hidden = !p.small; this.part?.update(p);
   }
   close(): void { this.burns = ''; this.part?.end?.(); this.part = null; this.key = ''; this.box.replaceChildren(); }

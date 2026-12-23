@@ -32,10 +32,13 @@ export class PaintSheet {
     for (const t of ['pointerup', 'pointercancel'] as const) area.addEventListener(t, e => { if (this.finger === e.pointerId) this.finish(); });
     addEventListener('resize', () => setTimeout(() => this.resize(), 150));
   }
+  /** While the game stands still, the candle does not burn. */
+  hold(on: boolean): void { this.stands = on ? this.stands ?? performance.now() : null; }
+  private stands: number | null = null; private get now(): number { return this.stands ?? performance.now(); }
   /** Call it for each new state. */
   update(y: PhoneYard): void {
     if (y.round !== this.round) { this.round = y.round; this.part = y.part; this.strokes = []; this.dots = []; this.finger = null; $('title').textContent = TITLES[y.part]; $('draw').dataset.part = y.part; $('pens').querySelector<HTMLElement>('[data-tool=f]')!.hidden = y.part === 'figure'; this.tool = this.pen; $('full').hidden = true; this.ink = null; this.show(); this.unroll(); }
-    this.out = y.left === null ? null : performance.now() + y.left * 1000; this.long = y.long * 1000; if (this.open && !this.ink) this.resize();
+    this.out = y.left === null ? null : this.now + y.left * 1000; this.long = y.long * 1000; if (this.open && !this.ink) this.resize();
   }
   /** The server tells what it has. This phone was away for a moment, or the page is new. */
   restore(round: number, strokes: Drawing): void {
@@ -68,7 +71,7 @@ export class PaintSheet {
   };
   /** The candle gets shorter. When it is out, the last stroke goes to the server. */
   private burn(): void {
-    const left = this.out === null ? 1 : Math.max(0, Math.min(1, (this.out - performance.now()) / this.long)), wax = Math.round(left * 200); if (wax !== this.shownWax) { this.shownWax = wax; const c = $('candle'); c.style.setProperty('--wax', String(left)); c.classList.toggle('lit', this.out !== null && left > 0); c.classList.toggle('late', this.out !== null && left * this.long < 9000); }
+    const left = this.out === null ? 1 : Math.max(0, Math.min(1, (this.out - this.now) / this.long)), wax = Math.round(left * 200); if (wax !== this.shownWax) { this.shownWax = wax; const c = $('candle'); c.style.setProperty('--wax', String(left)); c.classList.toggle('lit', this.out !== null && left > 0); c.classList.toggle('late', this.out !== null && left * this.long < 9000); }
     if (left <= 0 && this.finger !== null) this.finish();
   }
   private show(): void {

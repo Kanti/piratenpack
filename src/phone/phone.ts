@@ -88,9 +88,16 @@ setInterval(() => {
 
 // ---------------------------------------------------------------- View
 const SWIM_MS = SWIM * 1000; let swimUntil = 0;
+/** The button at the top left stops the game for all. The page under the note stays as it is, and its clocks stand still too. */
+let counting = 0;
+function showHeld(s: NonNullable<typeof state>): void {
+  const h = s.held; $('hold').hidden = s.phase === 'lobby' || s.phase === 'tavern' || !!h; $('rest').hidden = !h; document.body.classList.toggle('running', !$('hold').hidden); document.body.classList.toggle('held', !!h); panel.hold(!!h); sheet.hold(!!h); clearInterval(counting); if (!h) return;
+  const back = h.back === null ? 0 : performance.now() + h.back * 1000, show = () => { $('restTitle').textContent = back ? String(Math.max(1, Math.ceil((back - performance.now()) / 1000))) : 'Pause'; }; show(); if (back) counting = window.setInterval(show, 100);
+  $('restText').textContent = back ? 'Gleich geht es weiter!' : h.by === name ? 'Das Spiel wartet auf euch.' : `${h.by || 'Der Fernseher'} hat das Spiel angehalten.`; $('resume').textContent = back ? 'Doch noch warten' : 'Weiter geht’s';
+}
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
-  const s = state; if (!s) return; if (s.phase === 'yard' && s.yard) return showYard(s.yard); $('more').hidden = true; const lost = s.racing && s.out, wins = s.place === 1, waits = s.phase === 'lobby' || s.phase === 'tavern', atSea = !waits && s.racing;
+  const s = state; if (!s) return; showHeld(s); if (s.phase === 'yard' && s.yard) return showYard(s.yard); $('more').hidden = true; const lost = s.racing && s.out, wins = s.place === 1, waits = s.phase === 'lobby' || s.phase === 'tavern', atSea = !waits && s.racing;
   purse.show(s.phase === 'show' || s.phase === 'ending' || (s.phase === 'lobby' && !!s.purse?.gold) ? s.purse : null); if (s.phase === 'show') return showPanel(s);
   // Before the ship leaves, everybody can change the clothes.
   if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }
@@ -140,7 +147,7 @@ function showYard(y: PhoneYard): void {
     cards.style.setProperty('--across', String(innerWidth > innerHeight ? y.drafts <= 4 ? y.drafts : Math.ceil(y.drafts / 2) : y.drafts <= 4 ? 2 : 3)); [...cards.children].forEach((q, i) => { const b = q as HTMLButtonElement; b.disabled = i === y.own; b.lastElementChild!.textContent = i === y.own ? 'Deins' : String(i + 1); b.setAttribute('aria-pressed', String(i === y.vote)); }); view.show('bench'); show('vote'); return;
   }
   // The TV shows first who has won.
-  clearTimeout(told); const secret = y.tells > 0; if (secret) told = window.setTimeout(() => { if (state?.yard === y) { y.tells = 0; showTexts(); } }, y.tells * 1000 + 100);
+  clearTimeout(told); const secret = y.tells > 0; if (secret) told = window.setTimeout(() => { if (state?.yard === y && !state.held) { y.tells = 0; showTexts(); } }, y.tells * 1000 + 100);
   const known = !secret && (y.step === 'nails' || y.step === 'build'), won = known && y.winner !== null && y.winner === y.own, captain = y.step === 'launch' && !secret && y.captain; if (won && wonAt !== y.round) { wonAt = y.round; navigator.vibrate?.([60, 40, 60, 40, 140]); }
   show('ride'); for (const k of ['change', 'go', 'skip', 'length', 'react']) $(k).hidden = true; $('move').toggleAttribute('hidden', true); $('more').hidden = y.step !== 'draw'; view.show('quay', won || captain);
   words(...(y.step === 'draw' ? ['Abgegeben!', 'Gleich hängt dein Teil an der Leine.'] : won ? ['Dein Teil gewinnt!', 'Es kommt ans Schiff. Dafür gibt es Dublonen.'] : captain ? ['Kapitän auf Probe!', 'Du hast die meisten Teile gebaut.'] : known && y.own !== null && y.drafts > 1 ? [y.nails === 0 ? 'Kein Nagel für dich' : y.nails === 1 ? 'Ein Nagel für dich' : `${y.nails} Nägel für dich`, y.last ? '' : 'Das nächste Teil wird deins!'] : ['Schau nach vorn!', '']) as [string, string]);
@@ -206,6 +213,7 @@ function fullScreen(): void {
 }
 document.addEventListener('click', () => { if (name) fullScreen(); });
 $('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.key === 'Enter') void enlist(); };
+$('hold').onclick = () => { navigator.vibrate?.(30); send({ t: 'hold', on: true }); }; $('resume').onclick = () => { navigator.vibrate?.(30); send({ t: 'hold', on: state?.held?.back != null }); };
 $('go').onclick = () => send({ t: 'go' }); $('skip').onclick = () => send({ t: 'skip' }); $('more').onclick = () => { if (state?.yard) send({ t: 'ready', round: state.yard.round, done: false }); }; $('change').onclick = () => { dressed = false; showTexts(); }; $('again').onclick = () => location.reload();
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('hashchange', () => location.reload());   // Somebody opened a party link in the tab of the start page
