@@ -21,6 +21,7 @@ Ein Partyspiel für einen großen Bildschirm und die Handys der Gäste. Der Lapt
 | Das Orakel | `src/games/oracle/` | spielbar: ein Quiz mit Buzzer. Die Fragen sind Rätsel und Dinge, die an diesem Abend passiert sind. Wer richtig liegt, verflucht einen anderen, wer falsch liegt, sich selbst. Wer zu früh drückt, muss warten |
 | Die Höhle | `src/games/cave/` | spielbar: ein kurzes Rollenspiel mit vier bis fünf Räumen. Jeder hat eine Fähigkeit und bekommt geheime Hinweise aufs Handy. Die Crew redet, stimmt ab, und dann würfelt einer durch Schütteln |
 | Die Schatz-Wette | `src/games/treasure/` | spielbar: Münzen fallen mit echter Physik in eine Truhe. Alle schätzen die Zahl, schauen am Handy noch einmal durchs Schlüsselloch und setzen Dublonen. Dann wächst der Münzturm an den Tipps vorbei |
+| Die Siegerehrung | `src/games/finale/` | spielbar: Dublonen regnen auf die Steckbriefe, einer bekommt den Hut, alle anderen eine Medaille für etwas, das heute wirklich passiert ist. Die Crew entscheidet über ihr Schiff, und jeder kann seinen Steckbrief als Bild auf dem Handy sichern. Danach beginnt ein neuer Abend |
 | Riff-Slalom | `src/games/reef-slalom/` | spielbar im 3D-Papierlook, von der Abfahrt bis in den Sturm. Man fährt nach links, rechts, vor und zurück. Wer übrig bleibt, muss noch durch das letzte Stück Riff, dann kommt die offene See. Auf echten Laptops noch nicht gemessen |
 | Übergang vom Film ins Riff und in den Sturm | `scenes/reef-crossing/` | die Probeszene dazu, für einen Spieler ohne Handy |
 | Die Wende | `scenes/the-turn/` | Probeszene, 50 Sekunden Film |
@@ -109,7 +110,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/games/harbor/` | der Start am Hafen: `timing.ts` der Ablauf, `lines.ts` die Sätze, `stage.ts` das Bild, `voices/` die Stimmen |
 | `src/games/market/` | der Markt: `rules.ts` das Drehbuch mit den Regeln, `lines.ts`, `stage.ts`, `voices/` |
 | `src/games/tavern/` | die Taverne am zweiten Abend: `lines.ts` auch mit den Geschichten und Fragen, `rules.ts`, `stage.ts`, `voices/` |
-| `src/games/wheel/`, `src/games/fog/`, `src/games/storm/`, `src/games/customs/`, `src/games/glitter/`, `src/games/spy/`, `src/games/duel/`, `src/games/oracle/`, `src/games/cave/`, `src/games/treasure/` | Steuerrad, Nebel, Sturm, Zoll, Glitzer-Tribut, Spitzel, Kanonen-Duell, Orakel, Höhle und Schatz-Wette, aufgebaut wie der Markt. `bay.ts` ist die Karte der Bucht für Server, TV und Handy |
+| `src/games/wheel/`, `src/games/fog/`, `src/games/storm/`, `src/games/customs/`, `src/games/glitter/`, `src/games/spy/`, `src/games/duel/`, `src/games/oracle/`, `src/games/cave/`, `src/games/treasure/`, `src/games/finale/` | Steuerrad, Nebel, Sturm, Zoll, Glitzer-Tribut, Spitzel, Kanonen-Duell, Orakel, Höhle, Schatz-Wette und Siegerehrung, aufgebaut wie der Markt. `bay.ts` ist die Karte der Bucht für Server, TV und Handy |
 | `src/games/show/` | die Regie für alle Stationen, die der Server Satz für Satz steuert: `engine.ts` Uhr, Fragen und Antworten, `purse.ts` die Dublonen, `night.ts` was die Crew über den Abend sammelt, `bots.ts` was Übungspiraten antworten |
 | `src/games/evening.ts` | die Reihenfolge der Stationen |
 | `src/shared/` | Protokoll, Kleiderschrank, die Zeichnungen als kurzer Text, Messung und das, was jedes Spiel erfüllen muss |

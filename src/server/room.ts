@@ -36,6 +36,8 @@ export function clean(name: unknown): string {
   return [...new Intl.Segmenter('de').segment(s)].slice(0, 14).map(q => q.segment).join('').trim() || 'Landratte';
 }
 
+const newYard = (): Shipyard => new Shipyard(() => randomInt(1 << 30) / (1 << 30));
+
 export class Room {
   readonly code: string;
   readonly key: string;
@@ -54,7 +56,7 @@ export class Room {
   private players: Player[] = [];
   private game = new ReefSlalom(); private felt = 0;
   /** The crew builds its ship only once. The painted parts stay on it for the whole evening. */
-  private yard = new Shipyard(() => randomInt(1 << 30) / (1 << 30)); private sentDrafts: unknown = null; private sentShip: ShipParts = this.yard.ship;
+  private yard = newYard(); private sentDrafts: unknown = null; private sentShip: ShipParts = this.yard.ship;
   /** Gold, gear and decisions of this evening, and the show that runs now */
   private evening = new Evening(); private show: Show | null = null; private shows = 0; private staged = false; private waited = 0; private sentState = new Map<string, string>();
   /** Length of a recording in seconds */
@@ -205,9 +207,11 @@ export class Room {
 
   // ---------------------------------------------------------------- One chapter after the other
   private goOn(): void {
-    this.show = null; if (!this.ready.length) { this.time = 0; this.evening = new Evening(); return this.switchTo('tavern'); }
-    const next = this.evening.next(); if (next === 'reef') return this.castOff(); if (!next) return this.switchTo('lobby'); this.begin(next);
+    this.show = null; if (!this.ready.length) return this.startAgain();
+    const next = this.evening.next(); if (next === 'reef') return this.castOff(); if (!next) return this.startAgain(); this.begin(next);
   }
+  /** A new evening for the same crew: an old ship without paint, an empty purse, and no captain */
+  private startAgain(): void { this.time = 0; this.evening = new Evening(); this.yard = newYard(); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
   private begin(game: Exclude<Station, 'reef'>): void {
     const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l);
     this.shows++; this.staged = false; this.waited = 0; this.time = 0; this.switchTo('show'); this.sendShow();

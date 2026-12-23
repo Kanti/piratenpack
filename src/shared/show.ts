@@ -85,6 +85,8 @@ export type Panel = Common & (
   | { kind: 'shake'; done: number | null; plus: number }
   /** A look through the keyhole: it is open only while a finger is on it, and only for some seconds. n: coins in the chest */
   | { kind: 'peep'; n: number; seed: number; seconds: number }
+  /** The end of the evening: the own wanted poster, as a picture to keep. done: this player is ready to go on */
+  | { kind: 'poster'; name: string; award: string; why: string; icon: string; gold: number; done: boolean }
   /** A secret that only this player may see */
   | { kind: 'secret'; text: string; more: string; icon?: string; tone?: Tone }
   /** The same, but the card lies face down. It opens only while a finger is on it. seen: it was open once */

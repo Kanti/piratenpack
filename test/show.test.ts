@@ -13,7 +13,10 @@ import type { Ball, LiveDuel } from '../src/games/duel/rules.ts';
 import { RIDDLES, asked } from '../src/games/oracle/riddles.ts';
 import { DOOR, PLACES, SKILLS, hintOf, type Skill } from '../src/games/cave/places.ts';
 import { placesFor, successOf } from '../src/games/cave/rules.ts';
+import { readFileSync, readdirSync } from 'node:fs';
 import { Coins } from '../src/games/treasure/coins.ts';
+import { KING } from '../src/games/finale/rules.ts';
+import { SPARE, TITLES, awards } from '../src/games/finale/titles.ts';
 import { LEAST, MIDDLE, MOST, backFor, counted, peekFor, placesOf, pledges } from '../src/games/treasure/rules.ts';
 import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { THINGS } from '../src/games/storm/things.ts';
@@ -302,4 +305,26 @@ test('IronTooth tells the truth about the coins when the crew has saved him', ()
 });
 test('The coins are counted faster and faster, and they all stay in the chest', () => {
   assert.equal(counted(300, 0), 0); assert.equal(counted(300, 1), 300); assert.ok(counted(300, .5) < 100); for (const n of [LEAST, MOST]) { const c = new Coins(n, { x: 2.28, z: 1.28, floor: .22 }, 5); c.settle(); for (let i = 0; i < n; i++) { const [x, y, z] = c.at.slice(i * 3, i * 3 + 3) as unknown as [number, number, number]; assert.ok(Math.abs(x) < 2.3 && Math.abs(z) < 1.3 && y > .2 && y < 2.6, `${x} ${y} ${z}`); } assert.equal(new Set(c.order()).size, n); }
+});
+
+// ---------------------------------------------------------------- The end of the evening
+test('Every player gets one medal, no title comes twice, and real titles come first', () => {
+  const M = (title: string, id: string) => ({ game: 'yard' as const, title, why: 'hat etwas getan', id }), T = Object.keys(TITLES), ids = ['a', 'b', 'c', 'd'], mix = <V>(l: readonly V[]): V[] => [...l];
+  const won = awards(ids, [M(T[0]!, 'a'), M(T[1]!, 'a'), M(T[0]!, 'b'), M(T[2]!, 'c')], mix); assert.deepEqual([...won.keys()].sort(), ids); assert.equal(won.get('a')!.title, T[1], 'the first title goes to the one who has no other'); assert.equal(won.get('b')!.title, T[0]); assert.equal(won.get('c')!.title, T[2]); assert.ok(won.get('d')!.title in SPARE);
+  const random = seeded(3); for (let i = 0; i < 200; i++) { const n = 1 + Math.floor(random() * 10), who = Array.from({ length: n }, (_, k) => `p${k}`), L = Array.from({ length: Math.floor(random() * 25) }, () => M(T[Math.floor(random() * T.length)]!, who[Math.floor(random() * n)]!)), w = awards(who, L, mix); assert.equal(w.size, n); assert.equal(new Set([...w.values()].map(a => a.title)).size, n, 'no title twice'); for (const [id, a] of w) assert.ok(a.title in SPARE || L.some(m => m.id === id && m.title === a.title)); }
+});
+test('Each title that a chapter gives has its own line at the end', () => {
+  for (const f of readdirSync(new URL('../src/games', import.meta.url), { recursive: true, encoding: 'utf8' }).filter(q => q.endsWith('.ts'))) for (const m of readFileSync(new URL(`../src/games/${f.replaceAll('\\', '/')}`, import.meta.url), 'utf8').matchAll(/\bmedal\('\w+', '([^']+)'/g)) assert.ok(m[1]! in TITLES, `${f}: ${m[1]}`);
+});
+test('The end works with every crew, with silent phones and with each choice for the ship', () => {
+  const seen = new Set<string>(); for (const [n, seed] of [[1, 1], [2, 2], [3, 3], [5, 4], [8, 5], [10, 6], [3, 7], [3, 8], [3, 9]] as const) {
+    const gold = (i: number) => seed === 5 ? 0 : 300 + (i * 37) % 90, r = run('finale', n, seed, { real: seed % 2 === 0, silent: seed === 8, before: e => { e.night.choices.ironTooth = (['save', 'leave', 'rob'] as const)[seed % 3]; for (let i = 0; i < n; i++) e.night.purse.add(`p${i}`, gold(i)); e.night.medal('yard', 'Meisterkritzler', 'hat gemalt', [['p0', 3], ['p1', 1]]); } }), { night } = r.evening, d = r.states.at(-1)!.data as { king: string; given: string[]; awards: Record<string, { title: string }>; saved: Record<string, unknown> };
+    checkLines(r); assert.ok(r.seconds < 260, `${n}: ${r.seconds} s`); assert.equal(night.crowned, d.king); for (let i = 0; i < n; i++) assert.ok(gold(i) <= gold(+d.king.slice(1)), 'nobody has more than the honorary captain');
+    assert.equal(Object.keys(d.awards).length, n, 'everybody goes home with something'); assert.equal(d.given.length, n === 1 ? 1 : n - 1); if (n > 1) { assert.equal(d.awards[d.king]!.title, KING); assert.ok(!d.given.includes(d.king)); } assert.equal(d.saved.future, night.choices.future); assert.ok(!JSON.stringify(d.saved).includes('data:'), 'no photo stays'); seen.add(night.choices.future!);
+    const fate = { sail: ['sail'], sell: ['sell', 'sold'], sink: ['sink', 'float'] }[night.choices.future!]; for (const b of fate) assert.ok(r.beats.includes(b), b); assert.deepEqual(r.beats.slice(-2), ['stage', 'bow']);
+  } assert.ok(seen.size > 1, [...seen].join());
+});
+test('At the end each phone shows its own poster, and the evening ends when all have seen it', () => {
+  const last: Record<string, Panel> = {}, r = run('finale', 3, 4, { real: true, before: e => { for (let i = 0; i < 3; i++) e.night.purse.add(`p${i}`, 100 + i); }, look: s => { for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'poster') last[id] = p; } } }); assert.equal(r.show.finished, true);
+  for (let i = 0; i < 3; i++) { const p = last[`p${i}`]; assert.ok(p?.kind === 'poster' && p.done && p.name === `Pirat ${i}` && p.gold === 100 + i && p.award && p.why); } assert.ok(last.p2?.kind === 'poster' && last.p2.award === KING);
 });

@@ -12,6 +12,7 @@ import { PaintSheet } from './sheet.ts';
 import { Wardrobe } from './wardrobe.ts';
 import { Sound } from '../stage/sound.ts';
 import { withCaptainsHat } from '../shared/outfit.ts';
+import { me } from './poster.ts';
 import './play.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,7 +30,7 @@ let ws: WebSocket | null = null, version = '', name = '', over = false, attempt 
 const send = (m: FromPhone) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'counter' : 'home'); let color = 0, outfit = '', dressed = false;
 /** The figure in the own clothes. The captain has the hat on. */
-const wear = () => view.wear(color, state?.boss ? withCaptainsHat(outfit) : outfit);
+const wear = () => { me.color = color; me.outfit = state?.boss ? withCaptainsHat(outfit) : outfit; view.wear(color, me.outfit); };
 view.onResize = () => { if (state) { view.player(color, name); wear(); } };
 const show = (id: 'home' | 'start' | 'dress' | 'draw' | 'vote' | 'play' | 'ride' | 'over') => { if (id !== 'play') panel.show(null); for (const k of ['home', 'start', 'dress', 'draw', 'vote', 'play', 'ride', 'over']) $(k).hidden = k !== id; sheet.visible = id === 'draw'; };
 const panel = new PanelView($('play'), (key, v) => send({ t: 'act', key, v })), purse = new PurseView($('purse'));

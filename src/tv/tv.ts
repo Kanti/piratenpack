@@ -65,6 +65,8 @@ function updateButtons(): void {
   $('bot').hidden = full || crew.filter(c => c.bot).length >= 4; $('test').hidden = full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on;
 }
 /** The party waits for the command: in the tavern, or later on the ship */
+/** After the evening only two things stay here: what the crew has decided, and how its ship looks. */
+let saved = -1; const remember = (choices: unknown) => { try { localStorage.setItem('voyage', JSON.stringify({ version: 1, choices, ship })); } catch { /* The next voyage starts without it. */ } };
 const waits = () => phase.phase === 'tavern' || phase.phase === 'lobby';
 function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
 let text = '', place = '', across = 0, wide = 0;
@@ -113,7 +115,7 @@ function connect(): void {
     else if (m.t === 'pong') ping.pong(m.z, performance.now());
     else if (m.t === 'crew') { crew = m.players; showCrew(); }
     else if (m.t === 'phase') { phase = m; still = null; lastShow = -1; if (m.phase !== 'show') { show = null; forgetPhotos(); known(); } setClock(m.clock); showCrew(); }
-    else if (m.t === 'show') { show = m.show; shows = m.n; known(); }
+    else if (m.t === 'show') { show = m.show; shows = m.n; known(); if (show.data.saved && saved !== m.n) { saved = m.n; remember(show.data.saved); } }
     else if (m.t === 'photo') photos.set(m.key, m.url);
     else if (m.t === 'live') { live = m.live; showClock(m.clock); }
     else if (m.t === 'yard') yard = m.yard;

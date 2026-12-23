@@ -85,10 +85,11 @@ export function playerLook(color: number, o: Outfit = firstOutfit(color)): Look 
 // ---------------------------------------------------------------- Names of the looks
 /** The name of a figure for the paint box: its colour and its outfit. Another thread can paint it from this name alone. */
 export const lookName = (color: number, outfit: string): string => `player${color}-${readOutfit(outfit, true) ? outfit : packOutfit(firstOutfit(color))}`;
+const lookOf = (look: string): Look => { const m = /^player(\d+)(?:-(\d+))?$/.exec(look); return CREW[look] ?? playerLook(Number(m?.[1] ?? 0), readOutfit(m?.[2], true) ?? undefined); };
 /** Paints the parts of a look, when nobody has done it yet. */
-export function needParts(look: string): void {
-  if (PART[look]) return; const m = /^player(\d+)(?:-(\d+))?$/.exec(look); PART[look] = paintParts(CREW[look] ?? playerLook(Number(m?.[1] ?? 0), readOutfit(m?.[2], true) ?? undefined));
-}
+export function needParts(look: string): void { if (!PART[look]) PART[look] = paintParts(lookOf(look)); }
+/** How high the chin is above the feet. A picture of the face needs that, because some bodies are long and some are short. */
+export const chinOf = (look: string): number => .62 + .78 * (lookOf(look).h ?? 1);
 /** Nobody wears this any more. */
 export function forgetParts(look: string): void { if (look.startsWith('player')) delete PART[look]; }
 
