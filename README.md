@@ -264,6 +264,27 @@ Dafür gibt es das fertige Image. Jeder Push auf `main`, der die Tests besteht, 
 docker run -d --name piratenpack --restart unless-stopped -p 8080:8080 -v piratenpack:/data -e PARTYBOX_ADDRESS=https://party.example.de ghcr.io/kanti/piratenpack:latest
 ```
 
+Fehlt das Volume, warnt das Spiel beim Start im Log. Dann läuft alles wie immer, aber mit dem alten Container ist auch jeder Abend weg.
+
+### Update mit zwei Containern
+
+Wer das Image selbst austauscht, lässt den alten Container laufen, bis kein Abend mehr läuft. **Beide Container brauchen dasselbe Volume an `/data`**, sonst ziehen nur die QR-Codes um und jede Party beginnt wieder in der Taverne. Der Ablauf, hier mit den Containern `alt` und `neu`:
+
+1. `neu` starten, mit denselben Einstellungen und `-v piratenpack:/data`.
+2. Warten, bis der alte Container `no` sagt:
+
+```bash
+docker exec alt wget -qO- http://127.0.0.1:8081/racing
+```
+
+3. Die Partys übergeben:
+
+```bash
+docker exec alt wget -qO- http://127.0.0.1:8081/rooms | docker exec -i neu sh -c 'wget -qO- --post-data="$(cat)" http://127.0.0.1:8081/rooms'
+```
+
+4. `alt` stoppen. Fernseher und Handys verbinden sich von selbst mit `neu`.
+
 ### Einstellungen
 
 Alle Einstellungen sind Umgebungsvariablen. In `compose.yaml` stehen sie unter `environment`.
@@ -280,7 +301,7 @@ Alle Einstellungen sind Umgebungsvariablen. In `compose.yaml` stehen sie unter `
 | `PARTYBOX_MAX_MESSAGES` | 90 | pro Sekunde und Handy |
 | `PARTYBOX_IDLE_MINUTES` | 30 | danach verschwindet eine verlassene Party, auch von der Platte |
 | `PARTYBOX_WIFI` | `find` | Eingang im WLAN auf dem Laptop: `off` schaltet ihn ab, eine IP-Adresse legt ihn fest |
-| `PARTYBOX_CONTROL_PORT` | leer, im Image 8081 | nur im Container erreichbar, für Updates mit zwei Containern: `GET /racing` sagt, ob ein Abend läuft, `GET /rooms` und `POST /rooms` ziehen die Partys um. Haben beide Container dasselbe Volume, kommt der Spielstand mit |
+| `PARTYBOX_CONTROL_PORT` | leer, im Image 8081 | nur im Container erreichbar, für Updates mit zwei Containern: siehe oben: `GET /racing` sagt, ob ein Abend läuft, `GET /rooms` und `POST /rooms` ziehen die Partys um |
 | `PORT` | 8080 | Port |
 
 ## Wenn etwas klemmt

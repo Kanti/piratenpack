@@ -1,3 +1,4 @@
+import { existsSync, statSync } from 'node:fs';
 import { openUrl } from './browser.ts';
 import { settings, writeRooms } from './settings.ts';
 import { inRace, startControl } from './control.ts';
@@ -35,6 +36,9 @@ function asChild(box: Partybox): void {
   process.on('disconnect', () => process.exit(0));
 }
 
+/** Is this folder only in the container? A volume is another device than the root of the container. */
+function inContainer(dir: string): boolean { try { return existsSync('/.dockerenv') && statSync(dir).dev === statSync('/').dev; } catch { return false; } }
+
 async function main(): Promise<void> {
   if (process.argv.includes('--live')) return (await import('./live.ts')).live();
   // A live start from before the English names cannot talk to this version.
@@ -42,6 +46,7 @@ async function main(): Promise<void> {
   const e = settings(), box = await startServer(e);
   process.on('exit', () => box.save());   // An update, a crash, or the end of the container
   if (e.mode === 'server' || box.rooms.size) console.log(`  Spielstand: ${e.dataDir ?? 'nur im Arbeitsspeicher'}${box.rooms.size ? `, ${box.rooms.size === 1 ? 'eine Party geht' : `${box.rooms.size} Partys gehen`} weiter` : ''}`);
+  if (e.dataDir && inContainer(e.dataDir)) console.log('  Achtung: Dieser Ordner liegt im Container und verschwindet mit ihm. Häng dort ein Volume ein, sonst übersteht kein Abend einen neuen Container.');
   const parent = process.env.PARTYBOX_CHILD === '1' && !!process.send;
   let ended = false;
   const end = async () => { if (ended) return; ended = true; await Promise.race([box.close(), new Promise(ok => setTimeout(ok, 1500))]); process.exit(0); };
