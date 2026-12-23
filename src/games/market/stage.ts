@@ -4,7 +4,7 @@ import { INK, TAU, barrel, beam, ell, form, lerp, reseed, sat, smooth, sp, type 
 import { piece, toColor, type Card } from '../../stage/cardboard.ts';
 import { DAWN, SEA_LEVEL, buildQuay, buildShore } from '../../stage/harbor.ts';
 import { paintIcon } from '../../stage/icons.ts';
-import { ease, easeMore, type V3 } from '../../stage/path.ts';
+import { ease, easeMore, longOf, walk, type V3, type Way } from '../../stage/path.ts';
 import { buildOpenSea, buildSky, h1 } from '../../stage/reef.ts';
 import { buildShip } from '../../stage/ship.ts';
 import { TRIP } from '../../shared/show.ts';
@@ -17,6 +17,8 @@ import { GEAR } from '../show/night.ts';
 const STALL = { x: 15.0, z: -1.3 }, SHIP = { x: 39.6, z: -6.4, size: 1.12 }, HIDES = { x: 48.0, z: 1.2 }, FISH = { x: 5.8, z: .9 }, TOOTH = 10.4;
 /** Here somebody waits behind the fish to trip him up. */
 const HIDDEN = 7.0;
+/** The way of IronTooth to the stall. The crate with the fish is in the middle, so he goes around it. */
+const COMES: Way = [[4.0, 2.5], [8.0, 2.5], [TOOTH, .9]], RUNS = 4.7;
 const cut = (g: G2, P: readonly Point[], c: Tones, ink = 5) => form(g, sp(P), { c, ink, n: 16 });
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
 const WOOD: Tones = ['#b98258', '#a8704a', '#5a3450'], SKIN: Tones = ['#f4ead2', '#d9c8a8', '#8a7a9a'], NIGHT: Tones = ['#3a3a5e', '#28284a', '#15132c'];
@@ -72,58 +74,59 @@ export class MarketStage extends ShowStage {
   private good(name: string): Card { let m = this.goods.get(name); if (!m) { m = piece(230, 230, 115, 115, g => paintIcon(g, name), { d: .1, k: 1.7, glow: .12 }); this.scene.add(m); this.goods.set(name, m); } return m; }
 
   protected camera(beat: string): Pose { const L = this.look(beat), n = this.v.crew.length, more = this.atShip || beat === 'leave' ? 0 : Math.max(0, (n > 6 ? Math.ceil(n / 2) + .5 : n) - 4) * .55; return more && L.p[2] > 15 ? { ...L, p: [L.p[0] + more, L.p[1] + more * .1, L.p[2] + more * 1.7], b: [L.b[0] + more, L.b[1], L.b[2]] } : L; }
-  private look(beat: string): Pose { return LOOKS[{ scared: 'shout', offer: 'stall', sold: 'stall', dented: 'stall', laughs: 'tooth', trips: 'tooth', answers: 'tooth', gone: 'stall' }[beat] ?? beat] ?? LOOKS.stall!; }
-  private get atShip(): boolean { return this.is('', 'arrive', 'stranger', 'chase', 'watch', 'ignore', 'quay', 'thirst'); }
+  private look(beat: string): Pose { return LOOKS[{ scared: 'shout', offer: 'stall', sold: 'stall', dented: 'stall', laughs: 'tooth', trips: 'tooth', answers: 'tooth', gone: this.t < 2.1 ? 'tooth' : 'stall', slips: 'watch' }[beat] ?? beat] ?? LOOKS.stall!; }
+  private get atShip(): boolean { return this.is('', 'arrive', 'stranger', 'chase', 'watch', 'slips', 'ignore', 'quay', 'thirst'); }
+  /** Captain IronTooth is here: 1. The light gets red, and the trader goes down behind his counter. */
+  private get gloom(): number { const t = this.t; return this.is('shadow') ? ease(t / 1.6) : this.is('ironTooth', 'takes', 'mocks', 'laughs', 'answers') ? 1 : this.is('trips') ? 1 - ease((t - TRIP.falls) / .5) : this.is('gone') && this.data.did !== 'trips' ? 1 - ease((t - 1.5) / .9) : 0; }
   protected place(i: number, n: number, id: string): Place {
-    // This one jumps out from behind the fish.
-    if (this.is('trips') && id === this.data.by) { const up = ease(sat((this.t - .2) / .3)); return { x: HIDDEN, z: .15, y: this.t < .2 ? -3 : 0, turn: 1, jump: this.t < .2 || up < 1, cheer: this.t > TRIP.back, lean: tripping(this.t).leg * .16, size: Math.max(.01, up) }; }
+    // This one runs behind his back to the fish, and waits there.
+    if (this.is('trips') && id === this.data.by) return { x: (this.actor(id)?.at.x ?? 0) > 14 ? 13.4 : HIDDEN, z: .1, turn: 1, speed: n > 4 ? 12 : 8.5, cheer: this.t > TRIP.back, lean: tripping(this.t).leg * .16 };
     if (this.atShip) { const q = rows(i, n, 39.4, 2.6, 11, 1.5); return { ...q, x: q.x + (this.is('chase') ? Math.min(9, this.t * 4.4) : this.is('thirst') ? -Math.max(0, this.t - .8) * 3 : 0), turn: this.is('thirst') ? -1 : 1, cheer: this.is('arrive') && Math.sin(this.w * 1.7 + i * 2) > .3 }; }
-    if (this.is('leave')) { const q = rows(i, n, 5, 2.4, 9); return { ...q, x: q.x - this.t * 2.2, turn: -1 }; }
-    const m = n > 6 ? Math.ceil(n / 2) : n, q = rows(i, n, 18.6 + (m - 1) * .84, 2.2, 1.68 * m, 1.4); return { ...q, x: q.x + (this.is('ironTooth', 'takes') ? .5 : 0), turn: -1, cheer: this.is('trips') && this.t > 1 };
+    const m = n > 6 ? Math.ceil(n / 2) : n, q = rows(i, n, 18.6 + (m - 1) * .84, 2.2, 1.68 * m, 1.4); if (this.is('leave')) return { x: q.x - this.t * 3.4 - 1.5, z: q.z + 1.2, turn: -1, speed: 3.4 };   // They go past the crate with the fish.
+    return { ...q, x: q.x + (this.is('ironTooth', 'takes') ? .5 : 0), turn: -1, cheer: this.is('trips') && this.t > 1 };
   }
   protected perch(): Perch {
     if (this.atShip) { const S = this.shipModel, P = S.localToWorld(PERCH.set(-1.5, 2.72, 2.35)); return { at: [P.x, P.y, P.z], turn: this.is('arrive', 'quay', 'thirst') ? -1 : 1, size: 1.5 }; }
-    if (this.is('leave')) return { at: [6 - this.t * 2, 5.4, 1.5], fly: true, turn: -1 }; if ((this.is('shadow') && this.t > .8) || this.is('ironTooth', 'takes', 'mocks', 'laughs', 'trips', 'answers')) return { at: [STALL.x + .3, .9, STALL.z - 2.3], size: 1.4 };   // The hero hides behind the stall.
+    if (this.is('leave')) return { at: [15.5 - this.t * 3.4, 5.4, 1.5], fly: true, turn: -1 }; if (this.gloom > .5) return { at: [STALL.x + .3, .9, STALL.z - 2.3], size: 1.4 };   // The hero hides behind the stall.
     return { at: [STALL.x - 3.5, 1.26, STALL.z + .5], turn: this.is('shadow') ? -1 : 1, size: 1.4 };
   }
-  protected override light(): number { return this.is('shadow') ? 1 - .42 * ease(this.t / 1.6) : this.is('ironTooth', 'takes', 'mocks', 'laughs', 'answers') ? .8 : 1; }
-  protected music(): Music { const left = this.left, dark = this.is('shadow', 'ironTooth', 'takes', 'mocks', 'laughs', 'answers'); return { speed: 9, race: false, ending: -1, storm: 0, film: false, scene: dark ? 'quiet' : 'work', hurry: this.is('offer', 'shout') && left !== null ? 1 - left : .2, wood: .5 }; }
+  protected override light(): number { return 1 - .2 * this.gloom - .22 * (this.is('shadow') ? this.gloom : this.is('ironTooth') ? 1 - ease(this.t / .6) : 0); }
+  protected music(): Music { const left = this.left, dark = this.is('shadow', 'ironTooth', 'takes', 'mocks', 'laughs', 'answers', 'gone'); return { speed: 9, race: false, ending: -1, storm: 0, film: false, scene: dark ? 'quiet' : 'work', hurry: this.is('offer', 'shout') && left !== null ? 1 - left : .2, wood: .5 }; }
 
   protected play(): void {
     const w = this.w, t = this.t, X = this.cam.position.x, S = this.sound; this.sea.move(w, this.cam.position.z); this.skyModel.position.set(X * .92 + 1, SEA_LEVEL - 5.5, this.cam.position.z); this.skyModel.clouds.forEach((m, i) => { m.position.x = (i ? 24 : -18) + Math.sin(w * (i ? .012 : .009) + i) * 14; }); this.shore.all.position.x = X * .62;
     this.shipModel.wear(this.v.ship); this.shipModel.wave(w); this.shipModel.position.y = SEA_LEVEL + .16 + Math.sin(w * 1.1) * .07; this.shipModel.rotation.z = Math.sin(w * .75) * .014;
-    { const red = this.is('shadow') ? ease(t / 1.6) : this.is('ironTooth', 'takes', 'mocks', 'laughs', 'answers') ? 1 : 0; this.sun.color.set('#ffe2b4').lerp(RED, red * .75); this.amb.color.set('#ffeedd').lerp(RED, red * .38); }
+    { const red = this.gloom; this.sun.color.set('#ffe2b4').lerp(RED, red * .75); this.amb.color.set('#ffeedd').lerp(RED, red * .38); }
     if (this.is('arrive')) { if (this.once(.3)) this.cry(this.v.crew[0]?.id, ['s9']); if (this.once(.05)) S.win(); }
 
-    // The stranger looks over his barrel. Then he runs, writes, or goes away quietly.
-    { const A = this.stranger, B = this.writer, peek = this.is('stranger') ? ease(t / .8) * .55 + Math.sin(w * 1.3) * .08 : this.is('watch') ? .75 : 0; A.visible = this.is('stranger', 'chase', 'ignore') || (this.is('arrive') && t > 1.2); B.visible = this.is('watch'); const run = this.is('chase') ? Math.max(0, t - .25) : 0, sneak = this.is('ignore') ? Math.max(0, t - .2) : 0, go = run * run * 2.4 + run * 2 + sneak * 1.9;
-      A.position.set(HIDES.x + .1 + go, -.5 + peek + (go ? .5 : 0) + Math.abs(Math.sin(go * 1.5)) * .34 * (run ? 1 : .3), HIDES.z - .9 - Math.min(.6, go * .2)); A.rotation.z = run ? -.16 + Math.sin(go * 1.5) * .06 : 0; B.position.set(HIDES.x + 1.0, .02, HIDES.z - .5); B.rotation.z = Math.sin(w * 9) * .008; if (this.is('chase')) { if (this.once(.1)) this.cry(this.v.crew[0]?.id, ['s7', 's1']); for (let k = 0; k < 6; k++) if (this.once(.3 + k * .16)) S.step(.5); } }
+    // The stranger comes from the right and looks over his barrel. Then he runs, or writes and goes away with his book, or goes away quietly.
+    { const A = this.stranger, B = this.writer, peek = this.is('stranger') ? ease(t / .8) * .55 + Math.sin(w * 1.3) * .08 : this.is('watch') ? .75 : 0; const comes = this.is('arrive') ? Math.max(0, 7.2 - Math.max(0, t - 1.4) * 2.4) : 0, slips = this.is('slips') ? 1 : 0; A.visible = this.is('arrive', 'stranger', 'chase', 'ignore'); B.visible = this.is('watch', 'slips'); const run = this.is('chase') ? Math.max(0, t - .25) : 0, sneak = this.is('ignore') ? Math.max(0, t - .2) : 0, go = run * run * 2.4 + run * 2 + sneak * 1.9 + comes; A.scale.x = comes ? -1 : 1;
+      A.position.set(HIDES.x + .1 + go, -.5 + peek + Math.min(.5, go) + Math.abs(Math.sin(go * 1.5)) * .34 * (run ? 1 : .3), HIDES.z - .9 - Math.min(.6, go * .2)); A.rotation.z = run ? -.16 + Math.sin(go * 1.5) * .06 : 0; const out = slips ? 1 : ease(t / .5), far = slips * t * 2.7; B.position.set(HIDES.x + lerp(.1, 1.0, out) + far, lerp(-.5, .02, out) + Math.abs(Math.sin(far * 1.5)) * .14, HIDES.z - lerp(.9, .5, out) - Math.min(.3, far * .3)); B.rotation.z = Math.sin(w * 9) * .008 - slips * .07; if (slips) for (let k = 0; k < 4; k++) if (this.once(.2 + k * .5)) S.step(.4); if (this.is('chase')) { if (this.once(.1)) this.cry(this.v.crew[0]?.id, ['s7', 's1']); for (let k = 0; k < 6; k++) if (this.once(.3 + k * .16)) S.step(.5); } }
 
     // The trader and what he holds up
     const d = this.data, loud = d.loud as Record<string, number> | undefined, last = d.last as string | undefined, said = this.is('shout') && last ? `${last} ${loud?.[last]}` : ''; if (said && said !== this.heard) { const v = loud![last!]!, a = this.actor(last); this.jump(last); this.fright = w; this.frightSize = .4 + v; S.roar(v, a ? VOICES[a.color % VOICES.length]! : 1); if (v > .5) this.shake(v * .7); } this.heard = said;
-    const u = w - this.fright, fear = u < 1.1 ? (1 - u / 1.1) * this.frightSize : 0, market = !this.atShip, dark = this.is('shadow', 'ironTooth', 'takes', 'mocks', 'laughs', 'answers'); this.awning.rotation.z = Math.sin(w * 40) * .02 * fear + Math.sin(w * .9) * .004; this.stall.position.y = Math.abs(Math.sin(w * 33)) * .05 * fear;
-    if (market) this.speaker('trader', [STALL.x + (dark ? -.7 : -.1) + Math.sin(w * 37) * .05 * (.25 + fear), .52 - (dark ? .95 : 0) + (u < .5 ? Math.sin(u / .5 * Math.PI) * 1.1 * this.frightSize : 0), STALL.z - .55], { furious: true, armsUp: fear > .3 || this.is('trips', 'gone') || (this.is('shadow') && t < 1.4), lean: Math.sin(w * 21) * .012 }); else this.hide('trader');
-    const good = typeof d.good === 'string' ? d.good : null, sale = d.sale as { good: string; winner: string | null } | null | undefined, name = this.is('takes') || (dark && !this.is('shadow')) ? 'golden' : good; for (const [k, m] of this.goods) m.visible = k === name;
+    const u = w - this.fright, fear = u < 1.1 ? (1 - u / 1.1) * this.frightSize : 0, market = !this.atShip, dark = this.gloom, near = this.is('ironTooth', 'takes', 'mocks', 'laughs', 'answers', 'trips') || (this.is('gone') && d.did !== 'trips'); this.awning.rotation.z = Math.sin(w * 40) * .02 * fear + Math.sin(w * .9) * .004; this.stall.position.y = Math.abs(Math.sin(w * 33)) * .05 * fear;
+    if (market) this.speaker('trader', [STALL.x - .1 - dark * .6 + Math.sin(w * 37) * .05 * (.25 + fear), .52 - dark * .95 + (u < .5 ? Math.sin(u / .5 * Math.PI) * 1.1 * this.frightSize : 0), STALL.z - .55], { furious: true, armsUp: fear > .3 || (this.is('trips', 'gone') && dark < .5) || (this.is('shadow') && t < 1.4), lean: Math.sin(w * 21) * .012 }); else this.hide('trader');
+    const good = typeof d.good === 'string' ? d.good : null, sale = d.sale as { good: string; winner: string | null } | null | undefined, name = near ? 'golden' : good; this.poseTooth(t, w); for (const [k, m] of this.goods) m.visible = k === name;
     if (name && market) this.poseGood(this.good(name), name, sale ?? null);
     { const left = this.left, n = left === null || !this.is('shout', 'offer') ? -1 : Math.min(5, Math.ceil(left * 5 - .02)); this.hands.forEach((m, i) => { m.visible = i === n && fear < .3; m.rotation.z = Math.sin(w * 24) * .05; }); if (n >= 0) for (let k = 1; k < 5; k++) { const at = this.v.show.time!; if (this.v.clock >= at.from + (at.to - at.from) * k / 5 && this.v.clock - .02 < at.from + (at.to - at.from) * k / 5) S.pop(); } }
-    this.poseTooth(t, w);
   }
   /** Lies on the counter, and flies to the one who has bought it */
   private poseGood(m: Card, name: string, sale: { good: string; winner: string | null } | null): void {
     const t = this.t, w = this.w, show: V3 = [STALL.x + 1.65, 3.0 + Math.sin(w * 2) * .06, STALL.z + 1.35], a = this.actor(sale?.winner); m.visible = true; m.rotation.set(0, 0, Math.sin(w * 1.3) * .05);
     if (this.is('sold') && sale) { m.visible = !!sale.winner || t < .7; const k = easeMore((t - .25) / .8), gone = sat((t - 1.5) / .3), to = a ? this.goal.copy(a.pirate.G.position).setY(a.pirate.G.position.y + 3.5) : this.goal.set(show[0], show[1] - 2, show[2]); m.position.set(...show).lerp(to, k); m.position.y += Math.sin(k * Math.PI) * 1.6; m.scale.setScalar(Math.max(.01, lerp(.85, .6, k) * (1 - gone))); if (this.once(1)) { this.jump(sale.winner); this.sound.pop(); } return; }
-    if (name === 'golden' && this.is('takes', 'mocks', 'laughs', 'trips', 'answers')) { const G = this.talkers.ironTooth!.G.position, k = this.is('takes') ? easeMore(t / .6) : 1; m.position.set(...show).lerp(this.goal.set(G.x + .85, G.y + 1.9, G.z + .3), k); m.position.y += Math.sin(k * Math.PI) * .8; m.scale.setScalar(.62); if (this.is('trips') && t > TRIP.falls) { const u = t - TRIP.falls; m.position.y += u * 5; m.position.x -= u * 3; m.rotation.z = u * 9; m.visible = u < .8; } if (this.is('takes') && this.once(.55)) this.sound.coin(2); return; }
-    m.position.set(...show); m.scale.setScalar(.85 * (this.is('offer', 'dented') ? .3 + .7 * ease(t / .35) : 1)); if (this.is('gone')) m.visible = false; if (this.is('offer', 'dented') && this.once(.02)) this.sound.pop();
+    if (name === 'golden' && this.is('takes', 'mocks', 'laughs', 'trips', 'answers', 'gone')) { const G = this.talkers.ironTooth!.G.position, k = this.is('takes') ? easeMore(t / .6) : 1; m.position.set(...show).lerp(this.goal.set(G.x + (this.is('trips', 'gone') ? -.85 : .85), G.y + 1.9, G.z + .3), k); m.position.y += Math.sin(k * Math.PI) * .8; m.scale.setScalar(.62); if (this.is('trips') && t > TRIP.falls) { const u = t - TRIP.falls; m.position.y += u * 5; m.position.x -= u * 3; m.rotation.z = u * 9; m.visible = u < .8; } if (this.is('gone')) m.visible = this.talkers.ironTooth!.G.visible; if (this.is('takes') && this.once(.55)) this.sound.coin(2); return; }
+    m.position.set(...show); m.scale.setScalar(.85 * (this.is('offer', 'dented') ? .3 + .7 * ease(t / .35) : 1)); if (this.is('offer', 'dented') && this.once(.02)) this.sound.pop();
   }
-  /** First only his shadow comes. Then he stands there, takes what he wants, and goes again. When somebody trips him up, he lands in the fish. */
+  /** First only his shadow comes. Then he stands there, takes what he wants, and walks out of the picture. When somebody trips him up, he lands in the fish. */
   private poseTooth(t: number, w: number): void {
     const S = this.sound, k = this.is('shadow') ? ease(t / 1.7) : this.is('ironTooth') ? 1 - ease(t / .8) : 0, m = this.shade; m.visible = k > .01; if (m.visible) { m.position.set(lerp(2, 10.2, k), 2.6, 2); m.scale.set(9.5, 13, 1); (m.material as THREE.MeshBasicMaterial).opacity = .62 * k; }
-    const there = this.is('ironTooth', 'takes', 'mocks', 'laughs', 'trips', 'answers'); if (!there) { this.hide('ironTooth'); this.fishes.forEach(q => { q.visible = false; }); return; }
-    let x = TOOTH, y = 0, z = .9, lean = 0, turn = 1; if (this.is('ironTooth')) { x = lerp(3.5, TOOTH, ease(t / 1.5)); y = Math.abs(Math.sin(t * 5.2)) * .3 * (t < 1.5 ? 1 : 0); for (const q of [.3, .9, 1.45]) if (this.once(q)) { S.step(1.6); this.shake(.4); } }
-    const away = this.is('laughs', 'answers') ? Math.max(0, t - 3.0) : 0; if (away) { x -= away * 3.4; y = Math.abs(Math.sin(away * 5)) * .25; turn = -1; }
+    const there = this.is('ironTooth', 'takes', 'mocks', 'laughs', 'trips', 'answers') || (this.is('gone') && t < 3.4); if (!there) { this.hide('ironTooth'); this.fishes.forEach(q => { q.visible = false; }); return; }
+    let x = TOOTH, y = 0, z = .9, lean = 0, turn = 1; if (this.is('ironTooth')) { ({ x, y, z } = walk(COMES, longOf(COMES) * ease(t / 1.6))); for (const q of [.3, .9, 1.45]) if (this.once(q)) { S.step(1.6); this.shake(.4); } }
+    if (this.is('gone')) { const fell = this.data.did === 'trips', up = fell ? 1 - ease(t / .5) : 0; ({ x, y, z } = walk(fell ? [[FISH.x + .5, FISH.z + .5], [4.6, 2.5], [-9, 2.5]] : [[TOOTH, .9], [7.7, 2.5], [-9, 2.5]], (t - (fell ? .5 : 0)) * RUNS)); y += up * .5; lean = up * 1.35; turn = -1; for (const q of [.7, 1.2, 1.7, 2.2]) if (this.once(q)) S.step(1.3); }
     this.leg.visible = false; if (this.is('trips')) { const { walk: u, fall: f, leg } = tripping(t), L = this.leg; x = lerp(lerp(TOOTH, HIDDEN + 1.75, u), FISH.x + .5, f); turn = -1; lean = f * f * 1.35; y = Math.abs(Math.sin(u * 9)) * .25 * (1 - f) + Math.sin(f * Math.PI) * .7 + f * .5; z = lerp(.9, FISH.z + .5, f); L.visible = leg > .02; L.position.set(HIDDEN + .2, .72, .98); L.rotation.z = -.28; L.scale.set(.9 * leg + .01, .9, 1); if (this.once(TRIP.foot)) S.whoosh(); if (this.once(TRIP.falls)) { S.pop(); this.jump(this.data.by as string); } if (this.once(TRIP.lands)) { S.crash(1.1); S.splash(1); this.shake(1); } if (this.once(TRIP.back)) this.cry(this.data.by as string, ['s7']); }
     this.fishes.forEach((q, i) => { const u = this.is('trips') ? t - TRIP.lands + .03 - i * .03 : -1; q.visible = u > 0 && u < 1.6; if (q.visible) { q.position.set(FISH.x + (h1(i) - .5) * 6 * u, 1.2 + (4.2 + h1(i + 9) * 3) * u - 7.2 * u * u, FISH.z + .8 + h1(i + 4) * u); q.rotation.z = u * 7 * (i % 2 ? 1 : -1); } });
-    this.speaker('ironTooth', [x, y, z], { turn, lean, furious: this.is('answers', 'trips'), armsUp: this.is('trips') && t > TRIP.falls && t < TRIP.back }); void smooth; void w;
+    this.speaker('ironTooth', [x, y, z], { turn, lean, furious: this.is('answers', 'trips') || (this.is('gone') && this.data.did !== 'laughs'), armsUp: this.is('trips') && t > TRIP.falls && t < TRIP.back }); void smooth; void w;
   }
 }
 const RED = toColor('#e8503c'), PERCH = new THREE.Vector3();

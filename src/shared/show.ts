@@ -109,7 +109,7 @@ export type Panel = Common & (
 export const REACTIONS = ['cheer', 'boo', 'tomato', 'rum'] as const;
 export type Reaction = typeof REACTIONS[number];
 /** Somebody trips up Captain IronTooth. Seconds: he starts to walk, the leg comes out, he falls over it, he lands, the leg goes back, and he speaks. */
-export const TRIP = { walks: .45, foot: 1.25, falls: 1.7, lands: 2.25, back: 2.6, says: 3 } as const;
+export const TRIP = { walks: .95, foot: 1.75, falls: 2.2, lands: 2.75, back: 3.1, says: 3.5 } as const;
 /** Seconds until the picture is closed at the end of a chapter */
 export const CLOSES = 1.1;
 export interface Purse { gold: number; place: number; of: number; /** what came in last */ plus: number }

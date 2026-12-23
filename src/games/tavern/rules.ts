@@ -56,10 +56,10 @@ function* tell(s: Show, tales: readonly Yarn[], last: boolean): Script {
 }
 /** The crew was not at the market. So Captain IronTooth takes the golden telescope from the wall of the tavern. */
 function* snatch(s: Show): Script {
-  yield* s.say('b343'); s.play('ironTooth'); s.mood('all', 'fear'); yield 1.7; yield* s.say('k213'); s.play('takes'); yield .7; yield* s.say('e201');
+  yield* s.say('b343'); s.play('ironTooth'); s.mood('all', 'fear'); yield 2; yield* s.say('k213'); s.play('takes'); yield .7; yield* s.say('e201');
   const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit Bertas Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; s.night.choices.telescope = telescope; s.night.remember(...TOOTH(telescope));
-  s.play(telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers', { tripper: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e301' : telescope === 'shout' ? 'e203' : 'e205');
-  s.play('gone'); s.mood('all', 'calm'); yield .8; yield* s.say('k214');
+  const did = telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers'; s.play(did, { did, tripper: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e301' : telescope === 'shout' ? 'e203' : 'e205');
+  s.play('gone'); s.mood('all', 'calm'); yield 2.8; yield* s.say('k214');
 }
 /** Everybody writes a lie. Who hits the truth has its points at once, and writes a lie too, so nobody sees it. */
 function* write(s: Show, Y: Yarn, i: number, knows: Set<string>): Script<Map<string, string>> {
@@ -113,7 +113,7 @@ function* ask(s: Show, questions: readonly Question[], sum: boolean): Script {
 }
 /** Two papers, two ways. Who has lied best gets only water. */
 function* papers(s: Show): Script {
-  const { night } = s; s.play('notes', { target: null }); yield .8; yield* s.say('b344', 'k343', 'b340', 'k340'); if (night.liar && s.ids.includes(night.liar)) { s.play('water', { target: night.liar }); s.mood([night.liar], 'sad'); yield .5; yield* s.say('b341'); s.mood([night.liar], 'calm'); }
+  const { night } = s; s.play('notes', { target: null }); yield 1.4; yield* s.say('b344', 'k343', 'b340', 'k340'); if (night.liar && s.ids.includes(night.liar)) { s.play('water', { target: night.liar }); s.mood([night.liar], 'sad'); yield .5; yield* s.say('b341'); s.mood([night.liar], 'calm'); }
   s.play('leave', { target: null }); yield* s.say('k341'); yield* s.leave();
 }
 interface Result { truth: number; guess: Map<string, number> }

@@ -124,7 +124,7 @@ export class DuelStage extends ShowStage {
   }
   /** He stands on his deck between the masts, also when the ship leans. At the end he is a parcel. */
   private poseTooth(t: number, w: number): void {
-    const S = this.sound, tied = this.is('tangled', 'threat'), here = this.enemy.visible && !this.is('gold', 'rock'), at = this.enemy.body.localToWorld(AIM.set(ON_DECK.x, ON_DECK.y, ON_DECK.z)), { x, y, z } = at; this.rope.visible = here && tied; if (!here) return this.hide('ironTooth'); const k = this.is('tangled') ? spring(sat(t / .7)) : 1, hop = tied ? Math.abs(Math.sin(w * 6)) * .12 : 0; if (this.is('tangled') && this.once(.05)) { S.whoosh(); S.pop(); }
+    const S = this.sound, tied = this.is('tangled', 'threat', 'gold', 'rock'), here = this.enemy.visible, at = this.enemy.body.localToWorld(AIM.set(ON_DECK.x, ON_DECK.y, ON_DECK.z)), { x, y, z } = at; this.rope.visible = here && tied; if (!here) return this.hide('ironTooth'); const k = this.is('tangled') ? spring(sat(t / .7)) : 1, hop = tied ? Math.abs(Math.sin(w * 6)) * .12 : 0; if (this.is('tangled') && this.once(.05)) { S.whoosh(); S.pop(); }
     this.speaker('ironTooth', [x, y + hop, z], { turn: -1, furious: !this.is('boast') || tied, armsUp: this.is('boast', 'tooth') && this.speaks('ironTooth') && Math.sin(w * 3) > 0, lean: tied ? Math.sin(w * 5) * .09 : 0 }); this.rope.position.set(x, y + hop - .17, z + .12); this.rope.rotation.z = Math.sin(w * 5) * .09; this.rope.scale.set(1.34 * k, 1.02, 1);
     if (this.is('boast') && this.once(1.6)) S.roar(.6, .8);
   }

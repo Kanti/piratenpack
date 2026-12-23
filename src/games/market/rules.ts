@@ -23,7 +23,7 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   s.play('arrive'); s.mood('all', 'joy'); yield 2.2; yield* s.say('k201'); s.mood('all', 'calm'); yield* s.say('k202');
   s.play('stranger'); yield 1.2; yield* s.say('k203');
   const stranger = (['chase', 'watch', 'ignore'] as const)[yield* s.decide('stranger', 'Was machen wir mit dem Fremden?', [{ text: 'Verjagen' }, { text: 'Beobachten' }, { text: 'Ignorieren' }])]!; night.choices.stranger = stranger;
-  s.play(stranger); if (stranger === 'chase') { s.mood('all', 'joy'); yield .6; yield* s.say('k204'); } else if (stranger === 'watch') { yield .8; yield* s.say('k205'); } else { yield .4; yield* s.say('k206'); yield* s.pay(new Map(s.ids.map(id => [id, FOUND])), 2); }
+  s.play(stranger); if (stranger === 'chase') { s.mood('all', 'joy'); yield .6; yield* s.say('k204'); } else if (stranger === 'watch') { yield .8; yield* s.say('k205'); s.play('slips'); yield 2; } else { yield .4; yield* s.say('k206'); yield* s.pay(new Map(s.ids.map(id => [id, FOUND])), 2); }
   s.mood('all', 'calm'); night.remember('Was habt ihr mit dem Fremden am Schiff gemacht?', { chase: 'Verjagt', watch: 'Beobachtet', ignore: 'Ignoriert' }[stranger], ['Verjagt', 'Beobachtet', 'Ignoriert', 'Zum Essen eingeladen']);
   if (night.asks.has('market')) { s.play('quay'); yield .6; } if (yield* s.skip('market', 'k216', 'Wohin gehen wir?', { text: 'Auf den Markt', small: 'Da gibt es Ausrüstung' }, { text: 'In die Taverne', small: 'Da gibt es Rum' })) { s.play('thirst'); s.mood('all', 'joy'); yield .3; yield* s.say('k217'); return yield* s.leave(); }
 
@@ -47,8 +47,8 @@ export function* market(s: Show, plan: readonly Gear[] = GEAR, many = 5): Script
   const bids = yield* bid(s, 'telescope', goods.length, rest), winner = top(s, bids, loud) ?? s.one(s.active).id; show(s, bids, winner); yield 1.2;
   s.board(null); s.play('shadow'); s.mood('all', 'fear'); yield 1.9; s.tags(null); s.play('ironTooth'); yield 1.7; yield* s.say('e201'); s.play('takes', { good: null }); yield .8; s.play('mocks', { mocked: winner }); yield* s.say('e202');
   const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit eurem Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; night.choices.telescope = telescope;
-  s.play(telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers', { by: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e204' : telescope === 'shout' ? 'e203' : 'e205');
-  s.play('gone'); s.mood('all', 'calm'); yield 1; yield* s.say('k213', 'k214'); s.play('dented', { good: 'telescope', sale: null }); yield* s.say('t206'); night.give(winner, 'telescope'); s.play('sold', { sale: { good: 'telescope', winner } }); s.mood([winner], 'relief'); yield 1.3;
+  const did = telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers'; s.play(did, { did, by: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e204' : telescope === 'shout' ? 'e203' : 'e205');
+  s.play('gone'); s.mood('all', 'calm'); yield 2.6; yield* s.say('k213', 'k214'); s.play('dented', { good: 'telescope', sale: null }); yield* s.say('t206'); night.give(winner, 'telescope'); s.play('sold', { sale: { good: 'telescope', winner } }); s.mood([winner], 'relief'); yield 1.3;
 
   // What the oracle can ask later
   const left = new Map(s.crew.map(m => [m.id, rest(m.id)])); night.medal('market', 'Geizhals', 'hat am wenigsten ausgegeben', left);

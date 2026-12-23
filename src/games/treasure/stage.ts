@@ -71,7 +71,7 @@ export class TreasureStage extends ShowStage {
     if (this.is('shut') && this.once(.34)) { S.boom(.8); S.crash(.5); this.shake(1); } if ((this.is('lid') && this.once(.1)) || (this.is('count') && this.once(.05))) S.creak(1, .5); if (this.is('ghost') && this.once(.05)) { S.whoosh(); S.thunder(); }
     this.poseGhost(dt, left); this.poseCoins3(dt); this.poseTower(dt);
     this.hoard.glow.intensity = (this.is('', 'smoke', 'ghost', 'friends', 'demand') ? 8 : 20) + Math.sin(w * 7) * 2;
-    if (this.is('friend')) { const k = easeMore(t / 1.1); this.speaker('ironTooth', [11.5 - k * 5.4, 0, 1.4], { turn: -1, hop: k < 1 ? Math.abs(Math.sin(t * 9)) * .2 : 0 }); } else this.hide('ironTooth');
+    if (this.is('friend')) this.friend = true; const back = this.is('guess') && this.friend && t < 1.6; if (this.is('friend') || back) { const k = back ? 1 - ease(t / 1.5) : easeMore(t / 1.1); this.speaker('ironTooth', [11.5 - k * 5.4, 0, 1.4], { turn: back ? 1 : -1, hop: k > 0 && k < 1 ? Math.abs(Math.sin(t * 9)) * .2 : 0 }); } else this.hide('ironTooth');
   }
   /** While the players have time, her smoke gets thinner. */
   private poseGhost(dt: number, left: number | null): void {
@@ -82,6 +82,7 @@ export class TreasureStage extends ShowStage {
     const s = 1.75 * (.15 + .85 * up) * (1 - gone * .75) * (.84 + .16 * this.fade); G.scale.set(s * (1 + (1 - up) * .5), s, s);
   }
   /** The height of so many coins. When the tower gets too high, everything becomes smaller. */
+  private friend = false;
   private highOf(n: number): number { return n * this.unit; } private unit = .02;
   private ghostAt: [number, number, number] = [0, 2.7, -5]; private known3 = false;
 
