@@ -3,6 +3,7 @@ import type { GameId } from '../shared/show.ts';
 import { market } from './market/rules.ts';
 import { guesses, yarns } from './tavern/rules.ts';
 import type { Chapter } from './show/engine.ts';
+import { fog } from './fog/rules.ts';
 import { wheel } from './wheel/rules.ts';
 import { GEAR, Night, type Gear } from './show/night.ts';
 import { WEIGHT, byPlace } from './show/purse.ts';
@@ -15,7 +16,7 @@ const WAY: readonly Station[] = ['market', 'yarn', 'guess', 'wheel', 'fog', 'ree
 /** At the fork the captain chooses one of these two. */
 const ROUTES: Partial<Record<Station, 'north' | 'south'>> = { fog: 'north', reef: 'south' };
 const SCRIPTS: Partial<Record<GameId, (e: Evening) => Chapter>> = {
-  market: e => s => market(s, e.goods), yarn: () => s => yarns(s), guess: () => s => guesses(s), wheel: () => wheel,
+  market: e => s => market(s, e.goods), yarn: () => s => yarns(s), guess: () => s => guesses(s), wheel: () => wheel, fog: () => fog,
 };
 export const isStation = (s: unknown): s is Station => typeof s === 'string' && (WAY as readonly string[]).includes(s);
 
@@ -41,7 +42,7 @@ export class Evening {
   payReef(ranking: readonly { id: string; place: number }[]): void {
     this.pay(byPlace(ranking.map(r => ({ id: r.id, score: -r.place })), WEIGHT.middle)); if (ranking.length < 2) return;
     this.night.medal('reef', 'Riffkönig', 'ist am weitesten durch das Riff gekommen', ranking.map(r => [r.id, -r.place] as const)); this.night.medal('reef', 'Landratte des Abends', 'hat als Erster sein Boot versenkt', ranking.map(r => [r.id, r.place] as const));
-    const N = (id: string) => this.night.names.get(id) ?? 'Jemand', last = [...ranking].sort((a, b) => b.place - a.place)[0]!; this.night.remember('Wer ist im Riff zuerst gekracht?', N(last.id), ranking.map(r => N(r.id)));
+    const N = (id: string) => this.night.names.get(id) ?? 'Jemand', last = [...ranking].sort((a, b) => b.place - a.place)[0]!; this.night.teased = last.id; this.night.remember('Wer ist im Riff zuerst gekracht?', N(last.id), ranking.map(r => N(r.id)));
   }
   private pay(list: ReadonlyMap<string, number>): void { for (const [id, n] of list) this.night.purse.add(id, n); }
 }

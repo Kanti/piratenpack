@@ -1,5 +1,6 @@
 // What a practice pirate or a simulated phone answers when a chapter has no better idea for it.
 import type { Panel } from '../../shared/show.ts';
+import { GOAL, START } from '../fog/bay.ts';
 
 const WORDS = ['ein Fass voll Rum', 'sein Holzbein', 'den Schiffskoch', 'eine alte Socke', 'drei nasse Hühner', 'das Meer', 'einen Kürbis', 'Seetang'];
 /** The answer to this panel, or undefined when there is nothing to answer */
@@ -7,12 +8,14 @@ export function answerOf(p: Panel, random: () => number): unknown {
   if (p.kind === 'choice') { const L = p.options.flatMap((o, i) => o.off ? [] : [i]); for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [L[i], L[j]] = [L[j]!, L[i]!]; } return p.picks ? L.slice(0, p.picks) : L[0]; }
   if (p.kind === 'number') return numberAt(p, random());
   if (p.kind === 'text') return WORDS[Math.floor(random() * WORDS.length)]!.slice(0, p.most);
+  if (p.kind === 'path') return [START, ...[74, 50, 26].map(y => [28 + random() * 44, y]), GOAL];
   if (p.kind === 'shout' || p.kind === 'shake') return .3 + random() * .7;
   return undefined;
 }
 /** For games in real time: what a simulated phone sends again and again. dt: seconds since the last time */
 export function movesOf(p: Panel, dt: number, random: () => number): unknown {
   if (p.kind === 'spin') return p.go ? dt * (1.5 + random() * 2) : undefined;
+  if (p.kind === 'row') return p.go && random() < dt * .9 ? .6 + random() * .4 : undefined;
   return undefined;
 }
 /** The number at this place of the slider. k: from 0 to 1 */

@@ -3,10 +3,11 @@ import { LINES as HARBOR } from './harbor/lines.ts';
 import { LINES as SHIPYARD } from './shipyard/lines.ts';
 import { LINES as MARKET } from './market/lines.ts';
 import { LINES as TAVERN } from './tavern/lines.ts';
+import { LINES as FOG } from './fog/lines.ts';
 import { LINES as WHEEL } from './wheel/lines.ts';
 import { LINES as REEF, SHOUTS } from './reef-slalom/lines.ts';
 
 /** The folder of each scene. Its recordings are in voices/ next to its lines.ts. */
-export const SCENES = { harbor: HARBOR, shipyard: SHIPYARD, market: MARKET, tavern: TAVERN, wheel: WHEEL, 'reef-slalom': { ...REEF, ...SHOUTS } };
-export const LINES = { ...HARBOR, ...SHIPYARD, ...MARKET, ...TAVERN, ...WHEEL, ...REEF };
+export const SCENES = { harbor: HARBOR, shipyard: SHIPYARD, market: MARKET, tavern: TAVERN, wheel: WHEEL, fog: FOG, 'reef-slalom': { ...REEF, ...SHOUTS } };
+export const LINES = { ...HARBOR, ...SHIPYARD, ...MARKET, ...TAVERN, ...WHEEL, ...FOG, ...REEF };
 export { SHOUTS };

@@ -19,8 +19,8 @@ export interface Kit { camera: THREE.PerspectiveCamera; sound: Sound; voice: Voi
 /** One place of the camera: position and point to look at. move: seconds to get there, 0 is a cut. push: so far it goes on to the point while it waits, from 0 to 1 */
 export interface Pose { p: V3; b: V3; move?: number; fov?: number; push?: number; range?: number; focus?: number }
 /** Where somebody stands. turn: 1 looks to the right, -1 to the left */
-export interface Place { x: number; y?: number; z: number; turn?: number; gone?: boolean; cheer?: boolean; /** goes there without steps */ jump?: boolean; speed?: number; lean?: number; size?: number; row?: number }
-export interface Perch { at: V3; turn?: number; size?: number; gone?: boolean; fly?: boolean }
+export interface Place { x: number; y?: number; z: number; turn?: number; gone?: boolean; cheer?: boolean; /** goes there without steps */ jump?: boolean; speed?: number; lean?: number; /** leans back, so a camera from above sees more than a hat */ tilt?: number; size?: number; row?: number }
+export interface Perch { at: V3; tilt?: number; turn?: number; size?: number; gone?: boolean; fly?: boolean }
 interface Actor { id: string; color: number; pirate: Pirate; slot: number; at: THREE.Vector3; way: number; hop: number; turn: number; seen: number }
 interface Speaking { who: Talker; at: THREE.Vector3 }
 const COINS = 70;
@@ -110,7 +110,7 @@ export abstract class ShowStage {
       const G = a.pirate.G, to = this.place(i, n, a.id), goal = GOAL.set(to.x, to.y ?? 0, to.z), mood = this.v.show.moods[a.id] ?? 'calm', here = crew.find(c => c.id === a.id)?.here !== false; if (!this.known || Number.isNaN(a.at.x) || to.jump) a.at.copy(goal);
       const d = Math.hypot(goal.x - a.at.x, goal.z - a.at.z), speed = to.speed ?? Math.max(4.6, d * 1.5), step = Math.min(d, speed * dt), moves = d > .03; if (moves) { a.at.x += (goal.x - a.at.x) / d * step; a.at.z += (goal.z - a.at.z) / d * step; a.way += step; if (Math.abs(goal.x - a.at.x) > .15) a.turn = goal.x > a.at.x ? 1 : -1; } else { a.way = Math.ceil(a.way / 1.35 - .01) * 1.35; a.turn = to.turn ?? a.turn; } a.at.y += (goal.y - a.at.y) * (1 - Math.exp(-dt * 12));
       const joy = mood === 'joy' && !moves ? Math.abs(Math.sin(this.w * 6.5 + i)) * .16 : 0, hop = this.w - a.hop, jump = hop < .4 ? Math.sin(hop / .4 * Math.PI) * .6 : 0, foot = Math.sin(a.way / 1.35 * Math.PI);
-      G.visible = !to.gone; G.position.set(a.at.x, a.at.y + (moves ? Math.abs(foot) * .42 : 0) + joy + jump, a.at.z); G.scale.setScalar(to.size ?? 1); a.pirate.act(this.w, { dir: a.turn, look: Math.sin(this.w * .8 + i * 1.9), cheer: to.cheer, mood, row: to.row }); this.turnTo(G); G.rotation.z = (moves ? foot * -.09 : 0) + (to.lean ?? 0) + (here ? 0 : .14);
+      G.visible = !to.gone; G.position.set(a.at.x, a.at.y + (moves ? Math.abs(foot) * .42 : 0) + joy + jump, a.at.z); G.scale.setScalar(to.size ?? 1); a.pirate.act(this.w, { dir: a.turn, look: Math.sin(this.w * .8 + i * 1.9), cheer: to.cheer, mood, row: to.row }); this.turnTo(G); G.rotation.x = to.tilt ?? 0; G.rotation.z = (moves ? foot * -.09 : 0) + (to.lean ?? 0) + (here ? 0 : .14);
       if (moves && Math.floor(a.way / 1.35) !== Math.floor((a.way - step) / 1.35)) this.sound.step(.35);
     }); this.known = true;
   }
@@ -121,7 +121,7 @@ export abstract class ShowStage {
   private poseParrot(dt: number): void {
     const S = this.bird, G = this.parrot.G, to = this.perch(), speaks = this.speaks('krakeel'), goal = GOAL.set(...to.at); G.visible = !to.gone; if (Number.isNaN(this.birdTo.x)) { this.birdAt.copy(goal); this.birdTo.copy(goal); }
     if (this.birdTo.distanceTo(goal) > .9) { this.birdFrom.copy(this.birdAt); this.birdFlies = 0; } this.birdTo.copy(goal); const far = this.birdFrom.distanceTo(goal), long = Math.min(2.2, .7 + far * .07), k = easeMore(this.birdFlies / long); this.birdFlies += dt; const flies = this.birdFlies < long; if (flies) { this.birdAt.copy(this.birdFrom).lerp(goal, k).y += Math.sin(k * Math.PI) * Math.min(2.6, far * .22); } else this.birdAt.copy(goal);
-    S.t = this.w; S.op = speaks ? this.voice.mouth : 0; S.blink = blinkAt(this.w, 9); S.head = 0; S.flight = flies || to.fly ? 1 : 0; S.turn = flies ? .14 : 0; S.dir = flies ? (goal.x > this.birdFrom.x ? 1 : -1) : to.turn ?? -1; G.position.copy(this.birdAt); if (to.fly) G.position.y += Math.sin(this.w * 3) * .12; G.scale.setScalar(to.size ?? 1.35); G.rotation.z = 0; this.turnTo(G); this.parrot.act(S); if (speaks) this.speakerX = this.across(G.position.x, G.position.y + .5, G.position.z);
+    S.t = this.w; S.op = speaks ? this.voice.mouth : 0; S.blink = blinkAt(this.w, 9); S.head = 0; S.flight = flies || to.fly ? 1 : 0; S.turn = flies ? .14 : 0; S.dir = flies ? (goal.x > this.birdFrom.x ? 1 : -1) : to.turn ?? -1; G.position.copy(this.birdAt); if (to.fly) G.position.y += Math.sin(this.w * 3) * .12; G.scale.setScalar(to.size ?? 1.35); G.rotation.z = 0; G.rotation.x = to.tilt ?? 0; this.turnTo(G); this.parrot.act(S); if (speaks) this.speakerX = this.across(G.position.x, G.position.y + .5, G.position.z);
   }
   /** Gold falls from above into the pockets. When somebody must pay, it flies away. */
   private poseCoins(): void {

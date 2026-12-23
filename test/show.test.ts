@@ -5,6 +5,7 @@ import { Evening } from '../src/games/evening.ts';
 import { LINES } from '../src/games/words.ts';
 import { answerOf, movesOf } from '../src/games/show/bots.ts';
 import { Show, type Mate } from '../src/games/show/engine.ts';
+import { GOAL, START, SHIP, costOf, makeBay, readCourse, touches } from '../src/games/fog/bay.ts';
 import { byPlace, together } from '../src/games/show/purse.ts';
 import { YARNS } from '../src/games/tavern/lines.ts';
 import { plain } from '../src/games/tavern/rules.ts';
@@ -85,3 +86,17 @@ test('Who turns most wins the wheel, but nobody turns faster than a hand can', (
   assert.ok(most > 60 && most <= 8 * 20 + 9, `${most}`); assert.equal(r.evening.night.crowned, 'p2');
 });
 test('Phones that never answer do not stop the fight for the wheel', () => { for (const n of [1, 3]) { const r = run('wheel', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 110, `${r.seconds} s`); assert.ok(r.evening.night.choices.route); } });
+
+test('A bay always has a free way, but the straight one is never free', () => {
+  for (let seed = 1; seed < 300; seed++) { const { rocks, free } = makeBay(seeded(seed * 31)); assert.ok(rocks.length >= 9, `${rocks.length}`); assert.equal(touches(free, rocks).length, 0); assert.ok(touches([START, GOAL], rocks).length > 0, `${seed}`); for (const r of rocks) { assert.ok(Math.hypot(r.x - START[0], r.y - START[1]) > r.r + SHIP); assert.ok(Math.hypot(r.x - GOAL[0], r.y - GOAL[1]) > r.r + SHIP); } assert.ok(costOf(free, rocks) < costOf([START, GOAL], rocks)); }
+});
+test('Only a course from the ship to the gap counts', () => {
+  assert.equal(readCourse([[50, 95], [50, 50]]), undefined); assert.equal(readCourse([[10, 20], [50, 3]]), undefined); assert.equal(readCourse([[50, 95], [NaN, 4], [50, 3]]), undefined); assert.equal(readCourse('no'), undefined); assert.equal(readCourse(Array.from({ length: 200 }, () => [50, 3])), undefined); assert.deepEqual(readCourse([[52, 92], [30, 50], [49, 5]]), [START, [30, 50], GOAL]);
+});
+test('The crew rows through the fog with one player, with a few and with ten', () => {
+  for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
+    const r = run('fog', n, seed, { real: seed % 2 === 0, before: e => e.night.give('p0', 'telescope') }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 200, `${r.seconds} s`); assert.ok(!night.has('p0', 'telescope')); assert.ok(r.beats.includes('row') && r.beats.at(-1) !== 'row');
+    const all = Array.from({ length: n }, (_, i) => night.purse.of(`p${i}`)); for (const g of all) assert.ok(g > 0 && g <= 251, `${n}: ${all}`); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Adlerauge')); assert.ok(!all.some(Number.isNaN)); assert.ok(r.show.ids.every(k => !k.startsWith('guest-')));
+  }
+});
+test('Phones that never answer do not stop the fog', () => { for (const n of [1, 3]) { const r = run('fog', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 230, `${r.seconds} s`); } });

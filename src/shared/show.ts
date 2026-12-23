@@ -63,7 +63,7 @@ export type Panel = Common & (
   /** Draws a way on a map with the size 100 x 100 */
   | { kind: 'path'; done: boolean }
   /** Strokes with the oar, at the beat of the drum. side: -1 left, 1 right */
-  | { kind: 'row'; side: -1 | 1; every: number; from: number }
+  | { kind: 'row'; side: -1 | 1; /** it goes up with each beat */ beat: number; go: boolean; /** strokes so far, and how good the last one was */ n: number; last: number }
   /** The work on the deck: own actions, and an order for somebody else */
   | { kind: 'deck'; actions: readonly string[]; order: string; for: string; lean: number }
   | { kind: 'cannon'; load: number; out: number; aim: number }

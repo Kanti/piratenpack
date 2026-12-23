@@ -17,7 +17,7 @@ export interface Choices {
 }
 
 export class Night {
-  purse = new Purse(); captain: string | null = null; /** wears the hat, because of the fight for the wheel. Before that, the captain is only on trial. */ crowned: string | null = null; /** has lied best in the tavern */ liar: string | null = null; choices: Choices = {}; moments: Moment[] = []; medals: Medal[] = [];
+  purse = new Purse(); captain: string | null = null; /** wears the hat, because of the fight for the wheel. Before that, the captain is only on trial. */ crowned: string | null = null; /** has lied best in the tavern */ liar: string | null = null; /** has drawn the worst course, or has crashed first. Krakeel makes fun of this one. */ teased: string | null = null; choices: Choices = {}; moments: Moment[] = []; medals: Medal[] = [];
   /** Everybody who ever was in the crew. A phone that is away keeps its name. */
   names = new Map<string, string>(); colors = new Map<string, number>();
   private gear = new Map<string, Set<Gear>>(); private curses = new Map<string, number>();

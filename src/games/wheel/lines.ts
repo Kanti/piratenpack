@@ -4,7 +4,7 @@ export const LINES = {
   k402: 'Keiner? Und da vorne teilt sich der Weg! Links liegt der Nebel, rechts sind die Riffe.',
   k403: 'Wir brauchen einen echten Kapitän. Wer am meisten kurbelt, bekommt den Hut!',
   k404: 'Dreht mit dem Finger Kreise, so schnell ihr könnt! Los!',
-  k405: 'Schneller! Wir sind gleich da!',
+  k405: 'Los, dreht weiter! Gleich haben wir einen Kapitän!',
   k406: 'Halt! Alle Finger weg vom Steuer!',
   k407: 'Der Hut passt! Wir haben einen Kapitän.',
   k408: 'Und wer ganz hinten steht: Arme ausschütteln, nicht weinen.',

@@ -1,4 +1,5 @@
 // The panels for games in real time: the finger does something again and again, and the server counts it.
+import { GOAL, START, shoreOf } from '../games/fog/bay.ts';
 import { addKind, buzz, el, type Maker } from './panel.ts';
 
 const TAU = Math.PI * 2, SVG = (box: string, inner: string) => `<svg viewBox="${box}" aria-hidden="true">${inner}</svg>`;
@@ -30,3 +31,33 @@ const spin: Maker<'spin'> = (box, send, first) => {
   return { update(q) { p = q; w.classList.toggle('waits', !q.go); }, end: () => sum.flush() };
 };
 addKind('spin', spin);
+
+// ---------------------------------------------------------------- The map: one line from the ship to the gap
+const at2 = (P: readonly (readonly [number, number])[]) => P.map(([x, y]) => `${Math.round(x * 10) / 10} ${Math.round(y * 10) / 10}`).join('L');
+const path: Maker<'path'> = (box, send) => {
+  const swirl = [[22, 30], [70, 22], [48, 50], [20, 68], [78, 62], [52, 80]].map(([x, y]) => `<path d="M${x! - 9} ${y}a7 5 0 1 1 9 4a4 3 0 1 1 -3 -5" fill="none" stroke="#fffdf2" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>`).join('');
+  const w = el('div', 'paper map'); w.innerHTML = SVG('0 -5 100 110', `<rect y="-5" width="100" height="110" fill="#8fa9c6"/>${swirl}${([-1, 1] as const).map(s => `<path d="M${s < 0 ? -9 : 109} 112L${at2(shoreOf(s))}L${s < 0 ? -9 : 109} -9Z" fill="#c9a77a" stroke="#1b1836" stroke-width="1.1"/>`).join('')}<circle class="to" cx="${GOAL[0]}" cy="${GOAL[1] + 3}" r="6.5" fill="none" stroke="#ffd670" stroke-width="2"/><path class="under" fill="none" stroke="#1b1836" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/><path class="line" fill="none" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><g class="ship" transform="translate(${START[0]} ${START[1]})"><path d="M-4.4 5.5C-6.4 0 -3 -6.5 0 -9.5C3 -6.5 6.4 0 4.4 5.5Z" fill="#b98258" stroke="#1b1836" stroke-width="1.2"/><path d="M-5.8 1.5C-3 -3.4 3 -3.4 5.8 1.5Z" fill="#fffdf2" stroke="#1b1836" stroke-width="1"/></g>`);
+  const note = el('p', 'paper say', 'Fang beim Schiff an'), svg = w.firstElementChild as SVGSVGElement, lines = [...w.querySelectorAll<SVGPathElement>('.line,.under')], ship = w.querySelector<SVGElement>('.ship')!; box.append(w, note); let way: [number, number][] = [], draws = false, given = false;
+  const spot = (e: PointerEvent): [number, number] => { const m = svg.getScreenCTM()!.inverse(), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m); return [Math.min(100, Math.max(0, p.x)), Math.min(100, Math.max(0, p.y))]; }, far = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!), show = () => { for (const l of lines) l.setAttribute('d', way.length > 1 ? `M${at2(way)}` : ''); };
+  w.onpointerdown = e => { const p = spot(e), end = way.at(-1); if (!given && end && way.length > 1 && far(p, end) < 14 && far(p, START) > 9) draws = true; else if (far(p, START) < 17 || p[1] > 84) { way = [[...START]]; given = false; draws = true; note.textContent = 'Und jetzt bis zur Lücke'; } else { buzz(60); ship.classList.remove('calls'); void w.offsetWidth; ship.classList.add('calls'); note.textContent = 'Fang beim Schiff an'; return; } buzz(12); w.setPointerCapture(e.pointerId); show(); };
+  w.onpointermove = e => { if (!draws) return; for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = spot(q); if (far(p, way.at(-1)!) > 1.6) way.push(p); } show(); if (far(way.at(-1)!, GOAL) < 7 || way.at(-1)![1] < 4) finish(); };
+  const finish = () => { draws = false; if (far(way.at(-1)!, GOAL) > 15) { way.pop(); note.textContent = 'Die Lücke ist in der Mitte'; show(); return; } way.push([...GOAL]); given = true; show(); buzz([25, 40, 60]); note.textContent = 'Abgegeben! Neuer Versuch? Fang wieder beim Schiff an.'; send(thin(way)); };
+  w.onpointerup = w.onpointercancel = () => { if (!draws) return; draws = false; if (far(way.at(-1)!, GOAL) < 15) finish(); else note.textContent = 'Weiter! Setz den Finger am Ende der Linie an.'; };
+  return { update() { /* The line belongs to the finger. */ } };
+};
+/** At most 60 points. The server does not need more. */
+const thin = (way: [number, number][]): [number, number][] => { const n = Math.min(60, way.length), L = Array.from({ length: n }, (_, i) => way[Math.round(i / (n - 1) * (way.length - 1))]!); return L.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]); };
+addKind('path', path);
+
+// ---------------------------------------------------------------- The oar: one stroke for each beat of the drum
+const row: Maker<'row'> = (box, send, first) => {
+  let p = first, from: number | null = null, sent = false; const w = el('div', 'oar'), word = el('p', 'paper say', 'Warte auf die Trommel'); w.dataset.side = first.side < 0 ? 'left' : 'right'; w.innerHTML = `<i class="beat"></i><i class="beat two"></i>${SVG('-60 -200 120 400', '<g><rect x="-9" y="-190" width="18" height="290" rx="8" fill="#dcae80"/><path d="M-9 70C-34 96 -36 160 -22 188Q0 200 22 188C36 160 34 96 9 70Z" fill="#b98258"/><path d="M-9 70C-34 96 -36 160 -22 188Q0 200 22 188C36 160 34 96 9 70Z" fill="none"/></g>')}`; box.append(w, word); const oar = w.querySelector<SVGElement>('svg')!;
+  const pull = (k: number) => { oar.style.transform = `translateY(${k * 24}%) rotate(${-p.side * (k - .3) * 22}deg)`; };
+  w.onpointerdown = e => { w.setPointerCapture(e.pointerId); from = e.clientY; sent = false; oar.style.transition = 'none'; };
+  w.onpointermove = e => { if (from === null) return; const k = Math.abs(e.clientY - from) / w.clientHeight; pull(Math.max(-1, Math.min(1.3, (e.clientY - from) / w.clientHeight * 2.4))); if (k > .24 && !sent) { sent = true; if (p.go) send(1); buzz(14); } };
+  w.onpointerup = w.onpointercancel = e => { if (from !== null && !sent && p.go) { const k = Math.abs(e.clientY - from) / w.clientHeight; if (k > .07) send(Math.round(k / .24 * 100) / 100); } from = null; oar.style.transition = ''; oar.style.transform = ''; };
+  return { update(q) {
+    if (q.beat !== p.beat && q.go) { buzz(18); w.classList.toggle('odd'); } if (q.n !== p.n) { word.textContent = q.last >= .95 ? 'Genau im Takt!' : q.last >= .6 ? 'Gut!' : 'Nicht im Takt!'; word.dataset.how = q.last >= .95 ? 'gold' : q.last >= .6 ? 'good' : 'bad'; } else if (q.go && !p.go) word.textContent = 'Wisch nach unten!'; p = q;
+  } };
+};
+addKind('row', row);
