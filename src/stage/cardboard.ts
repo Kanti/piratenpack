@@ -1,7 +1,7 @@
 // Cardboard: turns a drawing into a part with thickness, a dark back and a shadow.
 // 1 unit in the scene = 100 drawing points. The figures are drawn again and stand in the room as paper puppets.
 import * as THREE from 'three';
-import { ART, CREW, PART, Puppet, lerp, paintParts, placePictures, sat, setScale, sheet, useStyle, type G2, type Sheet } from './paintbox.js';
+import { ART, CREW, PART, Puppet, lerp, paintParts, paperPalm, placePictures, sat, setScale, sheet, useStyle, type G2, type Sheet } from './paintbox.js';
 import { needParts } from './crew.ts';
 import { INKED, tone } from './tone.ts';
 import { PARROT_DRAWINGS, PIRATE_DRAWINGS, TALKERS, TALKER_DRAWINGS, blinkAt, parrotCutout, parrotDrawing, parrotState, pirateCutout, pirateDrawing, setUpParrot, setUpPirate, talker, talkerCutout, talkerDrawing, type Cutout, type Drawn, type Order, type ParrotState, type Pose, type Temper } from './cutout.ts';
@@ -41,6 +41,8 @@ export function cardboard(c: HTMLCanvasElement, w: number, h: number, ax: number
 }
 export const drawing = (w: number, h: number, fn: (g: G2) => void, k = 1.4): Sheet => { const [c, g] = sheet(w, h, k); fn(g); return c; };
 export const piece = (w: number, h: number, ax: number, ay: number, fn: (g: G2) => void, o: CardOptions = {}): Card => cardboard(drawing(w, h, g => { g.translate(ax, ay); fn(g); }, o.k || 1.4), w, h, ax, ay, o);
+/** A palm on its own sheet. The sheet has room for all leaves. */
+export const palmPiece = (h: number, lean: number, o: CardOptions = {}): Card => { const half = h * .68 + Math.abs(lean) + 10, up = h * 1.52 + 10; return piece(half * 2, up + 24, half, up, g => paperPalm(g, 0, 0, h, lean), o); };
 
 /** Paints the crew. Everything else needs this first. */
 export function openPaintbox(): void { useStyle(5); setScale(1.5); for (const id in CREW) if (id === 'berta' || id === 'ironTooth' || !(id in TALKERS || Object.values(TALKERS).includes(id))) PART[id] = paintParts(CREW[id]!); ART.places = placePictures(); }

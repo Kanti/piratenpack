@@ -9,5 +9,5 @@ export const tripping = (t: number): { walk: number; fall: number; leg: number }
 /** The leg with the boot. It starts at the hip and shows to the right. */
 export function buildLeg(): Card {
   const cut = (g: CanvasRenderingContext2D, P: readonly (readonly number[])[], c: [string, string, string]) => form(g, sp(P as readonly Point[]), { c, ink: 5, n: 10 });
-  return piece(210, 110, 20, 50, g => { cut(g, [[-14, -18], [60, -15], [112, -13, 1], [112, 15, 1], [56, 18], [-14, 18]], ['#6a6a88', '#4a4468', '#2c2140']); cut(g, [[100, -19, 1], [140, -20], [146, -44], [170, -46], [176, -12], [170, 21], [100, 21, 1]], ['#a8704a', '#7e4732', '#4c2c48']); }, { d: .14, n: 2 });
+  return piece(216, 120, 24, 58, g => { cut(g, [[-14, -18], [60, -15], [112, -13, 1], [112, 15, 1], [56, 18], [-14, 18]], ['#6a6a88', '#4a4468', '#2c2140']); cut(g, [[100, -19, 1], [140, -20], [146, -44], [170, -46], [176, -12], [170, 21], [100, 21, 1]], ['#a8704a', '#7e4732', '#4c2c48']); }, { d: .14, n: 2 });
 }

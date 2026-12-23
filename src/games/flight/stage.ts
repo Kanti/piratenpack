@@ -19,13 +19,13 @@ function cloud(k: number): (g: G2) => void {
 interface Puff { all: THREE.Group; x: number; y: number; z: number; speed: number }
 
 export class FlightStage extends ShowStage {
-  private puffs: Puff[] = []; private paper: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; private ink: G2; private words = ''; private strings: THREE.Line[]; private stars: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>; private old = new THREE.Color(); private to = new THREE.Color(); private shone = new THREE.Color('#fff'); private lit = new THREE.Color('#fff'); private began = -1; private gone = 0;
+  private puffs: Puff[] = []; private paper: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; private ink: G2; private words = ''; private strings: THREE.Mesh[]; private stars: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>; private old = new THREE.Color(); private to = new THREE.Color(); private shone = new THREE.Color('#fff'); private lit = new THREE.Color('#fff'); private began = -1; private gone = 0;
   constructor(kit: Kit) {
     super(kit); const sc = this.scene; this.amb.intensity = 2.2; this.sun.intensity = 1.2; this.sunFrom.set(-8, 20, 24);
     const kinds: (() => Card)[] = [0, 1, 2].map(k => piece(560, 300, 280, 210, cloud(k), { d: .03, n: 1, cast: false }) as Card).map(c => () => c.clone() as Card);
     for (let i = 0; i < MANY; i++) { const z = -26 + i * 2.9, all = new THREE.Group(); all.add(kinds[i % 3]!()); all.scale.setScalar(1.5 + h1(i) * .9); sc.add(all); this.puffs.push({ all, x: h1(i + 5) * WIDE * 2, y: (h1(i + 11) - .5) * 15 + (i % 2 ? 4 : -4), z, speed: 3.4 + h1(i + 3) * 1.6 }); }
     const [c, g] = (() => { const c = document.createElement('canvas'); c.width = 900; c.height = 260; return [c, c.getContext('2d')!] as const; })(); this.ink = g as unknown as G2; const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; this.paper = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.6, 24, 1), new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: .4, side: THREE.DoubleSide })); sc.add(this.paper);
-    this.strings = [0, 1].map(() => { const L = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: toColor('#7e4732') })); L.frustumCulled = false; sc.add(L); return L; });
+    this.strings = [0, 1, 2].map(i => { const L = new THREE.Mesh(new THREE.PlaneGeometry(1, i < 2 ? .07 : .1), new THREE.MeshBasicMaterial({ color: toColor(i < 2 ? '#dcae80' : '#7e4732') })); L.frustumCulled = false; sc.add(L); return L; });
     const P = new Float32Array(90 * 3); for (let i = 0; i < 90; i++) P.set([(h1(i) - .5) * 90, (h1(i + 200) - .5) * 50, -40], i * 3); this.stars = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(P, 3)), new THREE.PointsMaterial({ color: toColor('#ffe9a8'), size: .3, transparent: true, opacity: 0 })); this.stars.frustumCulled = false; sc.add(this.stars);
   }
   protected override get still(): boolean { return true; }
@@ -33,7 +33,8 @@ export class FlightStage extends ShowStage {
   protected place(): Place { return { x: 0, z: 40, gone: true, jump: true }; }
   /** He comes from the left, stays in the middle while he speaks, and leaves to the right. */
   private get flies(): number { return -19 + 21.6 * easeMore(this.t / 1.7) + this.gone * 16; }
-  protected perch(): Perch { return { at: [this.flies, Math.sin(this.w * 1.3) * .5 - .6, 0], fly: true, turn: 1, size: 1.9, jump: true }; }
+  private get high(): number { return Math.sin(this.w * 1.3) * .5 - .6; }
+  protected perch(): Perch { return { at: [this.flies, this.high, 0], fly: true, turn: 1, size: 1.9, jump: true }; }
   protected music(): Music { return { speed: 10, race: false, ending: -1, storm: 0, film: true, wood: 0 }; }
   protected play(dt: number): void {
     const t = this.t, w = this.w, D = this.data, [sky, light, stars] = SKIES[String(D.to)] ?? SKIES.wheel!, closes = this.v.show.closes; if (this.began !== this.v.show.at || t < .02) { this.began = this.v.show.at; if (t < .5) { this.old.copy(cover.color); this.sky.copy(this.old); this.shone.copy(this.lit); } }
@@ -41,7 +42,8 @@ export class FlightStage extends ShowStage {
     // The camera still goes up at the start, and at the end it goes down again. So the clouds go down first, and then up.
     this.gone = closes === null ? 0 : sat((this.v.clock - closes) / CLOSES); const high = (1 - sat(t / 1.6)) ** 2 * 26 + this.gone ** 2 * 26; for (const p of this.puffs) { const x = ((p.x - w * p.speed) % (WIDE * 2) + WIDE * 2) % (WIDE * 2) - WIDE; p.all.position.set(x, p.y + high + Math.sin(w * .5 + p.x) * .2, p.z); }
     const words = (D.banner as string[] | undefined ?? []).join('|'); if (words !== this.words) this.write(this.words = words);
-    const M = this.paper, X = this.flies, y = Math.sin(w * 1.3 - .5) * .5 - .6, A = M.geometry.attributes.position!; M.visible = !!words; for (let i = 0; i < A.count; i++) { const u = A.getX(i) / 9 + .5, wave = (1.15 - u) * .42; A.setY(i, (i < 25 ? 1.3 : -1.3) + Math.sin(w * 6 + u * 7) * wave); A.setZ(i, Math.cos(w * 6 + u * 7) * wave * .8); } A.needsUpdate = true; M.position.set(X - 7.4, y, -.3); this.strings.forEach((L, i) => { const Q = L.geometry.attributes.position!; L.visible = M.visible; Q.setXYZ(0, X - .9, y + .1, -.1); Q.setXYZ(1, X - 2.95, y + (i ? -1.05 : 1.05) + Math.sin(w * 6 + 7) * .06, -.3); Q.needsUpdate = true; });
+    const M = this.paper, X = this.flies, y = Math.sin(w * 1.3 - .5) * .5 - .6, A = M.geometry.attributes.position!; M.visible = !!words; for (let i = 0; i < A.count; i++) { const u = A.getX(i) / 9 + .5, wave = (1.15 - u) * .42; A.setY(i, (i < 25 ? 1.3 : -1.3) + Math.sin(w * 6 + u * 7) * wave); A.setZ(i, Math.cos(w * 6 + u * 7) * wave * .8); } A.needsUpdate = true; M.position.set(X - 7.4, y, -.3); // Two strings go from the banner to a belt around his belly. They follow each beat of his wings.
+    const by = this.parrot.G.position.y + .92, belt = X - .36, end = X - 2.95; this.strings.forEach((L, i) => { const [ax, ay, bx, cy] = i < 2 ? [end, y + (i ? -1.05 : 1.05) + Math.sin(w * 6 + 7) * .06, belt, by] : [belt - .05, by, X + .4, by - .06]; L.visible = M.visible; L.position.set((ax + bx) / 2, (ay + cy) / 2, i < 2 ? -.1 : .25); L.rotation.z = Math.atan2(cy - ay, bx - ax); L.scale.x = Math.hypot(bx - ax, cy - ay); });
     if (this.is('fly') && this.once(.2)) this.sound.whoosh();
   }
   private write(words: string): void {

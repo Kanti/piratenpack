@@ -59,7 +59,7 @@ export class ReefStage {
   constructor(private camera: THREE.PerspectiveCamera, private sound: Sound, private voice: Voice, private cast: Cast, private parrot: Parrot) {
     const sc = this.scene, p = REEF; sc.fog = new THREE.Fog(toColor('#c4e2d6'), 58, 132);
     this.ship = buildShip(); this.gull.add(this.ship); this.sea = buildOpenSea(p); this.sky = buildSky(p); sc.add(this.gull, this.sea, this.sky);
-    this.anchor = piece(150, 190, 75, 20, g => { form(g, sp([[-9, 0, 1], [9, 0, 1], [9, 104, 1], [46, 84], [66, 52, 1], [72, 96], [40, 140], [0, 156], [-40, 140], [-72, 96], [-66, 52, 1], [-46, 84], [-9, 104, 1]]), { c: ['#6a6a88', '#4a4468', '#1b1836'] }); form(g, sp([[-38, 18, 1], [38, 18, 1], [38, 32, 1], [-38, 32, 1]]), { c: ['#dcae80', '#b98258', '#7e4732'] }); }, { d: .16 });
+    this.anchor = piece(176, 200, 88, 24, g => { form(g, sp([[-9, 0, 1], [9, 0, 1], [9, 104, 1], [46, 84], [66, 52, 1], [72, 96], [40, 140], [0, 156], [-40, 140], [-72, 96], [-66, 52, 1], [-46, 84], [-9, 104, 1]]), { c: ['#6a6a88', '#4a4468', '#1b1836'] }); form(g, sp([[-38, 18, 1], [38, 18, 1], [38, 32, 1], [-38, 32, 1]]), { c: ['#dcae80', '#b98258', '#7e4732'] }); }, { d: .16 });
     this.chain = mesh(new THREE.CylinderGeometry(.06, .06, 1, 6), lambert({ color: 0x4a4468 })); this.ship.add(this.anchor, this.chain);   // They are a part of the ship, so they roll with it.
     this.captain = new Pirate('captain', 0); sc.add(this.captain.G);
     this.rocks = Array.from({ length: 44 }, (_, i) => new Rock(i)); this.sideRocks = Array.from({ length: 26 }, (_, i) => new Rock(44 + i)); this.coast = buildCoast(24); this.sharks = Array.from({ length: 6 }, buildShark); sc.add(...this.coast, ...this.rocks, ...this.sideRocks, ...this.sharks);

@@ -29,7 +29,7 @@ export class OracleStage extends ShowStage {
   private glow = new THREE.PointLight(toColor('#c6f0a4'), 0, 90, .6); private spot = new THREE.PointLight(toColor('#fff5d0'), 0, 14, 1.2); private open = 0; private seeX = 0; private seeY = 0; private wide = 1; private shown = new Map<string, number>(); private popped = new Map<string, number>(); private dark = 0;
   constructor(kit: Kit) {
     super(kit); const sc = this.scene, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D = sc): T => { m.position.set(x, y, z); into.add(m); return m; }; sc.add(this.out, this.inside, this.glow, this.spot); sc.fog = new THREE.Fog(toColor('#28508a'), 60, 190); this.sunFrom.set(-10, 24, 20);
-    put(this.sea, 0, SEA, 0, this.out); put(this.skyModel, 0, -1.5, 4, this.out); this.out.add(buildDeck().all); put(this.rock, 0, SEA, ROCK.z, this.out).scale.setScalar(ROCK.s); this.rock.add(piece(1000, 1000, 500, 940, rock, { d: 1.2, n: 4, k: 1.2 })); put(this.face, 0, 5.1, 0, this.rock); this.island = put(piece(1200, 620, 600, 600, isle, { d: .3, n: 2, k: 1 }), 0, SEA, -80, this.out); this.island.scale.setScalar(4.6);
+    put(this.sea, 0, SEA, 0, this.out); put(this.skyModel, 0, -1.5, 4, this.out); this.out.add(buildDeck().all); put(this.rock, 0, SEA, ROCK.z, this.out).scale.setScalar(ROCK.s); this.rock.add(piece(1080, 1000, 540, 940, rock, { d: 1.2, n: 4, k: 1.2 })); put(this.face, 0, 5.1, 0, this.rock); this.island = put(piece(1200, 620, 600, 600, isle, { d: .3, n: 2, k: 1 }), 0, SEA, -80, this.out); this.island.scale.setScalar(4.6);
     { const c = cotton(); this.puffs = Array.from({ length: 10 }, (_, k) => ({ m: put(twin(c), 0, 0, 0, this.out), k })); }
 
     // Behind the pupil

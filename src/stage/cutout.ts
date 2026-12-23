@@ -59,7 +59,7 @@ export function pirateDrawing(t: number, i: number, o: Pose): number {
 export const parrotState = () => ({ t: 0, op: 0, flight: 0, turn: 0, blink: 1, dir: 1, head: 0 });
 export type ParrotState = ReturnType<typeof parrotState>;
 export const PARROT_DRAWINGS = 24;
-export function parrotCutout(s: ParrotState, k?: number): Cutout { const Q = parrotParts(); return new Cutout(400, 430, 200, 380, g => paintParrot(g, Q, s), { k }); }
+export function parrotCutout(s: ParrotState, k?: number): Cutout { const Q = parrotParts(); return new Cutout(400, 474, 200, 380, g => paintParrot(g, Q, s), { k }); }
 /** 0 to 2 sit, 3 blinks, 4 to 11 talk (two sizes of the open beak, four steps), 12 to 23 fly (closed or open beak, six steps). */
 export function setUpParrot(s: ParrotState, n: number): void {
   const fly = n >= 12, talk = n >= 4 && !fly; Object.assign(s, { dir: 1, turn: 0, head: 0, flight: fly ? 1 : 0, blink: n === 3 ? -.05 : 1, op: fly ? (n >= 18 ? .8 : 0) : talk ? (n >= 8 ? 1 : .4) : 0, t: fly ? n % 6 / 6 * TAU / 26 : talk ? n % 4 / 4 * TAU / 7 : n < 3 ? Math.asin((n - 1) * .8) / 2.1 : 0 });

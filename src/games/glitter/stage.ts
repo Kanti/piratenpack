@@ -1,7 +1,7 @@
 // The island of the parrots. It opens like a pop-up book, some hundred parrots land on it, and the aunt of Krakeel sits in her nest and wants all colours.
 import * as THREE from 'three';
 import { INK, TAU, ell, form, keepTones as keep, lerp, paperPalm, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
-import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
+import { drawing, lambert, palmPiece, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
 import { DAWN } from '../../stage/harbor.ts';
 import { ease, easeMore } from '../../stage/path.ts';
 import { photos } from '../../stage/photos.ts';
@@ -66,8 +66,8 @@ export class GlitterStage extends ShowStage {
     // Each part lies flat on the page, and then it stands up.
     const page = (m: THREE.Object3D, x: number, y: number, z: number, at: number): void => { const G = put(new THREE.Group(), x, y, z); G.add(m); this.pages.push({ m: G, at }); };
     page(piece(2780, 860, 1390, 790, mountain, { d: .3, k: .7 }), 2, 0, -8.6, .1); page(piece(920, 300, 460, 250, bush(4, LEAF), { d: .2, k: 1 }), -6.6, 0, -5.4, .55); page(piece(920, 300, 460, 250, bush(9, DEEP), { d: .2, k: 1 }), 11.4, 0, -4.8, .7); page(piece(920, 300, 460, 250, bush(12, LEAF), { d: .2, k: 1 }), 1.6, 0, -6.4, .4);
-    for (const [x, z, h, lean, at] of [[-10.6, -3.6, 520, 60, .8], [-3.6, -4.8, 640, -50, .95], [1.2, -4.2, 560, 40, 1.05], [12.2, -3.2, 600, -70, 1.15], [15.2, -1.2, 460, 60, 1.3]] as const) page(piece(620, h + 220, 310, h + 170, g => paperPalm(g, 0, 0, h, lean), { d: .2, k: .9 }), x, 0, z, at);
-    const N = put(new THREE.Group(), NEST.x, 0, NEST.z); this.pages.push({ m: N, at: 1.45 }); put(piece(420, 260, 210, 245, stump, { d: .9 }), 0, 0, -.1, N); put(piece(560, 150, 280, 110, nestBack, { d: .2 }), 0, NEST.y + .5, -.75, N); this.heap = put(piece(480, 310, 240, 110, heap, { d: .3, glow: .22 }), 0, NEST.y, .05, N); this.front = put(piece(560, 260, 280, 100, nestFront, { d: .35 }), 0, NEST.y + .12, .55, N);
+    for (const [x, z, h, lean, at] of [[-10.6, -3.6, 520, 60, .8], [-3.6, -4.8, 640, -50, .95], [1.2, -4.2, 560, 40, 1.05], [12.2, -3.2, 600, -70, 1.15], [15.2, -1.2, 460, 60, 1.3]] as const) page(palmPiece(h, lean, { d: .2, k: .9 }), x, 0, z, at);
+    const N = put(new THREE.Group(), NEST.x, 0, NEST.z); this.pages.push({ m: N, at: 1.45 }); put(piece(420, 260, 210, 245, stump, { d: .9 }), 0, 0, -.1, N); put(piece(600, 150, 300, 110, nestBack, { d: .2 }), 0, NEST.y + .5, -.75, N); this.heap = put(piece(480, 310, 240, 110, heap, { d: .3, glow: .22 }), 0, NEST.y, .05, N); this.front = put(piece(600, 260, 300, 100, nestFront, { d: .35 }), 0, NEST.y + .12, .55, N);
     this.add('aunt', 'aunt', 1.5);
 
     // The birds: two pictures while they fly and one while they sit, for each kind of feathers

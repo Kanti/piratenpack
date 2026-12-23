@@ -57,7 +57,7 @@ export class DuelStage extends ShowStage {
     { const a = piece(280, 280, 140, 140, bang, { d: .03, n: 1, glow: .9, cast: false }), b = piece(300, 260, 150, 236, () => { }, { d: .04, n: 1 }), c = cotton(); b.show(textureOf(splashPicture())); const many = (m: Card, n: number) => Array.from({ length: n }, () => { const q = twin(m); q.visible = false; sc.add(q); return q; }); this.pool = { bang: many(a, 12), splash: many(b, 8), puff: many(c, 26) }; }
     { const h = piece(100, 90, 50, 45, hole, { d: .02, n: 1, cast: false }); this.holes = Array.from({ length: 12 }, (_, i) => { const m = twin(h), [x, y] = onEnemy(170 + h1(i + 3) * 660, 720 + h1(i + 40) * 150); m.position.set(x, y, .06 + i * .004); m.rotation.z = h1(i) * 6; m.visible = false; this.enemy.side.add(m); return m; }); }
     this.walls = [false, true].map(open => { const m = put(new THREE.Mesh(new THREE.PlaneGeometry(24, 15), lambert({ map: wall(open), alphaTest: .5 })), 0, HOLE, WALL); m.visible = false; return m; }); this.rope = put(piece(220, 300, 110, 270, rope, { d: .05 }), 0, 0, 0); this.rope.visible = false;
-    this.rock = put(new THREE.Group(), 0, SEA, -62); { const R = piece(1000, 1000, 500, 940, rock, { d: 1.2, n: 4, k: 1 }), e = new Eye(); e.position.set(0, 5.1, 0); e.set(0); this.rock.add(R, e); this.rock.scale.setScalar(3.1); this.rock.visible = false; }
+    this.rock = put(new THREE.Group(), 0, SEA, -62); { const R = piece(1080, 1000, 540, 940, rock, { d: 1.2, n: 4, k: 1 }), e = new Eye(); e.position.set(0, 5.1, 0); e.set(0); this.rock.add(R, e); this.rock.scale.setScalar(3.1); this.rock.visible = false; }
     this.add('ironTooth', 'ironTooth', 1.22);
   }
   private get live(): LiveDuel | null { return this.v.live as LiveDuel | null; }
