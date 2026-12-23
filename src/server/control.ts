@@ -6,7 +6,7 @@ import { readRooms, writeRooms } from './settings.ts';
 
 export const inRace = (box: Partybox) => [...box.rooms.values()].some(r => !r.waiting && !r.empty);
 
-/** GET /racing: yes or no. GET /rooms: the keys of all parties. POST /rooms: takes over these parties. */
+/** GET /racing: yes or no. GET /rooms: the keys of all parties. POST /rooms: takes over these parties. Their evenings come from the files, so both servers need the same folder. */
 export async function startControl(box: Partybox, port: number): Promise<{ port: number; close(): void }> {
   const s = createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/racing') { res.end(inRace(box) ? 'yes' : 'no'); return; }

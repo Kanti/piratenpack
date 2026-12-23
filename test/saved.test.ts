@@ -9,6 +9,7 @@ import { Evening } from '../src/games/evening.ts';
 import { GEAR, Night } from '../src/games/show/night.ts';
 import { LEAVE } from '../src/games/shipyard/timing.ts';
 import { CLOSED } from '../src/games/harbor/timing.ts';
+import { startControl } from '../src/server/control.ts';
 import { Room } from '../src/server/room.ts';
 import { FORMAT, Store, copy, refill, type SavedRoom } from '../src/server/saved.ts';
 import { startServer } from '../src/server/server.ts';
@@ -86,4 +87,16 @@ test('A new server with the same folder takes over the party, and the end of the
     const second = await start(), tv2 = await open(second.port, { t: 'tv', room: room.code, host: room.host }), a2 = await open(second.port, hello); assert.equal((await a2.get('welcome')).id, me.id); assert.equal((await tv2.get('phase')).phase, 'lobby'); assert.equal((await tv2.get('keep')).data, FACE); assert.equal((await tv2.get('room')).short, room.short);
     tv2.send({ t: 'end' }); await tv2.get('end'); assert.deepEqual(readdirSync(dir), ['party-strange.json'], 'A strange file does not stop the server, and its room begins again'); assert.equal(second.rooms.get('strange')!.state, 'tavern'); await second.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Two servers with one folder: a party moves with its evening, also when it began after the start of the new server', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'piratenpack-')), start = async () => { const box = await startServer({ ...settings({ PARTYBOX_MODE: 'server', PARTYBOX_ADDRESS: 'https://party.example.de', PARTYBOX_DATA: dir }, []), port: 0, speedFile: null }), control = await startControl(box, 0); return { box, control, rooms: (body?: string) => fetch(`http://127.0.0.1:${control.port}/rooms`, body === undefined ? {} : { method: 'POST', body }).then(a => a.text()) }; };
+  const party = (box: { rooms: Map<string, Room> }, code: string) => { const r = box.rooms.get(code)!, w = socket([]), tv = socket([]); r.tvJoins(tv); const id = r.phoneJoins(w, A, 'Ada')!; r.keep(id, 'face', FACE); r.go(null, 'wheel'); inside(r).evening.clock = 99; r.phoneLeaves(id, w); r.tvLeaves(tv); return id; };
+  const old = await start(), code = async () => { const s = new Socket(`ws://localhost:${old.box.port}/ws`, { origin: `http://localhost:${old.box.port}` }), got = new Promise<string>(ok => s.on('message', d => { const m = JSON.parse(String(d)); if (m.t === 'room') ok(m.code); })); await new Promise(ok => s.once('open', ok)); s.send('{"t":"tv"}'); const c = await got; s.close(); await new Promise(ok => s.once('close', ok)); return c; };
+  let next: Awaited<ReturnType<typeof start>> | null = null;
+  try {
+    const before = await code(), a = party(old.box, before); next = await start(); const after = await code(), b = party(old.box, after); assert.equal(next.box.rooms.has(after), false);
+    assert.equal(await next.rooms(await old.rooms()), 'ok'); old.control.close(); await old.box.close();
+    for (const [c, id] of [[before, a], [after, b]] as const) { const r: Room = next.box.rooms.get(c)!, w = socket([]); assert.equal(r.state, 'lobby'); assert.equal(inside(r).players[0]!.face, FACE); assert.equal(r.phoneJoins(w, A, 'Ada'), id); r.tvJoins(socket([])); r.go(null); assert.equal(r.state, 'show', 'The evening goes on'); }
+  } finally { if (next) { next.control.close(); await next.box.close(); } rmSync(dir, { recursive: true, force: true }); }
 });
