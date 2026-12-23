@@ -2,6 +2,7 @@
 // The server says which kind of panel it is. Each kind builds its own few elements and sends an answer.
 import type { Option, Panel, Purse } from '../shared/show.ts';
 import { numberAt, placeOf } from '../games/show/bots.ts';
+import { digits } from '../stage/digits.ts';
 import { hasIcon, iconUrl } from '../stage/icons.ts';
 import { Shouter } from './shout.ts';
 import { faceOf } from './view.ts';
@@ -30,7 +31,7 @@ const choice: Maker<'choice'> = (box, send, first) => {
 
 const number: Maker<'number'> = (box, send, first) => {
   let p = first, n = first.done ?? first.start; const amount = el('output', 'amount'), unit = el('small', '', p.unit), sheet = el('div', 'paper count'), row = el('div', 'slider'), less = el('button', 'paper', '−'), more = el('button', 'paper', '+'), track = el('div', 'track'), knob = el('i'), go = el<HTMLButtonElement>('button', 'paper go', p.send); sheet.append(amount, unit); track.append(knob); row.append(less, track, more); box.append(sheet, row, go);
-  const show = () => { amount.textContent = n.toLocaleString('de'); track.style.setProperty('--at', String(placeOf(p, n))); go.disabled = p.done === n; go.textContent = p.done === null ? p.send : p.done === n ? 'Abgegeben' : 'Ändern'; }, set = (to: number) => { to = Math.min(p.max, Math.max(p.min, to)); if (to === n) return; n = to; show(); };
+  const show = () => { digits(amount, n.toLocaleString('de')); track.style.setProperty('--at', String(placeOf(p, n))); go.disabled = p.done === n; go.textContent = p.done === null ? p.send : p.done === n ? 'Abgegeben' : 'Ändern'; }, set = (to: number) => { to = Math.min(p.max, Math.max(p.min, to)); if (to === n) return; n = to; show(); };
   const drag = (e: PointerEvent) => { const r = track.getBoundingClientRect(); set(numberAt(p, Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)))); };
   track.onpointerdown = e => { track.setPointerCapture(e.pointerId); drag(e); track.onpointermove = drag; }; track.onpointerup = track.onpointercancel = () => { track.onpointermove = null; };
   // A long touch counts on faster and faster.

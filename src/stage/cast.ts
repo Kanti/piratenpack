@@ -21,7 +21,7 @@ export class Cast {
 }
 
 /** The place above each head on the screen, from 0 to 1. The names and the gold hang there. */
-export function headsOf(L: Iterable<readonly [id: string, G: THREE.Object3D]>, cam: THREE.Camera): { id: string; x: number; y: number }[] {
-  return [...L].filter(([, G]) => G.visible).map(([id, G]) => { AIM.set(G.position.x, G.position.y + 2.95 * G.scale.y, G.position.z).project(cam); return { id, x: AIM.x / 2 + .5, y: .5 - AIM.y / 2 }; });
+export function headsOf(L: Iterable<readonly [id: string, G: THREE.Object3D, /** where the figure stands, without its hops */ at?: THREE.Vector3]>, cam: THREE.Camera): { id: string; x: number; y: number }[] {
+  return [...L].filter(([, G]) => G.visible).map(([id, G, at = G.position]) => { AIM.set(at.x, at.y + 2.95 * G.scale.y, at.z).project(cam); return { id, x: AIM.x / 2 + .5, y: .5 - AIM.y / 2 }; });
 }
 const AIM = new THREE.Vector3();

@@ -3,6 +3,7 @@ import { LENGTHS, LENGTH_NAMES, type Gold } from '../shared/show.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { recordingsFor, recordingsOf } from '../games/lines.ts';
 import type { ReefView } from '../games/reef-slalom/stage.ts';
+import { Still, digits } from '../stage/digits.ts';
 import { forgetPhotos, keepFace, photos } from '../stage/photos.ts';
 import { CRY, unpackCry } from '../shared/keepsake.ts';
 import { Ping } from '../shared/latency.ts';
@@ -47,7 +48,7 @@ function hold(h: Held | null, clock: number): void {
 }
 function showCount(): void {
   if (!held) return; const left = Math.ceil((goesOn - performance.now()) / 1000), texts = held.back === null ? ['Pause', held.by ? `${held.by} hat das Spiel angehalten. Weiter geht es mit jedem Handy.` : 'Weiter geht es mit jedem Handy oder mit einem Klick.'] : [String(Math.max(1, left)), 'Gleich geht es weiter!'];
-  ['pauseTitle', 'pauseText'].forEach((id, i) => { if ($(id).textContent !== texts[i]) $(id).textContent = texts[i]!; });
+  ['pauseTitle', 'pauseText'].forEach((id, i) => digits($(id), texts[i]!));
 }
 
 /** The world at this moment: the last one of the server, moved on by the time since then */
@@ -78,12 +79,12 @@ function showCrew(): void {
   const measured = measuring ? crew.filter(c => c.here && !c.bot) : [];
   $('crew').replaceChildren(...crew.map(c => { const l = el('li', c.here ? 'paper' : 'paper gone'); l.append(dot(c.color), el('span', '', c.here ? c.name : `${c.name} (Handy weg)`)); if (measured.includes(c) && c.ms !== null) l.append(el('small', '', `${c.ms} ms`)); if (measured.includes(c) && c.load) l.append(el('small', '', `${c.load.fps} FPS · JS ${number(c.load.js)} ms (${number(c.load.busy)} %)`)); return l; }));
   const s = measured.reduce<PlayerInfo | null>((a, b) => (b.ms ?? -1) > (a?.ms ?? -1) ? b : a, null); $('latency').hidden = !s?.ms;
-  if (s?.ms) $('latency').textContent = `Vom Neigen bis zum Bild ${s.ms} ms${s.parts ? `: Netz ${Math.max(0, s.ms - s.parts.server - s.parts.picture)}, Server ${s.parts.server}, Fernseher ${s.parts.picture}` : ''}`;
+  if (s?.ms) digits($('latency'), `Vom Neigen bis zum Bild ${s.ms} ms${s.parts ? `: Netz ${Math.max(0, s.ms - s.parts.server - s.parts.picture)}, Server ${s.parts.server}, Fernseher ${s.parts.picture}` : ''}`);
   updateButtons();
 }
 /** The small counter in the corner. When the computer is too slow, the picture gets fewer pixels, and the counter tells it. */
 function showSpeed(): void {
-  $('fps').hidden = !measuring || !fps; $('fps').textContent = `${Math.round(fps)} FPS · ${picture?.lines ?? 0}p`;
+  $('fps').hidden = !measuring || !fps; digits($('fps'), `${Math.round(fps)} FPS · ${picture?.lines ?? 0}p`);
 }
 const trials = new Trials(run => send({ t: 'trial', run }));
 function updateButtons(): void {
@@ -98,15 +99,15 @@ function showInvite(pause: boolean): void { for (const [id, text] of [['title', 
 let saved = -1; const remember = (choices: unknown) => { try { localStorage.setItem('voyage', JSON.stringify({ version: 1, choices, ship })); } catch { /* The next voyage starts without it. */ } };
 const waits = () => phase.phase === 'tavern' || phase.phase === 'lobby';
 function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
-let text = '', place = '', across = 0, wide = 0;
+let text = '', place = '', across = 0, wide = 0; const beside = new Still();
 /** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
 function showCaption(p: Picture, onBoard?: string): void {
   // What stands on the board does not come twice.
-  const c = $('caption'), says = p.caption === onBoard ? '' : p.caption; if (says !== text) { text = says; c.hidden = !text; if (text) { const words = document.createElement('span'); words.style.display = 'inline-block'; words.textContent = text; c.replaceChildren(words); fit(words); wide = c.offsetWidth; } } if (!text) return;
+  const c = $('caption'), says = p.caption === onBoard ? '' : p.caption; if (says !== text) { text = says; place = ''; beside.reset(); c.hidden = !text; if (text) { const words = document.createElement('span'); words.style.display = 'inline-block'; words.textContent = text; c.replaceChildren(words); fit(words); wide = c.offsetWidth; } } if (!text) return;
   const lobby = waits(), x = Math.max(.12, Math.min(.88, p.speakerX)); c.classList.toggle('low', phase.phase === 'lobby'); c.classList.toggle('inn', phase.phase === 'tavern');
-  // It follows him only by a transform. A new left or right would make the browser paint the text again in each picture.
-  const side = lobby ? 'low' : x < .5 ? 'left' : 'right'; if (side !== place) { place = side; c.style.left = side === 'left' ? '0' : ''; c.style.right = side === 'right' ? '0' : ''; }
-  const room = Math.max(0, innerWidth * .985 - wide), to = lobby ? 0 : side === 'left' ? Math.min(room, Math.round((x + .06) * innerWidth)) : Math.max(-room, Math.round((x - 1.06) * innerWidth)); if (to !== across) { across = to; c.style.translate = `${to}px 0`; }
+  // It stands still while he moves his head, and it glides after him when he flies away. A new left or right would make the browser paint the text again in each picture.
+  const side = lobby ? 'low' : place && place !== 'low' && Math.abs(x - .5) < .1 ? place : x < .5 ? 'left' : 'right'; if (side !== place) { place = side; beside.reset(); c.style.left = side === 'left' ? '0' : ''; c.style.right = side === 'right' ? '0' : ''; }
+  const room = Math.max(0, innerWidth * .985 - wide), to = lobby ? 0 : Math.round(beside.next(side === 'left' ? Math.min(room, (x + .06) * innerWidth) : Math.max(-room, (x - 1.06) * innerWidth), innerWidth * .035, performance.now())); if (to !== across) { across = to; c.style.translate = `${to}px 0`; }
 }
 
 const board = new BoardView();

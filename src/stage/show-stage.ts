@@ -98,7 +98,7 @@ export abstract class ShowStage {
   protected hide(who: Who): void { const T = this.talkers[who]; if (T) T.G.visible = false; }
   private across(x: number, y: number, z: number): number { return this.aim.set(x, y, z).project(this.cam).x / 2 + .5; }
   /** A place in the picture for each head, so that a paper can hang above it: x and y from 0 to 1 */
-  heads(): { id: string; x: number; y: number }[] { return headsOf([...this.actors.values()].map(a => [a.id, a.pirate.G]), this.cam); }
+  heads(): { id: string; x: number; y: number }[] { return headsOf([...this.actors.values()].map(a => [a.id, a.pirate.G, a.bed?.visible ? undefined : a.at]), this.cam); }
 
   // ---------------------------------------------------------------- One picture
   update(v: ShowView, dt: number): Shot {

@@ -11,6 +11,7 @@ import { PhoneView, type Place } from './view.ts';
 import { feelMotion, motion } from './motion.ts';
 import { PanelView, PurseView } from './panel.ts';
 import { LENGTHS, LENGTH_NAMES, REACTIONS, type GameId, type Length, type Reaction } from '../shared/show.ts';
+import { digits } from '../stage/digits.ts';
 import { iconUrl } from '../stage/icons.ts';
 import { PaintSheet } from './sheet.ts';
 import { Wardrobe } from './wardrobe.ts';
@@ -83,7 +84,7 @@ setInterval(() => send({ t: 'ping', z: performance.now() }), 700);
 const number = (x: number) => x.toLocaleString('de', { maximumFractionDigits: 1 });
 setInterval(() => {
   const w = latency.values(), l = load(); if (!state) return;
-  $('ms').textContent = `${w ? `${Math.round(w.ms)} ms bis zum Bild · ` : ''}${l.fps} FPS · JS ${number(l.js)} ms (${number(l.busy)} %)`;
+  digits($('ms'), `${w ? `${Math.round(w.ms)} ms bis zum Bild · ` : ''}${l.fps} FPS · JS ${number(l.js)} ms (${number(l.busy)} %)`);
   if (w) send({ t: 'latency', ...w }); send({ t: 'load', ...l, lines: view.lines });
 }, 1000);
 
@@ -93,7 +94,7 @@ const SWIM_MS = SWIM * 1000; let swimUntil = 0;
 let counting = 0;
 function showHeld(s: NonNullable<typeof state>): void {
   const h = s.held; $('hold').hidden = s.phase === 'lobby' || s.phase === 'tavern' || !!h; $('rest').hidden = !h; document.body.classList.toggle('running', !$('hold').hidden); document.body.classList.toggle('held', !!h); panel.hold(!!h); sheet.hold(!!h); clearInterval(counting); if (!h) return;
-  const back = h.back === null ? 0 : performance.now() + h.back * 1000, show = () => { $('restTitle').textContent = back ? String(Math.max(1, Math.ceil((back - performance.now()) / 1000))) : 'Pause'; }; show(); if (back) counting = window.setInterval(show, 100);
+  const back = h.back === null ? 0 : performance.now() + h.back * 1000, show = () => digits($('restTitle'), back ? String(Math.max(1, Math.ceil((back - performance.now()) / 1000))) : 'Pause'); show(); if (back) counting = window.setInterval(show, 100);
   $('restText').textContent = back ? 'Gleich geht es weiter!' : h.by === name ? 'Das Spiel wartet auf euch.' : `${h.by || 'Der Fernseher'} hat das Spiel angehalten.`; $('resume').textContent = back ? 'Doch noch warten' : 'Weiter geht’s';
 }
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
