@@ -44,6 +44,11 @@ test('When all are ready the crew does not wait for the candle', () => {
   const b = new Yard('ab').paint('ab'); b.y.ready('a', 0, false); b.wait(FIRST_LIGHT + EXPLAINS + 1); assert.equal(b.y.step, 'draw', 'somebody wants to change something'); b.y.ready('a', 0, true); b.wait(.1); assert.equal(b.y.step, 'vote');
 });
 
+test('When the candle is out every drawing counts, also without “ready”', () => {
+  const a = new Yard('abc').wait(1).paint('ab', false).paint('c').wait(FIRST_LIGHT), { out } = a.y.state(); a.crew[1]!.here = false; a.wait(out! + GRACE / 2 - a.t); assert.equal(a.y.step, 'draw');
+  a.y.stroke('a', 0, LINE); a.wait(GRACE, 'vote'); assert.deepEqual(a.y.drafts.map(d => d.id).sort(), ['a', 'b', 'c'], 'also the drawing of a phone that is away'); assert.equal(a.y.drafts[a.of('a')]!.drawing.length, 2, 'the last stroke comes a moment late, but it counts');
+});
+
 test('One nail for each player, never for the own part, and the most nails win', () => {
   const a = new Yard('abcd').paint('abcd').wait(9, 'vote'), { y } = a; assert.deepEqual(y.state().authors, [], 'nobody knows who made what');
   assert.equal(y.vote('a', 0, a.of('a')), false); assert.equal(y.vote('a', 0, 9), false); assert.equal(y.vote('a', 1, a.of('b')), false); assert.equal(y.vote('a', 0, '1'), false); assert.equal(y.vote('b', 0, a.of('a')), true); assert.deepEqual(y.state().nails, []); assert.deepEqual(y.state().voted, ['b']);
