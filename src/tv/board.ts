@@ -9,6 +9,8 @@ const el = (t: string, k = '', s = '') => { const e = document.createElement(t);
 const picture = (name: string | undefined, k: string): HTMLElement[] => { if (!hasIcon(name)) return []; const e = document.createElement('img'); e.className = k; e.alt = ''; e.src = iconUrl(name, 300); return [e]; };
 /** A text with more than one line makes its box as wide as possible. This makes it only as wide as the longest line. */
 export function fit(e: HTMLElement): void { e.style.width = ''; const r = document.createRange(); r.selectNodeContents(e); const L = [...r.getClientRects()].filter(q => q.width); if (L.length) e.style.width = `calc(var(--e) * ${((Math.max(...L.map(q => q.right)) - Math.min(...L.map(q => q.left))) * 1.012 + 1) / Math.min(innerWidth / 100, innerHeight * .017778)})`; }
+/** On a light colour the text must be dark. */
+const isLight = (c: string): boolean => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) as [number, number, number]; return r * .3 + g * .59 + b * .11 > 128; };
 /** So long the TV shows how much gold each one gets */
 const GOLD_SHOWS = 3;
 
@@ -35,7 +37,7 @@ export class BoardView {
   private paint(b: Board | null, crew: readonly PlayerInfo[]): void {
     this.box.hidden = !b; if (!b) { this.names = ''; return; }
     const top: HTMLElement[] = []; if (b.big || b.small) { const h = el('header', `paper ${(b.big?.length ?? 0) > 80 ? 'wide' : ''}`), words = el('div'); if (b.big) words.append(el('h2', '', b.big)); if (b.small) words.append(el('p', '', b.small)); h.append(...picture(b.icon, 'thing'), words); top.push(h); }
-    if (b.slips?.length) { const L = el('ul'); L.style.setProperty('--across', String(b.across ?? (b.slips.length > 6 ? 3 : 2))); L.dataset.many = String(b.slips.length > 6); L.dataset.split = String(!!b.split); for (const s of b.slips) { const e = el('li', `paper ${s.tone ?? ''}`), words = el('div'); words.append(el('b', '', s.text)); if (s.small) words.append(el('small', '', s.small)); e.append(...picture(s.icon, 'small'), words); if (s.by) { const by = el('span', 'by'); for (const id of s.by) { const c = crew.find(q => q.id === id), d = el('i', '', s.by.length <= 4 ? c?.name : ''); d.style.background = COLORS[c?.color ?? -1] ?? '#8c96b0'; by.append(d); } e.append(by); } L.append(e); } top.push(L); }
+    if (b.slips?.length) { const L = el('ul'); L.style.setProperty('--across', String(b.across ?? (b.slips.length > 6 ? 3 : 2))); L.dataset.many = String(b.slips.length > 6); L.dataset.split = String(!!b.split); for (const s of b.slips) { const e = el('li', `paper ${s.tone ?? ''}`), words = el('div'); words.append(el('b', '', s.text)); if (s.small) words.append(el('small', '', s.small)); e.append(...picture(s.icon, 'small'), words); if (s.by) { const by = el('span', 'by'); for (const id of s.by) { const c = crew.find(q => q.id === id), d = el('i', '', s.by.length <= 4 ? c?.name : ''); const paint = COLORS[c?.color ?? -1] ?? '#8c96b0'; d.style.background = paint; if (isLight(paint)) d.style.color = '#14132b'; by.append(d); } e.append(by); } L.append(e); } top.push(L); }
     this.box.replaceChildren(...top); { const words = this.box.querySelector<HTMLElement>('header > div'); if (words) fit(words); } const fresh = `${b.big} ${b.slips?.length}`; if (fresh !== this.names) { this.names = fresh; this.box.style.animation = 'none'; void this.box.offsetWidth; this.box.style.animation = ''; }
   }
 }

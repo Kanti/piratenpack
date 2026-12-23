@@ -99,7 +99,7 @@ export class GlitterStage extends ShowStage {
     const done = this.finds.filter(f => f.id === id).length >= Number(this.data.count ?? 9); return { x: L.x, z: L.z, jump: this.is('aunt') && this.t < .1, turn: this.is('hunt') && !done ? (Math.sin(w * .9 + i * 2.1) > -.2 ? 1 : -1) : 1, cheer: glad || (this.is('hunt', 'parade', 'thanks') && (done || !this.is('hunt')) && Math.sin(w * 2.6 + i * 1.9) > .1), lean: this.is('hunt') && !done && !glad ? Math.sin(w * 2.6 + i) * .07 : 0, size: n > 6 ? 1.05 : 1.15 };
   }
   protected perch(): Perch {
-    if (this.is('', 'sail', 'island')) { const P = this.shipModel.localToWorld(AT.set(4.6, 4.4, .9)); return { at: [P.x, P.y, P.z], turn: 1, size: 1.35 }; } if (this.is('off')) { const P = this.shipModel.localToWorld(AT.set(-5.0, 5.4, .9)); return { at: [P.x, P.y, P.z], turn: -1, size: 1.4 }; }
+    if (this.is('', 'sail', 'island')) { const P = this.shipModel.localToWorld(AT.set(2.6, 2.75, 2.35)); return { at: [P.x, P.y, P.z], turn: 1, size: 1.45 }; } if (this.is('off')) { const P = this.shipModel.localToWorld(AT.set(2.6, 2.75, 2.35)); return { at: [P.x, P.y, P.z], turn: -1, size: 1.45 }; }
     // He hangs on his thread, and everybody can see it.
     if (this.is('aunt', 'shy', 'wish')) { const a = Math.sin(this.w * 1.7) * (this.is('shy') ? .3 : .16); return { at: [1.75 + a, 3.9, .2], turn: this.is('shy') ? -1 : 1, size: 1.3 }; } if (this.is('full', 'map')) return { at: [2.1, 3.2, -.2], fly: true, turn: 1, size: 1.25 };
     return { at: [1.55, 3.0, .4], turn: 1, size: 1.25, fly: true };
