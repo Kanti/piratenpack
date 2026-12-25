@@ -24,6 +24,8 @@ from piper import PiperVoice, SynthesisConfig
 from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
+from sounds import SOUNDS
+
 ROOT = Path(__file__).resolve().parent.parent
 THE_TURN = {
     'k1': 'Alles an Bord? Proviant? Seile? Rum?',
@@ -68,9 +70,21 @@ def ffmpeg(*args: str) -> None:
 
 def load(model: str) -> PiperVoice:
     voice = PiperVoice.load(model)
-    phonemize = voice.phonemize
     # The model knows umlauts only in the composed form.
-    voice.phonemize = lambda text: [list(unicodedata.normalize('NFC', ''.join(s))) for s in phonemize(text)]
+    piper = voice.phonemize
+    whole = lambda text: [unicodedata.normalize('NFC', ''.join(s)) for s in piper(text)]
+
+    def correct(text: str) -> list[list[str]]:
+        """Finds the sound of each word from SOUNDS in the sentence, and puts the correct one there. In a sentence a word can lose its stress."""
+        spoken = whole(text)
+        for word in {w for w in re.findall(r'[^\W\d_]+', text) if w in SOUNDS}:
+            wrong = ''.join('[ˈˌ]?' if c in 'ˈˌ' else re.escape(c) for c in ''.join(whole(word)))
+            spoken = [re.sub(rf'(?<![^\s]){wrong}(?!\w)', SOUNDS[word], s) for s in spoken]
+            if not any(SOUNDS[word] in s for s in spoken):
+                print(f'The sound of "{word}" is not in: {text}', file=sys.stderr)
+        return [list(s) for s in spoken]
+
+    voice.phonemize = correct
     return voice
 
 

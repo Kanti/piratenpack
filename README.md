@@ -126,7 +126,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/stage/` | der Malkasten: gezeichnete Kulissen, Figuren, Schiff, Hafen, Riff, Bildausgabe und Ton. `novel.ts` ist der Zeichenstil: Gesichter, Gefühle, Himmel und Wolken. `tone.ts` dämpft alle Farben. `pace.ts` regelt die Auflösung, `painter.ts` malt die Figuren von TV und Handy in einem zweiten Thread, `drawing.ts` malt, was die Spieler gezeichnet haben, `gun.ts` baut daraus die Kanonen. TV, Handy und Probeszenen benutzen denselben |
 | `src/site/` | Icons, das Schiff der Startseite, das Vorschaubild für verschickte Links und `robots.txt` |
 | `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
-| `tools/` | `voices.py` spricht alle Sätze, `points.py` würfelt die Punkteverteilung durch, `images.ts` macht Icons und Vorschaubild neu |
+| `tools/` | `voices.py` spricht alle Sätze, `sounds.py` sagt ihm, wie schwierige Wörter klingen, `points.py` würfelt die Punkteverteilung durch, `images.ts` macht Icons und Vorschaubild neu |
 
 `npm test` prüft Regeln, Neigung, Schlüssel, Grenzen, WLAN und Auto-Update. `npm run types` prüft die Typen.
 

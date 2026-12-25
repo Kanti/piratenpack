@@ -37,6 +37,6 @@ export const NAMES_FOR = 3.8;
 export const BUILD = { fly: .2, there: 1.6, hoist: 1.1, say: 2.6, fame: 5.25, paid: 5.7, end: 8.7 };
 
 /** After the last part: The captain on trial throws a bottle against the bow, all go on board, and the ship slides into the water and leaves. */
-export const LAUNCH = { tada: .5, name: 4.1, throws: 8.5, smash: 9.2, say: 10.1, call: 14.0, board: 16.5, aboard: 18.7, slide: 19.0, plash: 20.1, go: 21.3, curtain: 26.9, end: 28.6 };
+export const LAUNCH = { tada: .5, name: 4.1, throws: 8.5, smash: 9.2, say: 10.1, call: 14.3, board: 16.8, aboard: 19.0, slide: 19.3, plash: 20.4, go: 21.6, curtain: 27.2, end: 28.9 };
 /** Clouds close the picture when somebody ends it early. */
 export const LEAVE = 1.7;
