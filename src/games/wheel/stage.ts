@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { ART, TAU, beam, form, lerp, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { cardboard, drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
-import { captainsHat } from '../../stage/crew.ts';
+import { HAT_SIZE, captainsHat, seatOf, wearsHat } from '../../stage/crew.ts';
+import type { PlayerInfo } from '../../shared/protocol.ts';
+import { CAPTAINS_HAT, withCaptainsHat } from '../../shared/outfit.ts';
 import { billow } from '../../stage/mist.ts';
 import { paintPart } from '../../stage/drawing.ts';
 import { DAWN } from '../../stage/harbor.ts';
@@ -39,7 +41,7 @@ const railing = (g: G2): void => { for (let x = -400; x < 440; x += 80) { cut(g,
 
 export class WheelStage extends ShowStage {
   private outside = new THREE.Group(); private sea = buildOpenSea(DAWN); private skyModel = buildSky(DAWN); private fork = new THREE.Group(); private puffs: Card[]; private rocks: Rock[]; private helm: Card; private hat: Card; private lamps: Card[]; private sail: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; private cloth: Drawing | null | undefined = null; private furled: Card;
-  private turned = 0; private speed = 0; private went = 0; private travel = 0; private lean = 0; private worn: unknown = null; private clicks = 0; private boss = ''; private spun = new Map<string, number>();
+  private turned = 0; private speed = 0; private went = 0; private travel = 0; private lean = 0; private clicks = 0; private boss = ''; private spun = new Map<string, number>();
   constructor(kit: Kit) {
     super(kit); const sc = this.scene, put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D = sc): T => { m.position.set(x, y, z); into.add(m); return m; }; sc.fog = new THREE.Fog(toColor('#e8b0a0'), 60, 210); this.sky = toColor('#8c7ca0');
     this.amb.color.set('#ffeedd'); this.amb.groundColor.set('#8a7090'); this.amb.intensity = 1.9; this.sun.color.set('#ffe2b4'); this.sun.intensity = 1.9; this.sunFrom.set(-14, 24, 20);
@@ -61,7 +63,7 @@ export class WheelStage extends ShowStage {
     // The wheel with its foot, and the step behind it
     put(piece(300, 150, 150, 134, g => { cut(g, box(-120, -115, 240, 115), DARK); cut(g, box(-134, -126, 268, 22), WOOD); }, { d: 1.3 }), 0, 0, HELM.z - .7).scale.y = 1.32; put(piece(120, 230, 60, 214, g => { cut(g, [[-44, 0, 1], [-20, -46], [-15, -176, 1], [15, -176, 1], [20, -46], [44, 0, 1]], WOOD); }, { d: .3 }), 0, 0, HELM.z + .02);
     { const r = ART.places.wheel; this.helm = put(cardboard(r, r.w, r.h, r.ox, r.oy), 0, HELM.y, HELM.z + .28); this.helm.inner.scale.setScalar(1.36); this.helm.inner.position.multiplyScalar(1.36); }
-    this.hat = put(piece(260, 170, 118, 140, g => captainsHat(g, 0, 36, 44, 52), { d: .1, k: 1.7, glow: .1 }), 0, 9, 0); this.hat.visible = false;
+    this.hat = put(piece(260, 170, 118, 164, g => captainsHat(g, 0, 0, ...HAT_SIZE), { d: .1, k: 1.7, glow: .1 }), 0, 9, 0); this.hat.visible = false;
     // The fork: a rock with a signpost, the fog on the left, the teeth of the reef on the right
     put(this.fork, 0, SEA_Y, FAR, this.outside); const S = put(piece(500, 520, 250, 490, signpost, { d: .5, k: 1.3, glow: .25 }), SIGN, 2.6, .5, this.fork); S.scale.setScalar(2.4);
     this.rocks = Array.from({ length: 13 }, (_, i) => { const m = new Rock(i); this.fork.add(m); if (i < 3) m.pose(SIGN + [0, -4.2, 4.4][i]!, 0, [0, 1.4, 1.2][i]!, [5.2, 3.2, 3.4][i]!, 1); else m.pose(24 + (i - 3) * 4.2 + h1(i) * 3, 0, -9 + h1(i + 4) * 20, 3.4 + h1(i + 9) * 3.6, 1); return m; });
@@ -76,6 +78,8 @@ export class WheelStage extends ShowStage {
     // The nearer to the wheel, the more circles
     const s = q % 2 ? -1 : 1, j = (q - 1) >> 1, wide = n > 7 ? 1.42 : 1.62; return { x: s * (2.75 + j * wide), z: 2.1 - (j % 2) * 1.0, turn: -s, row, speed: 7.5, lean: race ? s * .07 : 0, cheer: this.is('north', 'south', 'around') || (this.is('question') && Math.sin(this.w * 2.6 + q * 1.7) > .35) };
   }
+  /** The hat of the captain is ready before the loose one lands. */
+  protected override wearsLater(c: PlayerInfo): PlayerInfo { return this.is('crown') && c.id === this.data.captain ? { ...c, outfit: withCaptainsHat(c.outfit) } : c; }
   protected perch(): Perch { return this.is('drift') && this.t < 9 ? { at: [2.6, 1.32, -3.9], turn: -1, size: 1.45 } : { at: [-8.3, 4.0, -3.4], turn: 1, size: 1.5 }; }
   protected music(): Music { const left = this.left, race = this.is('crank'); return { speed: race ? lerp(13, 22, 1 - (left ?? 0)) : 9, race, ending: -1, storm: 0, film: true, wood: .55 }; }
 
@@ -98,7 +102,7 @@ export class WheelStage extends ShowStage {
 
     // The hat falls from the sky. When the figure of the captain has it on, the loose one goes.
     const H = this.hat, a = this.actor(this.data.captain); H.visible = false; if (this.is('crown', 'question') && a) {
-      const G = a.pirate.G, land = G.position.y + 2.42, u = t / 1.05, y = u < 1 ? lerp(land + 7, land, u * u) : land + Math.abs(Math.sin((u - 1) * 7)) * .35 * Math.exp(-(u - 1) * 4); if (this.once(1.05)) { S.step(1.4); S.win(); this.worn = a.pirate; this.jump(a.id); this.shake(.3); } if (this.is('crown') && (t < 1.05 || a.pirate === this.worn) && t < 5) { H.visible = t > .05; H.position.set(G.position.x + .05, y, G.position.z + .12); H.rotation.set(0, G.rotation.y, u < 1 ? (1 - u) * 2.2 : 0); }
+      const G = a.pirate.G, seat = seatOf(a.pirate.id), land = G.position.y + seat.up * G.scale.y, u = t / 1.05, y = u < 1 ? lerp(land + 7, land, u * u) : land + Math.abs(Math.sin((u - 1) * 7)) * .35 * Math.exp(-(u - 1) * 4); if (this.once(1.05)) { S.step(1.4); S.win(); this.jump(a.id); this.shake(.3); } if (this.is('crown') && (t < 1.05 || !wearsHat(a.pirate.id, CAPTAINS_HAT)) && t < 5) { H.visible = t > .05; H.position.set(G.position.x, y, G.position.z + .12); H.scale.set(seat.wide * G.scale.y * a.turn, seat.high * G.scale.y, 1); H.rotation.set(0, G.rotation.y, u < 1 ? (1 - u) * 2.2 : 0); }
     }
     if (leaves && this.once(2.2)) for (const c of this.v.crew.slice(0, 3)) this.cry(c.id, ['s9'], false);
   }

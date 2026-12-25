@@ -89,8 +89,6 @@ export class Puppet {
   x: number; y: number; dir: number; S: number; t: number; v: number; ph: number; blink: number; cheer: number; duck: number; look: number; mood: string; row: number | null; arms: string; op: number; text: string; mode: string; said: number; vis: string; p: Parts; air: number; vy: number; sq: number; hatY: number;
   draw(g: G2): void;
   top(): number;
-  /** The upper end of the head, below the hat, in points */
-  crown(): number;
 }
 /** 0 picture book, 1 paper, 2 comic, 3 watercolour, 4 pixel, 5 graphic novel: the style of the game */
 export function useStyle(id: number): void;

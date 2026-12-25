@@ -29,6 +29,8 @@ const shade = (c: Tones, k: number): Tones => [mix(c[0], NIGHT, k), mix(c[1], NI
 // ---------------------------------------------------------------- The parts of a figure
 /** From the hip to the ground, and the size of a head */
 const LEGS = 108, HEAD = .80;
+/** The middle of the head above the shoulders, and the point of the hat above the middle of the head. 1 is half of the head. */
+const HEAD_UP = 1.34, HAT_UP = .25;
 /** The body of a look. All looks of the paper figures work here too, but fat and thin, tall and short are not so far apart. */
 function build(o: Look) {
   const H = o.h ?? 1, less = (v: number | undefined, k: number): number => 1 + ((v ?? 1) - 1) * k, hd = less(o.head, .6) * HEAD;
@@ -40,9 +42,10 @@ const HOLD = { x: 45, up: 78 }, LIFT_UP = { x: 46, up: 54 };
 const SHEET = { x: 16, down: .56 };
 /** The same places on the stage, in drawing points: [to the front, above the feet] */
 export const reach = (o: Look): Record<'hold' | 'raise' | 'paint', readonly [number, number]> => { const { TH, fs } = build(o), at = (x: number, y: number) => [x * fs, (LEGS + TH + y) * fs] as const; return { hold: at(0, HOLD.up), raise: at(LIFT_UP.x, LIFT_UP.up), paint: at(SHEET.x, -TH * SHEET.down) }; };
-/** How high the chin is above the feet, and the upper end of the head below the hat, in drawing points */
+/** How high the chin is above the feet, in drawing points */
 export const chinHeight = (o: Look): number => { const { TH, h, fs } = build(o); return (LEGS + TH + h * .20) * fs; };
-export const crownHeight = (o: Look): number => { const { TH, h, fs } = build(o); return (LEGS + TH + h * 2.30) * fs; };
+/** Where a hat sits: how high its point is above the feet, and half of the width and of the height of the head, in drawing points */
+export const hatSeat = (o: Look): { up: number; w: number; h: number } => { const { TH, w, h, fs } = build(o); return { up: (LEGS + TH + h * (HEAD_UP + HAT_UP)) * fs, w: w * fs, h: h * fs }; };
 /** The skin is the brightest part of a figure, so everybody finds the face from the sofa. */
 function bright(c: string): string { const q = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), L = (q[0]! * .3 + q[1]! * .59 + q[2]! * .11) / 255, k = Math.min(1.12, 250 / Math.max(...q)); return mix('#' + q.map(v => Math.min(255, Math.round(v * k)).toString(16).padStart(2, '0')).join(''), '#ee9c68', .10 + .16 * L); }
 
@@ -140,11 +143,11 @@ export const drawNovel = (g: G2, p: Puppet): void => asPeople(() => {
   const hands = [arm(1), arm(0)], face = md === 'fear' || p.mood === 'relief' || dk > 0 || p.mode === 'mug'; if (!face) for (const f of hands) f(); if (tail) img(tail, 0, hip, lean * .5 + run * .06); if (o.skirt && !run) for (const i of [1, 0] as const) { const f = foot(i); img(boot, f[0] + 1, f[1] - 14, f[2]); } else { leg(1); leg(0); } img(torso, 0, hip, lean, 1 + breathe * .006, 1 + breathe * .008);
 
   // The head: eyes, nose, mouth, hat
-  const ny = hip - TH - h * 1.34 + dk * 14 + (md === 'sad' ? 5 : 0) + (run ? Math.sin(p.ph * TAU * 2 + .6) * 1.6 : 0), nod = (talk ? Math.sin(t * 7.3) * .025 + Math.sin(t * 3.1) * .03 : Math.sin(t * 1.1) * .018) - ch * .10 + lean * .25 + (md === 'sad' ? .10 : md === 'relief' ? -.07 : md === 'joy' && !ch ? -.06 : 0), cross = !!o.grin || (o.brow ?? 0) < -.6;
+  const ny = hip - TH - h * HEAD_UP + dk * 14 + (md === 'sad' ? 5 : 0) + (run ? Math.sin(p.ph * TAU * 2 + .6) * 1.6 : 0), nod = (talk ? Math.sin(t * 7.3) * .025 + Math.sin(t * 3.1) * .03 : Math.sin(t * 1.1) * .018) - ch * .10 + lean * .25 + (md === 'sad' ? .10 : md === 'relief' ? -.07 : md === 'joy' && !ch ? -.06 : 0), cross = !!o.grin || (o.brow ?? 0) < -.6;
   g.save(); g.translate(lean * TH * 1.15 + 2, ny + h * 1.1); g.rotate(nod); g.translate(0, -h * 1.1 - p.op); img(head, 0, 0); eyes(g, p, md, cross, ch > 0, talk, p.blink < 0 || dk > .5 || md === 'relief' || (md === 'joy' && !(talk && p.op < .3))); img(nose, ex, ey);
   g.save(); g.translate(w * .34, h * .64); g.scale(HEAD * .92, HEAD * .92); const open = Math.max(p.op, p.air ? .5 : 0); if (o.grin) ironMouth(g, md, open); else mouth(g, md, open, p.vis, o, cross, !!p.text); g.restore();
   if (md === 'fear') { sweat(g, -w * .66, -h * .26, 1); sweat(g, -w * .50, h * .30, .8); } if (md === 'relief') sweat(g, -w * .62, -h * .22, 1);
-  if (hat) img(hat, 0, -h * .25 - Math.max(0, p.hatY), p.hatY * -.012); g.restore(); if (pet) img(pet, -25 * W + lean * TH, hip - TH + 5 + breathe, Math.sin(t * 2.3) * .04, .8, .8); if (face) for (const f of hands) f(); g.restore();
+  if (hat) img(hat, 0, -h * HAT_UP - Math.max(0, p.hatY), p.hatY * -.012); g.restore(); if (pet) img(pet, -25 * W + lean * TH, hip - TH + 5 + breathe, Math.sin(t * 2.3) * .04, .8, .8); if (face) for (const f of hands) f(); g.restore();
 });
 
 // ---------------------------------------------------------------- Faces

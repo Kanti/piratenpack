@@ -57,6 +57,9 @@ export abstract class ShowStage {
   protected abstract perch(): Perch;
   /** What this one wears now */
   protected wears(c: PlayerInfo): PlayerInfo { return c; }
+  /** What this one puts on next. The stage paints it before that. */
+  protected wearsLater(c: PlayerInfo): PlayerInfo { return this.wears(c); }
+  protected dressed(c: PlayerInfo): Pirate { return this.kit.cast.get(this.wears(c), this.wearsLater(c)); }
   /** Moves everything else. It runs before the figures. */
   protected abstract play(dt: number): void;
   protected abstract music(): Music;
@@ -122,7 +125,7 @@ export abstract class ShowStage {
   }
   private poseCrew(dt: number): void {
     const crew = this.v.crew, n = crew.length;
-    for (const c of crew) { const pirate = this.kit.cast.get(this.wears(c)); let a = this.actors.get(c.id); if (!a) { const used = new Set([...this.actors.values()].map(q => q.slot)); let slot = 0; while (used.has(slot)) slot++; this.actors.set(c.id, a = { id: c.id, color: c.color, pirate, slot, away: null, bed: null, at: new THREE.Vector3(NaN), way: 0, hop: -9, turn: 1, seen: this.w, shows: -9, feels: 'joy' }); } a.pirate = pirate; if (pirate.G.parent !== this.scene) this.scene.add(pirate.G); }
+    for (const c of crew) { const pirate = this.dressed(c); let a = this.actors.get(c.id); if (!a) { const used = new Set([...this.actors.values()].map(q => q.slot)); let slot = 0; while (used.has(slot)) slot++; this.actors.set(c.id, a = { id: c.id, color: c.color, pirate, slot, away: null, bed: null, at: new THREE.Vector3(NaN), way: 0, hop: -9, turn: 1, seen: this.w, shows: -9, feels: 'joy' }); } a.pirate = pirate; if (pirate.G.parent !== this.scene) this.scene.add(pirate.G); }
     for (const [id, a] of this.actors) if (!crew.some(c => c.id === id)) { if (a.pirate.G.parent === this.scene) a.pirate.G.removeFromParent(); if (a.bed) a.bed.visible = false; this.actors.delete(id); }
     // The slots stay the same when somebody leaves. The places go from 0 to n - 1.
     [...this.actors.values()].sort((a, b) => a.slot - b.slot).forEach((a, i) => {

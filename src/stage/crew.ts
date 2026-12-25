@@ -2,7 +2,7 @@
 // The phone and the TV paint the same figure, so everybody finds the own one.
 import { CREAM, CREW, GOLD, INK, PART, RED, SK, TAU, bandana, ell, form, keepColor, mix, paintParts, sp, strawHat, tricorn, type G2, type Hat, type Look, type Point, type Tones } from './paintbox.js';
 import { COLORS } from '../shared/protocol.ts';
-import { chinHeight, reach } from './novel.ts';
+import { chinHeight, hatSeat, reach } from './novel.ts';
 import { firstOutfit, packOutfit, readOutfit, type Outfit } from '../shared/outfit.ts';
 
 const shape = (g: G2, P: readonly Point[], c: Tones, more: Partial<Parameters<typeof form>[2]> = {}) => form(g, sp(P), { c, ink: 5, n: 20, ...more });
@@ -38,7 +38,15 @@ export const captainsHat: Hat = (g, x, y, w, h) => {
   shape(g, [[x - w * 1.96, y - h * 1.42, 1], [x - w * .95, y - h * .98], [x + w * .2, y - h * 1.08], [x + w * 1.96, y - h * 1.35, 1], [x + w * 1.72, y - h * 1.12], [x + w * .2, y - h * .86], [x - w * .95, y - h * .78], [x - w * 1.74, y - h * 1.16]], GOLD, { ink: 4 });
   form(g, ell(x + w * .16, y - h * 1.36, h * .36, h * .36), { c: GOLD, ink: 4, n: 6 }); shape(g, [-90, -18, 54, 126, 198].flatMap((a, i): Point[] => { const q = a * Math.PI / 180, b = q + Math.PI / 5, r = h * .27; void i; return [[x + w * .16 + Math.cos(q) * r, y - h * 1.36 + Math.sin(q) * r, 1], [x + w * .16 + Math.cos(b) * r * .45, y - h * 1.36 + Math.sin(b) * r * .45, 1]]; }), RED, { ink: 0 });
 };
-const HATS: (((c: Tones) => Hat) | null)[] = [bandana, c => tricorn(['#45283f', '#2c2140', '#1b1836'], c), () => strawHat(['#ffe27a', '#e8b021', '#9a6428']), knitCap, topHat, pot, () => octopus(['#a694c8', '#a694c8', '#4a2648']), null, () => captainsHat];
+/** The cap of the customs: a white top, a blue band with a gold badge, and a visor to the front */
+export const customsCap: Hat = (g, x, y, w, h) => {
+  const at = (P: readonly (readonly [number, number, 1?])[]): Point[] => P.map(([a, b, c]) => c ? [x + a * w, y + b * h, c] : [x + a * w, y + b * h]);
+  shape(g, at([[-1.02, -.84], [-1.36, -1.20], [-.98, -1.52], [0, -1.68], [1.02, -1.60], [1.42, -1.26], [1.06, -.84], [0, -.78]]), ['#fffdf2', '#ece6da', '#a89f98']);
+  shape(g, at([[-1.02, -.98, 1], [0, -.92], [1.06, -.98, 1], [1.02, -.40, 1], [.1, -.30], [-.98, -.38, 1]]), ['#46719f', '#33588e', '#1e2f60']);
+  shape(g, at([[-.30, -.42, 1], [.5, -.50], [1.04, -.54, 1], [1.72, -.16], [1.36, -.10], [.6, -.24]]), ['#4a4468', '#2c2140', '#1b1836']);
+  form(g, ell(x + w * .34, y - h * .68, h * .25, h * .27), { c: GOLD, ink: 4, n: 6 }); g.strokeStyle = INK; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + w * .34, y - h * .82); g.lineTo(x + w * .34, y - h * .54); g.moveTo(x + w * .20, y - h * .64); g.quadraticCurveTo(x + w * .34, y - h * .44, x + w * .48, y - h * .64); g.stroke();
+};
+const HATS: (((c: Tones) => Hat) | null)[] = [bandana, c => tricorn(['#45283f', '#2c2140', '#1b1836'], c), () => strawHat(['#ffe27a', '#e8b021', '#9a6428']), knitCap, topHat, pot, () => octopus(['#a694c8', '#a694c8', '#4a2648']), null, () => captainsHat, () => customsCap];
 
 // ---------------------------------------------------------------- Hair and beards
 type Hair = (c: Tones) => { /** behind the head */ back?: (g: G2, x: number, y: number) => void; /** over the head, under the eyes */ beard?: Hat };
@@ -86,10 +94,15 @@ export function playerLook(color: number, o: Outfit = firstOutfit(color)): Look 
 /** The name of a figure for the paint box: its colour and its outfit. Another thread can paint it from this name alone. */
 export const lookName = (color: number, outfit: string): string => `player${color}-${readOutfit(outfit, true) ? outfit : packOutfit(firstOutfit(color))}`;
 const lookOf = (look: string): Look => { const m = /^player(\d+)(?:-(\d+))?$/.exec(look); return CREW[look] ?? playerLook(Number(m?.[1] ?? 0), readOutfit(m?.[2], true) ?? undefined); };
+/** Whether a figure with this name has this hat on */
+export const wearsHat = (look: string, hat: number): boolean => readOutfit(/-(\d+)$/.exec(look)?.[1], true)?.hat === hat;
 /** Paints the parts of a look, when nobody has done it yet. */
 export function needParts(look: string): void { if (!PART[look]) PART[look] = paintParts(lookOf(look)); }
 /** How high the chin is above the feet, in units of the scene. A picture of the face needs that, because some bodies are long and some are short. */
 export const chinOf = (look: string): number => chinHeight(lookOf(look)) / 100;
+/** Where the hat of this figure sits, in units of the scene: its height above the feet, and the size of a loose hat that fits exactly. A loose hat is painted for a head of HAT_SIZE. */
+export const HAT_SIZE = [44, 52] as const;
+export const seatOf = (look: string) => { const { up, w, h } = hatSeat(lookOf(look)); return { up: up / 100, wide: w / HAT_SIZE[0], high: h / HAT_SIZE[1] }; };
 /** Where the hands of this figure hold something: [to the front, above the feet] */
 export const reachOf = (look: string) => { const r = reach(lookOf(look)), at = ([x, y]: readonly [number, number]) => [x / 100, y / 100] as const; return { hold: at(r.hold), raise: at(r.raise), paint: at(r.paint) }; };
 /** Nobody wears this any more. */

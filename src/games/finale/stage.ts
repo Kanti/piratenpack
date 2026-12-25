@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { TAU, barrel, form, keepTones, lerp, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { Card, drawing, lambert, piece, textureOf, toColor, type Pirate } from '../../stage/cardboard.ts';
-import { captainsHat } from '../../stage/crew.ts';
+import { HAT_SIZE, captainsHat, seatOf, wearsHat } from '../../stage/crew.ts';
+import type { PlayerInfo } from '../../shared/protocol.ts';
+import { CAPTAINS_HAT, withCaptainsHat } from '../../shared/outfit.ts';
 import { twin } from '../../stage/deck.ts';
 import { DAWN } from '../../stage/harbor.ts';
 import { paintIcon } from '../../stage/icons.ts';
@@ -37,11 +39,11 @@ const sign = (words: string, price: string, old = false) => (g: G2): void => { f
 const bottle = (g: G2): void => { cut(g, [[-34, 70, 1], [34, 70, 1], [36, -16], [14, -48], [14, -86, 1], [-14, -86, 1], [-14, -48], [-36, -16]], GLASS, 6); cut(g, box(-20, -12, 40, 66), ['#fff5dc', '#f3dfb4', '#b98a5c'], 3); g.fillStyle = '#d8503c'; g.fillRect(-20, 14, 40, 9); cut(g, box(-16, -104, 32, 24), WOOD, 4); };
 
 export class FinaleStage extends ShowStage {
-  private outside = new THREE.Group(); private sea = buildOpenSea(DAWN); private skyModel = buildSky(DAWN); private ship = buildShip(); private theatre = new Theatre(); private rope = new THREE.Group(); private posters = new Map<string, Poster>(); private pins = new Map<string, Pin>(); private names = new Map<string, Card>(); private hat: Card; private gulls: Card[]; private signs: Card[]; private tub: Card; private oar: Card; private flask: Card; private note: Card; private splashes: { m: THREE.Object3D; from: number; size: number }[] = []; private shower: THREE.InstancedMesh; private worn: Pirate | null = null; private count = 0; private sees: number; private thing = new THREE.Group();
+  private outside = new THREE.Group(); private sea = buildOpenSea(DAWN); private skyModel = buildSky(DAWN); private ship = buildShip(); private theatre = new Theatre(); private rope = new THREE.Group(); private posters = new Map<string, Poster>(); private pins = new Map<string, Pin>(); private names = new Map<string, Card>(); private hat: Card; private gulls: Card[]; private signs: Card[]; private tub: Card; private oar: Card; private flask: Card; private note: Card; private splashes: { m: THREE.Object3D; from: number; size: number }[] = []; private shower: THREE.InstancedMesh; private landed = false; private count = 0; private sees: number; private thing = new THREE.Group();
   constructor(kit: Kit) {
     super(kit); const sc = this.scene; this.sees = this.cam.far; sc.fog = new THREE.Fog(toColor('#f0c090'), 70, 210); this.sky = toColor('#8c7ca0'); this.sunFrom.set(-9, 22, 26); this.amb.color.set('#fff2e4'); this.amb.groundColor.set('#8a8aa0'); this.amb.intensity = 2.0; this.sun.color.set('#ffe8c0'); this.sun.intensity = 2.1;
     sc.add(this.outside, this.ship); this.outside.add(this.sea, this.skyModel); this.skyModel.position.y = -4; this.skyModel.scale.set(1.25, 1.25, 1); this.ship.scale.setScalar(SHIP); for (const m of this.ship.frontShrouds) m.visible = false; put(this.theatre, 0, 0, 0, sc).visible = false;
-    put(this.rope, 0, 0, 0, sc).visible = false; this.hat = put(piece(260, 170, 118, 140, g => captainsHat(g, 0, 36, 44, 52), { d: .1, k: 1.7, glow: .1 }), 0, 0, 0, sc, SIZE); this.hat.visible = false; this.gulls = [0, 1, 2].map(i => put(piece(260, 120, 130, 66, gull, { d: .08, k: 1.2, glow: .1 }), 0, 0, 0, sc, 1.1 - i * .12));
+    put(this.rope, 0, 0, 0, sc).visible = false; this.hat = put(piece(260, 170, 118, 164, g => captainsHat(g, 0, 0, ...HAT_SIZE), { d: .1, k: 1.7, glow: .1 }), 0, 0, 0, sc, SIZE); this.hat.visible = false; this.gulls = [0, 1, 2].map(i => put(piece(260, 120, 130, 66, gull, { d: .08, k: 1.2, glow: .1 }), 0, 0, 0, sc, 1.1 - i * .12));
     this.signs = [sign('ZU VERKAUFEN', '100 Dublonen'), sign('ZU VERKAUFEN', '3 Dublonen'), sign('ZU VERKAUFEN', 'Geschenkt!')].map(p => { const m = put(piece(400, 250, 200, 150, p, { d: .1, k: 1.7 }), 0, 0, 0, sc, 1.15); m.visible = false; return m; });
     this.add('ironTooth', 'ironTooth', 1.3); this.tub = put(piece(320, 300, 160, 280, g => { reseed(4); barrel(g, 0, 0, 236, 250); }, { d: .5, n: 4 }), 0, 0, 0, sc, .8); this.oar = put(piece(60, 420, 30, 210, g => { cut(g, box(-8, -190, 16, 280), WOOD, 5); cut(g, [[-9, 74], [-23, 110], [-19, 184], [19, 184], [23, 110], [9, 74]], WOOD, 5); }, { d: .1 }), 0, 0, 0, sc, 1.1); this.flask = put(piece(110, 220, 55, 120, bottle, { d: .16, k: 1.8, glow: .12 }), 0, 0, 0, sc); this.note = put(piece(290, 340, 145, 170, letter, { d: .04, k: 1.6, glow: .12 }), 0, 0, 0, sc); this.note.visible = false;
     { const c = piece(300, 260, 150, 236, () => { }, { d: .04, n: 1 }); c.show(textureOf(splashPicture())); this.splashes = Array.from({ length: 9 }, () => { const m = twin(c); m.visible = false; sc.add(m); return { m, from: -9, size: 1 }; }); }
@@ -72,6 +74,8 @@ export class FinaleStage extends ShowStage {
     const bows = i < up ? .6 : sat((x - 1) / 3.5), w = this.w, claps = Math.sin(w * 5 + i * 2) > .1, wave = Math.sin(w * 2.6 + i * 1.7) > .1, right = this.is('rival', 'wave'), bow = this.is('bow') ? Math.sin(sat((this.t - .5) / 1.8) * Math.PI) * .55 : 0;
     return { x: P.x, y: P.y + (hero ? lerp(.12, .5, bows) : 0), z: P.z + (hero ? lerp(.5, .1, bows) : 0), jump: true, size: SIZE, turn: right ? 1 : this.is('letter', 'shock', 'pack') || this.is('medal', 'crown') ? (this.is('medal', 'crown') && !hero ? (P.x < this.spot(this.is('medal') ? this.who : this.king)[0] ? 1 : -1) : id === this.king ? 1 : P.x < this.spot(this.king)[0] ? 1 : -1) : i % 2 ? -1 : 1, cheer: this.is('dawn', 'crown', 'sail', 'wave', 'stage') && (this.is('wave') ? wave : claps), tilt: bow, lean: this.ship.rotation.z };
   }
+  /** The hat of the captain is ready before the loose one lands. */
+  protected override wearsLater(c: PlayerInfo): PlayerInfo { return this.is('king', 'crown') && c.id === this.king ? { ...c, outfit: withCaptainsHat(c.outfit) } : c; }
   protected perch(): Perch {
     const at = (x: number, y: number, z: number): V3 => { const P = this.ship.localToWorld(AT.set(x, y, z)); return [P.x, P.y, P.z]; };
     if (this.is('medal', 'crown') || (this.is('king') && this.t > 1.5)) { const [x, y, z] = this.spot(this.is('medal') ? this.who : this.king); return { at: [x + 2.0, y + 2.35, z + .4], turn: -1, fly: true, size: 1.0 }; } if (this.is('letter', 'shock', 'pack')) { const [x, y, z] = this.spot(this.king), up = this.is('shock') ? .4 + Math.abs(Math.sin(this.t * 7)) * .2 : 0; return { at: [x + 3.1, y + 1.15 + up, z + .5], turn: -1, fly: true, size: 1.3 }; }
@@ -100,7 +104,7 @@ export class FinaleStage extends ShowStage {
     list.forEach((c, i) => {
       const q = this.posters.get(c.id)!, x = .4 + (i - (n - 1) / 2) * gap, on = this.is('posters') ? spring(sat((t - .5 - i * .09) / .8)) : 1, king = c.id === this.king, a = this.actor(c.id); if (this.is('posters') && this.once(.6 + i * .09)) S.pop();
       const best = king && !this.is('posters', 'worth') ? this.is('king') ? spring(sat((t - .15) / .7)) : 1 : 0; q.position.set(x, ROPE.y - .4 + (x / 10) ** 2 * .5 - 1.75 * size, ROPE.z + best * .5); q.scale.setScalar(size * Math.max(.001, on) * (1 + best * .12)); q.rotation.z = Math.sin(this.w * 1.2 + i * 1.7) * .025 * (1 - best); q.frame.visible = best > .3; if (king && this.is('king') && this.once(.2)) { S.win(); S.boom(.4); }
-      q.show(this.kit.cast.get(c), c.id); const now = Math.round((worth[c.id] ?? 0) * (1 - (1 - fills) ** 2)); if (fills === 1 || fills === 0 || Math.floor(this.w * 14) !== Math.floor((this.w - .017) * 14)) q.price(fills ? now : null);
+      q.show(this.dressed(c), c.id); const now = Math.round((worth[c.id] ?? 0) * (1 - (1 - fills) ** 2)); if (fills === 1 || fills === 0 || Math.floor(this.w * 14) !== Math.floor((this.w - .017) * 14)) q.price(fills ? now : null);
     });
     // Stars fall past them.
     let m = 0; if (this.is('worth')) { const wide = Math.max(3, n * gap); for (let i = 0; i < SHOWER; i++) { const u = (t - h1(i + 9) * (WORTH - .4)) / 1.25; if (u <= 0 || u >= 1) continue; D.position.set(.4 + (h1(i * 3.3) - .5) * wide, 12.6 - u * u * 11, ROPE.z + .5 + h1(i * 7.1) * 1.1); D.rotation.set(0, t * 5 + i, Math.sin(t * 4 + i) * .4); D.scale.setScalar(1); D.updateMatrix(); this.shower.setMatrixAt(m++, D.matrix); } for (let i = 0; i < 26; i++) if (this.once(.25 + i * .16)) S.star(i); } this.shower.count = m; this.shower.instanceMatrix.needsUpdate = true;
@@ -108,8 +112,8 @@ export class FinaleStage extends ShowStage {
 
   // ---------------------------------------------------------------- The hat and the medals
   private moveHat(): void {
-    const H = this.hat, a = this.actor(this.king), t = this.t; H.visible = false; if (!a || !this.is('king', 'crown')) return; const G = a.pirate.G, land = G.position.y + 2.42 * SIZE, u = this.is('king') ? (t - HAT + 1.0) / 1.0 : 1 + t; if (this.is('king') && this.once(HAT - .06)) { this.sound.step(1.4); this.sound.win(); this.worn = a.pirate; this.jump(a.id); this.shake(.25); }
-    if (u <= 0 || (this.is('crown') && (a.pirate !== this.worn || t > 4))) return; H.visible = true; H.position.set(G.position.x + .05, u < 1 ? lerp(land + 6, land, u * u) : land, G.position.z + .12); H.rotation.set(0, G.rotation.y, u < 1 ? (1 - u) * 2.2 : 0);
+    const H = this.hat, a = this.actor(this.king), t = this.t; H.visible = false; if (!a || !this.is('king', 'crown')) { this.landed = false; return; } const G = a.pirate.G, seat = seatOf(a.pirate.id), land = G.position.y + seat.up * G.scale.y, u = this.is('king') ? (t - HAT + 1.0) / 1.0 : 1 + t; if (!this.landed && (this.is('crown') || t >= HAT - .06)) { this.landed = true; if (this.is('king') || t < 1) { this.sound.step(1.4); this.sound.win(); this.jump(a.id); this.shake(.25); } }
+    if (u <= 0 || (this.is('crown') && (wearsHat(a.pirate.id, CAPTAINS_HAT) || t > 4))) return; H.visible = true; H.position.set(G.position.x, u < 1 ? lerp(land + 6, land, u * u) : land, G.position.z + .12); H.scale.set(seat.wide * G.scale.y * a.turn, seat.high * G.scale.y, 1); H.rotation.set(0, G.rotation.y, u < 1 ? (1 - u) * 2.2 : 0);
   }
   private pin(id: string): Pin | undefined {
     const old = this.pins.get(id); if (old) return old; const a = (this.data.awards as Record<string, { title: string; icon: string }> | undefined)?.[id], c = this.v.crew.find(q => q.id === id); if (!a || !c) return; const color = COLORS[c.color % COLORS.length]!, king = a.icon === 'crown';

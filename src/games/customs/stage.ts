@@ -10,7 +10,8 @@ import { DECK, buildShip } from '../../stage/ship.ts';
 import { ShowStage, type Kit, type Perch, type Place, type Pose } from '../../stage/show-stage.ts';
 import type { Mood as Music } from '../../stage/sound.ts';
 import type { PlayerInfo } from '../../shared/protocol.ts';
-import { withoutHat } from '../../shared/outfit.ts';
+import { CUSTOMS_CAP, withCustomsCap } from '../../shared/outfit.ts';
+import { HAT_SIZE, customsCap, seatOf, wearsHat } from '../../stage/crew.ts';
 import type { Ware } from './rules.ts';
 import './wares.ts';
 
@@ -18,6 +19,8 @@ const cut = (g: G2, P: readonly Point[], c: Tones, ink = 5) => form(g, sp(P), { 
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
 const STONE: Tones = ['#c4bcd0', '#9c94b4', '#5a5480'], NAVY: Tones = ['#5a86b8', '#33588e', '#1e2f60'], PAPER: Tones = ['#fffdf2', '#f3dfb4', '#b98a5c'], RED: Tones = ['#ef7a5a', '#d8503c', '#7c2c44'], GOLD: Tones = ['#ffe9a8', '#ffd670', '#b07838'], WOOD: Tones = ['#dcae80', '#b98258', '#7e4732'], DARK: Tones = ['#4a4468', '#2c2140', '#1b1836'];
 const SHIP = { x: -17.5, z: -7.2 }, SEA = -1.75;
+/** In seconds: when the first cap leaves the hand, how much later the next one comes, how long a cap flies, and how long it waits for the drawing of the figure that wears it */
+const LEAVES = .9, LATER = .35, FLIES = .7, PATIENCE = 3.2;
 const anchor = (g: G2, x: number, y: number, k: number, c: string): void => { g.save(); g.translate(x, y); g.scale(k, k); g.strokeStyle = c; g.lineWidth = 11; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.arc(0, -46, 11, 0, TAU); g.moveTo(0, -34); g.lineTo(0, 48); g.moveTo(-24, -20); g.lineTo(24, -20); g.moveTo(-46, 16); g.quadraticCurveTo(-38, 50, 0, 50); g.quadraticCurveTo(38, 50, 46, 16); g.stroke(); g.restore(); };
 
 /** The fortress behind the quay */
@@ -30,7 +33,6 @@ const fortress = (g: G2): void => {
 /** No rum, no beards: a board of the navy */
 const forbidden = (g: G2): void => { beam(g, 0, 0, 0, -330, 20, WOOD); cut(g, box(-120, -400, 240, 210), PAPER); for (const [n, x] of [['rum', -54], ['beards', 54]] as const) { g.save(); g.translate(x, -296); g.scale(.5, .5); paintIcon(g, n); g.restore(); g.strokeStyle = '#d8503c'; g.lineWidth = 9; g.beginPath(); g.arc(x, -296, 47, 0, TAU); g.moveTo(x - 33, -329); g.lineTo(x + 33, -263); g.stroke(); } };
 const desk = (g: G2): void => { cut(g, [[-150, 0, 1], [-138, -170, 1], [138, -170, 1], [150, 0, 1]], NAVY); for (const x of [-92, 92]) cut(g, box(x - 34, -148, 68, 126), ['#46719f', '#2a4a7c', '#1b2a56'], 4); anchor(g, 0, -86, .92, '#ffd670'); cut(g, box(-166, -192, 332, 26), WOOD); };
-const cap = (g: G2): void => { cut(g, [[-82, -34], [-66, -74], [0, -88], [66, -74], [82, -34], [0, -26]], PAPER); cut(g, [[-58, -38, 1], [58, -38, 1], [54, -4], [0, 4], [-54, -4]], NAVY); cut(g, [[-52, -6], [0, 2], [60, -8], [70, 12], [0, 24], [-58, 12]], DARK); cut(g, ell(0, -26, 15, 15), GOLD, 4); anchor(g, 0, -25, .16, INK); };
 const dial = (g: G2): void => { cut(g, ell(0, -118, 24, 22), GOLD); cut(g, ell(0, 0, 104, 104), GOLD); cut(g, ell(0, 0, 84, 84), PAPER, 4); g.fillStyle = INK; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, r = 70; g.beginPath(); g.arc(Math.sin(a) * r, -Math.cos(a) * r, i % 3 ? 4 : 7, 0, TAU); g.fill(); } };
 const stamper = (g: G2): void => { cut(g, ell(0, -176, 36, 34), RED); cut(g, [[-18, -150, 1], [18, -150, 1], [28, -60, 1], [-28, -60, 1]], RED); cut(g, box(-66, -64, 132, 36), WOOD); cut(g, box(-70, -30, 140, 26), DARK); };
 /** The form with twelve pages. The seal comes with the stamp. */
@@ -51,7 +53,7 @@ export class CustomsStage extends ShowStage {
     put(piece(260, 420, 130, 410, forbidden, { d: .14 }), -8.6, 0, -4.2).rotation.y = .1; { const iron = lambert({ color: toColor('#3a3460') }), post = (x: number, z: number) => { const G = put(new THREE.Group(), x, 0, z); for (const [r, R, h, y] of [[.27, .34, .9, .45], [.46, .40, .26, 1.0]] as const) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, R, h, 16), iron); m.position.y = y; m.castShadow = m.receiveShadow = true; G.add(m); } return G; }; post(-13.6, 3.4); this.post = post(0, 0); this.block = put(new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 1.5), lambert({ color: toColor('#a8a0bc') })), 0, .75, -1.6); this.block.castShadow = this.block.receiveShadow = true; }
     put(this.shipModel, SHIP.x, SEA + .16, SHIP.z).scale.setScalar(1.12);
 
-    this.desks = [0, 1].map(() => put(piece(360, 220, 180, 204, desk, { d: .7 }), 0, 0, 0)); this.caps = [0, 1].map(() => put(piece(200, 140, 100, 100, cap, { d: .12, k: 1.8 }), 0, 0, 0)); this.stamps = [0, 1].map(() => put(piece(170, 230, 85, 214, stamper, { d: .3 }), 0, 0, 0));
+    this.desks = [0, 1].map(() => put(piece(360, 220, 180, 204, desk, { d: .7 }), 0, 0, 0)); this.caps = [0, 1].map(() => put(piece(180, 120, 80, 110, g => customsCap(g, 0, 0, ...HAT_SIZE), { d: .1, k: 1.8 }), 0, 0, 0)); this.stamps = [0, 1].map(() => put(piece(170, 230, 85, 214, stamper, { d: .3 }), 0, 0, 0));
     this.watch = put(piece(240, 270, 120, 154, dial, { d: .12, k: 1.6 }), 0, 0, 0); this.pointer = new THREE.Mesh(new THREE.BoxGeometry(.07, .74, .04), lambert({ color: toColor('#d8503c') })); this.pointer.geometry.translate(0, .30, 0); put(this.pointer, 0, 0, .06, this.watch);
     // All crates are one mesh, and all lids are another one.
     const wood = textureOf(drawing(140, 120, g => { cut(g, box(4, 4, 132, 112), WOOD); g.fillStyle = 'rgba(74,38,72,.4)'; for (const y of [40, 78]) g.fillRect(6, y, 128, 4); cut(g, box(4, 4, 18, 112), ['#e8bc8e', '#c89468', '#7e4732'], 4); cut(g, box(118, 4, 18, 112), ['#e8bc8e', '#c89468', '#7e4732'], 4); }, 1.6)), mesh = (h: number) => { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, h, .9), lambert({ map: wood }), 32); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; sc.add(m); return m; }; this.bodies = mesh(.82); this.lids = mesh(.14);
@@ -85,8 +87,13 @@ export class CustomsStage extends ShowStage {
     if (this.is('', 'arrive')) return { at: [-2.9, 3.9, .6], fly: true, turn: 1, size: 1.4 }; if (this.is('faces', 'passes', 'doubts')) return { at: [this.wide + 3.6, 2.6, -2.4], gone: true }; if (this.is('sail')) { const P = this.shipModel.localToWorld(AT.set(2.4, 2.75, 2.35)); return { at: [P.x, P.y, P.z], turn: 1, size: 1.4 }; } if (this.is('stamp')) return { at: [-3.4, 3.9, -1], fly: true, turn: -1, size: 1.3 };
     const P = this.post.position; return { at: [P.x, 1.12, P.z], turn: this.two ? 1 : -1, size: 1.45 };
   }
-  /** Under the cap there is no other hat. Not even the captain keeps it on. */
-  protected override wears(c: PlayerInfo): PlayerInfo { return this.asks && this.officers.includes(c.id) ? { ...c, outfit: withoutHat(c.outfit) } : c; }
+  /** The cap takes the place of the own hat when it lands on the head. Not even the captain keeps the other one on. */
+  protected override wears(c: PlayerInfo): PlayerInfo { const k = this.officers.indexOf(c.id); return this.asks && k >= 0 && (!this.is('cap') || this.t >= this.thrown[k]! + FLIES || this.capped(c)) ? { ...c, outfit: withCustomsCap(c.outfit) } : c; }
+  protected override wearsLater(c: PlayerInfo): PlayerInfo { return this.asks && !this.is('through') && this.officers.includes(c.id) ? { ...c, outfit: withCustomsCap(c.outfit) } : c; }
+  /** When each cap has left the hand in this beat */
+  private thrown: number[] = [];
+  /** The figure of this one has the cap on now. */
+  private capped(c: PlayerInfo): boolean { return wearsHat(this.actor(c.id)?.pirate.id ?? '', CUSTOMS_CAP); }
   protected music(): Music { const left = this.left; return { speed: 9, race: false, ending: -1, storm: 0, film: false, scene: this.is('check', 'search', 'doubts') ? 'quiet' : 'work', hurry: left !== null ? 1 - left : .1, wood: .3 }; }
 
   protected play(): void {
@@ -99,8 +106,8 @@ export class CustomsStage extends ShowStage {
     const W = this.wide, M = this.is('', 'arrive') ? { x: -1.6, z: 1.2, turn: -1 } : this.is('faces', 'passes', 'doubts') ? { x: W + 2.5, z: .9, turn: -1 } : this.is('stamp') ? { x: -5.9, z: -.6, turn: 1 } : this.is('sail') ? { x: -4.4, z: 2.0, turn: -1 } : this.two ? { x: 0, z: -1.5, turn: Math.sin(w * .5) > 0 ? 1 : -1 } : { x: -9.0, z: -.4, turn: 1 }; this.speaker('master', [M.x, this.is('stamp') ? .75 : this.asks ? this.two ? 1.45 : .35 : 0, M.z], { turn: M.turn, furious: this.is('', 'arrive', 'doubts', 'seized') || this.speaks('master'), armsUp: this.is('sail') && t > 1.2 });
     { const left = this.left, m = this.watch, up = left !== null && this.asks; m.visible = up || this.is('sail'); if (up) { m.position.set(M.x + (this.two ? 0 : -.15), this.two ? 7.1 : 4.75, M.z + .5); m.scale.setScalar(this.two ? 1.1 : .95); m.rotation.z = Math.sin(w * 3) * .04 * (left! < .25 ? 3 : 1); this.pointer.rotation.z = -(1 - left!) * TAU; if (left! < .3 && Math.floor(w * 2) !== Math.floor((w - .02) * 2)) S.pop(); } else if (m.visible) { const P = this.parrot.G.position; m.position.set(P.x + .1, P.y - .5, P.z + .3); m.scale.setScalar(.42); } }
 
-    // The caps fly from the hand of the master to a head, and they stay there.
-    const asks = this.asks; this.desks.forEach((m, k) => { m.visible = (asks && k < this.officers.length) || (this.is('stamp') && !k); m.position.set(asks ? this.deskX(k) : -5.9, 0, .55); }); this.caps.forEach((m, k) => { const a = this.actor(this.officers[k]); m.visible = !!a && asks; if (!a || !asks) return; const P = a.pirate.G, u = this.is('cap') ? easeMore((t - .9 - k * .35) / .7) : 1, y = P.position.y + (a.pirate.p.p ? a.pirate.p.crown() / 100 + .12 : 1.9) * P.scale.y; m.position.set(lerp(M.x + .6, P.position.x, u), lerp(M.z + 3.4, y, u) + Math.sin(u * Math.PI) * 1.6, P.position.z + .12); m.rotation.z = (1 - u) * 5 + P.rotation.z; if (this.is('cap') && this.once(1.58 + k * .35)) { this.jump(this.officers[k]); S.pop(); } });
+    // The caps fly from the hand of the master to a head. When the figure has its cap on, the loose one goes.
+    const asks = this.asks; if (!this.is('cap')) this.thrown = []; this.desks.forEach((m, k) => { m.visible = (asks && k < this.officers.length) || (this.is('stamp') && !k); m.position.set(asks ? this.deskX(k) : -5.9, 0, .55); }); this.caps.forEach((m, k) => { const a = this.actor(this.officers[k]), c = this.v.crew.find(q => q.id === this.officers[k]); m.visible = !!a && !!c && asks && !this.capped(c); if (!a || !c || !asks) return; if (this.is('cap') && t >= LEAVES + k * LATER && (t > PATIENCE || this.kit.cast.ready({ ...c, outfit: withCustomsCap(c.outfit) }))) this.thrown[k] ??= t; const P = a.pirate.G, from = this.thrown[k] ?? Infinity, u = this.is('cap') ? easeMore((t - from) / FLIES) : 1, seat = seatOf(a.pirate.id), size = P.scale.y; m.position.set(lerp(M.x + .6 + k * .3, P.position.x, u), lerp(M.z + 3.4, P.position.y + seat.up * size, u) + Math.sin(u * Math.PI) * 1.6, P.position.z + .12 + (1 - u) * k * .2); m.scale.set(seat.wide * size * a.turn, seat.high * size, 1); m.rotation.z = (1 - u) * 5 + P.rotation.z; if (this.is('cap') && this.once(from + FLIES)) { this.jump(this.officers[k]); S.pop(); } });
     // Each officer has a stamp. It hits the desk when this one has decided.
     this.stamps.forEach((m, k) => { const id = this.officers[k], waits = this.v.show.waiting; m.visible = asks && !!id; if (!id || !asks) return; if (this.is('check') && t > 1 && !waits.includes(id) && !this.done.has(id)) { this.done.set(id, w); } if (this.is('cap')) this.done.delete(id); const u = w - (this.done.get(id) ?? -99), hit = u < .5 ? (u < .16 ? 1 - Math.pow(u / .16, 3) : 0) : this.is('check') && waits.includes(id) ? .22 + Math.sin(w * 4 + k) * .12 : 0; m.position.set(this.deskX(k) + (k ? -1.05 : 1.05), 1.9 + hit * 1.5, .7); m.scale.setScalar(.62); if (u < .2 && u >= .14 && w - .03 < (this.done.get(id) ?? 0) + .16) { S.crash(.5); this.shake(.5); } });
     this.poseCrates(asks);

@@ -10,12 +10,13 @@ export const packOutfit = (o: Outfit): string => ORDER.map(p => o[p]).join('');
 /** The hat of the captain. Nobody can choose it in the tavern. */
 export const CAPTAINS_HAT = PARTS.hat;
 export const withCaptainsHat = (word: string): string => { const o = readOutfit(word); return o ? packOutfit({ ...o, hat: CAPTAINS_HAT }) : word; };
-/** For a moment without a hat, when something else must go on the head */
-export const NO_HAT = 7, withoutHat = (word: string): string => { const o = readOutfit(word, true); return o ? packOutfit({ ...o, hat: NO_HAT }) : word; };
-/** Reads the word from a phone. Anything that is not an outfit gives null. all: also with the hat of the captain */
+/** The cap of the customs. The one who searches the crates wears it in place of the own hat, also in place of the hat of the captain. */
+export const CUSTOMS_CAP = CAPTAINS_HAT + 1;
+export const withCustomsCap = (word: string): string => { const o = readOutfit(word, true); return o ? packOutfit({ ...o, hat: CUSTOMS_CAP }) : word; };
+/** Reads the word from a phone. Anything that is not an outfit gives null. all: also with the hats that nobody can choose */
 export function readOutfit(word: unknown, all = false): Outfit | null {
   if (typeof word !== 'string' || word.length !== ORDER.length || !/^\d+$/.test(word)) return null;
-  const o = Object.fromEntries(ORDER.map((p, i) => [p, Number(word[i])])) as Outfit; return ORDER.every(p => o[p] < PARTS[p] || (all && p === 'hat' && o.hat === CAPTAINS_HAT)) ? o : null;
+  const o = Object.fromEntries(ORDER.map((p, i) => [p, Number(word[i])])) as Outfit; return ORDER.every(p => o[p] < PARTS[p] || (all && p === 'hat' && o.hat <= CUSTOMS_CAP)) ? o : null;
 }
 /** The next one of a part, or with step -1 the one before. After the last one comes the first one again. */
 export const turnPart = (o: Outfit, part: Part, step: number): Outfit => ({ ...o, [part]: (o[part] + step + PARTS[part]) % PARTS[part] });

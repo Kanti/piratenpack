@@ -1,6 +1,6 @@
 // ================================================================ Paint box: draws all paper parts. It comes from the style prototype.
 // The types are in paintbox.d.ts. A new export needs a line there.
-import { asPeople, crownHeight, drawNovel, novelForm, novelInk, novelParts, novelClouds, novelSky } from './novel.ts';
+import { asPeople, drawNovel, novelForm, novelInk, novelParts, novelClouds, novelSky } from './novel.ts';
 import { INKED, bold, tone } from './tone.ts';
 // ---------------------------------------------------------------- Curves, brush strokes, ink
 const $ = id => document.getElementById(id), TAU = Math.PI * 2, lerp = (a, b, k) => a + (b - a) * k, sat = x => Math.min(1, Math.max(0, x)), smooth = (a, b, x) => { const k = sat((x - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -218,7 +218,6 @@ class Puppet {
     if (k < .12) { g.strokeStyle = INK; g.lineWidth = 4.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 14, y - 1); g.quadraticCurveTo(x + 1, y + (o.mouth ?? 6) * 1.7, x + 16, y - 4); g.stroke(); return; }
     const W = v === 'O' ? 9 + k * 2 : v === 'E' ? 19 : 16, H = v === 'O' ? 9 + 7 * k : v === 'E' ? 5 + 7 * k : 4 + 14 * k; g.fillStyle = INK; g.beginPath(); g.ellipse(x + 1, y + H * .25, W + 3, H + 3, -.05, 0, TAU); g.fill(); g.save(); g.beginPath(); g.ellipse(x + 1, y + H * .25, W, H, -.05, 0, TAU); g.fillStyle = '#5a1226'; g.fill(); g.clip(); if (v !== 'O') { g.fillStyle = '#fff6e0'; g.fillRect(x - W, y - H * .9, W * 2 + 4, H * .62); } g.fillStyle = '#e8606a'; g.beginPath(); g.ellipse(x + 2, y + H * 1.05, W * .72, H * .55, 0, 0, TAU); g.fill(); g.restore();
   }
-  crown() { return STYLE === 5 ? crownHeight(this.p.o) : LEG + this.p.TH + this.p.h * 1.42; }
   top() { return this.y + (LEG + this.p.TH + this.p.h * 2.7 + (this.p.o.hat ? 24 : 0)) * this.S; }
 }
 const rrand = (a, b) => a + (b - a) * Math.random();
