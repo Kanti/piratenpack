@@ -22,7 +22,7 @@ import { LEAST, MIDDLE, MOST, backFor, counted, peekFor, placesOf, pledges, wort
 import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { claimsFor, isBad, loadOf } from '../src/games/customs/rules.ts';
 import type { LiveStorm } from '../src/games/storm/rules.ts';
-import { THINGS } from '../src/games/storm/things.ts';
+import { TOOLS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
 import { MINUTES, NEEDS, roundsOf } from '../src/games/length.ts';
 import { LENGTHS } from '../src/shared/show.ts';
@@ -147,29 +147,43 @@ test('Phones that never answer do not stop the fog', () => { for (const n of [1,
 
 test('The storm works with one player, with a few and with ten, and everybody gets fame', () => {
   const ends = new Set<string>(); for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {
-    const r = run('storm', n, seed, { real: seed % 2 === 0 }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 220, `${r.seconds} s`); assert.deepEqual(r.beats, ['', 'enter', 'throws', 'storm', 'calm', 'port'].filter(b => r.beats.includes(b))); assert.ok(night.choices.storm); ends.add(night.choices.storm!);
+    const r = run('storm', n, seed, { real: seed % 2 === 0 }), { night } = r.evening; checkLines(r); assert.ok(r.seconds < 260, `${r.seconds} s`); assert.deepEqual(r.beats, ['', 'enter', 'throws', 'storm', 'calm', 'port'].filter(b => r.beats.includes(b))); assert.ok(night.choices.storm); ends.add(night.choices.storm!);
     const all = Array.from({ length: n }, (_, i) => night.fame.of(`p${i}`)); for (const g of all) assert.ok(g > 0 && g <= 252, `${n}: ${all}`); if (n > 1) assert.ok(night.medals.some(m => m.title === 'Sturmbezwinger')); assert.ok(r.show.ids.every(k => !k.startsWith('guest-')));
   }
   assert.ok(ends.has('done'), [...ends].join());
 });
-test('In the storm it counts what the players do, also with practice pirates', () => {
-  // One player with practice pirates. It works at once, works slowly, or only looks.
-  const sail = (react: number, hold: boolean) => { const at = new Map<string, number>(); let leaks = 0; const r = run('storm', 1, 7, { real: true, mine: 'p0', look: s => {
-    leaks = Math.max(leaks, (s.live?.() as LiveStorm | undefined)?.leaks?.length ?? 0); const p = s.panel('p0'); if (p?.kind !== 'deck' || !p.water || p.title === 'Das ist deine Arbeit!') return; if (p.lean) { if (hold) s.act('p0', p.key, { tilt: p.lean }); return; }
-    const due = (k: string) => { if (!at.has(k)) at.set(k, s.clock + react); return s.clock >= at.get(k)!; }; if (p.calls && due(p.burn!)) s.act('p0', p.key, { call: true });
-    for (const [i, t] of p.things.entries()) { const call = THINGS.find(q => q.name === t.name)!.call, wanted = s.crew.some(m => { const q = m.id === 'p0' ? null : s.panel(m.id); return q?.kind === 'deck' && q.left !== undefined && q.title === call; }); if (!wanted) at.delete(call); else if (due(call)) { s.act('p0', p.key, { did: i }); at.delete(call); } }
-  } }); return { end: r.evening.night.choices.storm, leaks }; };
-  const good = sail(2, true), slow = sail(12, true), none = sail(999, false); assert.equal(good.end, 'done'); assert.notEqual(slow.end, 'done'); assert.equal(none.end, 'failed'); assert.ok(none.leaks > 2 && good.leaks < none.leaks, `${good.leaks} ${none.leaks}`);
+/** A crew that listens. react: seconds from the shout to the finger. wrong: so often somebody presses the wrong button first. hold: they hold on in the huge wave */
+function sail(n: number, react: number, o: { wrong?: number; hold?: boolean; seed?: number; rounds?: number; before?: (e: Evening) => void; crew?: Mate[]; look?: (s: Show, called: string | null) => void } = {}) {
+  let key = '', at = 0, erred = false; const random = seeded(77), max = { leaks: 0, slips: 0 }, callers = new Set<string>(), r = run('storm', n, o.seed ?? 7, { real: true, silent: true, rounds: o.rounds, before: o.before, look: s => {
+    const L = s.live?.() as LiveStorm | undefined, P = s.ids.map(id => ({ id, p: s.panel(id) })).flatMap(q => q.p?.kind === 'deck' ? [{ id: q.id, p: q.p }] : []); if (L) { max.leaks = Math.max(max.leaks, L.leaks.length); max.slips = L.slips; } if (o.hold !== false) for (const q of P) if (q.p.role === 'hold') s.act(q.id, q.p.key, { hold: true });
+    const who = P.find(q => q.p.role === 'call'), say = s.view().say, called = !P.length || P.some(q => q.p.wait) ? null : who ? who.p.tools[0]?.name ?? null : TOOLS.find(t => t.line === say?.line)?.name ?? null; if (who) callers.add(who.id); o.look?.(s, called); if (!called) return;
+    const now = `${called} ${who ? '' : say!.n} ${L?.wave ? L.passed + L.lost : 'practice'} ${Object.values(L?.done ?? {}).join()}`; if (now !== key) { key = now; at = s.clock + react; erred = false; } if (s.clock < at) return;
+    if (!erred && random() < (o.wrong ?? 0)) { const q = P.find(q => q.p.role === 'work' && q.p.tools.some(t => t.name !== called)); if (q) s.act(q.id, q.p.key, { did: q.p.tools.findIndex(t => t.name !== called) }); at = s.clock + 1.2; erred = true; return; } erred = true;
+    const q = P.find(q => q.p.role === 'work' && q.p.tools.some(t => t.name === called)); if (q) s.act(q.id, q.p.key, { did: q.p.tools.findIndex(t => t.name === called) });
+  } }); return { r, end: r.evening.night.choices.storm, ...max, callers };
+}
+test('A crew that listens gets through the storm, a slow one just so, and one that only looks does not', () => {
+  for (const n of [1, 2, 3, 5, 10]) { const good = sail(n, 1.6), poor = sail(n, 3.4, { wrong: .2 }), none = sail(n, 999, { hold: false }); assert.equal(good.end, 'done', `${n}`); assert.equal(good.leaks, 0); assert.notEqual(poor.end, 'done', `${n}`); assert.equal(none.end, 'failed', `${n}`); assert.ok(none.leaks > 2 && none.r.seconds < 290, `${n}: ${none.leaks} ${none.r.seconds}`); assert.ok(good.r.seconds < 260, `${n}: ${good.r.seconds}`); }
 });
-test('An order in the storm is always for somebody else, and only the right one can do it', () => {
-  let orders = 0, waves = 0; const r = run('storm', 4, 5, { real: true, mine: 'p1', look: s => {
-    const P = s.crew.map(m => ({ id: m.id, p: s.panel(m.id) })), me = P.find(q => q.id === 'p1')!.p; for (const { p } of P) if (p?.kind === 'deck' && p.left !== undefined) { orders++; assert.ok(!p.things.some(t => THINGS.find(q => q.name === t.name)!.call === p.title), p.title); }
-    if (me?.kind !== 'deck' || me.title === 'Das ist deine Arbeit!') return; if (me.lean) { waves++; s.act('p1', me.key, { tilt: me.lean }); s.act('p1', me.key, { tilt: 7 }); return; }
-    for (const [i, t] of me.things.entries()) { const call = THINGS.find(q => q.name === t.name)!.call, wanted: boolean = P.some(({ id, p }) => id !== 'p1' && p?.kind === 'deck' && p.left !== undefined && p.title === call), n: number = me.n + i + 1; s.act('p1', me.key, { did: i }); const now = s.panel('p1') as Panel & { kind: 'deck' }; assert.equal(now.n, n); assert.equal(now.ok, wanted, call); }
-    s.act('p1', me.key, { did: 5 }); s.act('p1', me.key, 'no'); s.act('p1', me.key, null);
-  } }); assert.ok(orders > 100 && waves > 10); checkLines(r);
+test('In the storm everybody shouts once, the shouter has no tool, and each tool is with somebody', () => {
+  for (const n of [2, 3, 5, 6]) { let looks = 0; const q = sail(n, 1.5, { look: (s, called) => {
+    if (!called) return; looks++; const P = s.ids.map(id => s.panel(id)), work = P.flatMap(p => p?.kind === 'deck' && p.role === 'work' ? [p.tools.map(t => t.name)] : []), call = P.filter(p => p?.kind === 'deck' && p.role === 'call'); assert.equal(call.length, 1); assert.equal(work.length, n - 1); assert.equal(work.flat().filter(t => t === called).length, 1); assert.equal(new Set(work.flat()).size, work.flat().length); assert.ok(work.flat().length >= 4); if (n > 4) assert.ok(work.every(L => L.length === 1));
+  } }); assert.ok(looks > 100); assert.equal(q.callers.size, n); checkLines(q.r); }
 });
-test('Phones that never answer sink the ship, but the evening goes on', () => { for (const n of [1, 3]) { const r = run('storm', n, 4, { real: true, silent: true, before: e => e.night.give('p0', 'oilskin') }), { night } = r.evening; assert.ok(r.seconds < 190, `${r.seconds} s`); if (n === 3) { assert.equal(night.choices.storm, 'failed'); assert.ok(!night.has('p0', 'oilskin'), 'The oilskin has done one order.'); } assert.ok(night.fame.of('p0') > 0); } });
+test('A wrong tool in the storm costs time, and nobody can do harm by tapping again and again', () => {
+  let before = 0, after = 0, n = 0; sail(3, 1.6, { look: (s, called) => { if (!called || n || !(s.live!() as LiveStorm).wave) return; const L = () => s.live!() as LiveStorm, id = s.ids.find(k => { const p = s.panel(k); return p?.kind === 'deck' && p.role === 'work' && p.tools.every(t => t.name !== called); }); if (!id) return; const p = s.panel(id) as Panel & { kind: 'deck' }; before = p.left!; for (let i = 0; i < 20; i++) s.act(id, p.key, { did: 0 }); s.act(id, p.key, { did: 9 }); s.act(id, p.key, 'no'); s.act(id, p.key, null); after = (s.panel(id) as typeof p).left!; n = L().slips; assert.equal((s.panel(id) as typeof p).ok, false); } });
+  assert.equal(n, 1); assert.ok(before - after > 1 && before - after < 2, `${before} ${after}`);
+});
+test('The oilskin saves the crew from one wave', () => { const q = sail(3, 999, { hold: false, before: e => e.night.give('p1', 'oilskin') }), without = sail(3, 999, { hold: false }); assert.ok(!q.r.evening.night.has('p1', 'oilskin')); assert.ok(q.r.states.some(s => s.say?.line === 'k635')); assert.ok(!without.r.states.some(s => s.say?.line === 'k635')); });
+test('With practice pirates one player shouts and presses by turns, and they hear only a tap', () => {
+  const mates: Mate[] = crew(4).map((m, i) => ({ ...m, bot: i > 1, test: i === 1 })); const evening = new Evening(), show = new Show('storm', evening.script('storm'), evening.night, mates, seeded(5), () => 1.6, l => l); evening.night.meet(mates); let taps = 0, press = 0, alone = 0, was = '';
+  for (let i = 0; i < 30 * 400 && !show.finished; i++) { show.update(1 / 30, mates); const p = show.panel('p0'); if (p?.kind === 'choice') show.act('p0', p.key, 0); if (p?.kind !== 'deck' || p.wait) continue; if (p.role === 'hold') show.act('p0', p.key, { hold: true }); else if (p.role === 'call') { assert.ok(!show.view().say?.line || !TOOLS.some(t => t.line === show.view().say?.line) || show.clock - show.view().say!.at > .1); if (p.taps && show.clock % 1 < .04) { show.act('p0', p.key, { call: true }); taps++; } else alone++; } else { const t = TOOLS.find(q => q.line === show.view().say?.line), k = p.tools.findIndex(q => q.name === t?.name), key = `${show.view().say?.n}`; if (k >= 0 && key !== was && show.clock - show.view().say!.at > 1) { was = key; show.act('p0', p.key, { did: k }); press++; } } }
+  assert.ok(show.finished); assert.ok(taps > 5 && press > 3 && alone > 100, `${taps} ${press} ${alone}`); assert.notEqual(evening.night.choices.storm, 'failed');
+});
+test('When the one who shouts goes away, Krakeel does it', () => {
+  const evening = new Evening(), mates = crew(3, false), show = new Show('storm', evening.script('storm'), evening.night, mates, seeded(3), () => 1.6, l => l); evening.night.meet(mates); let gone = '', calls = 0;
+  for (let i = 0; i < 30 * 500 && !show.finished; i++) { const now = mates.map(m => ({ ...m, here: m.id !== gone })); show.update(1 / 30, now); for (const m of mates) { const p = show.panel(m.id); if (!gone && p?.kind === 'deck' && p.role === 'call' && !p.wait && p.left !== undefined) gone = m.id; } if (gone && TOOLS.some(t => t.line === show.view().say?.line)) calls++; } assert.ok(show.finished && gone && calls > 0);
+});
 test('The phone counts strong moves, but not a still hand', () => {
   const at = (a: (t: number) => number) => { const S = new Strokes(); let n = 0; for (let t = 0; t < 3000; t += 16) if (S.feel(a(t), t)) n++; return n; }; assert.equal(at(() => 9.8), 0); assert.equal(at(t => 9.8 + Math.sin(t / 90) * 2), 0); const n = at(t => Math.abs(9.8 + Math.sin(t / 1000 * Math.PI * 2 * 3) * 14)); assert.ok(n >= 8 && n <= 10, `${n}`);
 });

@@ -43,9 +43,10 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
     { name: 'Früh versinken', todo: ['Fahr dreimal gegen einen Felsen.', 'Schau zu, wie die anderen weiterfahren.'] },
   ] },
   storm: { name: 'Sturm', runs: [
-    { name: 'Alles schaffen', gear: 'oilskin', todo: ['Über Bord: das Fass Rum.', 'Mach jeden Befehl, der zu dir passt.', 'Lass einen aus: Der Ölmantel rettet dich.', 'Kipp bei der Riesenwelle das Handy.'] },
+    { name: 'Alles schaffen', gear: 'oilskin', todo: ['Über Bord: das Fass Rum.', 'Krakeel ruft, du drückst das passende Werkzeug.', 'Lass eine Welle aus: Der Ölmantel rettet euch.', 'Halt bei der Riesenwelle den Knopf fest.'] },
     { name: 'Nichts tun', todo: ['Über Bord: Krakeels Kiste.', 'Mach gar nichts. Das Schiff läuft voll.'] },
-    { name: 'Ohne Kugeln', bots: 7, todo: ['Über Bord: die Kanonenkugeln.', 'Mach nur die Hälfte der Befehle.'] },
+    { name: 'Ohne Kugeln', bots: 7, todo: ['Über Bord: die Kanonenkugeln.', 'Mal ruft Krakeel, mal du: Tipp auf das Werkzeug, dann hört dich der Pirat.', 'Drück ein paarmal daneben.'] },
+    { name: 'Ganz allein', bots: 0, todo: ['Krakeel ruft, und du hast alle vier Werkzeuge.', 'Lass bei der Riesenwelle zu früh los.'] },
   ] },
   customs: { name: 'Zoll', runs: [
     { name: 'Heiles Schiff, lügen', choices: { storm: 'done' }, gear: 'eyepatch', todo: ['Als Zoll: Spick mit der Augenklappe, lass jemanden öffnen.', 'Als Schmuggler: Lüg und steck Dublonen zu.', 'Am Ende: Sag dem Hafenmeister die Wahrheit.'] },

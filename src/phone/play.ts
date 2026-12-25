@@ -1,12 +1,12 @@
 // The panels for games in real time: the finger does something again and again, and the server counts it.
 import { GOAL, START, shoreOf } from '../games/fog/bay.ts';
-import type { Move } from '../shared/show.ts';
 import { COLORS } from '../shared/protocol.ts';
 import { iconUrl } from '../stage/icons.ts';
 import '../games/customs/wares.ts';
 import '../games/spy/pictures.ts';
 import '../games/oracle/pictures.ts';
 import '../games/cave/pictures.ts';
+import '../games/storm/pictures.ts';
 import { ENOUGH, PHOTO, TINTS, isPhoto, shareOf, type TintName } from '../games/glitter/colors.ts';
 import { motion } from './motion.ts';
 import { addKind, buzz, el, type Maker } from './panel.ts';
@@ -71,42 +71,25 @@ const row: Maker<'row'> = (box, send, first) => {
 };
 addKind('row', row);
 
-// ---------------------------------------------------------------- The deck in the storm: an order for somebody else, and the own things
-const HAND = '<rect x="-21" y="-38" width="42" height="76" rx="8" fill="#1b1836"/><rect x="-15" y="-29" width="30" height="56" rx="3" fill="#c4e2d6"/>', ARROW = 'fill="#fffdf2" stroke="#1b1836" stroke-width="4" stroke-linejoin="round"';
-/** Each movement: what it is called, how often it must come, and a small picture that shows it */
-const MOVES: Record<Move, { hint: string; times: number; picture: string }> = {
-  pump: { hint: 'Handy auf und ab', times: 5, picture: `<g class="up">${HAND}</g><path d="M46 -8L62 -34L78 -8ZM46 8L62 34L78 8Z" ${ARROW}/>` },
-  pull: { hint: 'Schnell nach unten wischen', times: 3, picture: `<path d="M-13 -46H13V2H32L0 40L-32 2H-13Z" class="down" ${ARROW}/>` },
-  turn: { hint: 'Handy zur Seite kippen', times: 2, picture: `<g class="tips">${HAND}</g>` },
-  tap: { hint: 'Schnell tippen', times: 6, picture: `<circle class="ring" r="34" fill="none" stroke="#fffdf2" stroke-width="7"/><circle r="17" fill="#ffd670" stroke="#1b1836" stroke-width="4"/>` },
-};
+// ---------------------------------------------------------------- The deck in the storm: one shouts, the others press, and at the end all hold on
+const ARROW = 'fill="#fffdf2" stroke="#1b1836" stroke-width="4" stroke-linejoin="round"';
 const deck: Maker<'deck'> = (box, send, first) => {
-  let p = first, shown = '', leans = 0, dragged = 0, tiltedTo = 0; const list = el('div', 'things'), wave = el('div', 'level'), sea = el('div', 'rising'), call = el('button', 'paper calls', 'Brüllen!'), tells = el('div', 'tells'), timer = window.setInterval(() => tick(), 60); let cards: { move: Move; n: number; e: HTMLElement; dots: HTMLElement; at: number }[] = [], sent = 9;
-  wave.innerHTML = `${SVG('-200 -130 400 260', `<g class="want"><path d="M-150 0L-86 -52V-22H-40V22H-86V52Z" ${ARROW}/></g><g class="boat"><path d="M-96 6C-90 62 -60 84 0 84C60 84 90 62 96 6Z" fill="#b98258"/><path d="M-5 6V-104H5V6Z" fill="#7e4732"/><path d="M12 -98C70 -84 78 -40 70 -12H12Z" fill="#fffdf2"/></g>`)}`; box.append(sea, call, list, wave, tells); call.onclick = () => { buzz([40, 30, 90]); send({ call: true }); }; const boat = wave.querySelector<SVGElement>('.boat')!;
-  /** One part of the movement. When it is complete, the server hears about it. */
-  const did = (move: Move) => { const i = cards.findIndex(c => c.move === move), c = cards[i]; if (!c || p.lean) return; const now = performance.now(); c.n = now - c.at > 2600 ? 1 : c.n + 1; c.at = now; buzz(12); c.e.classList.remove('bumps'); void c.e.offsetWidth; c.e.classList.add('bumps'); if (c.n >= MOVES[move].times) { c.n = 0; send({ did: i }); } dots(c); };
-  const dots = (c: typeof cards[number]) => { [...c.dots.children].forEach((d, i) => { d.className = i < c.n ? 'on' : ''; }); };
-  const card = (t: { name: string; move: Move }) => {
-    const M = MOVES[t.move], e = el('button', 'paper thing'), words = el('div'), row = el('div', 'dots'); e.dataset.move = t.move; e.innerHTML = SVG('-80 -60 160 120', M.picture); words.append(el('b', '', t.name), el('small', '', M.hint), row); e.append(words); for (let k = 0; k < M.times; k++) row.append(el('i'));
-    // Without the sensor, and always for the two others, the finger on the card does it.
-    let from: { x: number; y: number; t: number } | null = null, way = 0; e.onpointerdown = q => { e.setPointerCapture(q.pointerId); from = { x: q.clientX, y: q.clientY, t: performance.now() }; way = 0; if (t.move === 'tap') did('tap'); };
-    e.onpointermove = q => { if (!from) return; const dx = q.clientX - from.x, dy = q.clientY - from.y; if (t.move === 'pull' && dy > 62 && performance.now() - from.t < 700) { did('pull'); from = null; } else if (t.move === 'pump' && Math.abs(dy) > 34 && Math.sign(dy) !== way) { way = Math.sign(dy); from = { x: q.clientX, y: q.clientY, t: 0 }; if (way > 0) did('pump'); } else if (t.move === 'turn' && Math.abs(dx) > 60 && Math.sign(dx) !== way) { way = Math.sign(dx); from = { x: q.clientX, y: q.clientY, t: 0 }; did('turn'); } };
-    e.onpointerup = e.onpointercancel = () => { from = null; }; return { move: t.move, n: 0, e, dots: row, at: 0 };
-  };
-  motion.onStroke = () => did('pump');
-  // While a wave comes, the finger can also hold the ship straight.
-  box.onpointerdown = box.onpointermove = e => { if (p.lean && (e.buttons || e.type === 'pointerdown')) dragged = Math.max(-1, Math.min(1, (e.clientX / innerWidth - .5) * 3)); }; box.onpointerup = box.onpointercancel = () => { dragged = 0; };
-  const tick = () => {
-    const now = dragged || motion.tilt; leans += (now - leans) * .35; if (p.lean) { boat.style.transform = `rotate(${(leans - p.lean) * 24}deg)`; const v = Math.round(now * 20) / 20; if (v !== sent) send({ tilt: sent = v }); wave.classList.toggle('good', now * p.lean > .35); return; } sent = 9;
-    // To one side and to the other. A phone that only lies a bit crooked does nothing.
-    if (motion.tilts && Math.abs(motion.tilt) > .72 && Math.sign(motion.tilt) !== tiltedTo) { tiltedTo = Math.sign(motion.tilt); did('turn'); } else if (Math.abs(motion.tilt) < .25) tiltedTo = 0;
+  let p = first, shown = '', held = false; const list = el('div', 'tools'), sea = el('div', 'rising'), tells = el('div', 'tells'); box.append(sea, list, tells);
+  const words = (name: string, icon: string) => [image(icon, 300), el('b', '', name)];
+  // A finger that lies on the button counts, also when it moves a bit.
+  const grab = (on: boolean) => { if (held === on) return; held = on; buzz(on ? [30, 20, 60] : 20); send({ hold: on }); list.firstElementChild?.classList.toggle('held', on); };
+  const draw = (): void => {
+    list.dataset.role = p.role; list.dataset.many = String(p.tools.length);
+    if (p.role === 'hold') { const b = el('button', 'paper tool grip'); b.append(...words('Festhalten!', 'grip')); b.onpointerdown = e => { b.setPointerCapture(e.pointerId); grab(true); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => grab(false); b.oncontextmenu = e => e.preventDefault(); list.replaceChildren(b); return; }
+    if (p.role === 'call') { const t = p.tools[0], b = el('button', `paper tool shout${t ? '' : ' empty'}`); b.append(...(t ? words(`${t.name}!`, t.icon) : words('Du rufst!', 'trumpet'))); b.onpointerdown = () => { if (!p.taps) return; buzz([40, 30, 90]); send({ call: true }); }; list.replaceChildren(b); if (t) buzz([20, 30, 40]); return; }
+    list.replaceChildren(...p.tools.map((t, i) => { const b = el('button', 'paper tool'); b.append(...words(t.name, t.icon)); b.onpointerdown = () => { if (p.wait) return; buzz(15); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); send({ did: i }); }; b.oncontextmenu = e => e.preventDefault(); return b; })); buzz([60, 60, 60]);
   };
   return {
     update(q) {
-      const text = JSON.stringify(q.things); if (text !== shown) { shown = text; const old = cards; cards = q.things.map((t, i) => old[i]?.move === t.move && old[i]!.e.querySelector('b')?.textContent === t.name ? old[i]! : card(t)); list.replaceChildren(...cards.map(c => c.e)); if (old.length && cards.length > old.length) buzz([60, 60, 60]); }
-      list.hidden = !!q.lean; wave.hidden = !q.lean; call.hidden = !q.calls || !!q.lean; sea.style.height = `${q.water * 82}%`; sea.classList.toggle('high', q.water > .66); if (q.lean !== p.lean || q === first) { wave.style.setProperty('--to', String(-q.lean)); if (q.lean) buzz([90, 50, 90, 50, 160]); }
-      if (q.n !== p.n) { tells.textContent = q.tell; tells.dataset.how = q.ok ? 'good' : 'bad'; tells.classList.remove('on'); void tells.offsetWidth; tells.classList.add('on'); buzz(q.ok ? [30, 30, 80] : [220]); } p = q;
-    }, end() { clearInterval(timer); motion.onStroke = null; box.onpointerdown = box.onpointermove = box.onpointerup = box.onpointercancel = null; },
+      const news = q.n !== p.n; p = q; const text = `${q.role} ${q.tools.map(t => t.name).join()}`; if (text !== shown) { shown = text; draw(); }
+      list.classList.toggle('waits', !!q.wait); list.classList.toggle('taps', !!q.taps); sea.style.height = `${q.water * 82}%`; sea.classList.toggle('high', q.water > .66);
+      if (news && q.tell) { tells.textContent = q.tell; tells.dataset.how = q.ok ? 'good' : 'bad'; tells.classList.remove('on'); void tells.offsetWidth; tells.classList.add('on'); buzz(q.ok ? [30, 30, 80] : [220]); }
+    }, end() { if (held) grab(false); },
   };
 };
 addKind('deck', deck);

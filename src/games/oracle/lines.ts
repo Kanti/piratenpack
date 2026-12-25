@@ -50,7 +50,7 @@ export const LINES = {
   o1208: 'Wie heißt die Tante von Krakeel?',
   o1209: 'Wen findet die Tante von Krakeel so schön bunt?',
   o1210: 'Was ist im Sturm zuerst über Bord gegangen?',
-  o1211: 'Wer hat im Sturm am meisten gearbeitet?',
+  o1211: 'Wer hat im Sturm zuerst gerufen?',
   o1212: 'Wer ist im Riff zuerst gekracht?',
   o1213: 'Wer hat euch den Weg aus dem Nebel gezeigt?',
   o1214: 'Wie viele Felsen habt ihr im Nebel gerammt?',

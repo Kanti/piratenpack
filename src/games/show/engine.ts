@@ -13,7 +13,7 @@ export type Step = number | (() => boolean);
 export type Script<T = void> = Generator<Step, T, void>;
 export type Chapter = (s: Show) => Script;
 /** Somebody in the crew. here: the phone is connected, or it is a practice pirate */
-export interface Mate { id: string; name: string; color: number; bot: boolean; here: boolean }
+export interface Mate { id: string; name: string; color: number; bot: boolean; here: boolean; /** a phone that only the server plays */ test?: boolean }
 
 export interface Ask<T> {
   /** Who gets the question. Without it: everybody */

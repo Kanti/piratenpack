@@ -331,7 +331,7 @@ export class Room {
   stands(n: unknown): void { if (n === this.shows) this.staged = true; }
 
   // ---------------------------------------------------------------- The shipyard
-  private get mates(): Mate[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, bot: s.bot, here: s.bot || !!s.ws })); }
+  private get mates(): Mate[] { return this.players.map(s => ({ id: s.id, name: s.name, color: s.color, bot: s.bot, here: s.bot || !!s.ws, test: s.test })); }
   private yardNews(): void { this.sendYard(); this.sendStates(); this.onChange(false); }
   stroke(id: string, round: unknown, s: unknown): void { if (this.phase !== 'yard') return; if (this.yard.stroke(id, round, s)) this.sendYard(); this.onChange(false); }
   undo(id: string, round: unknown): void { if (this.phase !== 'yard') return; if (this.yard.undo(id, round)) this.sendYard(); this.onChange(false); }

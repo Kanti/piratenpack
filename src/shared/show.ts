@@ -21,7 +21,7 @@ export interface Slip { text: string; small?: string; by?: readonly string[]; to
 /** The papers in the upper part of the picture. The figures stand under them. */
 export interface Board { big?: string; small?: string; icon?: string; slips?: readonly Slip[]; across?: number; /** half of the slips to the left and half to the right, so that the middle of the picture stays free */ split?: boolean }
 /** A small paper above the head of a player */
-export interface Tag { text: string; tone?: Tone; /** a small picture in front of the text */ mark?: 'star' | 'coin' }
+export interface Tag { text: string; tone?: Tone; /** a small picture in front of the text */ mark?: 'star' | 'coin'; /** the same, but paintings, with a blank between their names */ icon?: string }
 /** One figure will remember what the crew has just done. */
 export interface Note { n: number; at: number; text: string; tone: 'good' | 'bad' | 'gold' }
 /** Fame or gold that somebody has just got or lost */
@@ -70,8 +70,6 @@ interface Common {
   /** Another word here starts the fuse again, also when the key stays the same. */
   burn?: string;
 }
-/** What a hand does on the deck: move the phone up and down, swipe down, tilt to the side, tap */
-export type Move = 'pump' | 'pull' | 'turn' | 'tap';
 export type Panel = Common & (
   /** Nothing to do. The own pirate stands there, and the phone says some words. */
   | { kind: 'look'; glad?: boolean }
@@ -88,8 +86,8 @@ export type Panel = Common & (
   | { kind: 'path'; done: boolean }
   /** Strokes with the oar. side: -1 left, 1 right */
   | { kind: 'row'; side: -1 | 1; go: boolean; /** strokes so far, and how good the last one was */ n: number; last: number }
-  /** The work on the deck. The title is an order for somebody else, and things is what this player has. lean: everybody tilts to this side now. n: how often something has happened here, ok: it was good, tell: what it was. water: how full the ship is, from 0 to 1. calls: a practice pirate must do the order, and hears it when the player taps on it */
-  | { kind: 'deck'; things: readonly { name: string; move: Move }[]; lean: -1 | 0 | 1; n: number; ok: boolean; tell: string; water: number; calls?: boolean }
+  /** The work on the deck. call: this player shouts the only tool in the list. work: the own tools, one button for each. hold: one button that a finger must hold. wait: it has not started yet. n: how often something has happened here, ok: it was good, tell: what it was. water: how full the ship is, from 0 to 1. taps: a practice pirate has this tool, and it hears the shout when the player taps */
+  | { kind: 'deck'; role: 'call' | 'work' | 'hold'; tools: readonly { name: string; icon: string }[]; wait?: boolean; n: number; ok: boolean; tell: string; water: number; taps?: boolean }
   /** Three secret crates, and what this player tells the customs about them */
   | { kind: 'load'; crates: readonly { name: string; icon: string; worth: number; bad: boolean }[]; options: readonly Option[]; chosen: number | null }
   /** The officer puts a stamp on each one: go through, or open the crates. At least one, and not more than most */

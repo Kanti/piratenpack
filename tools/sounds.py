@@ -15,10 +15,10 @@ SOUNDS = {
     'Badeenten': 'bˈɑːdəˌɛntən', 'Badewanne': 'bˈɑːdəvˌanə', 'Hängematte': 'hˈɛŋəmˌatə', 'Kanonenfutter': 'kanˈoːnənfˌʊtɜ', 'Kanonenkugeln': 'kanˈoːnənkˌuːɡəln', 'Laderaum': 'lˈɑːdərˌaʊm',
     'Langeweile': 'lˈaŋəvˌaɪlə', 'Liegestütze': 'lˈiːɡəʃtˌʏtsə', 'Lösegeld': 'lˈøːzəɡˌɛlt', 'Menschenkenner': 'mˈɛnʃənkˌɛnɜ', 'Piratencrew': 'piːrˈɑːtənkrˌuː', 'Piratenflagge': 'piːrˈɑːtənflˌaɡə',
     'Piratenpack': 'piːrˈɑːtənpˌak', 'Piratenschiffen': 'piːrˈɑːtənʃˌɪfən', 'Pokergesicht': 'pˈoːkɜɡəzˌɪçt', 'Schiffskater': 'ʃˈɪfskˌɑːtɜ', 'Schmuggelware': 'ʃmˈʊɡəlvˌɑːrə',
-    'Lügengeschichten': 'lˈyːɡənɡəʃˌɪçtən', 'Nirgendwohin': 'nˈɪɾɡəntvoːhˌɪn', 'Postgeheimnis': 'pˈɔstɡəhˌaɪmnɪs', 'losgefahren': 'lˈoːsɡəfˌɑːrən', 'losgesegelt': 'lˈoːsɡəzˌeːɡəlt', 'weggeflogen': 'vˈɛkɡəflˌoːɡən',
+    'Lügengeschichten': 'lˈyːɡənɡəʃˌɪçtən', 'Nirgendwohin': 'nˈɪɾɡəntvoːhˌɪn', 'Postgeheimnis': 'pˈɔstɡəhˌaɪmnɪs', 'Riesenwelle': 'rˈiːzənvˌɛlə', 'losgefahren': 'lˈoːsɡəfˌɑːrən', 'losgesegelt': 'lˈoːsɡəzˌeːɡəlt', 'weggeflogen': 'vˈɛkɡəflˌoːɡən',
     # A long vowel is too short, or a short one too long
     'Durst': 'dˈʊɾst', 'Elster': 'ˈɛlstɜ', 'Fernglas': 'fˈɛɾnɡlɑːs', 'Fluch': 'flˈuːx', 'Fluchmagnet': 'flˈuːxmaɡnˌeːt', 'Flüche': 'flˈyːçə', 'verfluchen': 'fɛɾflˈuːxən', 'Geizhals': 'ɡˈaɪtshals', 'Gnade': 'ɡnˈɑːdə',
     'Hals': 'hˈals', 'Handys': 'hˈɛndiːs', 'Container': 'kɔntˈeːnɜ', 'Ladung': 'lˈɑːdʊŋ', 'Nagel': 'nˈɑːɡəl', 'nageln': 'nˈɑːɡəln', 'Piratin': 'piːrˈɑːtɪn', 'Pssst': 'pst', 'Schnabel': 'ʃnˈɑːbəl', 'Schreihals': 'ʃrˈaɪhals', 'Seebär': 'zˈeːbɛːɾ',
-    'Südsee': 'zˈyːtzeː', 'Tafel': 'tˈɑːfəl', 'Wegweiser': 'vˈeːkvaɪzɜ', 'bläst': 'blˈɛːst', 'gehörte': 'ɡəhˈøːɾtə', 'größte': 'ɡrˈøːstə', 'Größter': 'ɡrˈøːstɜ', 'grüßt': 'ɡrˈyːst', 'höchste': 'hˈøːçstə', 'regnet': 'rˈeːɡnət',
+    'Ölmantel': 'ˈøːlmantəl', 'Südsee': 'zˈyːtzeː', 'Tafel': 'tˈɑːfəl', 'Wegweiser': 'vˈeːkvaɪzɜ', 'bläst': 'blˈɛːst', 'gehörte': 'ɡəhˈøːɾtə', 'größte': 'ɡrˈøːstə', 'Größter': 'ɡrˈøːstɜ', 'grüßt': 'ɡrˈyːst', 'höchste': 'hˈøːçstə', 'regnet': 'rˈeːɡnət',
     'ruft': 'rˈuːft', 'schläft': 'ʃlˈɛːft',
 }

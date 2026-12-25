@@ -19,7 +19,7 @@ export function answerOf(p: Panel, random: () => number): unknown {
 /** For games in real time: what a simulated phone sends again and again. dt: seconds since the last time */
 export function movesOf(p: Panel, dt: number, random: () => number): unknown {
   if (p.kind === 'spin') return p.go ? dt * (1.5 + random() * 2) : undefined;
-  if (p.kind === 'deck') return p.lean ? { tilt: p.lean * .8 } : random() < dt * .8 ? { did: Math.floor(random() * p.things.length) } : undefined;
+  if (p.kind === 'deck') return p.role === 'hold' ? { hold: true } : p.wait ? undefined : p.role === 'call' ? p.taps && random() < dt ? { call: true } : undefined : random() < dt * .5 ? { did: Math.floor(random() * p.tools.length) } : undefined;
   if (p.kind === 'cannon') return random() < dt * 2 ? { aim: random() * 1.6 - .8 } : p.warn ? { duck: true } : random() < dt * .8 ? { duck: false } : p.gun === 'empty' ? random() < dt * .6 ? { loaded: true } : undefined : random() < dt * .6 ? { fire: true } : undefined;
   if (p.kind === 'buzzer') return p.state === 'go' && random() < dt * .15 ? true : undefined;
   if (p.kind === 'camera') return p.go && random() < dt * .1 ? { n: p.n } : undefined;
