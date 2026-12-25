@@ -101,7 +101,7 @@ export class TavernStage extends ShowStage {
   private poseLight(at: V3, seat: boolean, dt: number, flicker: number): void {
     const L = this.lantern, a = this.actor(this.data.target), k = this.left ?? 1, w = this.w; L.visible = seat; this.lampAt.set(at[0] + 1.35, at[1] + 1.95 + Math.sin(w * 1.7) * .05, at[2] + .5); L.position.copy(this.lampAt); L.rotation.z = Math.sin(w * 1.7) * .06; this.lampAt.y += .42;
     const on = seat && this.is('ask', 'question', 'hush', 'truth') && this.bright > .02, G = a?.pirate.G.position, to = G ? GOAL.set(G.x, G.y + 1.6, G.z + .35) : GOAL.set(3.2 + Math.sin(w * .8) * 2.6, 1.6, 2.2); this.aimAt.lerp(to, 1 - Math.exp(-dt * 4)); const C = this.cone, d = GOAL.copy(this.aimAt).sub(this.lampAt), long = d.length() + 2; C.visible = on; if (this.is('ask') && this.once(.1)) this.sound.whoosh();
-    C.position.copy(this.lampAt); C.scale.set(G ? 3.4 : 4.4, long, 1); C.rotation.set(0, 0, Math.atan2(d.x, -d.y)); (C.material as THREE.MeshBasicMaterial).opacity = this.bright * (.25 + .6 * k) * flicker; this.spot.position.set(this.aimAt.x - .4, this.aimAt.y + 1.2, this.aimAt.z + 2); this.spot.intensity = on ? this.bright * (2 + 9 * k) * flicker : 0;
+    C.position.copy(this.lampAt); C.position.z += .03; C.scale.set(G ? 3.4 : 4.4, long, 1); C.rotation.set(0, 0, Math.atan2(d.x, -d.y)); (C.material as THREE.MeshBasicMaterial).opacity = this.bright * (.25 + .6 * k) * flicker; this.spot.position.set(this.aimAt.x - .4, this.aimAt.y + 1.2, this.aimAt.z + 2); this.spot.intensity = on ? this.bright * (2 + 9 * k) * flicker : 0;
   }
 }
 const GOAL = new THREE.Vector3();

@@ -103,7 +103,7 @@ export class FinaleStage extends ShowStage {
     this.rope.position.y = (1 - k) * 7; const gap = Math.min(2.75, 16.6 / n), size = Math.min(1, gap / 2.55), list = crew.filter(c => this.posters.has(c.id)), fills = this.is('worth') ? sat((t - .2) / WORTH) : this.is('king') ? 1 : 0;
     list.forEach((c, i) => {
       const q = this.posters.get(c.id)!, x = .4 + (i - (n - 1) / 2) * gap, on = this.is('posters') ? spring(sat((t - .5 - i * .09) / .8)) : 1, king = c.id === this.king, a = this.actor(c.id); if (this.is('posters') && this.once(.6 + i * .09)) S.pop();
-      const best = king && !this.is('posters', 'worth') ? this.is('king') ? spring(sat((t - .15) / .7)) : 1 : 0; q.position.set(x, ROPE.y - .4 + (x / 10) ** 2 * .5 - 1.75 * size, ROPE.z + best * .5); q.scale.setScalar(size * Math.max(.001, on) * (1 + best * .12)); q.rotation.z = Math.sin(this.w * 1.2 + i * 1.7) * .025 * (1 - best); q.frame.visible = best > .3; if (king && this.is('king') && this.once(.2)) { S.win(); S.boom(.4); }
+      const best = king && !this.is('posters', 'worth') ? this.is('king') ? spring(sat((t - .15) / .7)) : 1 : 0; q.position.set(x, ROPE.y - .4 + (x / 10) ** 2 * .5 - 1.75 * size, ROPE.z + i % 2 * .06 + best * .5); q.scale.setScalar(size * Math.max(.001, on) * (1 + best * .12)); q.rotation.z = Math.sin(this.w * 1.2 + i * 1.7) * .025 * (1 - best); q.frame.visible = best > .3; if (king && this.is('king') && this.once(.2)) { S.win(); S.boom(.4); }
       q.show(this.dressed(c), c.id); const now = Math.round((worth[c.id] ?? 0) * (1 - (1 - fills) ** 2)); if (fills === 1 || fills === 0 || Math.floor(this.w * 14) !== Math.floor((this.w - .017) * 14)) q.price(fills ? now : null);
     });
     // Stars fall past them.

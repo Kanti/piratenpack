@@ -17,3 +17,8 @@ const cloud = (g: G2, i: number): void => {
 export function cloudsOf(kind: number, most: number): THREE.InstancedMesh {
   const map = textureOf(drawing(360, 290, g => { g.translate(180, 142); cloud(g, kind); }, 1)), m = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.6, 2.9), lambert({ map, alphaTest: .5, alphaToCoverage: true, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .10 }), most); m.frustumCulled = false; return m;
 }
+/** All clouds lean the same way. Two of them must never lie in one plane, or they flicker. This moves them apart, and rank is their order from the back to the front. */
+export function spread(clouds: readonly { y: number; z: number; rank?: number }[], lean: number, gap = .04): void {
+  const c = Math.cos(lean), s = Math.sin(lean), depth = (p: { y: number; z: number }) => p.z * c - p.y * s; let last = -99;
+  for (const [i, p] of [...clouds].sort((a, b) => depth(a) - depth(b)).entries()) { const d = depth(p), to = Math.max(d, last + gap); p.y -= (to - d) * s; p.z += (to - d) * c; p.rank = i; last = to; }
+}

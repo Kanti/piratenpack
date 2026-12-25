@@ -66,7 +66,7 @@ export class WheelStage extends ShowStage {
     this.hat = put(piece(260, 170, 118, 164, g => captainsHat(g, 0, 0, ...HAT_SIZE), { d: .1, k: 1.7, glow: .1 }), 0, 9, 0); this.hat.visible = false;
     // The fork: a rock with a signpost, the fog on the left, the teeth of the reef on the right
     put(this.fork, 0, SEA_Y, FAR, this.outside); const S = put(piece(500, 520, 250, 490, signpost, { d: .5, k: 1.3, glow: .25 }), SIGN, 2.6, .5, this.fork); S.scale.setScalar(2.4);
-    this.rocks = Array.from({ length: 13 }, (_, i) => { const m = new Rock(i); this.fork.add(m); if (i < 3) m.pose(SIGN + [0, -4.2, 4.4][i]!, 0, [0, 1.4, 1.2][i]!, [5.2, 3.2, 3.4][i]!, 1); else m.pose(24 + (i - 3) * 4.2 + h1(i) * 3, 0, -9 + h1(i + 4) * 20, 3.4 + h1(i + 9) * 3.6, 1); return m; });
+    this.rocks = Array.from({ length: 13 }, (_, i) => { const m = new Rock(i); this.fork.add(m); if (i < 3) m.pose(SIGN + [0, -4.2, 4.4][i]!, 0, [0, 1.4, 1.2][i]!, [5.2, 3.2, 3.4][i]!, 1); else m.pose(24 + (i - 3) * 4.2 + h1(i) * 3, 0, -9 + ((i * 7) % 10 + h1(i + 4) * .6) * 2, 3.4 + h1(i + 9) * 3.6, 1); return m; });
     this.puffs = Array.from({ length: 13 }, (_, i) => put(piece(640, 330, 320, 226, g => puff(g, i), { d: .3, k: .7, n: 1, glow: .3, cast: false }), -15 - i * 3.6 - h1(i) * 4, 1.4 + h1(i + 3) * 6.4 * Math.min(1, i / 3), -8 + h1(i + 7) * 20, this.fork)); this.puffs.forEach((m, i) => m.scale.setScalar(2.1 + h1(i + 2) * 1.3));
   }
 

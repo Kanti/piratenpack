@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { barrel, lerp, sat, type G2 } from '../../stage/paintbox.js';
 import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
 import { boards, mug } from '../../stage/inn.ts';
-import { cloudsOf } from '../../stage/mist.ts';
+import { cloudsOf, spread } from '../../stage/mist.ts';
 import { ease, easeMore } from '../../stage/path.ts';
 import { Poster } from '../../stage/poster.ts';
 import { h1, spring } from '../../stage/reef.ts';
@@ -31,8 +31,7 @@ export class ChartStage extends ShowStage {
     for (const stop of new Set([...Object.values(STOPS)])) { if (!stop.paint || !stop.card) continue; const card = put(piece(560, 360, 280, 320, stop.paint, { d: .1, k: 1.3, glow: .08 }), stop.card[0], .06, stop.card[1], sc); card.scale.setScalar(1.12); this.isles.push({ card, stop, from: Infinity, up: 0 }); }
     this.foe = put(piece(330, 270, 165, 226, blackShip, { d: .08, k: 1.4 }), 0, 0, 0, sc); this.foe.scale.setScalar(.95); this.foe.visible = false; sc.add(this.ship); this.ship.scale.setScalar(SHIP); this.ship.gull.visible = true;
     for (let r = 0; r < 9; r++) for (let q = 0; q < 17; q++) { const i = r * 17 + q; this.puffs.push({ x: (q - 8) * 2.22 + (r % 2 ? .55 : -.55) + (h1(i) - .5) * .6, z: -6.5 + r * 1.84 + (h1(i + 5) - .5) * .5, y: .9 + h1(i + 3) * .6, size: 1.2 + h1(i + 9) * .24, kind: i % 3, late: h1(i + 1), open: 0, from: Infinity }); }
-    // All clouds lean the same way. Two of them must never lie in one plane, or they flicker.
-    { const c = Math.cos(LEANS), s = Math.sin(LEANS), L = [...this.puffs].sort((a, b) => a.z * c - a.y * s - (b.z * c - b.y * s)); let last = -99; for (const p of L) { const d = p.z * c - p.y * s, to = Math.max(d, last + .04); p.y -= (to - d) * s; p.z += (to - d) * c; last = to; } }
+    spread(this.puffs, LEANS);
     this.clouds = [0, 1, 2].map(k => { const m = cloudsOf(k, 52); sc.add(m); return m; }); { const g = new THREE.PlaneGeometry(.46, .15); g.rotateX(-Math.PI / 2); this.dashes = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: toColor('#d8503c') }), 90); this.dashes.frustumCulled = false; this.dashes.count = 0; sc.add(this.dashes); }
     this.flame = put(piece(110, 230, 55, 214, candle, { d: .2, k: 1.3, glow: .5 }), -22.6, 0, -8, sc); this.flame.scale.setScalar(1.9); this.flame.rotation.x = LEANS * .6; const cup = put(piece(200, 200, 90, 180, (g: G2) => mug(g, 0, 0, 3), { d: .5, n: 3 }), 22.9, 0, -7.4, sc), keg = put(piece(200, 240, 100, 220, (g: G2) => barrel(g, 0, 0, 150, 180), { d: .5, n: 3 }), 23.6, 0, 6, sc); cup.scale.setScalar(1.6); cup.rotation.x = keg.rotation.x = LEANS * .6; keg.scale.setScalar(1.5); sc.add(this.hung);
   }

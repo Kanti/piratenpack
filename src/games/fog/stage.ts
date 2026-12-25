@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TAU, barrel, beam, form, lerp, reseed, rr, sat, sp, type G2, type Point as Dot, type Tones } from '../../stage/paintbox.js';
 import { drawing, lambert, palmPiece, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
 import { lantern } from '../../stage/inn.ts';
-import { cloudsOf } from '../../stage/mist.ts';
+import { cloudsOf, spread } from '../../stage/mist.ts';
 import { ease, easeMore } from '../../stage/path.ts';
 import { Rock, h1 } from '../../stage/reef.ts';
 import { AFTERDECK, DECK, buildShip, surface } from '../../stage/ship.ts';
@@ -23,7 +23,7 @@ const TOP: Pose = { p: [0, 38, 28.5], b: [0, 0, 2.4] }, LEANS = -.72, FOG_Y = 3.
 const CHASE = 12.6, AHEAD = 1.9, SMALL = .27, /** the size of a pirate who rows, and of one who gets fame on deck */ ROWER = .44, SAILOR = .27;
 const mixed = (a: Pose, b: Pose, k: number): Pose => ({ p: [0, 1, 2].map(i => lerp(a.p[i]!, b.p[i]!, k)) as [number, number, number], b: [0, 1, 2].map(i => lerp(a.b[i]!, b.b[i]!, k)) as [number, number, number], move: 0, push: 0 });
 const LOOKS: Record<string, Pose> = { enter: { p: [0, 3.6, 24.4], b: [0, 2.5, 8], push: .1 }, rise: { ...TOP, move: 2.6 }, dark: { p: [0, 4.6, -5], b: [0, 5.4, -26], move: 2.2 } };
-interface Patch { x: number; y: number; z: number; size: number; kind: number; open: number; late: number }
+interface Patch { x: number; y: number; z: number; size: number; kind: number; open: number; late: number; rank: number }
 
 const oar = (g: G2): void => { cut(g, box(-5, -150, 10, 210), ['#dcae80', '#b98258', '#7e4732'], 4); cut(g, [[-5, 40, 1], [-17, 64], [-15, 118], [0, 128], [15, 118], [17, 64], [5, 40, 1]], ['#a8704a', '#8a5a4c', '#4c2c48'], 4); };
 const bolt = (g: G2): void => cut(g, [[10, -260, 1], [60, -250, 1], [20, -150, 1], [62, -140, 1], [-30, 20, 1], [0, -100, 1], [-44, -108, 1]], ['#fffdf2', '#fff5bc', '#ffd670']);
@@ -38,13 +38,13 @@ export class FogStage extends ShowStage {
     { const map = textureOf(drawing(700, 700, g => { reseed(21); g.fillStyle = '#4f7fa6'; g.fillRect(0, 0, 700, 700); for (let r = 0; r < 22; r++) { const y = r * 33, c = ['#5a8cb0', '#4a78a0', '#5586ac', '#46729a'][r % 4]!; g.fillStyle = c; g.beginPath(); g.moveTo(-10, 720); for (let x = -10; x <= 710; x += 10) g.lineTo(x, y + Math.sin(x / 700 * TAU * 5 + r * 1.9) * 7); g.lineTo(710, 720); g.fill(); g.strokeStyle = 'rgba(210,226,240,.5)'; g.lineWidth = 3; g.beginPath(); for (let x = -10; x <= 710; x += 10) g.lineTo(x, y + Math.sin(x / 700 * TAU * 5 + r * 1.9) * 7); g.stroke(); } }, 1.4)), sea = put(new THREE.Mesh(new THREE.PlaneGeometry(130, 110), lambert({ map })), 0, 0, -10); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(4, 3.4); sea.rotation.x = -Math.PI / 2; sea.receiveShadow = true; }
     // The coast: three layers, one above the other
     for (const [k, c] of (['#8a7a9a', '#b98a68', '#8f9a62'] as const).entries()) for (const s of [-1, 1] as const) {
-      const S = new THREE.Shape(), P = shoreOf(s).map(([x, y]) => [X(x) + s * k * 1.15, y < 14 ? Z(y) - k * .9 : Z(y)] as const), top = Z(-22) - k, out = s * 46; S.moveTo(out, -Z(116)); S.lineTo(P[0]![0], -Z(116)); for (const [x, z] of P) S.lineTo(x, -z); S.lineTo(P.at(-1)![0], -top); S.lineTo(out, -top); const m = put(new THREE.Mesh(new THREE.ExtrudeGeometry(S, { depth: .34, bevelEnabled: false }), [lambert({ color: toColor(c) }), lambert({ color: toColor('#e8d8bc') })]), 0, k * .34 - .1, 0); m.rotation.x = -Math.PI / 2; m.castShadow = m.receiveShadow = true;
+      const S = new THREE.Shape(), P = shoreOf(s).map(([x, y]) => [X(x) + s * k * 1.15, y < 14 ? Z(y) - k * .9 : Z(y)] as const), top = Z(-22) - k, out = s * 46; S.moveTo(out, -Z(116)); S.lineTo(P[0]![0], -Z(116)); for (const [x, z] of P) S.lineTo(x, -z); S.lineTo(P.at(-1)![0], -top); S.lineTo(out, -top); const m = put(new THREE.Mesh(new THREE.ExtrudeGeometry(S, { depth: .34, bevelEnabled: false }), [lambert({ color: toColor(c) }), lambert({ color: toColor('#e8d8bc') })]), 0, k * .33 - .1, 0); m.rotation.x = -Math.PI / 2; m.castShadow = m.receiveShadow = true;
     }
     this.lamps = [-1, 1].map(s => { put(piece(80, 300, 40, 284, g => beam(g, 0, 0, 0, -270, 20, ['#dcae80', '#b98258', '#7e4732']), { d: .2 }), s * 3.4, .8, Z(3)).rotation.x = LEANS * .6; const m = put(piece(120, 190, 60, 10, g => lantern(g, 0, 0, 26), { d: .1, glow: .8, k: 1.8 }), s * 3.4, 3.5, Z(3) - 1.2); m.rotation.x = LEANS; return m; });
     put(this.ship, 0, 0, 0).scale.setScalar(SMALL); this.ship.gull.visible = true;
     for (const s of [-1, 1]) for (const [k, [x, z, h]] of ([[25.6, -15.5, 210], [21.4, -20, 170], [24, 15, 200]] as const).entries()) { reseed(60 + k); const m = put(palmPiece(h, s * (k - 1) * 14, { d: .1, k: 1.2 }), s * x, .95, z); m.scale.setScalar(2.1); m.rotation.x = LEANS; }
     // The fog is a mosaic of clouds. Each one can open for itself.
-    this.patches = []; for (let r = 0; r < 11; r++) for (let q = 0; q < 10; q++) { const i = r * 10 + q; this.patches.push({ x: (q - 4.5) * 3.5 + (r % 2 ? .85 : -.85) + (h1(i) - .5) * .9, y: FOG_Y + h1(i + 3) * .9, z: -18.4 + r * 3.55 + (h1(i + 5) - .5) * .8, size: 1.95 + h1(i + 9) * .35, kind: i % 3, open: 0, late: h1(i + 1) }); }
+    this.patches = []; for (let r = 0; r < 11; r++) for (let q = 0; q < 10; q++) { const i = r * 10 + q; this.patches.push({ x: (q - 4.5) * 3.5 + (r % 2 ? .85 : -.85) + (h1(i) - .5) * .9, y: FOG_Y + h1(i + 3) * .9, z: -18.4 + r * 3.55 + (h1(i + 5) - .5) * .8, size: 1.95 + h1(i + 9) * .35, kind: i % 3, open: 0, late: h1(i + 1), rank: 0 }); } spread(this.patches, LEANS);
     this.clouds = [0, 1, 2].map(k => { const m = cloudsOf(k, 50); sc.add(m); return m; });
     const ring = textureOf(drawing(128, 128, g => { g.translate(64, 64); g.fillStyle = 'rgba(230,240,248,.92)'; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * TAU, r = 54 + Math.sin(a * 9) * 6; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); }, 1)), flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2);
     const rings = (n: number, o: number) => { const m = new THREE.InstancedMesh(flat, new THREE.MeshBasicMaterial({ map: ring, transparent: true, opacity: o, depthWrite: false }), n); m.frustumCulled = false; m.count = 0; sc.add(m); return m; }; this.foam = rings(16, .85); this.wake = rings(40, .5);
@@ -97,9 +97,9 @@ export class FogStage extends ShowStage {
       const back = p.z - BEHIND, d = Math.hypot(p.x / 17, p.z / 18), hole = Math.hypot(p.x - sx, back - sz), u = this.is('open') ? sat((t - d * .28) / .3) * (1 - sat((t - .4 - open - (1 - d) * .25) / .32)) : 0;
       // Over the water the fog is closed. Over the coast it closes while the crew draws.
       if (Math.abs(p.x) > 15.2 && p.z > 9) continue; const shut = Math.abs(p.x) < 13.4 && p.z > -17 ? 1 : sat((drawn - .3 - p.late * .6) * 9); let want = Math.max(u, 1 - shut); if (this.is('row', 'through', 'seats')) { want = Math.max(want, sat((6.2 - hole) / 1.6)); for (const i of L?.hits ?? []) { const r = rocks[i]; if (r) want = Math.max(want, sat((3 - Math.hypot(p.x - X(r.x), back - Z(r.y))) / 1)); } if (this.is('through')) want = Math.max(want, ease((t - d * .4) / 1.1)); } if (this.is('enter', 'rise') && p.z > 12) want = this.is('enter') ? 1 : 1 - ease((t - 1.2) / 1.2); if (away) want = 0;
-      p.open += (want - p.open) * (1 - Math.exp(-dt * (this.is('open') ? 16 : 7))); const s = p.size * (1 - p.open); if (s < .06) continue; DUMMY.position.set(p.x + Math.sin(w * .5 + p.late * 9) * .25, p.y + p.open * 2, p.z + Math.cos(w * .4 + p.late * 7) * .15); DUMMY.rotation.set(LEANS * (1 - away), 0, Math.sin(w * .3 + p.late * 6) * .05); DUMMY.scale.setScalar(s * (1 + away * 1.6));
+      p.open += (want - p.open) * (1 - Math.exp(-dt * (this.is('open') ? 16 : 7))); const s = p.size * (1 - p.open); if (s < .06) continue; DUMMY.position.set(p.x + Math.sin(w * .5 + p.late * 9) * .25, p.y + p.open * 2, p.z + p.open * 2 * Math.tan(LEANS)); DUMMY.rotation.set(LEANS * (1 - away), 0, Math.sin(w * .3 + p.late * 6) * .05); DUMMY.scale.setScalar(s * (1 + away * 1.6));
       // At the end it goes up and is the wall of clouds in front of the storm.
-      if (away) DUMMY.position.set(lerp(DUMMY.position.x, p.x * 1.9, away), lerp(p.y, 6.4 + h1(p.late * 99) * 12, away) + Math.sin(away * Math.PI) * 5, lerp(DUMMY.position.z, -40 - p.late * 6, away));
+      if (away) DUMMY.position.set(lerp(DUMMY.position.x, p.x * 1.9, away), lerp(p.y, 6.4 + h1(p.late * 99) * 12, away) + Math.sin(away * Math.PI) * 5, lerp(DUMMY.position.z, -46 + p.rank * .055, away));
       DUMMY.updateMatrix(); this.clouds[p.kind]!.setMatrixAt(n[p.kind]!++, DUMMY.matrix);
     }
     this.clouds.forEach((m, i) => { m.count = n[i]!; m.instanceMatrix.needsUpdate = true; });
