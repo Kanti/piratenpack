@@ -21,7 +21,7 @@ export interface Slip { text: string; small?: string; by?: readonly string[]; to
 /** The papers in the upper part of the picture. The figures stand under them. */
 export interface Board { big?: string; small?: string; icon?: string; slips?: readonly Slip[]; across?: number; /** half of the slips to the left and half to the right, so that the middle of the picture stays free */ split?: boolean }
 /** A small paper above the head of a player */
-export interface Tag { text: string; tone?: Tone; /** a small picture in front of the text */ mark?: 'star' | 'coin'; /** the same, but paintings, with a blank between their names */ icon?: string }
+export interface Tag { text: string; tone?: Tone; /** a small picture in front of the text */ mark?: 'star' | 'coin'; /** the same, but paintings, with a blank between their names */ icon?: string; /** the text stands beside the name, not under it: for pictures with many papers */ row?: boolean }
 /** One figure will remember what the crew has just done. */
 export interface Note { n: number; at: number; text: string; tone: 'good' | 'bad' | 'gold' }
 /** Fame or gold that somebody has just got or lost */
