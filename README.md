@@ -45,7 +45,7 @@ Am besten läuft das Spiel auf [einem eigenen Server](#auf-einem-eigenen-server)
 
 Allein geht es auch: Dann kommt nach einer Dreiviertelminute das offene Meer. Gegner ohne Handy gibt es nur auf Wunsch, mit „Übungspirat dazu“. Jedes Boot hat drei Planken, und jeder Treffer kostet eine. Wer am weitesten kommt, gewinnt. `M` blendet die Messung ein und aus, auch die Bilder pro Sekunde (FPS) unten links. Zu jedem Handy stehen dort auch FPS und JavaScript-Zeit pro Bild. Die Prozentzahl sagt, wie viel der Zeit das Handy rechnet, sie ist ein Maß für den Akku.
 
-Hat der Browser keine 3D-Grafik, zeigt der Fernseher das Rennen flach von oben. Ist der Laptop zu langsam, zeichnet er sofort von selbst mit weniger Auflösung: Flüssig ist wichtiger als scharf.
+Hat der Browser keine 3D-Grafik, zeigt der Fernseher das Rennen flach von oben. Ist der Laptop zu langsam, zeichnet er sofort von selbst mit weniger Auflösung: Flüssig ist wichtiger als scharf. Läuft das Bild wieder ruhig, versucht er es nach einer Weile mit mehr. Die aktuelle Auflösung zeigt `M`.
 
 ## Auf dem Laptop starten
 

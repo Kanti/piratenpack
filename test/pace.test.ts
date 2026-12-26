@@ -20,7 +20,11 @@ test('In a quiet moment a fast computer gets more pixels, but never in the race'
   const p = at(.6); run(p, 20, { fixed: 1, full: 5, gpu: true }); assert.equal(p.quality, .6); run(p, 30, { fixed: 1, full: 5, gpu: true, quiet: true }); assert.ok(p.quality > .95, `${p.quality}`);
 });
 
-test('It does not go up and down again and again', () => { const p = at(.6); run(p, 60, { fixed: 2, full: 22, quiet: true }); const { changes } = run(p, 120, { fixed: 2, full: 22, quiet: true }); assert.equal(changes, 0); });
+test('It does not go up and down again and again', () => { const p = at(.6); run(p, 60, { fixed: 2, full: 22, quiet: true }); const { changes, fps } = run(p, 600, { fixed: 2, full: 22, quiet: true }); assert.ok(changes <= 20, `${changes} changes in ten minutes`); assert.ok(fps > 59, `${fps}`); });
+
+test('After some slow moments the picture gets sharp again', () => {
+  const p = at(.75), fast = { fixed: 1, full: 6, quiet: true }; for (let i = 0; i < 12; i++) { run(p, 5, fast); run(p, 2, { fixed: 30, full: 20, quiet: true }); } assert.ok(p.quality < .7, `${p.quality}`); run(p, 300, fast); assert.ok(p.quality > .95, `${p.quality}`);
+});
 
 test('Without values from the card, a screen with 30 pictures per second does not make the picture ugly', () => { const p = at(.75); run(p, 30, { fixed: 2, full: 6, screen: 30 }); assert.ok(p.quality >= .5, `${p.quality}`); });
 
