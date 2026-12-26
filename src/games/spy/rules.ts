@@ -70,9 +70,9 @@ export function* spy(s: Show, least = 3): Script {
 
   // What the crew did in the harbour helps them now.
   const innocent = s.ids.filter(id => !isSpy(id)), name = s.name(spies[0]), letter = warned === 'watch' ? letterOf(name, innocent.map(id => s.name(id))) : null; let clear: string | null = null; s.panel = watch;
-  if (letter) { s.play('clue'); s.board({ big: letter, small: 'Ein Buchstabe aus dem Namen' }); s.soon(`Ein ${letter}!`); yield* s.say('k913'); yield* s.call(`Ein ${letter}!`); yield .4; s.board(null); }
+  if (letter) { s.play('clue'); s.board({ big: letter, small: 'Ein Buchstabe aus dem Namen' }); s.soon(`Ein ${letter}!`); yield* s.say('k913'); yield* s.call(`Ein ${letter}!`, 'krakeel', 1); yield .4; s.board(null); }
   // With only three on board, one honest name would give the answer away.
-  else if (n > 3 && (warned === 'chase' || warned === 'watch')) { const near = innocent.filter(id => crates.some(c => c.fish && c.packers?.includes(id))); clear = s.one(near.length ? near : innocent); const good = `${s.name(clear)} ist ehrlich!`; s.soon(good); s.play('clue', { clear }); s.mood([clear], 'relief'); yield .3; yield* s.say('k914'); yield* s.call(good); }
+  else if (n > 3 && (warned === 'chase' || warned === 'watch')) { const near = innocent.filter(id => crates.some(c => c.fish && c.packers?.includes(id))); clear = s.one(near.length ? near : innocent); const good = `${s.name(clear)} ist ehrlich!`; s.soon(good); s.play('clue', { clear }); s.tags({ [clear]: { text: 'ist ehrlich', tone: 'good' } }); s.mood([clear], 'relief'); yield .3; yield* s.say('k914'); yield* s.call(good, 'krakeel', .3); }
 
   // They talk, and the lantern burns down. The papers show who has packed which crate.
   const slips = crates.map((c, k): Slip => ({ text: c.fish > 1 ? `${c.fish} Fische` : c.fish ? 'Fisch!' : 'Alles gut', small: c.packers ? `Kiste ${k + 1}` : `Kiste ${k + 1}, im Dunkeln`, by: c.packers ?? [], tone: c.fish ? 'bad' : 'good' })), tags = () => s.tags(clear ? { [clear]: { text: 'ist ehrlich', tone: 'good', row: n < 8 } } : null), people = (id: string) => s.ids.filter(q => q !== id && q !== clear), long = TALKS(n);
@@ -82,7 +82,7 @@ export function* spy(s: Show, least = 3): Script {
 
   const got = new Map(s.ids.map(id => [id, 0])), chosen = new Map([...votes].map(([id, L]) => [id, L.map(i => people(id)[i]!)])), boss = chosen.get(night.captain ?? '') ?? []; for (const L of chosen.values()) for (const id of L) got.set(id, (got.get(id) ?? 0) + 1);
   const accused = s.ids.filter(id => id !== clear).map(id => ({ id, k: got.get(id)! + (boss.includes(id) ? .5 : 0) + s.random() * .4 })).sort((a, b) => b.k - a.k).slice(0, many).map(q => q.id), right = accused.filter(isSpy), found = right.length === many, wrong = accused.filter(id => !isSpy(id)); night.choices.spyFound = found;
-  s.board(null); s.tags(null); s.panel = watch; s.play('point', { accused }); s.mood('all', 'grim'); s.mood(accused, 'fear'); yield .5; const pointed = `Auf ${listed(accused.map(id => s.name(id)))}!`; s.soon(pointed); yield* s.say(many > 1 ? 'k918' : 'k917'); yield .5; yield* s.call(pointed);
+  s.board(null); s.tags(null); s.panel = watch; s.play('point', { accused }); s.mood('all', 'grim'); s.mood(accused, 'fear'); yield .5; const pointed = `Auf ${listed(accused.map(id => s.name(id)))}!`; s.soon(pointed); yield* s.say(many > 1 ? 'k918' : 'k917'); yield .5; yield* s.call(pointed, 'krakeel', 1.1);
   const pot = 100 * n * WEIGHT.middle, base = Math.round(pot * baseShare(n) / n); s.play('truth', { truth: Object.fromEntries(accused.map(id => [id, isSpy(id)])) }); yield .7; let dived: string[] = [];
   // Everybody gets the base. For each spy they have found, the honest ones share a bonus, and whoever has known it gets more. A spy who is not found gets fame for each spoiled crate.
   const points = innocent.map(id => ({ id, k: 1 + (chosen.get(id) ?? []).filter(isSpy).length / many })), all = points.reduce((a, q) => a + q.k, 0), bonus = (pot - base * n) * BONUS * right.length / many, most = MOST * pot / n;
@@ -96,7 +96,7 @@ export function* spy(s: Show, least = 3): Script {
     const says = s.start('k933'); s.mood('all', 'relief'); yield* s.praise(reward(fate === 'plank' ? PLANK : 0), Math.max(3, says));
   } else {
     if (right.length) { s.mood(right, 'sad'); yield* s.say('k930'); } else { s.mood(wrong, 'sad'); yield* s.say('k929'); }
-    yield* dive(wrong); const laughs = spies.filter(id => !right.includes(id)); s.play('laugh', { laughs }); s.mood('all', 'fear'); s.mood(laughs, 'joy'); yield .8; yield* s.say('k931'); s.play('shown'); yield .4; const unseen = `Es ${laughs.length > 1 ? 'waren' : 'war'} ${listed(laughs.map(id => s.name(id)))}!`; s.soon(unseen); yield* s.say('k932'); yield* s.call(unseen); s.play('back');
+    yield* dive(wrong); const laughs = spies.filter(id => !right.includes(id)); s.play('laugh', { laughs }); s.mood('all', 'fear'); s.mood(laughs, 'joy'); yield .8; yield* s.say('k931'); s.play('shown'); yield .4; const unseen = `Es ${laughs.length > 1 ? 'waren' : 'war'} ${listed(laughs.map(id => s.name(id)))}!`; s.soon(unseen); yield* s.say('k932'); yield* s.call(unseen, 'krakeel', .3); s.play('back');
     const says = s.start(laughs.some(id => fishBy.get(id)) ? 'k934' : 'k935'); yield* s.praise(reward(0), Math.max(3, says));
   }
 

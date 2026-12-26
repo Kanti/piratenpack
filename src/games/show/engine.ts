@@ -29,7 +29,7 @@ export interface Ask<T> {
   bot?: (id: string) => T;
   /** It does not end before this time, also when all have answered. */
   least?: number;
-  /** Krakeel reads this aloud in the meantime. after: seconds until he begins. A sentence that has begun always comes to its end. */
+  /** The stage shows these texts. On a server with a voice, Krakeel reads them aloud in the meantime. after: seconds until he begins. A sentence that has begun always comes to its end. */
   reads?: { after?: number; texts: readonly string[] };
   /** When all have answered, it waits so many seconds more. Who changes the answer in that time starts it again. */
   settle?: number;
@@ -155,13 +155,13 @@ export class Show {
     if (L.length) { if (!fresh.length) this.woke.clear(); const before = this.state.moods, ids = L.map(m => m.id), names = ids.length > 2 ? 'ihr Halunken' : ids.map(id => this.name(id)).join(' und '); this.mood(ids, 'joy'); yield this.start(fresh.length ? 'k1605' : 'k1607'); yield* this.call(fresh.length ? `Willkommen an Bord, ${names}!` : `Guten Morgen, ${names}!`); for (const id of ids) this.mood([id], before[id] ?? 'calm'); return; }
     if (!night.answered.has('k1606') && real.some(m => m.here) && real.some(m => (night.aboard.get(m.id) ?? 0) > NAP)) { night.answered.add('k1606'); yield this.start('k1606'); }
   }
-  /** A sentence with a name or a number in it. It has no recording, so the server speaks it. */
-  *call(text: string, who: Who = 'krakeel'): Script {
+  /** A sentence with a name or a number in it. It has no recording. Only a server with a voice speaks it (PARTYBOX_VOICE=on). shown: The stage shows this already. So without a voice nothing more appears, and the crew gets so many seconds to read. */
+  *call(text: string, who: Who = 'krakeel', shown?: number): Script {
     let s = this.aloud(who, text); if (s === null) { const from = this.clock; yield () => (s = this.aloud(who, text)) !== null || this.clock - from > LATE; }
-    yield this.hail(text, who);
+    yield this.hail(text, who, shown);
   }
   /** Starts such a sentence, and the script goes on at once. The answer is how long it takes. */
-  hail(text: string, who: Who = 'krakeel'): number { const s = this.aloud(who, text); this.speak(who, null, text); return (typeof s === 'number' ? s + .25 : callSeconds(text)) + BREATH; }
+  hail(text: string, who: Who = 'krakeel', shown?: number): number { const s = this.aloud(who, text); if (s === undefined && shown !== undefined) return shown; this.speak(who, null, text); return (typeof s === 'number' ? s + .25 : callSeconds(text)) + BREATH; }
   /** This sentence comes in some seconds. So the server can make it now, and nobody waits. */
   soon(text: string, who: Who = 'krakeel'): void { this.aloud(who, text); }
   private speak(who: Who, line: string | null, text: string): void { this.state = { ...this.state, say: { n: ++this.count, at: this.clock, who, line, text } }; this.news = true; }
@@ -194,7 +194,8 @@ export class Show {
     const texts = [...q.reads?.texts ?? []]; for (const text of texts) this.soon(text); let free = start + (q.reads?.after ?? 0), wanted: number | null = null;
     const reading = (): boolean => {
       if (this.clock < free) return true; const text = texts[0]; if (text === undefined || this.clock - start >= q.seconds) return false;
-      wanted ??= this.clock; if (this.aloud('krakeel', text) === null && this.clock - wanted <= LATE) return true; texts.shift(); wanted = null; free = this.clock + this.hail(text); return true;
+      const s = this.aloud('krakeel', text); if (s === undefined) { texts.shift(); return texts.length > 0; }
+      wanted ??= this.clock; if (s === null && this.clock - wanted <= LATE) return true; texts.shift(); wanted = null; free = this.clock + this.hail(text); return true;
     };
     yield () => {
       for (const m of this.crew) if (m.bot && asked(m) && !answers.has(m.id)) { let p = plans.get(m.id); if (p === undefined) plans.set(m.id, p = Math.min(q.seconds * .8, 1.5 + this.random() * Math.min(9, q.seconds * .55))); if (this.clock - start >= p) { const v = q.bot ? q.bot(m.id) : q.read(answerOf(q.panel(m.id, undefined), this.random), m.id); if (v !== undefined) take(m.id, v); else plans.set(m.id, p + 1); } }

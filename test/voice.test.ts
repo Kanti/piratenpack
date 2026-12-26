@@ -72,7 +72,7 @@ test('The TV gets the sentences with names as files, also after it has connected
   } finally { await box.close(); }
 });
 
-test('Without its model the voice stays silent, and the switch turns it off', async () => {
+test('Without its model the voice stays silent, and only the switch turns it on', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'piratenpack-')), v = new LiveVoice(dir); assert.equal(v.works, false); assert.equal(await v.make('krakeel', 'Hallo'), null); v.close();
-  assert.equal(settings({ PARTYBOX_VOICE: 'off' }, []).voiceDir, null); assert.equal(settings({ PARTYBOX_DATA: '/x' }, []).voiceDir, join('/x', 'voice')); assert.match(settings({ PARTYBOX_DATA: 'off' }, []).voiceDir!, /voice$/);
+  for (const PARTYBOX_VOICE of [undefined, 'off', '']) assert.equal(settings({ PARTYBOX_VOICE }, []).voiceDir, null); assert.equal(settings({ PARTYBOX_VOICE: 'on', PARTYBOX_DATA: '/x' }, []).voiceDir, join('/x', 'voice')); assert.match(settings({ PARTYBOX_VOICE: 'on', PARTYBOX_DATA: 'off' }, []).voiceDir!, /voice$/);
 });

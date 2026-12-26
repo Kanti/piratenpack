@@ -10,5 +10,5 @@ export function bannerOf(names: ReadonlyMap<string, string>, fame: Record<string
 /** The same words aloud. An empty banner has nothing to say. */
 export const bannerSays = ([big, small]: [string, string]): string | null => !small ? null : big.endsWith('!') ? `${big.slice(0, -1)} mit ${small}!` : `${big}, du hast ${small}!`;
 export function* flight(s: Show, leg: Leg): Script {
-  const fame = Object.fromEntries(s.ids.map(id => [id, s.night.fame.of(id)])), line = ON_THE_WAY[leg.to], banner = bannerOf(new Map(s.ids.map(id => [id, s.name(id)])), fame), says = bannerSays(banner); if (says) s.soon(says); s.play('fly', { to: leg.to, banner }); yield 1; if (line) yield* s.say(line); if (says) yield* s.call(says); yield .2; yield* s.leave();
+  const fame = Object.fromEntries(s.ids.map(id => [id, s.night.fame.of(id)])), line = ON_THE_WAY[leg.to], banner = bannerOf(new Map(s.ids.map(id => [id, s.name(id)])), fame), says = bannerSays(banner); if (says) s.soon(says); s.play('fly', { to: leg.to, banner }); yield 1; if (line) yield* s.say(line); if (says) yield* s.call(says, 'krakeel', 0); yield .2; yield* s.leave();
 }

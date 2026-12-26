@@ -30,17 +30,17 @@ export function* finale(s: Show): Script {
 
   // The sun comes up. Stars rain on the posters.
   s.play('dawn'); s.mood('all', 'joy'); yield 2.4; yield* s.say('k1401'); s.mood('all', 'calm'); s.play('posters'); yield 1.1; yield* s.say('k1402'); s.play('worth'); s.start('k1403'); if (!alone) s.soon(`${s.name(king)}!`); for (const id of others) s.soon(`${s.name(id)}!`); yield WORTH + 1;
-  s.play('king', { king }); yield HAT; s.captain(king); s.mood('all', 'joy'); s.panel = id => id === king ? watch(`${KING}!`, alone ? undefined : 'Du hast den meisten Ruhm.', true) : watch(); s.play('crown'); yield 1; if (!alone) yield* s.call(`${s.name(king)}!`); yield* s.say(alone ? 'k1405' : 'k1404'); yield .6;
+  s.play('king', { king }); yield HAT; s.captain(king); s.mood('all', 'joy'); s.panel = id => id === king ? watch(`${KING}!`, alone ? undefined : 'Du hast den meisten Ruhm.', true) : watch(); s.play('crown'); yield 1; if (!alone) yield* s.call(`${s.name(king)}!`, 'krakeel', .2); yield* s.say(alone ? 'k1405' : 'k1404'); yield .6;
 
   // One medal after the other
   const given: string[] = []; s.mood('all', 'calm'); if (!alone) { s.play('craft'); yield* s.say('k1406'); }
   for (const id of others) {
-    const { title } = won.get(id)!, { line } = titleOf(title); s.play('medal', { who: id }); yield crew.length > 6 ? 1.05 : 1.3; given.push(id); s.set({ given: [...given] }); s.mood([id], 'joy'); s.panel = q => given.includes(q) ? watch(`${won.get(q)!.title}!`, rest(titleOf(won.get(q)!.title).line), true) : q === king ? watch(`${KING}!`, undefined, true) : watch(); s.news = true; if (!alone) yield* s.call(`${s.name(id)}!`); yield* s.say(line); yield .25;
+    const { title } = won.get(id)!, { line } = titleOf(title); s.play('medal', { who: id }); yield crew.length > 6 ? 1.05 : 1.3; given.push(id); s.set({ given: [...given] }); s.mood([id], 'joy'); s.panel = q => given.includes(q) ? watch(`${won.get(q)!.title}!`, rest(titleOf(won.get(q)!.title).line), true) : q === king ? watch(`${KING}!`, undefined, true) : watch(); s.news = true; if (!alone) yield* s.call(`${s.name(id)}!`, 'krakeel', 0); yield* s.say(line); yield .25;
   }
   s.play('typical'); yield* s.say('k1407'); s.panel = () => watch();
 
   // The decisions of the crew and their results
-  const tale = taleOf(night.choices); if (tale.length > 1) { s.mood('all', 'calm'); const told = tale.map(q => `${q.text}: ${q.small}.`); told.forEach(q => s.soon(q)); s.board({ big: 'Eure Geschichte' }); yield* s.say('k1484'); for (const [i, q] of told.entries()) { s.board({ big: 'Eure Geschichte', slips: tale.slice(0, i + 1), across: tale.length > 4 ? 3 : 2 }); yield* s.call(q); } yield .8; s.board(null); }
+  const tale = taleOf(night.choices); if (tale.length > 1) { s.mood('all', 'calm'); const told = tale.map(q => `${q.text}: ${q.small}.`); told.forEach(q => s.soon(q)); s.board({ big: 'Eure Geschichte' }); yield* s.say('k1484'); for (const [i, q] of told.entries()) { s.board({ big: 'Eure Geschichte', slips: tale.slice(0, i + 1), across: tale.length > 4 ? 3 : 2 }); yield* s.call(q, 'krakeel', i === told.length - 1 ? 2.8 : 1.5); } yield .8; s.board(null); }
   const { krakeel } = night.choices; if (krakeel) { s.mood('all', krakeel === 'forgiven' ? 'relief' : 'calm'); yield* s.say(krakeel === 'forgiven' ? 'k1480' : krakeel === 'exposed' ? 'k1481' : 'k1482'); if (krakeel !== 'silent' && night.choices.berta === 'promise') yield* s.say('k1483'); }
 
   // The ship

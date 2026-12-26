@@ -44,7 +44,7 @@ export function* wheel(s: Show): Script {
   const crew = s.crew.filter(m => real(m.id)), sum = new Map(crew.map(m => [m.id, of(m.id)])), L = [...sum].sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0])), boss = L[0]![0]; order = [...L.map(([id]) => id), ...order.filter(id => !real(id))]; s.panel = before;
   s.play('stop', { captain: boss }); s.mood('all', 'calm'); s.soon(`Aye aye, Kapitän ${s.name(boss)}!`); yield* s.say('k406'); s.tags(Object.fromEntries(s.crew.map(m => [m.id, { text: rounds(of(m.id)), tone: m.id === boss ? 'gold' as const : undefined }]))); yield 1.5;
   s.tags(null); s.play('crown'); s.panel = id => ({ kind: 'look', key: 'crown', glad: id === boss, title: id === boss ? 'Du bist Kapitän!' : `${s.name(boss)} ist Kapitän!`, small: id === boss ? 'Der Hut gehört dir bis zum Ende der Reise.' : `Du hast ${rounds(of(id))} geschafft.` });
-  yield 1.05; s.captain(boss); s.mood([boss], 'joy'); yield .8; yield* s.say('k407'); yield* s.call(`Aye aye, Kapitän ${s.name(boss)}!`); if (crew.length > 2) yield* s.say('k408');
+  yield 1.05; s.captain(boss); s.mood([boss], 'joy'); yield .8; yield* s.say('k407'); yield* s.call(`Aye aye, Kapitän ${s.name(boss)}!`, 'krakeel', .3); if (crew.length > 2) yield* s.say('k408');
   s.start('k409'); yield* s.praise(byPlace(crew.map(m => ({ id: m.id, score: Math.round(of(m.id) * 10) })), WEIGHT.early), 4.6);
   if (crew.length > 1) { night.medal('wheel', 'Drehwurm', 'hat am Steuerrad am meisten gekurbelt', sum); night.medal('wheel', 'Bleiarm', 'hat am Steuerrad am wenigsten gekurbelt', L.map(([id, n]) => [id, -n] as const)); night.remember('Wer hat den Kampf ums Steuerrad gewonnen?', s.name(boss), crew.map(m => m.name)); }
 

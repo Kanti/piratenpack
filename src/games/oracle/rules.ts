@@ -1,5 +1,5 @@
 // The eye of stone. It asks, and who presses first may answer. A right answer gives a curse to somebody else, a wrong one is a curse for yourself.
-import type { Script, Show } from '../show/engine.ts';
+import { callSeconds, type Script, type Show } from '../show/engine.ts';
 import { WEIGHT, byPlace } from '../show/purse.ts';
 import type { Panel, Slip } from '../../shared/show.ts';
 import type { Line } from './lines.ts';
@@ -23,7 +23,7 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
   s.play('offer'); const offering = (['loot', 'story', 'challenge'] as const)[yield* s.decide('offering', 'Was bekommt das Auge?', [{ text: 'Beute geben', small: `Jeder zahlt ${LOOT} Dublonen, die Fragen sind leicht`, icon: 'loot' }, { text: 'Geschichte erzählen', small: 'Einer erzählt laut etwas Peinliches', icon: 'tale' }, { text: 'Herausfordern', small: 'Schwere Fragen, doppelter Ruhm', icon: 'dare' }], { says: 'o1141' })]!; night.choices.offering = offering; s.set({ offering });
   if (offering === 'loot') { s.play('loot'); yield* s.pay(new Map(real.map(id => [id, -LOOT])), 2); yield* s.say('o1105'); }
   else if (offering === 'story') {
-    const L = s.active.filter(m => real.includes(m.id)), teller = (L.find(m => m.id === night.teased) ?? s.one(L.length ? L : s.crew)).id; s.play('story', { teller }); s.soon(`${s.name(teller)}!`, 'oracle'); s.tags({ [teller]: { text: 'Du!', tone: 'gold' } }); s.mood([teller], 'fear'); yield* s.say('o1106'); yield* s.call(`${s.name(teller)}!`, 'oracle');
+    const L = s.active.filter(m => real.includes(m.id)), teller = (L.find(m => m.id === night.teased) ?? s.one(L.length ? L : s.crew)).id; s.play('story', { teller }); s.soon(`${s.name(teller)}!`, 'oracle'); s.tags({ [teller]: { text: 'Du!', tone: 'gold' } }); s.mood([teller], 'fear'); yield* s.say('o1106'); yield* s.call(`${s.name(teller)}!`, 'oracle', .2);
     yield* s.ask<true>({ seconds: TELLS, who: m => m.id === teller, once: true, least: 6, read: v => v === 0 ? true : undefined, bot: () => true, panel: () => ({ kind: 'choice', key: 'story', title: 'Erzähl etwas Peinliches!', small: 'Laut, damit es alle hören.', options: [{ text: 'Fertig' }, { text: 'Mir fällt nichts ein', off: true }], chosen: [] }), others: () => watch('Hör gut zu!', `${s.name(teller)} erzählt etwas Peinliches.`) });
     s.tags(null); s.play('laugh'); s.mood('all', 'joy'); yield .6; yield* s.say('o1107');
   } else { s.play('dare'); s.mood('all', 'grim'); yield* s.say('o1108'); }
@@ -42,21 +42,21 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
     const button = (id: string, state: 'wait' | 'go' | 'early' | 'out'): Panel => ({ kind: 'buzzer', key: `buzz${i}`, title: state === 'go' ? 'Wer weiß es?' : state === 'early' ? 'Zu früh gedrückt!' : state === 'out' ? 'Du warst schon dran' : 'Hör zu!', state, points: points.get(id) ?? 0, curses: night.cursed(id) });
     s.tags(null); s.mood('all', 'calm'); s.play('ask', { step: null, victim: null }); s.panel = id => button(id, early.has(id) ? 'early' : 'wait'); if (i === questions.length - 1) yield* s.say('o1124');
     // A finger that is on the button before the end of the question has to wait.
-    s.onAct = (id, key, v) => { if (key === `buzz${i}` && v === true && !early.has(id)) { early.add(id); s.news = true; } }; board(); if (q.line) yield* s.say(q.line); else yield* s.call(q.text, 'oracle'); if (q.more) yield Math.min(3, 1 + q.more.length * .03); s.onAct = () => { };
+    s.onAct = (id, key, v) => { if (key === `buzz${i}` && v === true && !early.has(id)) { early.add(id); s.news = true; } }; board(); if (q.line) yield* s.say(q.line); else yield* s.call(q.text, 'oracle', callSeconds(q.text)); if (q.more) yield Math.min(3, 1 + q.more.length * .03); s.onAct = () => { };
     let solved = false, pressed = false;
     for (let k = 0; k < MOST_TRIES && !solved && s.active.some(m => !out.has(m.id)); k++) {
       const who = yield* race(s, k ? AGAIN : PRESS, out, k ? new Set() : early, button); if (!who) break; pressed = true;
-      s.play('answer', { step: who }); s.mood([who], 'fear'); board({ answers: true }); const says = s.hail(`${s.name(who)}!`, 'oracle'); yield .4;
+      s.play('answer', { step: who }); s.mood([who], 'fear'); board({ answers: true }); const says = s.hail(`${s.name(who)}!`, 'oracle', .9); yield .4;
       const A = yield* s.ask<number>({ seconds: ANSWER, least: says - .4, who: m => m.id === who, once: true, read: v => typeof v === 'number' && slips[v] !== undefined && !tried.has(v) ? v : undefined, bot: () => s.random() < .55 ? slips.indexOf(q.right) : slips.findIndex((_, j) => slips[j] !== q.right && !tried.has(j)), panel: (_, a) => ({ kind: 'choice', key: `answer${i}-${k}`, title: 'Und? Was ist es?', options: slips.map((text, j) => ({ text, off: tried.has(j) })), chosen: a === undefined ? [] : [a], fixed: true }), others: () => watch('Schau nach vorn!', `${s.name(who)} antwortet.`) }), a = A.get(who);
       if (a !== undefined && slips[a] === q.right) {
-        solved = true; add(points, who); s.panel = () => watch(); s.play('right'); board({ answers: true, right: true }); s.mood([who], 'joy'); yield .5; yield* s.call(right(q.right), 'oracle'); yield* s.say(glad[rights++ % glad.length]!); s.board(null); s.play('choose');
+        solved = true; add(points, who); s.panel = () => watch(); s.play('right'); board({ answers: true, right: true }); s.mood([who], 'joy'); yield .5; yield* s.call(right(q.right), 'oracle', .3); yield* s.say(glad[rights++ % glad.length]!); s.board(null); s.play('choose');
         const L = s.ids.filter(id => id !== who), V = yield* s.ask<number>({ seconds: CHOOSE, who: m => m.id === who, once: true, read: v => typeof v === 'number' && L[v] ? v : undefined, bot: () => Math.floor(s.random() * L.length), panel: (_, b) => ({ kind: 'choice', key: `curse${i}`, title: 'Wen verfluchst du?', options: L.map(id => ({ text: s.name(id), who: id, small: night.cursed(id) ? `${night.cursed(id)} ${night.cursed(id) > 1 ? 'Flüche' : 'Fluch'}` : undefined })), chosen: b === undefined ? [] : [b], fixed: true }), others: () => watch('Oh oh!', `${s.name(who)} sucht ein Opfer aus.`) }); yield* curse(L[V.get(who) ?? Math.floor(s.random() * L.length)]!);
       } else {
         out.add(who); add(wrongs, who); if (a !== undefined) tried.add(a); s.panel = () => watch(); s.play('wrong'); board({ answers: true, now: a }); s.mood([who], 'sad'); yield .4; yield* s.say(a === undefined ? 'o1118' : angry[fails++ % angry.length]!); yield* curse(who);
         if (k < MOST_TRIES - 1 && slips.length - tried.size > 1 && s.active.some(m => !out.has(m.id))) { s.play('ask', { step: null, victim: null }); board(); yield* s.say('k1123'); } else break;
       }
     }
-    if (!solved) { s.panel = () => watch(); s.play('reveal', { step: null, victim: null }); board({ answers: true, right: true }); yield* s.say(pressed ? 'o1122' : 'o1121'); yield* s.call(right(q.right), 'oracle'); yield .4; } s.board(null);
+    if (!solved) { s.panel = () => watch(); s.play('reveal', { step: null, victim: null }); board({ answers: true, right: true }); yield* s.say(pressed ? 'o1122' : 'o1121'); yield* s.call(right(q.right), 'oracle', 1); yield .4; } s.board(null);
   }
 
   // The eye has seen enough.

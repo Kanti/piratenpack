@@ -24,7 +24,7 @@ export interface Settings {
   speedFile?: string | null;
   /** The folder for the parties, so that they survive a restart, see saved.ts. null: only in memory. */
   dataDir: string | null;
-  /** The folder for the speech model, see voice/voice.ts. null: Nobody speaks the sentences with names. */
+  /** The folder for the speech model, see voice/voice.ts. null: Nobody speaks the sentences with names and numbers, they are only text. This is the normal case. */
   voiceDir: string | null;
   maxRooms: number;
   maxRoomsEach: number;        // per address, so that one visitor cannot use all the space
@@ -70,7 +70,7 @@ export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = 
     rooms: readRooms(env.PARTYBOX_ROOMS ?? ''),
     controlPort: env.PARTYBOX_CONTROL_PORT ? num('PARTYBOX_CONTROL_PORT', 0) : null,
     dataDir,
-    voiceDir: env.PARTYBOX_VOICE === 'off' ? null : join(dataDir ?? join(tmpdir(), 'piratenpack'), 'voice'),
+    voiceDir: env.PARTYBOX_VOICE === 'on' ? join(dataDir ?? join(tmpdir(), 'piratenpack'), 'voice') : null,
     maxRooms: num('PARTYBOX_MAX_ROOMS', 50),
     maxRoomsEach: num('PARTYBOX_MAX_ROOMS_EACH', 10),
     maxPlayers: Math.min(10, num('PARTYBOX_MAX_PLAYERS', 10)),

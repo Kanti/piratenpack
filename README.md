@@ -135,7 +135,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 - **Keine Gameshow:** Film und Spiel gehen ohne Schnitt ineinander über. Es gibt keine Titelkarten, Rundenzähler oder Ergebnistafeln.
 - **Graphic Novel:** Kräftige Tuschelinien, harte Schatten, gedämpfte Farben und warmes Licht. Alles steht als gezeichnete Kulisse in einem echten 3D-Raum. Farben laufen über `tone()`, damit nichts bunter ist als der Rest. Im Film fährt die Kamera, im Spiel ruht sie.
 - **Text verdeckt nie eine Figur.** Der Papagei Krakeel erklärt, was zu tun ist.
-- **Kein stummer Text:** Zu jeder Tafel auf dem Fernseher spricht jemand, und kein Satz schneidet einen anderen ab. Jede Entscheidung braucht einen Satz, der die Möglichkeiten vorliest (`says` bei `decide`). Feste Sätze stehen in `lines.ts` und werden aufgenommen. Sätze mit Namen, Zahlen oder Texten der Spieler gehen über `call`. Kennt das Drehbuch sie früher, bereitet `soon` sie vor. Tests prüfen das. Stumm bleiben nur kleine Schilder über den Köpfen und Knöpfe.
+- **Festes wird gesprochen, Wechselndes nur gezeigt:** Feste Sätze stehen in `lines.ts` und werden aufgenommen. Jede Entscheidung braucht einen Satz, der die Möglichkeiten vorliest (`says` bei `decide`). Namen, Zahlen und Texte der Spieler liest niemand vor, sie stehen auf einer Tafel oder über einem Kopf. Das Drehbuch schreibt sie mit `call` und sagt mit `shown`, wie viele Sekunden die Crew zum Lesen hat. Kein Satz schneidet einen anderen ab. Tests prüfen das.
 - **Regeln rechnet der Server.** Ein Spiel ist ein Modul ohne Grafik und ohne Netz, damit Bots und Tests es benutzen können.
 - **Ein Handy genügt zum Testen.** Jedes Spiel braucht Übungsgegner.
 - **Code auf Englisch:** Dateien, Namen und Kommentare. Texte, die jemand beim Spielen sieht oder hört, sind deutsch.
@@ -238,11 +238,13 @@ Jede Party ist eine kleine Datei in dem Ordner, den `PARTYBOX_DATA` nennt. Bei `
 
 ### Stimme für Namen und Zahlen
 
-Die festen Sätze sind Aufnahmen im Repo. Sätze mit Namen oder Zahlen und die Zettel aus dem Lügenspiel spricht der Server selbst, sobald sie gebraucht werden.
+Die festen Sätze sind Aufnahmen im Repo. Sätze mit Namen oder Zahlen und die Zettel aus dem Lügenspiel stehen nur als Text im Bild.
+
+Mit `PARTYBOX_VOICE=on` spricht der Server auch diese Sätze, sobald sie gebraucht werden:
 
 - **Einmal laden:** Beim ersten Start holt der Server im Hintergrund ein Sprachmodell von `huggingface.co` (63 MB) und prüft seinen Inhalt. Es bleibt unter `voice/` im Ordner von `PARTYBOX_DATA`.
 - **Speicher:** Während einer Party braucht die Stimme etwa 350 MB Arbeitsspeicher. Zehn Minuten nach dem letzten Satz gibt der Server ihn wieder frei.
-- **Ohne Internet oder ohne Stimme:** Das Spiel läuft trotzdem. Krakeel krächzt dann nur, und der Satz steht als Text im Bild. `PARTYBOX_VOICE=off` schaltet die Stimme ab.
+- **Ohne Internet:** Das Spiel läuft trotzdem, dann wie ohne diese Stimme.
 - **Lizenzen:** Das Modell „Thorsten“ ist CC0. `sherpa-onnx` spricht es (Apache-2.0), `espeak-ng` liefert die Lautschrift (GPL-3.0). Beide kommen als npm-Pakete und liegen nicht im Repo.
 
 ### Bedienen
@@ -310,7 +312,7 @@ Alle Einstellungen sind Umgebungsvariablen. In `compose.yaml` stehen sie unter `
 | `PARTYBOX_ADDRESS` | leer | öffentliche HTTPS-Adresse des Servers |
 | `PARTYBOX_DATA` | `data` neben der README, in `compose.yaml` `/home/node/data`, im Image `/data` | Ordner für den Spielstand. `off` speichert nichts, dann ist nach einem Neustart alles weg |
 | `PARTYBOX_LIVE_SECONDS` | 15, in `compose.yaml` 5 | so oft schaut der Live-Start ins Repo |
-| `PARTYBOX_VOICE` | an | `off` schaltet die Stimme für Namen und Zahlen ab, siehe „Stimme für Namen und Zahlen“ |
+| `PARTYBOX_VOICE` | aus | `on` schaltet die Stimme für Namen und Zahlen ein, siehe „Stimme für Namen und Zahlen“ |
 | `PARTYBOX_MAX_ROOMS` | 50 | gleichzeitige Lobbys |
 | `PARTYBOX_MAX_ROOMS_EACH` | 10 | davon höchstens so viele pro Anschluss |
 | `PARTYBOX_MAX_PLAYERS` | 10 | Spieler pro Party |
