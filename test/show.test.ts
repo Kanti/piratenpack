@@ -19,7 +19,7 @@ import { recordingsFor, recordingsOf } from '../src/games/lines.ts';
 import { KING, taleOf } from '../src/games/finale/rules.ts';
 import { SPARE, TITLES, awards } from '../src/games/finale/titles.ts';
 import { LEAST, MIDDLE, MOST, backFor, counted, peekFor, placesOf, pledges, worthOf } from '../src/games/treasure/rules.ts';
-import { drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
+import { GOOD, SPOILED, drawPackers, letterOf, spiesFor, type Crate } from '../src/games/spy/rules.ts';
 import { claimsFor, isBad, loadOf } from '../src/games/customs/rules.ts';
 import type { LiveStorm } from '../src/games/storm/rules.ts';
 import { TOOLS } from '../src/games/storm/things.ts';
@@ -245,7 +245,7 @@ test('The spy works with one player, with a few and with ten', () => {
 });
 test('Only the spy knows the spy, and all phones look the same', () => {
   const texts = new Set<string>(), r = run('spy', 8, 5, { real: true, look: s => {
-    const spies = s.night.choices.spies!; for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'card' && p.key === 'role') { assert.equal(p.text, spies.includes(id) ? 'Spitzel!' : 'Ehrlich'); if (spies.includes(id)) assert.ok(p.more.includes(s.name(spies.find(q => q !== id)))); } if (p?.kind === 'choice' && p.key.startsWith('pack')) { texts.add(p.title + p.small); assert.deepEqual(p.options.map(o => o.text).sort(), ['Fauler Fisch', 'Gutes Essen']); } }
+    const spies = s.night.choices.spies!; for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'card' && p.key === 'role') { assert.equal(p.text, spies.includes(id) ? 'Spitzel!' : 'Ehrlich'); if (spies.includes(id)) assert.ok(p.more.includes(s.name(spies.find(q => q !== id)))); } if (p?.kind === 'choice' && p.key.startsWith('pack')) { if (!p.small!.startsWith('Du bist ehrlich')) texts.add(p.title + p.small); assert.deepEqual(p.options.map(o => o.text).sort(), ['Fauler Fisch', 'Gutes Essen']); } }
   } }); assert.equal(texts.size, 1); for (const s of r.states) { if (s.beat === 'truth') break; assert.deepEqual(s.data.truth, {}); assert.deepEqual(s.data.laughs, []); assert.ok(!JSON.stringify(s.data).includes('spies')); }
 });
 test('Each spy packs often enough, and all pack about the same number of times', () => {
@@ -258,11 +258,18 @@ test('The sabre shows its owner one of the packers, and the dark hides the names
   let seen = ''; for (let seed = 1; seed < 9 && !seen; seed++) run('spy', 4, seed, { real: true, before: e => e.night.give('p1', 'sabre'), look: s => { const p = s.panel('p1'); if (p?.kind === 'card' && p.icon === 'sabre') { seen = p.text; assert.ok(!s.night.has('p1', 'sabre')); } for (const id of s.ids) if (id !== 'p1') { const q = s.panel(id); assert.ok(!(q?.kind === 'card' && q.icon === 'sabre')); } } }); assert.match(seen, /^Pirat \d: (Fauler Fisch!|Gutes Essen)$/);
   const r = run('spy', 5, 3, { before: e => { e.night.choices.stranger = 'ignore'; } }), last = r.states.at(-1)!.data.crates as Crate[]; assert.deepEqual(last.map(c => c.packers === null), [false, true, false]); assert.ok(r.states.some(s => s.data.dark === true && (s.data.packers as string[]).length === 0));
 });
+test('Only a spy can spoil a crate, and each good crate brings fame for all', () => {
+  let tried = 0; const r = run('spy', 5, 7, { real: true, look: s => { const spies = s.night.choices.spies!; for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'choice' && p.key.startsWith('pack') && !p.chosen.length && !spies.includes(id)) { s.act(id, p.key, p.options.findIndex(o => o.text === 'Fauler Fisch')); const q = s.panel(id) as typeof p; tried++; assert.deepEqual(q.chosen, []); assert.match(q.small!, /^Du bist ehrlich/); assert.ok(q.options.find(o => o.text === 'Fauler Fisch')!.off); s.act(id, p.key, p.options.findIndex(o => o.text === 'Gutes Essen')); assert.equal((s.panel(id) as typeof p).chosen.length, 1); } } } });
+  assert.ok(tried > 3); const spy = r.evening.night.choices.spies![0]!, last = r.states.at(-1)!.data.crates as Crate[]; for (const c of last) if (c.fish) assert.ok(c.packers!.includes(spy)); const fine = last.filter(c => !c.fish).length, pays = new Set(r.states.filter(s => s.beat === 'open' && s.paid).map(s => s.paid!.n)); assert.equal(pays.size, fine);
+});
+test('A spy who is not caught gets fame for each spoiled crate', () => {
+  let free = 0, caught = 0; for (let seed = 1; seed < 30; seed++) { const r = run('spy', 5, seed), { night } = r.evening, C = night.choices, bad = (r.states.at(-1)!.data.crates as Crate[]).filter(c => c.fish).length, good = GOOD / 3 * (3 - bad), of = night.fame.of(C.spies![0]!); if (C.spyFound) { caught++; assert.equal(of, 50 + good - (C.spyFate === 'plank' ? 20 : 0)); } else { free++; assert.equal(of, 50 + good + bad * SPOILED / 3); assert.ok(r.show.ids.every(id => id === C.spies![0] || night.fame.of(id) === 50 + good)); } } assert.ok(free > 3 && caught > 3);
+});
 test('A spy without any fish does not get famous', () => {
   const r = run('spy', 4, 3, { real: true, look: s => { const spy = s.night.choices.spies![0]!; for (const id of s.ids) { const p = s.panel(id); if (p?.kind === 'choice' && p.key.startsWith('pack')) s.act(id, p.key, p.options.findIndex(o => o.text === 'Gutes Essen')); if (p?.kind === 'choice' && p.key === 'vote' && id !== spy) { const L = p.options.map(o => o.text); s.act(id, p.key, [L.findIndex(t => t !== s.name(spy))]); } } } });
-  if (!r.evening.night.choices.spyFound) for (let i = 0; i < 4; i++) assert.equal(r.evening.night.fame.of(`p${i}`), 50); assert.ok((r.states.at(-1)!.data.crates as Crate[]).every(c => c.fish === 0));
+  if (!r.evening.night.choices.spyFound) for (let i = 0; i < 4; i++) assert.equal(r.evening.night.fame.of(`p${i}`), 50 + GOOD); assert.ok((r.states.at(-1)!.data.crates as Crate[]).every(c => c.fish === 0));
 });
-test('Phones that never answer do not stop the spy', () => { for (const n of [1, 3, 10]) { const r = run('spy', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 320, `${r.seconds} s`); } });
+test('Phones that never answer do not stop the spy', () => { for (const n of [1, 3, 10]) { const r = run('spy', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 350, `${r.seconds} s`); } });
 
 test('The fight against IronTooth works with one player, with a few and with ten', () => {
   let won = 0; for (const n of [1, 2, 3, 6, 10]) for (let seed = 1; seed < 6; seed++) {

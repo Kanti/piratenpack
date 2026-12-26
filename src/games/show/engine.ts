@@ -202,14 +202,14 @@ export class Show {
 
   // ---------------------------------------------------------------- Fame and gold
   /** Fame for what the players have done. It decides the evening. The TV shows how much each one gets. */
-  *praise(list: ReadonlyMap<string, number>, wait = 2.8): Script { yield* this.give('fame', list, wait); }
+  *praise(list: ReadonlyMap<string, number>, wait = 2.8, cheer = true): Script { yield* this.give('fame', list, wait, cheer); }
   /** Gold, only for real loot. It flies into the pockets. */
   *pay(list: ReadonlyMap<string, number>, wait = 2.8): Script { yield* this.give('gold', list, wait); }
-  private *give(kind: Paid['kind'], list: ReadonlyMap<string, number>, wait: number): Script {
+  private *give(kind: Paid['kind'], list: ReadonlyMap<string, number>, wait: number, cheer = true): Script {
     const to = kind === 'fame' ? this.night.fame : this.night.purse, all = [...list].filter(([id, n]) => !id.startsWith('guest-') && Math.round(n) !== 0).map(([id, n]) => [id, to.add(id, n)] as const);
     this.state = { ...this.state, paid: { n: ++this.pays, at: this.clock, kind, list: all } }; this.news = true; if (all.length) yield wait;
     // Who has won this alone cheers with the own cry, as soon as nobody speaks any more.
-    const best = [...all].sort((a, b) => b[1] - a[1]), won = best[0]; if (won && won[1] > 0 && won[1] > (best[1]?.[1] ?? 0) && (all.length > 1 || this.ids.length < 2) && this.night.cries.has(won[0])) { this.state = { ...this.state, cry: { n: this.pays, at: this.clock, id: won[0] } }; this.news = true; yield CRY.most + CRY.pause; }
+    const best = [...all].sort((a, b) => b[1] - a[1]), won = best[0]; if (cheer && won && won[1] > 0 && won[1] > (best[1]?.[1] ?? 0) && (all.length > 1 || this.ids.length < 2) && this.night.cries.has(won[0])) { this.state = { ...this.state, cry: { n: this.pays, at: this.clock, id: won[0] } }; this.news = true; yield CRY.most + CRY.pause; }
   }
 }
 const GUESTS = ['Der lange Olaf', 'Bootsmaat Brandt', 'Smutje Trine', 'Der stille Tim', 'Witwe Thea'];

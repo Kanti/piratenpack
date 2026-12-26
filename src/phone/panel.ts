@@ -26,7 +26,7 @@ const choice: Maker<'choice'> = (box, send, first) => {
   const mark = () => { [...list.children].forEach((b, i) => { b.setAttribute('aria-pressed', String(mine.includes(i))); (b as HTMLButtonElement).disabled = !!p.options[i]?.off || (!!p.fixed && p.chosen.length > 0 && !p.chosen.includes(i)); }); };
   return { update(q) {
     p = q; secret.textContent = q.hint ?? ''; secret.hidden = !q.hint; const text = JSON.stringify(q.options); if (text !== shown) { shown = text; list.style.setProperty('--many', String(q.options.length)); list.dataset.size = q.options.some(o => o.figure) ? 'people' : q.options.length > 6 ? 'small' : q.options.some(o => hasIcon(o.icon)) ? 'icons' : 'words'; list.replaceChildren(...q.options.map((o: Option, i) => { const b = el<HTMLButtonElement>('button', 'paper'), words = el('div'); words.append(el('b', '', o.text)); if (o.small) words.append(el('small', '', o.small)); if (o.figure) { b.style.setProperty('--own', COLORS[o.figure.color] ?? ''); b.append(faceOf(o.figure.color, o.figure.outfit)); } b.append(...picture(o.icon), words); b.onclick = () => tap(i); return b; })); }
-    if (q.chosen.length || q.fixed) mine = [...q.chosen]; mark();
+    if (q.chosen.length || q.fixed) mine = [...q.chosen]; mine = mine.filter(i => !q.options[i]?.off); mark();
   } };
 };
 
