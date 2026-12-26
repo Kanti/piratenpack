@@ -24,7 +24,7 @@ export class Shouter {
     } catch { if (!this.over) this.go('hits'); }
   }
   private finish(v: number): void { if (this.over) return; this.go('done', Math.round(v * 100) / 100); this.end(); }
-  end(): void { this.over = true; cancelAnimationFrame(this.frame); for (const t of this.stream?.getTracks() ?? []) t.stop(); this.stream = null; void this.context?.close().catch(() => { /* already closed */ }); this.context = null; this.level(0); }
+  end(): void { this.over = true; cancelAnimationFrame(this.frame); for (const t of this.stream?.getTracks() ?? []) t.stop(); this.stream = null; void this.context?.close().catch(() => { /* already closed */ }); this.context = null; if (this.how !== 'done') this.level(0); }
 }
 /** From the effective value of the signal to 0 to 1. Normal speech is about .3, and only a real roar reaches 1. */
 export const loudness = (rms: number): number => Math.min(1, Math.max(0, (20 * Math.log10(Math.max(1e-6, rms)) + 44) / 38));

@@ -2,6 +2,7 @@
 // The page asks for one thing at a time: first the cry, then the photo.
 // The same tap also gets the permission for the camera and the microphone. So no question of the browser disturbs a game later.
 import { CRY, FACE, isFace, packCry, type Keepsake } from '../shared/keepsake.ts';
+import { Level } from './level.ts';
 import { loudness } from './shout.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -10,10 +11,10 @@ const WAITS = 5, SIGN = 'Piraten unterschreiben nicht, sie brüllen! Tipp auf �
 const INK = [44, 30, 52], PAPER = [240, 221, 178];
 
 export class Keepsakes {
-  private stream: MediaStream | null = null; private context: AudioContext | null = null; private busy = false; private timer = 0; private photo = false; private cried = false; private video = $<HTMLVideoElement>('film'); private picture = $<HTMLCanvasElement>('own'); private turn = 0;
+  private stream: MediaStream | null = null; private context: AudioContext | null = null; private busy = false; private timer = 0; private photo = false; private cried = false; private video = $<HTMLVideoElement>('film'); private picture = $<HTMLCanvasElement>('own'); private turn = 0; private level = new Level();
   /** portrait: paints the own pirate. send: null takes it back. done: the player goes on. */
   constructor(private portrait: (c: HTMLCanvasElement) => void, private send: (what: Keepsake, data: string | null) => void, done: () => void) {
-    this.picture.width = FACE.w; this.picture.height = FACE.h; $('enough').onclick = () => { this.close(); done(); }; $('drop').onclick = () => { this.photo = false; this.send('face', null); this.show(); }; $('snap').onclick = () => { if (this.stream) this.take(); else void this.look(); }; $('arrr').onclick = () => void this.listen();
+    $('extras').before(this.level.e); this.picture.width = FACE.w; this.picture.height = FACE.h; $('enough').onclick = () => { this.close(); done(); }; $('drop').onclick = () => { this.photo = false; this.send('face', null); this.show(); }; $('snap').onclick = () => { if (this.stream) this.take(); else void this.look(); }; $('arrr').onclick = () => void this.listen();
   }
   /** A phone without a secure address has neither a camera nor a microphone. There this page makes no sense. */
   static get works(): boolean { return !!navigator.mediaDevices?.getUserMedia; }
@@ -47,10 +48,10 @@ export class Keepsakes {
     try {
       const context = this.context = new AudioContext(); void context.resume(); const s = this.ears = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); if (turn !== this.turn) { this.deaf(); return; }
       // An old way to get the samples, but each browser has it, and it needs no file of its own.
-      const node = context.createScriptProcessor(2048, 1, 1), parts: Float32Array[] = [], rate = context.sampleRate; let heard = 0, all = 0; this.tip('Jetzt! Brüll, so laut du kannst!'); b.classList.add('on'); this.show();
+      const node = context.createScriptProcessor(2048, 1, 1), parts: Float32Array[] = [], rate = context.sampleRate; let heard = 0, all = 0; this.tip('Jetzt! Brüll, so laut du kannst!'); b.classList.add('on'); this.level.clear(); this.level.e.classList.add('hears'); this.show();
       const x = await new Promise<Float32Array | null>(ok => {
         node.onaudioprocess = e => {
-          const q = e.inputBuffer.getChannelData(0); if (turn !== this.turn) { node.onaudioprocess = null; return ok(null); } let sum = 0; for (const v of q) sum += v * v; const level = loudness(Math.sqrt(sum / q.length)); b.style.setProperty('--loud', String(level)); all += q.length / rate; parts.push(q.slice());
+          const q = e.inputBuffer.getChannelData(0); if (turn !== this.turn) { node.onaudioprocess = null; return ok(null); } let sum = 0; for (const v of q) sum += v * v; const level = loudness(Math.sqrt(sum / q.length)); b.style.setProperty('--loud', String(level)); this.level.set(level); all += q.length / rate; parts.push(q.slice());
           // Before the first noise only a short moment stays, so that the start of the cry is not missing.
           if (!heard) { if (level > .3) heard = all; else if (parts.length > 6) parts.shift(); } if (heard ? all - heard > CRY.most : all > WAITS) { node.onaudioprocess = null; const L = new Float32Array(parts.length * 2048); parts.forEach((p, i) => L.set(p, i * 2048)); ok(L); }
         }; context.createMediaStreamSource(s).connect(node); node.connect(context.destination);
@@ -58,7 +59,7 @@ export class Keepsakes {
     } catch { if (turn !== this.turn) return; b.hidden = true; this.tip(`Ohne Mikrofon gewinnst du eben leise. ${QUIET}`); }
     this.deaf(); this.busy = false; this.show();
   }
-  private deaf(): void { for (const t of this.ears?.getTracks() ?? []) t.stop(); this.ears = null; void this.context?.close().catch(() => { /* already closed */ }); this.context = null; $('arrr').classList.remove('on'); $('arrr').style.setProperty('--loud', '0'); }
+  private deaf(): void { for (const t of this.ears?.getTracks() ?? []) t.stop(); this.ears = null; void this.context?.close().catch(() => { /* already closed */ }); this.context = null; $('arrr').classList.remove('on'); this.level.e.classList.remove('hears'); $('arrr').style.setProperty('--loud', '0'); }
 }
 /** Turns a photo into an old print: one ink on yellow paper, with a strong contrast and soft edges. */
 function print(g: CanvasRenderingContext2D, w: number, h: number): void {

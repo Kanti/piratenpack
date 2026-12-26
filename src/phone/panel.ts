@@ -4,6 +4,7 @@ import type { Option, Panel, Purse } from '../shared/show.ts';
 import { numberAt, placeOf } from '../games/show/bots.ts';
 import { digits } from '../stage/digits.ts';
 import { hasIcon, iconUrl } from '../stage/icons.ts';
+import { Level } from './level.ts';
 import { Shouter } from './shout.ts';
 import { faceOf } from './view.ts';
 import { COLORS } from '../shared/protocol.ts';
@@ -48,8 +49,8 @@ const text: Maker<'text'> = (box, send, first) => {
 };
 
 const shout: Maker<'shout'> = (box, send) => {
-  const b = el<HTMLButtonElement>('button', 'mouth'), words = el('div', 'paper words', 'Tipp auf den Mund'); b.innerHTML = '<svg viewBox="-110 -110 220 220" aria-hidden="true"><circle class="rings" r="100"/><path class="lips" d="M-66 -8C-50 -44 -22 -46 0 -34C22 -46 50 -44 66 -8C54 44 26 58 0 58C-26 58 -54 44 -66 -8Z"/><path class="throat" d="M-46 -6C-28 -22 28 -22 46 -6C36 26 18 36 0 36C-18 36 -36 26 -46 -6Z"/><path class="tongue" d="M-26 22C-18 6 18 6 26 22C16 36 -16 36 -26 22Z"/></svg>'; b.setAttribute('aria-label', 'Brüllen'); box.append(b, words);
-  const S = new Shouter(v => b.style.setProperty('--loud', String(v)), (how, v) => { words.textContent = how === 'waits' ? 'Erlaub kurz das Mikrofon' : how === 'listens' ? 'BRÜLL!' : how === 'hits' ? 'Kein Mikrofon? Hau auf den Mund!' : v > .75 ? 'Was für eine Kehle!' : v > .4 ? 'Das war laut!' : 'War das alles?'; b.classList.toggle('open', how === 'listens' || how === 'hits'); if (how === 'done') { b.disabled = true; send(v); } });
+  const b = el<HTMLButtonElement>('button', 'mouth'), words = el('div', 'paper words', 'Tipp auf den Mund'), level = new Level(); b.innerHTML = '<svg viewBox="-110 -110 220 220" aria-hidden="true"><circle class="rings" r="100"/><path class="lips" d="M-66 -8C-50 -44 -22 -46 0 -34C22 -46 50 -44 66 -8C54 44 26 58 0 58C-26 58 -54 44 -66 -8Z"/><path class="throat" d="M-46 -6C-28 -22 28 -22 46 -6C36 26 18 36 0 36C-18 36 -36 26 -46 -6Z"/><path class="tongue" d="M-26 22C-18 6 18 6 26 22C16 36 -16 36 -26 22Z"/></svg>'; b.setAttribute('aria-label', 'Brüllen'); box.append(b, level.e, words);
+  const S = new Shouter(v => { b.style.setProperty('--loud', String(v)); level.set(v); }, (how, v) => { words.textContent = how === 'waits' ? 'Erlaub kurz das Mikrofon' : how === 'listens' ? 'BRÜLL!' : how === 'hits' ? 'Kein Mikrofon? Hau auf den Mund!' : v > .75 ? 'Was für eine Kehle!' : v > .4 ? 'Das war laut!' : 'War das alles?'; b.classList.toggle('open', how === 'listens' || how === 'hits'); if (how === 'done') { b.disabled = true; level.hold(v); send(v); } });
   b.onpointerdown = () => S.hit(); b.onclick = () => S.tap();
   return { update(p) { if (p.done !== null) { b.disabled = true; S.end(); } }, end: () => S.end() };
 };
