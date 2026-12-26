@@ -26,7 +26,8 @@ export class Keepsakes {
   /** The evening is over, and the server has thrown everything away. */
   forget(): void { this.photo = this.cried = false; }
   private tip(text: string): void { $('tip').textContent = text; }
-  private show(): void { $('mug').classList.toggle('films', !!this.stream); $('mug').classList.toggle('taken', this.photo && !this.stream); $('drop').hidden = !this.photo || !!this.stream; $('snap').textContent = this.stream ? 'Auslösen' : this.photo ? 'Neues Foto' : 'Foto'; const b = $('arrr'), silent = b.hidden; b.textContent = b.classList.contains('on') ? 'BRÜLL!' : this.cried ? 'Noch mal!' : 'Arrr!'; $('extras').dataset.next = !this.cried && !silent ? 'cry' : !this.photo ? 'face' : ''; $('enough').textContent = this.cried || this.photo || this.again ? 'Fertig' : 'Später'; }
+  /** While the camera or the microphone is on, there is only one thing to do, and only one button. */
+  private show(): void { $('wanted').dataset.now = this.stream ? 'photo' : $('arrr').classList.contains('on') ? 'cry' : ''; $('mug').classList.toggle('films', !!this.stream); $('mug').classList.toggle('taken', this.photo && !this.stream); $('drop').hidden = !this.photo || !!this.stream; $('snap').textContent = this.stream ? 'Auslösen' : this.photo ? 'Neues Foto' : 'Foto'; const b = $('arrr'), silent = b.hidden; b.textContent = b.classList.contains('on') ? 'BRÜLL!' : this.cried ? 'Noch mal!' : 'Arrr!'; $('extras').dataset.next = !this.cried && !silent ? 'cry' : !this.photo ? 'face' : ''; $('enough').textContent = this.cried || this.photo || this.again ? 'Fertig' : 'Später'; }
 
   // ---------------------------------------------------------------- The photo
   private async look(): Promise<void> {
@@ -36,7 +37,7 @@ export class Keepsakes {
     this.busy = false; this.show();
   }
   private take(): void {
-    const v = this.video, W = v.videoWidth, H = v.videoHeight; if (!W || !H) return; const { w, h } = FACE, k = Math.max(w / W, h / H), g = this.picture.getContext('2d', { willReadFrequently: true })!; g.setTransform(-1, 0, 0, 1, w, 0); g.drawImage(v, (w - W * k) / 2, (h - H * k) / 2, W * k, H * k); g.setTransform(1, 0, 0, 1, 0, 0);
+    const v = this.video, W = v.videoWidth, H = v.videoHeight; if (!W || !H) { this.blind(); this.tip('Die Kamera zeigt nichts. Tipp noch einmal auf „Foto“.'); return this.show(); } const { w, h } = FACE, k = Math.max(w / W, h / H), g = this.picture.getContext('2d', { willReadFrequently: true })!; g.setTransform(-1, 0, 0, 1, w, 0); g.drawImage(v, (w - W * k) / 2, (h - H * k) / 2, W * k, H * k); g.setTransform(1, 0, 0, 1, 0, 0);
     print(g, w, h); let url: string | null = null; for (const q of [.78, .6, .4, .2]) { url = this.picture.toDataURL('image/jpeg', q); if (isFace(url)) break; url = null; }
     this.blind(); if (!url) { this.tip('Das hat nicht geklappt. Versuch es noch einmal.'); this.show(); return; } this.photo = true; navigator.vibrate?.(40); this.send('face', url); this.tip('Gefährlich! Mit dem Gesicht kommst du auf den Steckbrief.'); this.show(); $('mug').animate([{ filter: 'brightness(3)' }, { filter: 'none' }], 350);
   }
