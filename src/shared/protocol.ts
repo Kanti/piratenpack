@@ -127,6 +127,8 @@ export type ToTv =
   | { t: 'world'; clock: number; w: ReefWorld; n: Record<string, number> }
   /** n: the number of the show in this party. Each show has its own clock from 0. */
   | { t: 'show'; n: number; show: ShowState }
+  /** The server has spoken this sentence with a name in it. The TV gets the sound from /say/<key>.wav. */
+  | { t: 'clip'; who: Who; text: string; key: string }
   /** A small photo from a phone. It comes before the show that uses it. */
   | { t: 'photo'; key: string; url: string }
   | { t: 'react'; id: string; what: Reaction }

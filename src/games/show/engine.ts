@@ -49,6 +49,10 @@ const BREATH = .35;
 const CALM = 45;
 /** So many seconds the crew can talk about a decision. When all have chosen, there is a short time to think again. */
 export const DEBATE = 50, SETTLES = 3.5;
+/** The server speaks a sentence with a name when it is made. When that takes longer than this, only the text shows. */
+const LATE = 2.5;
+/** The length of a sentence that the server speaks itself. null: it is not ready yet. undefined: nobody can speak it. The first question also orders the sentence. */
+export type Aloud = (who: Who, text: string) => number | null | undefined;
 
 export class Show {
   clock = 0; finished = false;
@@ -65,7 +69,7 @@ export class Show {
   live: (() => unknown) | null = null;
   crew: readonly Mate[] = [];
 
-  constructor(game: GameId, chapter: Chapter, readonly night: Night, crew: readonly Mate[], readonly random: () => number = Math.random, private seconds: (line: string) => number = () => 2, private text: (line: string) => string = l => l) {
+  constructor(game: GameId, chapter: Chapter, readonly night: Night, crew: readonly Mate[], readonly random: () => number = Math.random, private seconds: (line: string) => number = () => 2, private text: (line: string) => string = l => l, private aloud: Aloud = () => undefined) {
     this.crew = crew; this.state = { game, beat: '', at: 0, say: null, board: null, tags: {}, time: null, waiting: [], paid: null, cry: null, captain: night.captain, patched: night.patched, moods: {}, guests: [], closes: null, next: null, needs: [], data: {} }; this.run = chapter(this); if (!night.aboard.size) night.welcome(crew);
   }
 
@@ -146,8 +150,13 @@ export class Show {
     if (L.length) { if (!fresh.length) this.woke.clear(); const before = this.state.moods, ids = L.map(m => m.id), names = ids.length > 2 ? 'ihr Halunken' : ids.map(id => this.name(id)).join(' und '); this.mood(ids, 'joy'); yield this.start(fresh.length ? 'k1605' : 'k1607'); yield* this.call(fresh.length ? `Willkommen an Bord, ${names}!` : `Guten Morgen, ${names}!`); for (const id of ids) this.mood([id], before[id] ?? 'calm'); return; }
     if (!night.answered.has('k1606') && real.some(m => m.here) && real.some(m => (night.aboard.get(m.id) ?? 0) > NAP)) { night.answered.add('k1606'); yield this.start('k1606'); }
   }
-  /** A sentence with a name in it. It has no recording. */
-  *call(text: string, who: Who = 'krakeel'): Script { this.speak(who, null, text); yield callSeconds(text) + BREATH; }
+  /** A sentence with a name or a number in it. It has no recording, so the server speaks it. */
+  *call(text: string, who: Who = 'krakeel'): Script {
+    let s = this.aloud(who, text); if (s === null) { const from = this.clock; yield () => (s = this.aloud(who, text)) !== null || this.clock - from > LATE; }
+    this.speak(who, null, text); yield (typeof s === 'number' ? s + .25 : callSeconds(text)) + BREATH;
+  }
+  /** This sentence comes in some seconds. So the server can make it now, and nobody waits. */
+  soon(text: string, who: Who = 'krakeel'): void { this.aloud(who, text); }
   private speak(who: Who, line: string | null, text: string): void { this.state = { ...this.state, say: { n: ++this.count, at: this.clock, who, line, text } }; this.news = true; }
 
   // ---------------------------------------------------------------- The crew

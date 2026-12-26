@@ -7,7 +7,7 @@ import { COLORS, type Held, type ToPhone, type ToTv, type Load, type Phase, type
 import { firstOutfit, packOutfit, readOutfit, withCaptainsHat } from '../shared/outfit.ts';
 import { ReefSlalom, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { Feeling, moodOf } from '../games/reef-slalom/mood.ts';
-import { ALONE, FILM_FROM, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '../games/reef-slalom/timing.ts';
+import { ALONE, CALL_EVERY, FILM_FROM, FIRST_CALL, LATEST_START, PUSH_OFF, RACE_FROM, THROUGH } from '../games/reef-slalom/timing.ts';
 import { CURTAIN, CURTAIN_END, END, moodAt, spotAt } from '../games/harbor/timing.ts';
 import { Shipyard, yardMood } from '../games/shipyard/rules.ts';
 import { Evening, isStation } from '../games/evening.ts';
@@ -15,6 +15,8 @@ import { LENGTHS, REACTIONS, type GameId, type Length, type Panel, type Reaction
 import { LINES } from '../games/words.ts';
 import { Show, type Mate } from '../games/show/engine.ts';
 import { ANSWERS } from '../games/show/lines.ts';
+import { draw, drawnBy, launch, steer, welcome } from '../games/calls.ts';
+import type { Clip, LiveVoice } from './voice/voice.ts';
 import type { Drawing, ShipParts } from '../shared/drawing.ts';
 import { randomKey, shortCode, type RoomKey } from './settings.ts';
 import { FORMAT, copy, refill, type SavedRoom } from './saved.ts';
@@ -74,6 +76,16 @@ export class Room {
   private evening = new Evening('middle'); private show: Show | null = null; private shows = 0; private staged = false; private waited = 0; private sentState = new Map<string, string>();
   /** Length of a recording in seconds */
   seconds: (line: string) => number = () => 2;
+  /** Speaks the sentences with names, see voice/voice.ts */
+  voice: LiveVoice | null = null;
+  /** The sentences of this party. null: in work. undefined: nobody can speak it. */
+  private clips = new Map<string, { who: Who; text: string; clip: Clip | null | undefined }>();
+  /** Orders a sentence, and tells how long it is as soon as the TV can load it. */
+  private aloud = (who: Who, text: string): number | null | undefined => {
+    const k = `${who} ${text}`, old = this.clips.get(k); if (old) return old.clip ? old.clip.seconds : old.clip; if (!this.voice?.works) return undefined;
+    const c: { who: Who; text: string; clip: Clip | null | undefined } = { who, text, clip: null }; this.clips.set(k, c); if (this.clips.size > 60) this.clips.delete(this.clips.keys().next().value!);
+    void this.voice.make(who, text).then(q => { c.clip = q ?? undefined; if (q) send(this.tv, { t: 'clip', who, text, key: q.key }); }); return null;
+  };
   private phase: Phase = 'tavern';
   private time = 0;        // the clock of the chapter
   private phaseAt = 0;     // the clock when this phase started
@@ -123,6 +135,7 @@ export class Room {
   tvJoins(ws: WebSocket): void {
     if (this.tv && this.tv !== ws) send(this.tv, { t: 'refused', reason: 'Die TV-Ansicht läuft jetzt in einem anderen Fenster.' });
     this.tv = ws;
+    this.voice?.wake(); for (const { who, text, clip } of this.clips.values()) if (clip) send(ws, { t: 'clip', who, text, key: clip.key });
     this.crew();
     this.sentDrafts = this.sentShip = null!; this.sendYard(); this.sendKeepsakes();
     this.sendPhase(); this.staged = false; this.waited = 0; if (this.show) this.show.fresh = [...this.show.pictures.keys()]; this.sendShow(); if (this.held) this.sendHeld();
@@ -174,7 +187,7 @@ export class Room {
   private create(device: string, name: string, ws: WebSocket | null, bot: boolean, outfit?: string): Player {
     const color = Math.max(0, COLORS.findIndex((_, i) => !this.players.some(s => s.color === i))), test = this.testDevices.has(device);
     const s: Player = { ...this.stranger(randomKey(6), device), name, color, outfit: packOutfit(readOutfit(outfit) ?? firstOutfit(color)), dressed: bot || test, ws, bot, test };
-    this.players.push(s);
+    this.players.push(s); if (this.phase === 'lobby') this.aloud('krakeel', welcome(name));
     this.greet(s); this.onChange(false);
     return s;
   }
@@ -315,7 +328,7 @@ export class Room {
   private startAgain(): void { this.forgetKeepsakes(); this.fresh(); }
   private fresh(): void { this.paused = null; this.time = 0; this.evening = this.nextEvening(); this.yard = newYard(); const { cries } = this.evening.night; for (const s of this.players) if (s.cry) cries.add(s.id); this.sendYard(); this.crewStale = true; this.switchTo('tavern'); }
   private begin(game: GameId): void {
-    const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l);
+    const { night } = this.evening; night.captain ??= this.yard.captain; this.show = new Show(game, this.evening.script(game), night, this.mates, () => randomInt(1 << 30) / (1 << 30), this.seconds, l => (LINES as Record<string, string>)[l] ?? l, this.aloud);
     this.shows++; this.staged = false; this.waited = 0; this.time = 0; this.switchTo('show'); this.sendShow();
   }
   private sendPhotos(): void { const s = this.show!; for (const key of s.fresh.splice(0)) send(this.tv, { t: 'photo', key, url: s.pictures.get(key)! }); }
@@ -344,9 +357,14 @@ export class Room {
   undo(id: string, round: unknown): void { if (this.phase !== 'yard') return; if (this.yard.undo(id, round)) this.sendYard(); this.onChange(false); }
   handIn(id: string, round: unknown, done: boolean): void { if (this.phase === 'yard' && this.yard.ready(id, round, done)) this.yardNews(); }
   vote(id: string, round: unknown, on: unknown): void { if (this.phase === 'yard' && this.yard.vote(id, round, on)) this.yardNews(); }
+  /** In the shipyard the stage calls the names by itself. The server makes these sentences some seconds before. */
+  private yardCalls(): void {
+    const y = this.yard, s = y.state(), name = (id: string | null | undefined) => this.players.find(q => q.id === id)?.name, say = (n: string | undefined, f: (name: string) => string) => { if (n) this.aloud('krakeel', f(n)); };
+    if (s.step === 'draw' && !s.round) for (const id of s.waiting.slice(0, 3)) say(name(id), draw); else if (s.step === 'nails') say(name(s.authors[s.winner ?? 0]), drawnBy); else if (s.step === 'build' || s.step === 'launch') say(name(s.captain), launch);
+  }
   /** The drawings are large, so the TV gets them only when they change. */
   private sendYard(): void {
-    const y = this.yard; if (!this.tv) return; if (this.sentShip !== y.ship) { this.sentShip = y.ship; send(this.tv, { t: 'ship', parts: y.ship }); }
+    const y = this.yard; if (!this.tv) return; this.yardCalls(); if (this.sentShip !== y.ship) { this.sentShip = y.ship; send(this.tv, { t: 'ship', parts: y.ship }); }
     if (this.sentDrafts !== y.drafts) { this.sentDrafts = y.drafts; send(this.tv, { t: 'drafts', drafts: y.drafts.map((d): Drawing => d.drawing) }); } send(this.tv, { t: 'yard', yard: y.state() });
   }
 
@@ -373,6 +391,7 @@ export class Room {
       if (yard.finished) { const rest = yard.rounds - yard.paid; this.evening.night.meet(this.mates); if (rest > 0) this.evening.payParts(yard.scores(ids()), rest / yard.rounds); this.evening.leaveYard(yard.scores(ids()), yard.makers); this.goOn(); }
     } else if (this.phase === 'film' && this.time >= PUSH_OFF) { for (const s of this.players) { s.low = [Infinity, Infinity]; s.high = [-Infinity, -Infinity]; } this.switchTo('practice'); }
     else if (this.phase === 'practice') {
+      if (this.time > FIRST_CALL - 4) for (const s of this.players) if (this.waitsFor(s)) this.aloud('krakeel', steer(s.name, Math.max(0, Math.ceil((this.time - FIRST_CALL) / CALL_EVERY))));   // He calls them soon.
       this.players.forEach((s, i) => { if (s.bot) this.game.input(s.id, Math.sin(this.time * 1.9 + i * 2.1) * .6, Math.sin(this.time * 1.3 + i * 1.7) * .4); });
       this.game.step(dt);
       if (this.time >= LATEST_START || (this.time >= RACE_FROM && !this.players.some(s => this.waitsFor(s)))) { this.game.begin(); this.switchTo('race'); }

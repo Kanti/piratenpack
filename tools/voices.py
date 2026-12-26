@@ -24,9 +24,8 @@ from piper import PiperVoice, SynthesisConfig
 from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
-from sounds import SOUNDS
-
 ROOT = Path(__file__).resolve().parent.parent
+SOUNDS = dict(re.findall(r"'([^']+)': '([^']+)'", (ROOT / 'src/server/voice/sounds.ts').read_text(encoding='utf8')))
 THE_TURN = {
     'k1': 'Alles an Bord? Proviant? Seile? Rum?',
     'k2': 'Moment mal. Da fehlt doch was.',

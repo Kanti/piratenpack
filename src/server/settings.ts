@@ -1,6 +1,7 @@
 // Everything that is different between laptop and server is here and comes from the environment.
 import { randomBytes, randomInt } from 'node:crypto';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** key: for the phones, it is in the QR code. host: for the TV that started the party. */
@@ -23,6 +24,8 @@ export interface Settings {
   speedFile?: string | null;
   /** The folder for the parties, so that they survive a restart, see saved.ts. null: only in memory. */
   dataDir: string | null;
+  /** The folder for the speech model, see voice/voice.ts. null: Nobody speaks the sentences with names. */
+  voiceDir: string | null;
   maxRooms: number;
   maxRoomsEach: number;        // per address, so that one visitor cannot use all the space
   maxPlayers: number;
@@ -56,6 +59,7 @@ export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = 
 
   if (mode === 'server' && !address?.startsWith('https://')) throw new Error('Auf dem Server muss PARTYBOX_ADDRESS gesetzt sein und mit https:// beginnen.');
 
+  const dataDir = env.PARTYBOX_DATA === 'off' ? null : env.PARTYBOX_DATA ? resolve(env.PARTYBOX_DATA) : fileURLToPath(new URL('../../data', import.meta.url));
   return {
     mode,
     port: num('PORT', 8080),
@@ -65,7 +69,8 @@ export function settings(env: NodeJS.ProcessEnv = process.env, args: string[] = 
     address: mode === 'server' ? address : null,
     rooms: readRooms(env.PARTYBOX_ROOMS ?? ''),
     controlPort: env.PARTYBOX_CONTROL_PORT ? num('PARTYBOX_CONTROL_PORT', 0) : null,
-    dataDir: env.PARTYBOX_DATA === 'off' ? null : env.PARTYBOX_DATA ? resolve(env.PARTYBOX_DATA) : fileURLToPath(new URL('../../data', import.meta.url)),
+    dataDir,
+    voiceDir: env.PARTYBOX_VOICE === 'off' ? null : join(dataDir ?? join(tmpdir(), 'piratenpack'), 'voice'),
     maxRooms: num('PARTYBOX_MAX_ROOMS', 50),
     maxRoomsEach: num('PARTYBOX_MAX_ROOMS_EACH', 10),
     maxPlayers: Math.min(10, num('PARTYBOX_MAX_PLAYERS', 10)),

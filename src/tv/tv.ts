@@ -158,6 +158,7 @@ function connect(): void {
     else if (m.t === 'react') { const who = picture?.react(m.id, m.what); if (who) send({ t: 'meant', id: m.id, what: m.what, who }); }
     else if (m.t === 'keep') { if (m.what === 'face') keepFace(m.id, m.data); else { sound.keepCry(m.id, m.data ? unpackCry(m.data) : null, CRY.rate); if (m.fresh && m.data) picture?.cry(m.id); } }
     else if (m.t === 'photo') photos.set(m.key, m.url);
+    else if (m.t === 'clip') void sound.bring(`${m.who} ${m.text}`, async () => { const r = await fetch(`/say/${m.key}.wav`); if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); });
     else if (m.t === 'live') { live = m.live; showClock(m.clock); }
     else if (m.t === 'hold') hold(m.held, m.clock);
     else if (m.t === 'yard') yard = m.yard;

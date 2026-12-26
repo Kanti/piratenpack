@@ -16,6 +16,7 @@ import type { ShowState } from '../../shared/show.ts';
 import type { YardState } from '../shipyard/rules.ts';
 import { PLANKS, edgeAt, type ReefWorld } from './rules.ts';
 import { VOICES, type Voice } from '../lines.ts';
+import { steer, welcome } from '../calls.ts';
 import type { Shout } from './lines.ts';
 import { Feeling, moodOf } from './mood.ts';
 import { Oars } from './oars.ts';
@@ -28,8 +29,6 @@ const V0 = 9 * Q, B0 = -44, THRUST = .5 * V0 * (LINE_UP - PUSH_OFF), AX = CATHEA
 
 /** The same moments in the time of the film */
 const PUSHED = filmTime(PUSH_OFF), LINED = filmTime(LINE_UP);
-const WELCOME = [(n: string) => `Noch eine Landratte! Willkommen an Bord, ${n}!`, (n: string) => `${n}! Fass hier bloß nichts an.`, (n: string) => `Aha, ${n}. Kannst du wenigstens schwimmen?`, (n: string) => `${n} an Bord! Jetzt liegt die Möwe tiefer.`];
-const CALLS = [(n: string) => `${n}! Links, rechts! Wir warten!`, (n: string) => `${n}! Schläfst du? Beweg dein Boot!`, (n: string) => `Ohne ${n} fahren wir nicht. Noch nicht.`];
 
 // Camera path of the film: [time, position, look-at point]. The first entry is the lobby. Then the game camera takes over softly, without a cut.
 const CAMERA_PATH: Shots = [[0, [3.5, 5.9, 9.6], [.1, 4.95, 4.7]], [3.4, [3.0, 5.7, 9.1], [.1, 4.95, 4.6]], [6.6, [6.4, 8.4, 9.6], [1.6, 4.4, -8]], [9.4, [9.6, 7.6, 5.6], [2.6, 2.4, -9]], [12.2, [9.9, 7.2, 2.0], [3.2, -.4, -11]], [13.8, [9.4, 7.8, -7.5], [2.4, .0, -24]], [15.4, [6.6, 8.2, -20], [1.0, .4, -46]], [18, [2, 8, -44], [0, .2, -74]]];
@@ -82,7 +81,7 @@ export class ReefStage {
         const used = new Set([...this.players.values()].map(q => q.spot)); let spot = 0; while (used.has(spot)) spot++;
         p = { id: c.id, color: c.color, name: c.name, pirate: this.cast.get(c), boat: buildBoat(COLORS[c.color] ?? COLORS[0], c.color), ribbon: null, ribbonWidth: 0, joined: this.known ? this.idle : -9, spot, x: 0, feeling: new Feeling(), oars: new Oars() }; if (this.known && v.phase === 'lobby') this.shout(p, ['s1'], 1.5, true);
         this.players.set(c.id, p); this.scene.add(p.boat);
-        if (this.known && v.phase === 'lobby') this.voice.call(WELCOME[(this.players.size + c.name.length) % WELCOME.length]!(c.name), 4);
+        if (this.known && v.phase === 'lobby') this.voice.call(welcome(c.name), 4, 'krakeel', 3);
       }
       const pirate = this.cast.get(c); if (pirate.G.parent !== this.scene || p.pirate !== pirate) { p.pirate = pirate; beforeSea(pirate.G); this.scene.add(pirate.G); }
       const w = Math.min(2.7, Math.min(2.4, 13 / Math.max(1, v.boats.length - 1)) * Q * .98);
@@ -106,7 +105,7 @@ export class ReefStage {
     while (this.cue < CUES.length && t >= CUES[this.cue]![0]) this.voice.say(CUES[this.cue++]![1], 2);
     if (now(ANCHOR_DOWN + .3) || now(ANCHOR_UP)) this.sound.chain(); if (nowInFilm(8.85) || now(ANCHOR_UP + .75)) this.splash(AX + .3, AZ, 1.3);
     for (const [x, z, m] of this.landings(v.boats.length)) if (nowInFilm(m)) this.splash(x, z, 1.15, v.boats.length > 6 ? .5 : .8);
-    if (v.phase === 'practice' && v.waiting.length && now(FIRST_CALL + this.called * CALL_EVERY)) { const c = v.crew.find(q => q.id === v.waiting[this.called % v.waiting.length]); if (c) this.voice.call(CALLS[this.called % CALLS.length]!(c.name)); this.called++; }
+    if (v.phase === 'practice' && v.waiting.length && now(FIRST_CALL + this.called * CALL_EVERY)) { const c = v.crew.find(q => q.id === v.waiting[this.called % v.waiting.length]); if (c) this.voice.call(steer(c.name, this.called)); this.called++; }
     for (const h of v.world.obstacles) if (!this.since.has(h.id)) this.since.set(h.id, this.idle);
     // A hit costs a plank. The first time Krakeel tells what that means.
     if (v.phase === 'race') for (const b of v.world.boats) if (b.hit !== null && this.hits.get(b.id)?.hit !== b.hit) {

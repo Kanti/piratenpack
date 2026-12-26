@@ -109,7 +109,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 
 | Ordner | Inhalt |
 |---|---|
-| `src/server/` | Räume, Schlüssel, WLAN-Eingang, Auto-Update. `saved.ts` ist der Spielstand auf der Platte |
+| `src/server/` | Räume, Schlüssel, WLAN-Eingang, Auto-Update. `saved.ts` ist der Spielstand auf der Platte, `voice/` spricht die Sätze mit Namen und Zahlen |
 | `src/tv/`, `src/phone/` | TV-Ansicht, Handy-Ansicht mit der Startseite |
 | `src/games/reef-slalom/` | `rules.ts` die Spielregeln ohne Grafik und ohne Netz, `timing.ts` der Ablauf, `lines.ts` Krakeels Sätze, `mood.ts` die Gesichter, `oars.ts` die Ruder, `stage.ts` das Bild, `voices/` Krakeels Stimme und die Ausrufe der Crew |
 | `src/games/shipyard/` | die Werft: `rules.ts` Runden, Nägel und Kapitän, `timing.ts` der Ablauf, `doodles.ts` was die Übungspiraten malen, `lines.ts`, `stage.ts`, `voices/` wie im Riff |
@@ -126,7 +126,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 | `src/stage/` | der Malkasten: gezeichnete Kulissen, Figuren, Schiff, Hafen, Riff, Bildausgabe und Ton. `novel.ts` ist der Zeichenstil: Gesichter, Gefühle, Himmel und Wolken. `tone.ts` dämpft alle Farben. `pace.ts` regelt die Auflösung, `painter.ts` malt die Figuren von TV und Handy in einem zweiten Thread, `drawing.ts` malt, was die Spieler gezeichnet haben, `gun.ts` baut daraus die Kanonen. TV, Handy und Probeszenen benutzen denselben |
 | `src/site/` | Icons, das Schiff der Startseite, das Vorschaubild für verschickte Links und `robots.txt` |
 | `scenes/<name>/` | eine Szene, dazu ihre Stimmen als MP3 |
-| `tools/` | `voices.py` spricht alle Sätze, `sounds.py` sagt ihm, wie schwierige Wörter klingen, `points.py` würfelt die Punkteverteilung durch, `images.ts` macht Icons und Vorschaubild neu |
+| `tools/` | `voices.py` spricht alle festen Sätze (wie schwierige Wörter klingen, steht in `src/server/voice/sounds.ts`), `points.py` würfelt die Punkteverteilung durch, `images.ts` macht Icons und Vorschaubild neu |
 
 `npm test` prüft Regeln, Neigung, Schlüssel, Grenzen, WLAN und Auto-Update. `npm run types` prüft die Typen.
 
@@ -235,6 +235,15 @@ Jede Party ist eine kleine Datei in dem Ordner, den `PARTYBOX_DATA` nennt. Bei `
 - **Pause bis morgen:** Mit `PARTYBOX_IDLE_MINUTES: 1440` hebt der Server einen Abend einen Tag lang auf. Am nächsten Tag öffnest du im selben Browser `https://<DOMAIN>/tv`.
 - **Ältere `compose.yaml`:** Ohne `PARTYBOX_DATA` liegen die Partys unter `app/data/`. Das ist dasselbe Volume, du musst also nichts ändern.
 
+### Stimme für Namen und Zahlen
+
+Die festen Sätze sind Aufnahmen im Repo. Sätze mit Namen oder Zahlen spricht der Server selbst, sobald sie gebraucht werden.
+
+- **Einmal laden:** Beim ersten Start holt der Server im Hintergrund ein Sprachmodell von `huggingface.co` (63 MB) und prüft seinen Inhalt. Es bleibt unter `voice/` im Ordner von `PARTYBOX_DATA`.
+- **Speicher:** Während einer Party braucht die Stimme etwa 350 MB Arbeitsspeicher. Zehn Minuten nach dem letzten Satz gibt der Server ihn wieder frei.
+- **Ohne Internet oder ohne Stimme:** Das Spiel läuft trotzdem. Krakeel krächzt dann nur, und der Satz steht als Text im Bild. `PARTYBOX_VOICE=off` schaltet die Stimme ab.
+- **Lizenzen:** Das Modell „Thorsten“ ist CC0. `sherpa-onnx` spricht es (Apache-2.0), `espeak-ng` liefert die Lautschrift (GPL-3.0). Beide kommen als npm-Pakete und liegen nicht im Repo.
+
 ### Bedienen
 
 Was gerade läuft, wo der Spielstand liegt und wie viele Partys weitergehen:
@@ -300,6 +309,7 @@ Alle Einstellungen sind Umgebungsvariablen. In `compose.yaml` stehen sie unter `
 | `PARTYBOX_ADDRESS` | leer | öffentliche HTTPS-Adresse des Servers |
 | `PARTYBOX_DATA` | `data` neben der README, in `compose.yaml` `/home/node/data`, im Image `/data` | Ordner für den Spielstand. `off` speichert nichts, dann ist nach einem Neustart alles weg |
 | `PARTYBOX_LIVE_SECONDS` | 15, in `compose.yaml` 5 | so oft schaut der Live-Start ins Repo |
+| `PARTYBOX_VOICE` | an | `off` schaltet die Stimme für Namen und Zahlen ab, siehe „Stimme für Namen und Zahlen“ |
 | `PARTYBOX_MAX_ROOMS` | 50 | gleichzeitige Lobbys |
 | `PARTYBOX_MAX_ROOMS_EACH` | 10 | davon höchstens so viele pro Anschluss |
 | `PARTYBOX_MAX_PLAYERS` | 10 | Spieler pro Party |

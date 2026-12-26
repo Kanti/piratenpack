@@ -14,6 +14,7 @@ import { Room, send } from './room.ts';
 import { Store, type SavedRoom } from './saved.ts';
 import { SpeedLog, machineLine, phoneLine, speedLine } from './speedlog.ts';
 import { wifiNetwork, type Network } from './wifi.ts';
+import type { LiveVoice } from './voice/voice.ts';
 
 const fromHere = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const same = (a: string, b: string) => { const h = (s: string) => createHash('sha256').update(s).digest(); return timingSafeEqual(h(a), h(b)); };
@@ -63,7 +64,8 @@ export interface Partybox {
   wifi: Network | null;
 }
 
-export async function startServer(e: Settings): Promise<Partybox> {
+/** voice: speaks the sentences with names. The one who starts the server loads its model. */
+export async function startServer(e: Settings, voice: LiveVoice | null = null): Promise<Partybox> {
   const pages = await files(e.address), rooms = new Map<string, Room>(), speed = new SpeedLog(e.speedFile), store = new Store(e.dataDir, e.idleMinutes);
 
   const server = createServer((req, res) => {
@@ -74,6 +76,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
     res.setHeader('Permissions-Policy', 'accelerometer=(self), gyroscope=(self), screen-wake-lock=(self), camera=(self), microphone=(self), geolocation=()');
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (path === '/speed' && req.method === 'GET') { const n = Number(new URL(req.url!, 'http://x').searchParams.get('n')) || 60; res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).end(speed.read(Math.min(1000, Math.max(1, n)))); return; }
+    const clip = req.method === 'GET' && /^\/say\/([\w-]{16})\.wav$/.exec(path)?.[1], sound = clip ? voice?.file(clip) : undefined; if (sound) { res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'private, max-age=3600', 'Content-Length': sound.length }).end(sound); return; }
     if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Hier ist nur Wasser.'); return; }
     res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': /\.(woff2|mp3|svg|ico|png|jpg|webp|webmanifest|txt)$/.test(path) ? 'public, max-age=86400' : 'no-store', 'Content-Length': f.content.length });
     res.end(req.method === 'HEAD' ? undefined : f.content);
@@ -109,13 +112,13 @@ export async function startServer(e: Settings): Promise<Partybox> {
     // Both servers can use one folder. Then the file is newer than what this server has read at its start.
     adopt(list) { for (const r of list) { const old = rooms.get(r.code); if (old && !old.empty) continue; const saved = store.one(r.code); if (old && !saved) continue; old?.shutDown(); store.cancel(r.code); newRoom('', r, saved); } },
     save() { store.flush(rooms.values()); },
-    async close() { closed = true; clearInterval(sweep); if (e.mode === 'laptop') for (const r of rooms.keys()) store.drop(r); else box.save(); for (const r of rooms.values()) r.shutDown(e.mode === 'laptop' ? { t: 'refused', reason: 'Die Party ist vorbei.' } : undefined); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
+    async close() { closed = true; voice?.close(); clearInterval(sweep); if (e.mode === 'laptop') for (const r of rooms.keys()) store.drop(r); else box.save(); for (const r of rooms.values()) r.shutDown(e.mode === 'laptop' ? { t: 'refused', reason: 'Die Party ist vorbei.' } : undefined); rooms.clear(); for (const c of wss.clients) c.terminate(); wss.close(); near?.closeAllConnections(); near?.close(); server.closeAllConnections(); await new Promise<void>(ok => server.close(() => ok())); },
   };
 
   const remove = (r: Room) => { r.shutDown({ t: 'end' }); rooms.delete(r.code); store.drop(r.code); box.onRooms(); };
   const newRoom = (owner: string, fixed?: RoomKey, saved?: SavedRoom | null): Room => {
     let r = new Room(e.maxPlayers, owner, fixed, saved); while (!fixed && byShort(r.short)) { r.shutDown(); r = new Room(e.maxPlayers, owner); }
-    r.onResult = (s, l) => box.onResult(s, l, r.picture); r.seconds = line => (pages.get(`/voices/${line}.mp3`)?.content.length ?? 14_000) / VOICE_BYTES; rooms.set(r.code, r); r.onChange = now => store.changed(r, now); if (!saved) store.changed(r, true); box.onRooms(); return r;
+    r.voice = voice; r.onResult = (s, l) => box.onResult(s, l, r.picture); r.seconds = line => (pages.get(`/voices/${line}.mp3`)?.content.length ?? 14_000) / VOICE_BYTES; rooms.set(r.code, r); r.onChange = now => store.changed(r, now); if (!saved) store.changed(r, true); box.onRooms(); return r;
   };
   /** Anybody can start a lobby. When there is no more space, the oldest empty one goes away. A party with people in it always stays. */
   const newLobby = (owner: string): Room | null => {

@@ -110,7 +110,7 @@ export abstract class ShowStage {
   update(v: ShowView, dt: number): Shot {
     this.v = v; this.w += dt; const s = v.show; if (s.beat !== this.beat) { this.beat = s.beat; const late = v.clock - s.at; this.t = this.before = late > 1.2 ? late : -.001; } this.before = this.t; this.t = Math.max(this.t, v.clock - s.at); Figure.budget = 1;
     if (this.parrot.G.parent !== this.scene) this.scene.add(this.parrot.G);
-    if (s.say && s.say.n !== this.said) { const old = v.clock - s.say.at > 1.5; this.said = s.say.n; if (!old) { if (s.say.line) this.voice.say(s.say.line as Parameters<Voice['say']>[0], 4); else this.voice.call(s.say.text, 4, s.say.who === 'krakeel' || s.say.who === 'aunt'); } }
+    if (s.say && s.say.n !== this.said) { const old = v.clock - s.say.at > 1.5; this.said = s.say.n; if (!old) { if (s.say.line) this.voice.say(s.say.line as Parameters<Voice['say']>[0], 4); else this.voice.call(s.say.text, 4, s.say.who); } }
     if (s.cry && s.cry.n !== this.cried) { this.cried = s.cry.n; if (v.clock - s.cry.at < 1.5) this.voice.cry(s.cry.id, 1.2); }
     this.moveCamera(dt); this.play(dt); this.poseCrew(dt); this.poseParrot(dt); this.poseCoins(); this.reactions.update(dt, this.cam);
     moveSun(this.sun, this.sunFrom); this.sun.target.position.copy(this.center()); this.parrot.prepare(); for (const a of this.actors.values()) a.pirate.prepare(); for (const T of Object.values(this.talkers)) T.prepare();

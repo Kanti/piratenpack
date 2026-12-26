@@ -17,7 +17,9 @@
   "dependencies": {
     "@fontsource/barlow-semi-condensed": "5.3.1",
     "esbuild": "0.28.2",
+    "espeak-ng": "1.0.2",
     "qrcode": "1.5.4",
+    "sherpa-onnx": "2.0.4",
     "three": "0.170.0",
     "tsx": "4.23.16",
     "ws": "8.23.4"

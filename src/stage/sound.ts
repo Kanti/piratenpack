@@ -25,9 +25,13 @@ export class Sound {
   has(names: readonly string[]): boolean { return names.every(k => this.voices[k] || this.lost.has(k)); }
   private lost = new Set<string>();
   // The recordings have 22 kHz. More would only fill the memory.
+  private async decode(data: ArrayBuffer): Promise<[AudioBuffer, number[]]> {
+    const a = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(data), x = a.getChannelData(0), n = Math.floor(a.sampleRate / 30), E: number[] = [];
+    for (let i = 0; i < x.length; i += n) { let s = 0; for (let j = i; j < Math.min(x.length, i + n); j++) s += x[j]! * x[j]!; E.push(Math.sqrt(s / n)); } return [a, E];
+  }
   private async fetchNext(get: (k: string) => Promise<ArrayBuffer>): Promise<void> {
-    this.busy++; const oc = new OfflineAudioContext(1, 1, 24000); for (let k = this.waits.shift(); k !== undefined; k = this.waits.shift()) {
-      this.asked.add(k); try { const a = await oc.decodeAudioData(await get(k)), x = a.getChannelData(0), n = Math.floor(a.sampleRate / 30), E: number[] = []; for (let i = 0; i < x.length; i += n) { let s = 0; for (let j = i; j < Math.min(x.length, i + n); j++) s += x[j]! * x[j]!; E.push(Math.sqrt(s / n)); } if (this.wanted.has(k)) { this.voices[k] = a; this.loudness[k] = E; } else this.asked.delete(k); }
+    this.busy++; for (let k = this.waits.shift(); k !== undefined; k = this.waits.shift()) {
+      this.asked.add(k); try { const [a, E] = await this.decode(await get(k)); if (this.wanted.has(k)) { this.voices[k] = a; this.loudness[k] = E; } else this.asked.delete(k); }
       catch (e) { this.lost.add(k); console.warn(`Voice ${k} is missing`, e); }
     } this.busy--;
   }
@@ -52,12 +56,19 @@ export class Sound {
   /** The own cries of the players. They are not from a file, so nothing else throws them away. */
   private cries: Record<string, AudioBuffer> = {};
   keepCry(id: string, x: Float32Array<ArrayBuffer> | null, rate: number): void { const k = `cry ${id}`; delete this.cries[k]; if (!x?.length) return; const b = new AudioBuffer({ length: x.length, sampleRate: rate, numberOfChannels: 1 }); b.copyToChannel(x, 0); this.cries[k] = b; }
+  /** Sentences with a name that the server has just spoken. null: it is on its way. The last ones stay, because somebody can say them again. */
+  private spoken = new Map<string, AudioBuffer | null>();
+  async bring(k: string, get: () => Promise<ArrayBuffer>): Promise<void> {
+    if (this.spoken.has(k)) return; this.spoken.set(k, null); if (this.spoken.size > 60) { const old = this.spoken.keys().next().value!; this.spoken.delete(old); delete this.loudness[old]; }
+    try { const [a, E] = await this.decode(await get()); if (this.spoken.has(k)) { this.spoken.set(k, a); this.loudness[k] = E; } } catch (e) { this.spoken.delete(k); console.warn('A sentence is missing', e); }
+  }
+  coming(k: string): boolean { return this.spoken.get(k) === null; }
   /** Length of a voice in seconds, or null when it is missing */
-  seconds(k: string): number | null { return (this.voices[k] ?? this.cries[k])?.duration ?? null; }
+  seconds(k: string): number | null { return (this.voices[k] ?? this.cries[k] ?? this.spoken.get(k))?.duration ?? null; }
   /** Nothing stops a voice. Who calls this waits until the one before is over. */
   /** rate: above 1 is higher and faster, so that each pirate sounds different */
-  voice(k: string, rate = 1): void { const s = this.now, b = this.voices[k] ?? this.cries[k]; if (s === null || !b) return; const q = this.ac!.createBufferSource(), g = this.ac!.createGain(); q.buffer = b; q.playbackRate.value = rate; g.gain.value = 1.2; q.connect(g).connect(this.out!); q.start(s); }
-  /** Krakeel calls somebody. No voice track can know the name, so he only screeches. */
+  voice(k: string, rate = 1): void { const s = this.now, b = this.voices[k] ?? this.cries[k] ?? this.spoken.get(k); if (s === null || !b) return; const q = this.ac!.createBufferSource(), g = this.ac!.createGain(); q.buffer = b; q.playbackRate.value = rate; g.gain.value = 1.2; q.connect(g).connect(this.out!); q.start(s); }
+  /** Krakeel calls somebody, and nobody could speak the name. Then he only screeches. */
   squawk(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 3; i++) { this.burst(s + i * .17, .14, 1500 + i * 160, .5, 6, 'bandpass', 900); this.pluck(s + i * .17, 79 + i * 2, .10, .14, 'sawtooth', 2600); } }
   splash(v: number): void { const s = this.now; if (s === null) return; this.burst(s, .55, 1300, .34 * v, .5, 'lowpass', 260); this.drum(s, .22 * v, 130); }
   chain(): void { const s = this.now; if (s === null) return; for (let i = 0; i < 13; i++) this.burst(s + i * .07, .05, 2400 + (i % 3) * 500, .22, 7); }

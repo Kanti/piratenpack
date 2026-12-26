@@ -4,6 +4,7 @@ import { settings, writeRooms } from './settings.ts';
 import { inRace, startControl } from './control.ts';
 import { startServer, type Partybox } from './server.ts';
 import { note } from './logbook.ts';
+import { LiveVoice } from './voice/voice.ts';
 import type { Phase } from '../shared/protocol.ts';
 import { wslHidden } from './wifi.ts';
 
@@ -43,7 +44,7 @@ async function main(): Promise<void> {
   if (process.argv.includes('--live')) return (await import('./live.ts')).live();
   // A live start from before the English names cannot talk to this version.
   if (process.env.PARTYBOX_KIND) throw new Error('Der Live-Start selbst hat eine neue Fassung. Beende ihn mit Strg+C und starte ihn neu.');
-  const e = settings(), box = await startServer(e);
+  const e = settings(), voice = e.voiceDir ? new LiveVoice(e.voiceDir, text => console.log(`  ${text}`)) : null, box = await startServer(e, voice); void voice?.start();
   process.on('exit', () => box.save());   // An update, a crash, or the end of the container
   if (e.mode === 'server' || box.rooms.size) console.log(`  Spielstand: ${e.dataDir ?? 'nur im Arbeitsspeicher'}${box.rooms.size ? `, ${box.rooms.size === 1 ? 'eine Party geht' : `${box.rooms.size} Partys gehen`} weiter` : ''}`);
   if (e.dataDir && inContainer(e.dataDir)) console.log('  Achtung: Dieser Ordner liegt im Container und verschwindet mit ihm. Häng dort ein Volume ein, sonst übersteht kein Abend einen neuen Container.');

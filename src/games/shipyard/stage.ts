@@ -14,6 +14,7 @@ import { AFTERDECK, DECK, FLAG } from '../../stage/ship.ts';
 import type { Sound } from '../../stage/sound.ts';
 import { Bench, Draft, buildBits, buildBottle, buildNail, buildPaper, buildVote, numberPlates } from '../../stage/yard.ts';
 import { VOICES, type Voice } from '../lines.ts';
+import { draw, drawnBy, launch } from '../calls.ts';
 import { SPOTS, type ReefView } from '../reef-slalom/stage.ts';
 import { COMMANDS } from './lines.ts';
 import { yardMood, type YardState } from './rules.ts';
@@ -55,12 +56,12 @@ export class YardStage {
     const key = `${y.round} ${y.step}`, t = v.clock - y.at; if (key !== this.key) { this.before = this.key || t < 1 ? -1 : t; this.key = key; } if (t - this.before > 3 && this.before >= 0) this.before = t;
     const b = this.before, now = (m: number) => b < m && t >= m, S = this.sound, V = this.voice, name = (id: string | null | undefined) => crew.find(c => c.id === id)?.name ?? 'der Crew', shout = (id: string | null | undefined, words: Parameters<Voice['shout']>[0], won = false) => { const c = crew.find(q => q.id === id); if (c) V.shout(words, VOICES[c.color % VOICES.length]!, 0, true, won ? c.id : undefined); }, hit = (s: number) => { this.hit = { at: w, s }; };
     if (y.step === 'draw') {
-      if (now(COMMAND)) V.say(COMMANDS[y.part], 3); if (now(CALLS) && y.waiting.length && !y.round) V.call(`${name(y.waiting[0])}! Mal einfach drauflos!`, 2);
+      if (now(COMMAND)) V.say(COMMANDS[y.part], 3); if (now(CALLS) && y.waiting.length && !y.round) V.call(draw(name(y.waiting[0])), 2);
       if (y.out !== null && y.lit !== null) { const u = v.clock - y.out, q = u - (t - b); if (q < -WARNING && u >= -WARNING && crew.some(c => !y.done.includes(c.id))) V.say('w8', .5); if (y.round === 0 && y.lit !== this.lit && v.clock >= y.lit) { this.lit = y.lit; if (v.clock - y.lit < 2.5) { S.pop(); V.say('w22', 6); } } }
     } else if (y.step === 'vote') { if (now(ASKS)) V.say((['w5', 'w23', 'w7', 'w6', 'w20'] as const)[y.round]!, 3); for (let i = 0; i < y.drafts; i++) if (now(HANG.from + i * HANG.gap)) S.pop(); }
     else if (y.step === 'nails') {
       const R = revealAt(y.nails.length, !!y.tie), author = y.authors[y.winner ?? 0]; if (now(.2) && author === null) V.say('w11', 3); y.nails.forEach((_, i) => { if (now(NAIL.from + i * NAIL.gap)) { if (isWood(y.part)) { S.crash(.42); hit(.16); } else { S.pop(); S.step(.5); } } });
-      if (y.tie && now(tieAt(y.nails.length))) V.say(y.tie === 'captain' ? 'w10' : 'w9', 3); if (y.tie === 'coin') { const T = tieAt(y.nails.length); if (now(T + COIN.from)) S.whoosh(); if (now(T + COIN.lands)) { S.coin(2); hit(.1); } } if (now(R)) { if (author) { S.win(); if (S.seconds(`cry ${author}`) !== null) shout(author, [], true); } else S.squawk(); } if (now(R + .25) && author && crew.length > 1) V.call(`Das ist von ${name(author)}!`, 2);
+      if (y.tie && now(tieAt(y.nails.length))) V.say(y.tie === 'captain' ? 'w10' : 'w9', 3); if (y.tie === 'coin') { const T = tieAt(y.nails.length); if (now(T + COIN.from)) S.whoosh(); if (now(T + COIN.lands)) { S.coin(2); hit(.1); } } if (now(R)) { if (author) { S.win(); if (S.seconds(`cry ${author}`) !== null) shout(author, [], true); } else S.squawk(); } if (now(R + .25) && author && crew.length > 1) V.call(drawnBy(name(author)), 2);
     } else if (y.step === 'build') {
       const author = y.authors[y.winner ?? 0]; if (now(BUILD.fly)) S.whoosh(); const puff = () => { const q = this.world(WORKS_AT[y.part]); this.burst = { at: w, x: q.x, y: q.y, z: q.z + .6 }; }, up = BUILD.there + BUILD.hoist;
       if (isWood(y.part)) { for (const [d, s] of [[0, 1], [.32, .7], [.62, .7]] as const) if (now(BUILD.there + d)) { S.crash(s); hit(s * .7); if (!d) puff(); } }
@@ -68,7 +69,7 @@ export class YardStage {
       else { if (now(BUILD.there)) S.creak(1.4, 1.5); if (y.part === 'flag') { for (let i = 0; i < 4; i++) if (now(BUILD.there + .1 + i * .24)) S.throws(); } else for (let i = 0; i < 4; i++) if (now(BUILD.there + .15 + i * .16)) S.whoosh(); if (now(up)) { S.crash(.35); hit(.18); puff(); } }
       if (now(BUILD.say) && author) V.say((['w12', 'w13', 'w14', 'w13', 'w21'] as const)[y.round]!, 3); if (author) for (let i = 0; i < this.stars.length; i++) if (now(BUILD.fame + .55 + i * .12)) S.star(i);
     } else if (y.step === 'launch') {
-      if (now(LAUNCH.tada)) { V.say('w15', 3); S.win(); } if (now(LAUNCH.name)) { if (y.captain) V.call(`${name(y.captain)} tauft sie! Als Kapitän auf Probe.`, 3); else V.say('w17', 3); } if (now(LAUNCH.throws)) S.whoosh();
+      if (now(LAUNCH.tada)) { V.say('w15', 3); S.win(); } if (now(LAUNCH.name)) { if (y.captain) V.call(launch(name(y.captain)), 3); else V.say('w17', 3); } if (now(LAUNCH.throws)) S.whoosh();
       if (now(LAUNCH.smash)) { S.crash(.9); S.coin(3); S.splash(.8); hit(.5); const q = this.world([8.3, 2.2, 1.0]); this.burst = { at: w, x: q.x, y: q.y, z: q.z }; } if (now(LAUNCH.say)) V.say('w16', 3); if (now(LAUNCH.call)) V.say('w18', 3);
       crew.forEach((_, i) => { if (now(LAUNCH.board + i * .12 + .9)) S.step(.8); }); if (now(LAUNCH.slide)) { S.creak(2.6, .7); S.creak(2, 1.1); } if (now(LAUNCH.plash)) { S.splash(1.8); S.crash(.7); hit(.9); this.plash = w; } if (now(LAUNCH.plash + .5)) shout(crew[0]?.id, ['s9']); if (now(LAUNCH.go)) S.creak(1.6);
     }
