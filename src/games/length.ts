@@ -1,10 +1,7 @@
 // How long the evening is. The player who enlisted first chooses it. All chapters that are left share the time that is left, and each one gets its rounds from that.
-import type { Length } from '../shared/show.ts';
 import type { Station } from './evening.ts';
 import { sailsTo } from './chart/rules.ts';
 
-/** So many minutes the crew wants to play */
-export const MINUTES: Record<Length, number> = { short: 45, middle: 60, long: 75 };
 /** around: seconds of a chapter without its rounds. each: seconds of one round. It never has fewer rounds than least, and never more than most. */
 export interface Need { around: number; each: number; least: number; most: number }
 const fixed = (around: number): Need => ({ around, each: 0, least: 1, most: 1 });

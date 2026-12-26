@@ -14,7 +14,9 @@ export interface Say { n: number; at: number; who: Who; line: string | null; tex
 /** How long the crew wants to play tonight */
 export const LENGTHS = ['short', 'middle', 'long'] as const;
 export type Length = typeof LENGTHS[number];
-export const LENGTH_NAMES: Record<Length, readonly [name: string, time: string]> = { short: ['Kurz', '45 Minuten'], middle: ['Mittel', '55 Minuten'], long: ['Lang', '75 Minuten'] };
+/** So many minutes the crew wants to play. The plan of the evening and the text in the lobby both use these numbers. */
+export const MINUTES: Record<Length, number> = { short: 50, middle: 60, long: 75 };
+export const LENGTH_NAMES: Record<Length, readonly [name: string, time: string]> = { short: ['Kurz', `${MINUTES.short} Minuten`], middle: ['Mittel', `${MINUTES.middle} Minuten`], long: ['Lang', `${MINUTES.long} Minuten`] };
 export type Tone = 'gold' | 'fame' | 'good' | 'bad' | 'dim';
 /** One paper of a board. by: the players that belong to it */
 export interface Slip { text: string; small?: string; by?: readonly string[]; tone?: Tone; icon?: string }

@@ -24,8 +24,8 @@ import { claimsFor, isBad, loadOf } from '../src/games/customs/rules.ts';
 import type { LiveStorm } from '../src/games/storm/rules.ts';
 import { TOOLS } from '../src/games/storm/things.ts';
 import { Strokes } from '../src/phone/motion.ts';
-import { MINUTES, NEEDS, roundsOf } from '../src/games/length.ts';
-import { LENGTHS } from '../src/shared/show.ts';
+import { NEEDS, roundsOf } from '../src/games/length.ts';
+import { LENGTHS, LENGTH_NAMES, MINUTES } from '../src/shared/show.ts';
 import { YARNS } from '../src/games/tavern/lines.ts';
 import { bannerOf, bannerSays } from '../src/games/flight/rules.ts';
 import { isTruth, plain } from '../src/games/tavern/rules.ts';
@@ -453,7 +453,7 @@ test('The evening is as long as the crew wants', () => {
       const e = new Evening(length), seen: string[] = []; e.night.meet(crew(n)); e.clock = 35 + NEEDS.yard.around + NEEDS.yard.each * e.rounds('yard');
       for (let g = e.next(); g; g = e.next()) { seen.push(g); if (g === 'reef') { e.clock += NEEDS.reef.around; continue; } const r = run(g, n, n + seen.length, { evening: e, real: true }); checkLines(r); e.clock += r.seconds; }
       for (const g of ['spy', 'duel', 'cave', 'treasure', 'finale']) assert.ok(seen.includes(g), g); assert.equal(seen.includes('guess'), length !== 'short'); assert.equal(seen.filter(g => g === 'fog' || g === 'reef').length, 1); return e.clock / 60;
-    }), [short, middle, long] = minutes as [number, number, number]; assert.ok(short < middle - 4 && middle < long, minutes.join()); LENGTHS.forEach((q, i) => assert.ok(minutes[i]! < MINUTES[q] + 4, `${q} ${n} ${minutes[i]}`));
+    }), [short, middle, long] = minutes as [number, number, number]; assert.ok(short < middle - 4 && middle < long, minutes.join()); LENGTHS.forEach((q, i) => { assert.ok(minutes[i]! < MINUTES[q] + 4, `${q} ${n} ${minutes[i]}`); assert.equal(LENGTH_NAMES[q][1], `${MINUTES[q]} Minuten`, 'The lobby shows the same time.'); });
   }
 });
 test('A jump into the evening does not give the crew too much time', () => { const e = new Evening('middle'), all = new Evening('middle'); e.jump('oracle'); all.jump('market'); assert.ok(e.clock > 30 * 60 && all.clock < 10 * 60); assert.ok(e.rounds('oracle') < NEEDS.oracle.most); });

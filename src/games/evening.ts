@@ -1,6 +1,6 @@
 // The way through the evening: which chapter comes next, and what all chapters share.
-import type { GameId, Length } from '../shared/show.ts';
-import { MINUTES, planned, roundsOf } from './length.ts';
+import { MINUTES, type GameId, type Length } from '../shared/show.ts';
+import { planned, roundsOf } from './length.ts';
 import { market } from './market/rules.ts';
 import { guesses, yarns } from './tavern/rules.ts';
 import type { Chapter, Script, Show } from './show/engine.ts';
