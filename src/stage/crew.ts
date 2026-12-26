@@ -3,7 +3,7 @@
 import { CREAM, CREW, GOLD, INK, PART, RED, SK, TAU, bandana, ell, form, keepColor, mix, paintParts, sp, strawHat, tricorn, type G2, type Hat, type Look, type Point, type Tones } from './paintbox.js';
 import { COLORS } from '../shared/protocol.ts';
 import { chinHeight, hatSeat, reach } from './novel.ts';
-import { firstOutfit, packOutfit, readOutfit, type Outfit } from '../shared/outfit.ts';
+import { CAPTAINS_HAT, firstOutfit, packOutfit, readOutfit, type Outfit } from '../shared/outfit.ts';
 
 const shape = (g: G2, P: readonly Point[], c: Tones, more: Partial<Parameters<typeof form>[2]> = {}) => form(g, sp(P), { c, ink: 5, n: 20, ...more });
 
@@ -100,6 +100,8 @@ export const wearsHat = (look: string, hat: number): boolean => readOutfit(/-(\d
 export function needParts(look: string): void { if (!PART[look]) PART[look] = paintParts(lookOf(look)); }
 /** How high the chin is above the feet, in units of the scene. A picture of the face needs that, because some bodies are long and some are short. */
 export const chinOf = (look: string): number => chinHeight(lookOf(look)) / 100;
+/** The highest point of this figure above the feet, with the largest hat that it can have now. In units of the scene. */
+export const tallOf = (look: string): number => chinOf(look) + (wearsHat(look, CAPTAINS_HAT) ? 1.51 : 1.33);
 /** Where the hat of this figure sits, in units of the scene: its height above the feet, and the size of a loose hat that fits exactly. A loose hat is painted for a head of HAT_SIZE. */
 export const HAT_SIZE = [44, 52] as const;
 export const seatOf = (look: string) => { const { up, w, h } = hatSeat(lookOf(look)); return { up: up / 100, wide: w / HAT_SIZE[0], high: h / HAT_SIZE[1] }; };

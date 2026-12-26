@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lerp, sat } from './paintbox.js';
 import { Figure, Talker, blinkAt, parrotState, textureOf, toColor, type Parrot, type Pirate } from './cardboard.ts';
 import { headsOf, type Cast } from './cast.ts';
+import { chinOf, tallOf } from './crew.ts';
 import { ease, easeMore, type V3 } from './path.ts';
 import { Sky, coinPicture, h1, starMesh } from './reef.ts';
 import { moveSun, type Shot } from './renderer.ts';
@@ -23,9 +24,9 @@ export interface Pose { p: V3; b: V3; move?: number; fov?: number; push?: number
 /** Where somebody stands. turn: 1 looks to the right, -1 to the left */
 export interface Place { x: number; y?: number; z: number; turn?: number; gone?: boolean; cheer?: boolean; /** goes there without steps */ jump?: boolean; speed?: number; lean?: number; /** leans back, so a camera from above sees more than a hat */ tilt?: number; size?: number; row?: number }
 export interface Perch { at: V3; tilt?: number; turn?: number; size?: number; gone?: boolean; fly?: boolean; /** is there without a flight */ jump?: boolean }
-interface Actor { id: string; color: number; pirate: Pirate; slot: number; /** since when the phone is away */ away: number | null; bed: Hammock | null; at: THREE.Vector3; way: number; hop: number; turn: number; seen: number; /** until this moment the figure shows what its player feels */ shows: number; feels: 'joy' | 'grim' }
+interface Actor { id: string; color: number; pirate: Pirate; slot: number; /** since when the phone is away */ away: number | null; bed: Hammock | null; at: THREE.Vector3; way: number; hop: number; turn: number; seen: number; /** until this moment the figure shows what its player feels */ shows: number; feels: 'joy' | 'grim'; /** so far below its place, see sinks */ sunk: number; /** where it goes to */ goal: THREE.Vector3; size: number }
 interface Speaking { who: Talker; at: THREE.Vector3 }
-const COINS = 70;
+const COINS = 70, WIDEST = .3;
 /** So many seconds after the phone has gone, the figure lies down. The hammock hangs above the heads of the others. */
 const AWAKE = 6, HANGS = 3.75, NAP_SIZE = .62;
 type P3 = [number, number, number];
@@ -39,7 +40,7 @@ export abstract class ShowStage {
   protected v!: ShowView;
   protected actors = new Map<string, Actor>(); protected talkers: Partial<Record<Who, Talker>> = {};
   protected amb = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.9); protected sun = new THREE.DirectionalLight(0xffffff, 2);
-  private bird = parrotState(); private birdAt = new THREE.Vector3(); private birdFrom = new THREE.Vector3(); private birdTo = new THREE.Vector3(NaN); private birdFlies = 9; private from: { p: P3; b: P3; fov: number } | null = null; private now: { p: P3; b: P3; fov: number } = { p: [0, 5, 15], b: [0, 3, 0], fov: 38 }; private pose: Pose | null = null; private posed = 0;
+  private bird = parrotState(); private birdAt = new THREE.Vector3(); private birdFrom = new THREE.Vector3(); private birdTo = new THREE.Vector3(NaN); private birdFlies = 9; private from: { p: P3; b: P3; fov: number } | null = null; private now: { p: P3; b: P3; fov: number } = { p: [0, 5, 15], b: [0, 3, 0], fov: 38 }; private pose: Pose | null = null; private posed = 0; /** the camera at the end of its way */ private rest = new THREE.PerspectiveCamera(); /** so much farther away than its pose, see cuts */ private backs = 0; /** pictures until the places of a new scene are known */ private settles = 0;
   private shakes = -9; private shakeSize = 1; private said = 0; private coins: THREE.InstancedMesh; private fames = starMesh(.42, COINS); private paid = 0; private paidAt = -99; private fame = false; private pays: { id: string; from: number; out: boolean }[] = []; private known = false; private reactions: Reactions; private struck: Partial<Record<Who, number>> = {}; private aim = new THREE.Vector3(); private cried = 0;
   protected get cam(): THREE.PerspectiveCamera { return this.kit.camera; } protected get sound(): Sound { return this.kit.sound; } protected get voice(): Voice { return this.kit.voice; } protected get parrot(): Parrot { return this.kit.parrot; }
 
@@ -103,7 +104,7 @@ export abstract class ShowStage {
   protected hide(who: Who): void { const T = this.talkers[who]; if (T) T.G.visible = false; }
   private across(x: number, y: number, z: number): number { return this.aim.set(x, y, z).project(this.cam).x / 2 + .5; }
   /** A place in the picture for each head, so that a paper can hang above it: x and y from 0 to 1 */
-  heads(): { id: string; x: number; y: number }[] { return headsOf([...this.actors.values()].map(a => [a.id, a.pirate.G, a.bed?.visible ? undefined : a.at]), this.cam); }
+  heads(): { id: string; x: number; y: number }[] { return headsOf([...this.actors.values()].map(a => [a.id, a.pirate.G, a.bed?.visible ? undefined : a.at, a.bed?.visible ? undefined : tallOf(a.pirate.id) - .1]), this.cam); }
 
   // ---------------------------------------------------------------- One picture
   update(v: ShowView, dt: number): Shot {
@@ -116,23 +117,38 @@ export abstract class ShowStage {
     this.sound.music(this.music()); return { sky: this.sky, above: this.above, light: this.light(), grey: this.grey(), still: this.still };
   }
   private moveCamera(dt: number): void {
-    const to = this.camera(this.beat), key = JSON.stringify(to); if (JSON.stringify(this.pose) !== key) { this.from = this.known ? { p: [...this.now.p], b: [...this.now.b], fov: this.now.fov } : null; this.pose = to; this.posed = this.w; }
+    const to = this.camera(this.beat), key = JSON.stringify(to); if (JSON.stringify(this.pose) !== key) { this.from = this.known ? { p: [...this.now.p], b: [...this.now.b], fov: this.now.fov } : null; this.pose = to; this.posed = this.w; this.settles = 3; }
     const F = this.from, move = to.move ?? 1.6, k = !F || move <= 0 ? 1 : easeMore((this.w - this.posed) / move), push = (to.push ?? .03) * ease((this.w - this.posed) / 14), sway = Math.sin(this.w * .16) * .18, p = [0, 1, 2].map(i => lerp(to.p[i]!, to.b[i]!, push)) as P3; p[0] += sway;
     this.now = F ? { p: [0, 1, 2].map(i => lerp(F.p[i]!, p[i]!, k)) as P3, b: [0, 1, 2].map(i => lerp(F.b[i]!, to.b[i]!, k)) as P3, fov: lerp(F.fov, to.fov ?? 38, k) } : { p, b: [...to.b], fov: to.fov ?? 38 };
-    const cam = this.cam, P = [...this.now.p] as P3, B = this.now.b; if (cam.aspect < 1.25) for (const i of [0, 1, 2]) P[i]! += (P[i]! - B[i]!) * .35;
+    const cam = this.cam, P = [...this.now.p] as P3, B = this.now.b, far = cam.aspect < 1.25 ? .35 : 0, R = this.rest, end = to.push ?? .03, aim = (more: number): void => { R.position.set(...[0, 1, 2].map(i => to.b[i]! + (to.p[i]! - to.b[i]!) * (1 - end) * (1 + more)) as P3); R.lookAt(...to.b); R.updateMatrixWorld(); };
+    R.fov = to.fov ?? 38; R.aspect = cam.aspect; R.updateProjectionMatrix(); aim(far); const more = this.cuts(); this.backs = this.settles-- > 0 && (!F || move <= 0) ? more : this.backs + (more - this.backs) * (1 - Math.exp(-dt * 2.4)); aim(far + this.backs); for (const i of [0, 1, 2]) P[i]! += (P[i]! - B[i]!) * (far + this.backs);
     const u = this.w - this.shakes; if (u < .4) { const q = (1 - u / .4) * this.shakeSize; P[1] += Math.sin(this.w * 90) * .14 * q; P[0] += Math.cos(this.w * 77) * .10 * q; } void dt;
     cam.fov = this.now.fov; cam.position.set(...P); cam.lookAt(...B); { const a = this.upside(); if (a) cam.rotateZ(a); } cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
+  /** An edge of the picture must not cut a figure when its face is in the picture. This is how much farther away the camera must be. When that is too much, the picture is a close one, and the edge may cut. */
+  private cuts(): number {
+    if (this.upside()) return 0; let most = 0; const R = this.rest, D = R.position.distanceTo(AIM.set(...this.pose!.b));
+    for (const a of this.actors.values()) {
+      if (!a.size) continue; const { goal, size } = a, top = tallOf(a.pirate.id) * size, chin = chinOf(a.pirate.id) * size, at = (x: number, y: number) => SPOT.set(goal.x + x * size, goal.y + y, goal.z).project(R); const face = at(0, chin + .4 * size), { x, y, z } = face; if (z > 1 || Math.abs(x) > .98 || Math.abs(y) > .98) continue;
+      const over = Math.max(at(0, top + .06).y, Math.abs(at(x < 0 ? -.66 : .66, chin).x)) / .985 - 1, deep = R.position.distanceTo(SPOT.set(goal.x, goal.y + chin, goal.z)), more = over * deep / D; if (more > most && more < WIDEST) most = more;
+    }
+    return most;
+  }
+  /** A figure close to the camera, of which only the hat would stick into the picture at the lower edge, goes down until nothing of it is left. This is how far. */
+  private sinks(look: string, to: Place): number {
+    if (to.gone || this.upside()) return 0; const size = to.size ?? 1, chin = chinOf(look) * size - .1, top = tallOf(look) * size, at = (y: number) => SPOT.set(to.x, (to.y ?? 0) + y, to.z).project(this.rest).y, low = at(chin), z = SPOT.z, high = at(top);
+    return z < 1 && low < -1 && high > -1 ? (high + 1) / (high - low) * (top - chin) * 1.1 + .25 : 0;
+  }
   private poseCrew(dt: number): void {
     const crew = this.v.crew, n = crew.length;
-    for (const c of crew) { const pirate = this.dressed(c); let a = this.actors.get(c.id); if (!a) { const used = new Set([...this.actors.values()].map(q => q.slot)); let slot = 0; while (used.has(slot)) slot++; this.actors.set(c.id, a = { id: c.id, color: c.color, pirate, slot, away: null, bed: null, at: new THREE.Vector3(NaN), way: 0, hop: -9, turn: 1, seen: this.w, shows: -9, feels: 'joy' }); } a.pirate = pirate; if (pirate.G.parent !== this.scene) this.scene.add(pirate.G); }
+    for (const c of crew) { const pirate = this.dressed(c); let a = this.actors.get(c.id); if (!a) { const used = new Set([...this.actors.values()].map(q => q.slot)); let slot = 0; while (used.has(slot)) slot++; this.actors.set(c.id, a = { id: c.id, color: c.color, pirate, slot, away: null, bed: null, at: new THREE.Vector3(NaN), way: 0, hop: -9, turn: 1, seen: this.w, shows: -9, feels: 'joy', sunk: NaN, goal: new THREE.Vector3(), size: 0 }); } a.pirate = pirate; if (pirate.G.parent !== this.scene) this.scene.add(pirate.G); }
     for (const [id, a] of this.actors) if (!crew.some(c => c.id === id)) { if (a.pirate.G.parent === this.scene) a.pirate.G.removeFromParent(); if (a.bed) a.bed.visible = false; this.actors.delete(id); }
     // The slots stay the same when somebody leaves. The places go from 0 to n - 1. In one row each figure stands a little in front of the next one: Two pictures in one plane flicker.
     [...this.actors.values()].sort((a, b) => a.slot - b.slot).forEach((a, i) => {
       const G = a.pirate.G, to = this.place(i, n, a.id), goal = GOAL.set(to.x, to.y ?? 0, to.z), cries = this.voice.cheers === a.id, shows = cries || this.w < a.shows, mood = shows ? a.feels : this.v.show.moods[a.id] ?? 'calm', here = crew.find(c => c.id === a.id)?.here !== false; if (!this.known || Number.isNaN(a.at.x) || to.jump) a.at.copy(goal);
-      const d = Math.hypot(goal.x - a.at.x, goal.z - a.at.z), speed = to.speed ?? Math.max(4.6, d * 1.5), step = Math.min(d, speed * dt), moves = d > .03; if (moves) { a.at.x += (goal.x - a.at.x) / d * step; a.at.z += (goal.z - a.at.z) / d * step; a.way += step; if (Math.abs(goal.x - a.at.x) > .15) a.turn = goal.x > a.at.x ? 1 : -1; } else { a.way = Math.ceil(a.way / 1.35 - .01) * 1.35; a.turn = to.turn ?? a.turn; } a.at.y += (goal.y - a.at.y) * (1 - Math.exp(-dt * 12));
+      const d = Math.hypot(goal.x - a.at.x, goal.z - a.at.z), speed = to.speed ?? Math.max(4.6, d * 1.5), step = Math.min(d, speed * dt), moves = d > .03; if (moves) { a.at.x += (goal.x - a.at.x) / d * step; a.at.z += (goal.z - a.at.z) / d * step; a.way += step; if (Math.abs(goal.x - a.at.x) > .15) a.turn = goal.x > a.at.x ? 1 : -1; } else { a.way = Math.ceil(a.way / 1.35 - .01) * 1.35; a.turn = to.turn ?? a.turn; } a.at.y += (goal.y - a.at.y) * (1 - Math.exp(-dt * 12)); { const deep = this.sinks(a.pirate.id, to); a.goal.copy(goal); a.size = to.gone ? 0 : to.size ?? 1; a.sunk = Number.isNaN(a.sunk) || !this.known ? deep : a.sunk + (deep - a.sunk) * (1 - Math.exp(-dt * 5)); }
       if (cries) { a.feels = 'joy'; if (this.w - a.hop > .5) a.hop = this.w; } const joy = mood === 'joy' && !moves ? Math.abs(Math.sin(this.w * 6.5 + i)) * .16 : 0, hop = this.w - a.hop, jump = hop < .4 ? Math.sin(hop / .4 * Math.PI) * .6 : 0, foot = Math.sin(a.way / 1.35 * Math.PI);
-      G.visible = !to.gone; G.position.set(a.at.x, a.at.y + (moves ? Math.abs(foot) * .42 : 0) + joy + jump, a.at.z + (i % 3) * .07 + i * .003); G.scale.setScalar(to.size ?? 1); a.pirate.act(this.w, { dir: a.turn, look: Math.sin(this.w * .8 + i * 1.9), cheer: to.cheer || (shows && a.feels === 'joy'), mood, row: to.row }); this.turnTo(G); G.rotation.x = to.tilt ?? 0; G.rotation.z = (moves ? foot * -.09 : 0) + (to.lean ?? 0) + (here ? 0 : .14);
+      G.visible = !to.gone; G.position.set(a.at.x, a.at.y + (moves ? Math.abs(foot) * .42 : 0) + joy + jump - a.sunk, a.at.z + (i % 3) * .07 + i * .003); G.scale.setScalar(to.size ?? 1); a.pirate.act(this.w, { dir: a.turn, look: Math.sin(this.w * .8 + i * 1.9), cheer: to.cheer || (shows && a.feels === 'joy'), mood, row: to.row }); this.turnTo(G); G.rotation.x = to.tilt ?? 0; G.rotation.z = (moves ? foot * -.09 : 0) + (to.lean ?? 0) + (here ? 0 : .14);
       // The hammock comes only when the phone is away for some time.
       const sleeps = a.away !== null && this.w - a.away > AWAKE; if (here) a.away = null; else a.away ??= this.known ? this.w : -99; if (a.bed) a.bed.visible = sleeps && !to.gone;
       if (sleeps) {

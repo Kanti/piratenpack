@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lerp, sat, smooth } from '../../stage/paintbox.js';
 import { Figure, Innkeeper, blinkAt, cardboard, parrotState, textureOf, toColor, type Card, type Parrot, type Pirate } from '../../stage/cardboard.ts';
 import { headsOf, type Cast } from '../../stage/cast.ts';
+import { tallOf } from '../../stage/crew.ts';
 import { DOORWAY, LAMPS, NIGHT, PILE, POST, ROOM, SEA_LEVEL, buildPlanks, buildQuay, buildShore, buildTavern, buildWreck } from '../../stage/harbor.ts';
 import { ease, easeMore, pathAt, type Shots } from '../../stage/path.ts';
 import { buildOpenSea, buildSky, coinPicture, h1, splashPicture, starCards } from '../../stage/reef.ts';
@@ -40,7 +41,7 @@ export class HarborStage {
   /** After the intro, everything that moves at the quay belongs to the shipyard. */
   private yard: YardStage;
   private amb; private sun; private fire; private lamp; private bird = parrotState(); private guests = new Map<string, Guest>(); private known = false; private greeted = 0; private lastGreeting = -99; private lastToast = 0;
-  heads(): { id: string; x: number; y: number }[] { return headsOf([...this.guests].map(([id, g]) => [id, g.pirate.G]), this.camera); }
+  heads(): { id: string; x: number; y: number }[] { return headsOf([...this.guests].map(([id, g]) => [id, g.pirate.G, undefined, tallOf(g.pirate.id) - .1]), this.camera); }
   private idle = 0; private t = -1; private phase = ''; private cue = 0; private skipped = false; private shake = -9; private shakeSize = 1; private doorOpen = 0; private splashed = -9; private began = 0;
 
   constructor(private camera: THREE.PerspectiveCamera, private sound: Sound, private voice: Voice, private cast: Cast, private parrot: Parrot) {

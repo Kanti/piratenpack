@@ -1,8 +1,8 @@
 // The picture on the phone: the same sea, the same boat and the same pirate as on the TV, but flat. Thus each phone can draw it.
 import { COLORS } from '../shared/protocol.ts';
 import { pictureDone, work } from './load.ts';
-import { chinOf, forgetParts, lookName } from '../stage/crew.ts';
-import { artistOf, blinkAt, parrotDrawing, parrotState, pirateDrawing, talkerDrawing, type Artist, type Order, type Pose } from '../stage/cutout.ts';
+import { chinOf, forgetParts, lookName, tallOf } from '../stage/crew.ts';
+import { SHEET, artistOf, blinkAt, parrotDrawing, parrotState, pirateDrawing, talkerDrawing, type Artist, type Order, type Pose, type SheetSize } from '../stage/cutout.ts';
 import { secondThread, type Ask } from '../stage/second-thread.ts';
 import { boards, barrel, lampLight, lantern, mug, nightWindow, shelf } from '../stage/inn.ts';
 import { Pace } from '../stage/pace.ts';
@@ -23,8 +23,6 @@ const flat = (g: G2, P: readonly Point[], c: string) => form(g, sp(P), { raw: 1,
 const picture = (w: number, h: number, ox: number, oy: number, k: number, fn: (g: G2) => void): Sheet => { const [c, g] = sheet(w, h, k); g.translate(ox, oy); fn(g); c.ox = ox; c.oy = oy; return c; };
 const put = (g: G2, c: Sheet) => g.drawImage(c, -c.ox, -c.oy, c.w, c.h);
 
-/** The size of a figure in drawing points, and where it stands */
-const SIZE = { pirate: [330, 330, 165, 312], berta: [330, 330, 165, 312], parrot: [400, 430, 200, 380] } as const;
 /**
  * A figure. A second thread paints each drawing once, and until it is ready another one shows. So the picture never stops.
  * Only a browser without that thread paints here, and then only what it needs.
@@ -33,7 +31,7 @@ class Drawings {
   static ask: Ask | null = null;
   static open(): void { Drawings.ask = secondThread(() => { Drawings.ask = null; }); }
   private ready: (CanvasImageSource | undefined)[] = []; private artist: Artist | null = null; private stop: (() => void) | null; private last = -1;
-  constructor(private size: typeof SIZE[keyof typeof SIZE], private order: Order) { this.stop = Drawings.ask?.({ ...order, flat: true }, (n, bitmap) => { this.ready[n] = bitmap; }) ?? null; }
+  constructor(private size: SheetSize, private order: Order) { this.stop = Drawings.ask?.({ ...order, flat: true }, (n, bitmap) => { this.ready[n] = bitmap; }) ?? null; }
   /** Something can be shown. */
   get painted(): boolean { return !this.waits || this.ready.some(m => m); }
   private get waits(): boolean { return !!this.stop && !!Drawings.ask; }
@@ -74,14 +72,15 @@ function buildBoat(color: number, name: string, k: number): Boat {
 }
 
 /** The own pirate in these clothes */
-const buildPirate = (look: string, seed: number, k: number): Drawings => new Drawings(SIZE.pirate, { look, i: seed, k, scale: k / 1.1, only: POSES });
+const buildPirate = (look: string, seed: number, k: number): Drawings => new Drawings(SHEET.pirate, { look, i: seed, k, scale: k / 1.1, only: POSES });
 
-/** The face of somebody in the crew, for a button. The other thread paints it, so it can come a moment later. */
+/** The face of somebody in the crew, for a button: a round picture in the own colour. The hat sticks out of it at the top, so no hat is cut off. The other thread paints it, so it can come a moment later. */
 const known = new Map<string, HTMLCanvasElement>();
 export function faceOf(color: number, outfit: string): HTMLCanvasElement {
-  const look = lookName(color, outfit), old = known.get(look), c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 176; c.height = 168; c.className = 'face'; if (old) { g.drawImage(old, 0, 0); return c; }
-  const drawings = new Drawings(SIZE.pirate, { look, i: color + 1, k: 1, scale: 1 / 1.1, only: [4] }), k = c.width / 176, from = performance.now(), put = () => {
-    if (!drawings.painted && performance.now() - from < 9000) { setTimeout(put, 60); return; } g.setTransform(k, 0, 0, k, c.width / 2, c.height + (chinOf(look) * 100 - 6) * k); drawings.put(g, 4); drawings.dispose(); if (known.size > 24) known.clear(); known.set(look, c);
+  const look = lookName(color, outfit), old = known.get(look), c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = 200; c.height = 190; c.className = 'face'; if (old) { g.drawImage(old, 0, 0); return c; }
+  const cx = 100, cy = 108, r = 76, ring = (from: number, to: number) => { g.beginPath(); g.arc(cx, cy, r, from, to); }, back = () => { ring(0, TAU); g.fillStyle = COLORS[color] ?? COLORS[0]!; g.fill(); g.strokeStyle = '#15111b'; g.lineWidth = 8; g.stroke(); }; back();
+  const drawings = new Drawings(SHEET.pirate, { look, i: color + 1, k: 1, scale: 1 / 1.1, only: [4] }), from = performance.now(), put = () => {
+    if (!drawings.painted && performance.now() - from < 9000) { setTimeout(put, 60); return; } g.save(); g.beginPath(); g.rect(0, 0, c.width, cy); g.arc(cx, cy, r, 0, Math.PI); g.clip(); g.translate(cx, 160 + chinOf(look) * 100); drawings.put(g, 4); g.restore(); ring(0, Math.PI); g.stroke(); drawings.dispose(); if (known.size > 24) known.clear(); known.set(look, c);
   }; put(); return c;
 }
 
@@ -122,6 +121,8 @@ export class PhoneView {
   /** x: -1 is left, 1 is right. y: 1 is forward. */
   steer(x: number, y: number): void { this.toX = x; this.toY = y; }
 
+  /** The height of the own pirate with its hat, in drawing points, and a little air above it */
+  private get tall(): number { return this.look ? tallOf(this.look) * 100 + 8 : 325; }
   private get wide(): boolean { return this.W > this.H * 1.15; }
   /** A weak phone gets fewer pixels, so the picture stays smooth. */
   private pace = new Pace({ q: 1, limit: 1 }, null); private sharp = 1;
@@ -185,13 +186,13 @@ export class PhoneView {
   private drawRoom(t: number): void {
     const { g, W, H, u, k, pirate: P } = this, back = this.room ?? this.buildRoom(), [cx, fy] = this.stand, seed = this.boat?.seed ?? 1, u0 = t - this.since; g.setTransform(this.sharp, 0, 0, this.sharp, 0, 0); g.drawImage(back, 0, 0, W, H);
     if (this.place === 'wardrobe') {
-      if (!P) return; const h = t - this.changed, hop = h < .34 ? Math.sin(h / .34 * Math.PI) * 16 : 0, sq = h < .5 ? Math.sin(h * 19) * .06 * (1 - h / .5) : 0, s = 1.24 * Math.min(u, (fy - (this.wide ? 8 : 30)) / 345); g.fillStyle = 'rgba(20,10,34,.34)'; g.beginPath(); g.ellipse(cx, fy + 3, 74 * s * (1 - hop / 90), 11 * s, 0, 0, TAU); g.fill();
+      if (!P) return; const h = t - this.changed, hop = h < .34 ? Math.sin(h / .34 * Math.PI) * 16 : 0, sq = h < .5 ? Math.sin(h * 19) * .06 * (1 - h / .5) : 0, s = Math.min(1.24 * u, (fy - 6) / (this.tall + 14)) /* it also hops */; g.fillStyle = 'rgba(20,10,34,.34)'; g.beginPath(); g.ellipse(cx, fy + 3, 74 * s * (1 - hop / 90), 11 * s, 0, 0, TAU); g.fill();
       g.save(); g.translate(cx, fy - hop * s); g.scale(s * (1 - sq), s * (1 + sq)); this.pose(P, t, seed); g.restore(); return;
     }
     const cy = H - this.counter.height / k, behind = (top: number, tall: number) => Math.min(1.22 * u, (cy + 78 * u - top) / tall); if (this.place === 'counter') {
-      this.berta ??= new Drawings(SIZE.berta, { look: 'berta', i: 0, k: k * Math.min(1.3, u), scale: k, only: [1, 0, 2, 3] });   // She has no voice on the phone, so she only polishes her mug.
+      this.berta ??= new Drawings(SHEET.talker, { look: 'berta', i: 0, k: k * Math.min(1.3, u), scale: k, only: [1, 0, 2, 3] });   // She has no voice on the phone, so she only polishes her mug.
       g.save(); g.translate(cx, cy + 78 * u); const s = behind(this.wide ? 6 : 268, 285) /* under the notice with the name */; g.scale(s, s); this.berta.put(g, talkerDrawing(t, { op: 0 })); g.restore();
-    } else if (P) { const fall = u0 < .5 ? Math.sin(u0 / .5 * Math.PI) * 22 * u : 0; g.save(); g.translate(cx, cy + 78 * u - fall); const s = behind(6, 325); g.scale(s, s); this.pose(P, t, seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9), mood: this.mood }); g.restore(); }
+    } else if (P) { const fall = u0 < .5 ? Math.sin(u0 / .5 * Math.PI) * 22 * u : 0; g.save(); g.translate(cx, cy + 78 * u - fall); const s = behind(6, this.tall); g.scale(s, s); this.pose(P, t, seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9), mood: this.mood }); g.restore(); }
     g.drawImage(this.counter, 0, cy, W, this.counter.height / k); if (this.boat && this.place === 'inn') { g.save(); g.translate(cx, cy + 52 * u); g.scale(u, u); put(g, this.boat.ribbon); g.restore(); } g.save(); g.translate(cx + (this.place === 'counter' ? -118 : 112) * u, cy + 20 * u) /* Berta holds her own mug on the right */; g.scale(u * 1.1, u * 1.1); put(g, this.mug ??= picture(80, 80, 40, 68, k * Math.min(1.4, u * 1.1), q => { setScale(k); mug(q, 0, 0); })); g.restore();
   }
 
@@ -211,12 +212,12 @@ export class PhoneView {
   }
   private get quayStand(): readonly [number, number] { return [this.W * (this.wide ? .27 : .5), this.H * (this.wide ? .90 : .86)]; }
   private drawQuay(t: number): void {
-    const { g, W, u, k, pirate: P } = this, wharf = this.wharf ??= this.buildWharf(), [cx, fy] = this.quayStand, held = this.place === 'plank', u0 = t - this.since, top = this.wide ? 8 : held ? 236 : 190, s = Math.min(1.35 * u, (fy - top) / (held ? 392 : 325)); g.drawImage(wharf, 0, 0, W, this.H); if (!P) return;
+    const { g, W, u, k, pirate: P } = this, wharf = this.wharf ??= this.buildWharf(), [cx, fy] = this.quayStand, held = this.place === 'plank', u0 = t - this.since, top = this.wide ? 8 : held ? 236 : 190, s = Math.min(1.35 * u, (fy - top) / (held ? Math.max(392, this.tall + 58) : this.tall)); g.drawImage(wharf, 0, 0, W, this.H); if (!P) return;
     // The plank comes from above, from the TV. The pirate catches it, and the knees give way for a moment.
     const falls = held ? sat(u0 / .34) : 1, hit = u0 - .34, press = held && hit > 0 ? Math.exp(-hit * 5) * Math.cos(hit * 14) : 0, seed = this.boat?.seed ?? 1; g.fillStyle = 'rgba(10,10,34,.36)'; g.beginPath(); g.ellipse(cx, fy + 3, 78 * s, 12 * s, 0, 0, TAU); g.fill();
     g.save(); g.translate(cx, fy); g.scale(s * (1 + press * .07), s * (1 - press * .10)); this.pose(P, t, seed, { cheer: held && u0 > .2, look: Math.sin(t * .9), mood: this.mood }); g.restore(); if (!held) return;
     const plank = this.plank ??= picture(330, 110, 165, 55, k * Math.min(1.35, u), q => { reseed(seed + 40); setScale(k); flat(q, [[-152, -30, 1], [-30, -36], [146, -29, 1], [156, 8], [142, 33, 1], [-20, 29], [-148, 34, 1], [-157, 0]], '#dcae80'); q.strokeStyle = 'rgba(126,71,50,.45)'; q.lineWidth = 3; for (const y of [-15, 14]) { q.beginPath(); q.moveTo(-126, y); q.quadraticCurveTo(-10, y - 7, 126, y + 2); q.stroke(); } q.fillStyle = '#1b1836'; for (const x of [-136, 134]) { q.beginPath(); q.arc(x, 0, 5.5, 0, TAU); q.fill(); } q.fillStyle = '#5a3324'; let z = 42; do q.font = `600 ${z}px "Barlow Semi Condensed"`; while (q.measureText(this.name).width > 226 && --z > 14); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(this.name, 0, 2); });
-    g.save(); g.translate(cx, lerp(-90, fy - 322 * s * (1 - press * .10), falls * falls)); g.rotate((1 - falls) * -1.1 + Math.sin(t * 2.3) * .03); g.scale(s * .96, s * .96); put(g, plank); g.restore();
+    g.save(); g.translate(cx, lerp(-90, fy - Math.max(322, this.tall + 14) * s * (1 - press * .10), falls * falls)); g.rotate((1 - falls) * -1.1 + Math.sin(t * 2.3) * .03); g.scale(s * .96, s * .96); put(g, plank); g.restore();
   }
 
   private draw(t: number, dt: number): void {
@@ -234,10 +235,10 @@ export class PhoneView {
     if (this.place === 'start' && rail) { const ry = H - rail.height / k; this.krakeel(t, cx, ry + 12 * u); g.drawImage(rail, 0, ry, W, rail.height / k); }
     else if (this.place === 'home') { const p = this.ship, q = p.height / Math.max(1, p.width), w = this.wide ? Math.min(W * .56, H * .80 / Math.max(.1, q)) : Math.min(W * 1.02, H * .42 / Math.max(.1, q)), h = w * q, deep = this.wide ? 6 : 4; if (p.complete && h) { g.save(); g.translate(this.wide ? W * .70 : W * .5, this.rows[deep]!.y + 46 * this.rows[deep]!.s + Math.sin(t * 1.15) * 4 * u); g.rotate(Math.sin(t * .75) * .012); g.drawImage(p, -w / 2, -h, w, h); g.restore(); } for (const r of this.rows) if (r.j > deep && r.j <= front) strip(r); }
     else if (B && P && rail) {
-      const ry = H - rail.height / k; g.save(); g.translate(cx, ry + 78 * u - fall * u); const s = Math.min(1.22 * u, (ry + 78 * u - 6) / 325); g.scale(s, s); this.pose(P, t, B.seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9), mood: this.mood }); g.restore();
+      const ry = H - rail.height / k; g.save(); g.translate(cx, ry + 78 * u - fall * u); const s = Math.min(1.22 * u, (ry + 78 * u - 6) / this.tall); g.scale(s, s); this.pose(P, t, B.seed, { cheer: u0 < 1.4 || this.cheers, look: Math.sin(t * .9), mood: this.mood }); g.restore();
       g.drawImage(rail, 0, ry, W, rail.height / k); g.save(); g.translate(cx, ry + 46 * u); g.scale(u, u); put(g, B.ribbon); g.restore();
     } else if (B && P) {
-      const by = (this.rows[front]!.y + 26 * this.rows[front]!.s) + 14 * u - y * 12 * u + Math.sin(t * 2.1) * 4 * u, s = u * 1.12 * (1 - y * .12), shake = t - this.hitAt < .5 ? (1 - (t - this.hitAt) / .5) * Math.sin(t * 70) : 0; g.save(); g.translate(cx + x * 34 * u + shake * 9 * u, by); g.scale(s, s);
+      const by = (this.rows[front]!.y + 26 * this.rows[front]!.s) + 14 * u - y * 12 * u + Math.sin(t * 2.1) * 4 * u, s = Math.min(u * 1.12, (by - 12 * u) / this.tall) * (1 - y * .12), shake = t - this.hitAt < .5 ? (1 - (t - this.hitAt) / .5) * Math.sin(t * 70) : 0; g.save(); g.translate(cx + x * 34 * u + shake * 9 * u, by); g.scale(s, s);
       if (atSea) {
         g.rotate(x * .30 + breeze * .02); put(g, B.bow); g.save(); g.translate(0, 16 - fall); g.scale(x < -.1 ? -1 : 1, 1); this.pose(P, t, B.seed, { cheer: this.cheers, row: this.oars.body, mood: this.mood }); g.restore(); this.oars.row(dt, x, y);
         for (const d of [1, -1]) { const o = d > 0 ? 1 : 0, row = this.oars.phase[o], far = this.oars.reach(o) / .4; g.save(); g.scale(d, 1); g.translate(88, -78); g.rotate(.42 - Math.max(0, Math.cos(row)) * .34 * Math.min(1, far + .2) - Math.sin(row) * .20 * far); g.scale(.88 + Math.sin(row) * .10 * far, 1); put(g, B.oar); g.restore(); } put(g, B.stern);
@@ -259,7 +260,7 @@ export class PhoneView {
     g.save(); if (rows) g.rotate(rows * .05); else { g.translate(0, glad ? -Math.abs(Math.sin(u * 7)) * 9 : 0); g.rotate(Math.sin(u * 1.1) * .012); } g.scale(1 - breath * .006, 1 + breath * .012); P.put(g, n < 9 ? Math.floor(n / 3) * 3 + 1 : n); g.restore();
   }
   private krakeel(t: number, x: number, y: number): void {
-    const { g, u } = this, s = parrotState(); this.bird ??= new Drawings(SIZE.parrot, { look: 'parrot', i: 0, k: this.k * .8, scale: this.k });
+    const { g, u } = this, s = parrotState(); this.bird ??= new Drawings(SHEET.parrot, { look: 'parrot', i: 0, k: this.k * .8, scale: this.k });
     s.t = t; s.blink = blinkAt(t, 9); g.save(); g.translate(x, y); g.scale(.62 * u, .62 * u); this.bird.put(g, parrotDrawing(s)); g.restore();
   }
 }

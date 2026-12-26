@@ -23,7 +23,7 @@ const cut = (g: G2, P: readonly (readonly number[])[], c: Tones, ink = 5) => for
 const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y, 1], [x + w, y, 1], [x + w, y + h, 1], [x, y + h, 1]];
 const PAPER: Tones = ['#fffdf2', '#fbf0d6', '#d9c49c'], GLASS: Tones = keepTones('#a8e0b8', '#5ab890', '#1f6a60'), WOOD: Tones = ['#dcae80', '#b98258', '#7e4732'];
 /** The ship, the figures on it, the rope with the posters, and how many stars fall on them */
-const SHIP = 1.05, SIZE = .86, ROPE = { y: 9.5, z: 2.9 }, SHOWER = 130;
+const SHIP = 1.05, SIZE = .86, ROPE = { y: 9.8, z: 2.9 }, SHOWER = 130;
 const put = <T extends THREE.Object3D>(m: T, x: number, y: number, z: number, into: THREE.Object3D, size = 1): T => { m.position.set(x, y, z); m.scale.setScalar(size); into.add(m); return m; };
 
 interface Pin { card: Card; on: Pirate | null }
@@ -61,7 +61,7 @@ export class FinaleStage extends ShowStage {
   protected camera(beat: string): Pose {
     const n = this.v.crew.length, close = (id: string, o: Partial<Pose> = {}): Pose => { const [x, y, z] = this.spot(id); return { p: [x + .7, y + 2.3, z + 7.5], b: [x + .55, y + 1.72, z], move: 1.15, push: .05, ...o }; };
     if (beat === '' || beat === 'dawn') return { p: [-3.4, 5.6, 21], b: [.8, 5.2, 0], move: 0, push: .24 }; if (this.is('posters', 'worth')) { const d = n > 5 ? 15.4 : n > 4 ? 13.4 : 11.4; return { p: [.4, 7.7, ROPE.z + d], b: [.4, 7.0, ROPE.z], move: 1.9, push: .03 }; }
-    if (beat === 'king') { const P = this.posters.get(this.king)?.position, x = P ? Math.round(P.x * 10) / 10 : 0; return this.t < 1.5 ? { p: [x, 7.9, ROPE.z + 6.4], b: [x, 7.6, ROPE.z], move: .9, push: .04 } : close(this.king, { move: 1.0 }); } if (beat === 'crown') return close(this.king); if (beat === 'medal') return close(this.who, { move: n > 7 ? .95 : 1.15 });
+    if (beat === 'king') { const P = this.posters.get(this.king)?.position, x = P ? Math.round(P.x * 10) / 10 : 0; return this.t < 1.5 ? { p: [x, 8.2, ROPE.z + 6.4], b: [x, 7.9, ROPE.z], move: .9, push: .04 } : close(this.king, { move: 1.0 }); } if (beat === 'crown') return close(this.king); if (beat === 'medal') return close(this.who, { move: n > 7 ? .95 : 1.15 });
     if (this.is('craft', 'typical')) return { p: [6.6, 5.9, 9.6], b: [6.2, 5.2, 1.2], move: 1.2, push: .06 }; if (beat === 'future') return { p: [.4, 5.2, 21.5], b: [.4, 7.2, 0], move: 1.8, push: .03 }; if (this.is('sink', 'float')) return { p: [.4, 5.0, 22], b: [.4, 4.6, 0], move: 1.4, push: .03 }; if (beat === 'sail') return { p: [-1.5, 4.2, 21], b: [.8, 5.6, 0], move: 1.6, push: .06 }; if (this.is('sell', 'sold')) return { p: [1.6, 3.2, 12.6], b: [1.4, 2.6, 2], move: 1.4, push: .04 };
     if (beat === 'rival') return { p: [8.6, 3.0, 8.2], b: [15.6, 2.3, -8], move: 1.9, push: .06 }; if (beat === 'wave') return { p: [-1.6, 5.4, 19.5], b: [6.4, 3.9, 0], move: 1.7, push: .04 }; if (beat === 'bottle') return { p: [.6, 3.0, 12.8], b: [.4, 1.5, 3], move: 1.6, push: .05 };
     if (this.is('letter', 'shock', 'pack')) { const [x, y, z] = this.spot(this.king); return { p: [x + 1.1, y + 2.0, z + (beat === 'shock' ? 6.2 : 7.6)], b: [x + 1.0, y + 1.75, z], move: beat === 'shock' ? .5 : 1.3, push: .05 }; }

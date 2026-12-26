@@ -1,7 +1,7 @@
 // A wanted poster on the TV: the figure, the name, and the fame as the reward. It hangs on the chart, and at the end of the evening on the rope.
 import * as THREE from 'three';
 import { lambert, piece, textureOf, type Card, type Pirate } from './cardboard.ts';
-import { chinOf } from './crew.ts';
+import { chinOf, tallOf } from './crew.ts';
 import { form, reseed, rr, sp, type G2, type Point, type Tones } from './paintbox.js';
 import { faces } from './photos.ts';
 import { starPicture } from './reef.ts';
@@ -25,10 +25,10 @@ export class Poster extends THREE.Group {
     this.face = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.55), lambert({ alphaTest: .5, emissive: 0xffffff, emissiveIntensity: glow * .75 })); this.face.position.set(0, .26, .03); this.face.visible = false; this.face.userData.borrowed = true;
     const c = document.createElement('canvas'); c.width = 320; c.height = 84; this.ink = c.getContext('2d')!; this.number = textureOf(c); const price = new THREE.Mesh(new THREE.PlaneGeometry(2.1, .55), new THREE.MeshBasicMaterial({ map: this.number, transparent: true, depthWrite: false })); price.position.set(0, -1.3, .04); this.add(this.frame, this.paper, this.face, price);
   }
-  /** The photo of this player, or else this figure, down to the belt. Call it in each picture: the face on the paper moves with the figure, and after new clothes the old picture is gone. */
+  /** The photo of this player, or else this figure, from the belt up to the top of the hat. Call it in each picture: the face on the paper moves with the figure, and after new clothes the old picture is gone. */
   show(p: Pirate, id: string): void {
     const m = this.face.material, photo = faces.get(id), map = photo ?? p.G.map; if (m.map !== map) { if (!m.map) m.needsUpdate = true; m.map = m.emissiveMap = map; } if (this.of === (photo ?? p)) return;
-    this.of = photo ?? p; this.face.visible = true; const U = this.face.geometry.attributes.uv as THREE.BufferAttribute, low = 1 - (3.12 - chinOf(p.id)) / 3.3 - .07; for (let k = 0; k < 4; k++) if (photo) U.setXY(k, k % 2, k < 2 ? 1 : 0); else U.setXY(k, k % 2 ? .76 : .24, low + (k < 2 ? .455 : 0)); U.needsUpdate = true;
+    this.of = photo ?? p; this.face.visible = true; const U = this.face.geometry.attributes.uv as THREE.BufferAttribute, { w, h, ax, ay } = p.cut, low = chinOf(p.id) - .23, high = tallOf(p.id) + .03, half = (high - low) * 1.8 / 1.55 / 2; for (let k = 0; k < 4; k++) if (photo) U.setXY(k, k % 2, k < 2 ? 1 : 0); else U.setXY(k, (ax + (k % 2 ? half : -half) * 100) / w, 1 - (ay - (k < 2 ? high : low) * 100) / h); U.needsUpdate = true;
   }
   /** The reward. null: nobody knows it yet */
   price(n: number | null): void {

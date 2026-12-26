@@ -1,5 +1,6 @@
 // The island of the parrots. It opens like a pop-up book, some hundred parrots land on it, and the aunt of Krakeel sits in her nest and wants all colours.
 import * as THREE from 'three';
+import { tallOf } from '../../stage/crew.ts';
 import { INK, TAU, ell, form, keepTones as keep, lerp, paperPalm, reseed, rr, sat, sp, type G2, type Point, type Tones } from '../../stage/paintbox.js';
 import { drawing, lambert, palmPiece, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
 import { DAWN } from '../../stage/harbor.ts';
@@ -142,7 +143,7 @@ export class GlitterStage extends ShowStage {
   }
   /** Above each head: one dot for each colour. It is full when the colour is in the nest. */
   private drawDots(): void {
-    let n = 0; const count = Number(this.data.count ?? 0), many = this.actors.size > 5, wide = many ? 3 : count, step = many ? .27 : .33, size = many ? .82 : 1; if (this.is('rules', 'hunt')) for (const a of this.actors.values()) { const L = this.finds.filter(f => f.id === a.id), G = a.pirate.G; for (let i = 0; i < count && n < 64; i++, n++) { const f = L[i], b = f ? this.w - (this.medals.get(f.key)?.at ?? -9) : 9, big = b < .4 ? 1 + Math.sin(b / .4 * Math.PI) * .8 : 1; const c = i % wide - (wide - 1) / 2; D.position.set(G.position.x + c * step, G.position.y + 3.12 * G.scale.y - (many ? Math.floor(i / 3) * step - .12 : c * c * .025), G.position.z + .15); D.rotation.set(0, 0, 0); D.scale.setScalar(big * size); D.updateMatrix(); this.rings.setMatrixAt(n, D.matrix); D.position.z += .02; D.updateMatrix(); this.dots.setMatrixAt(n, D.matrix); this.dots.setColorAt(n, f ? COLOR.set(TINTS[f.tint].css) : COLOR.set('#8a7a8c')); } }
+    let n = 0; const count = Number(this.data.count ?? 0), many = this.actors.size > 5, wide = many ? 3 : count, step = many ? .27 : .33, size = many ? .82 : 1; if (this.is('rules', 'hunt')) for (const a of this.actors.values()) { const L = this.finds.filter(f => f.id === a.id), G = a.pirate.G; for (let i = 0; i < count && n < 64; i++, n++) { const f = L[i], b = f ? this.w - (this.medals.get(f.key)?.at ?? -9) : 9, big = b < .4 ? 1 + Math.sin(b / .4 * Math.PI) * .8 : 1; const c = i % wide - (wide - 1) / 2; D.position.set(G.position.x + c * step, G.position.y + (tallOf(a.pirate.id) + .06) * G.scale.y - (many ? Math.floor(i / 3) * step - .12 : c * c * .025), G.position.z + .15); D.rotation.set(0, 0, 0); D.scale.setScalar(big * size); D.updateMatrix(); this.rings.setMatrixAt(n, D.matrix); D.position.z += .02; D.updateMatrix(); this.dots.setMatrixAt(n, D.matrix); this.dots.setColorAt(n, f ? COLOR.set(TINTS[f.tint].css) : COLOR.set('#8a7a8c')); } }
     this.rings.count = this.dots.count = n; this.rings.instanceMatrix.needsUpdate = this.dots.instanceMatrix.needsUpdate = true; if (this.dots.instanceColor) this.dots.instanceColor.needsUpdate = true;
   }
   /** The birds carry the finds past the camera, slowly, so that everybody can see them. */

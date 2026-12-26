@@ -6,6 +6,13 @@ import { asPeople } from './novel.ts';
 import './people.ts';
 import { INK, Puppet, TAU, parrotParts, type G2, type Sheet } from './paintbox.js';
 
+/**
+ * The sheet of a figure in drawing points: [width, height, pivot x, pivot y]. The tallest body with the hat of the captain is 354 high.
+ * Everybody who shows a part of such a sheet must use these numbers, because a sheet that is too small cuts the hats off.
+ */
+export const SHEET = { pirate: [280, 380, 140, 364], talker: [336, 340, 168, 324], parrot: [400, 474, 200, 380] } as const;
+export type SheetSize = typeof SHEET[keyof typeof SHEET];
+
 interface CutoutOptions { k?: number }
 /** Paints a figure on its own canvas. (ax, ay) is the pivot in drawing points, k: canvas pixels per point. */
 export class Cutout {
@@ -35,7 +42,7 @@ export const blinkAt = (t: number, s: number): number => { const q = (t + s * 1.
 /** arms: The hands paint on a sheet, hold a sheet over the head, or lift something. */
 export interface Pose { asleep?: boolean; cheer?: boolean; look?: number; duck?: number; mood?: string; row?: number; arms?: 'paint' | 'hold' | 'raise' }
 export const PIRATE_DRAWINGS = 32;
-export const pirateCutout = (p: Puppet, k?: number): Cutout => new Cutout(330, 330, 165, 312, g => p.draw(g), { k });
+export const pirateCutout = (p: Puppet, k?: number): Cutout => new Cutout(...SHEET.pirate, g => p.draw(g), { k });
 /**
  * 0 to 8 stand (three directions to look, three steps of a breath), 9 blinks, 10 to 13 cheer, 14 ducks.
  * 15 to 17 row, 18 rows and blinks, 19 to 21 row with full attention, 22 stands grim, 23 and 24 fear, 25 sad, 26 relief.
@@ -59,7 +66,7 @@ export function pirateDrawing(t: number, i: number, o: Pose): number {
 export const parrotState = () => ({ t: 0, op: 0, flight: 0, turn: 0, blink: 1, dir: 1, head: 0 });
 export type ParrotState = ReturnType<typeof parrotState>;
 export const PARROT_DRAWINGS = 24;
-export function parrotCutout(s: ParrotState, k?: number): Cutout { const Q = parrotParts(); return new Cutout(400, 474, 200, 380, g => paintParrot(g, Q, s), { k }); }
+export function parrotCutout(s: ParrotState, k?: number): Cutout { const Q = parrotParts(); return new Cutout(...SHEET.parrot, g => paintParrot(g, Q, s), { k }); }
 /** 0 to 2 sit, 3 blinks, 4 to 11 talk (two sizes of the open beak, four steps), 12 to 23 fly (closed or open beak, six steps). */
 export function setUpParrot(s: ParrotState, n: number): void {
   const fly = n >= 12, talk = n >= 4 && !fly; Object.assign(s, { dir: 1, turn: 0, head: 0, flight: fly ? 1 : 0, blink: n === 3 ? -.05 : 1, op: fly ? (n >= 18 ? .8 : 0) : talk ? (n >= 8 ? 1 : .4) : 0, t: fly ? n % 6 / 6 * TAU / 26 : talk ? n % 4 / 4 * TAU / 7 : n < 3 ? Math.asin((n - 1) * .8) / 2.1 : 0 });
@@ -87,7 +94,7 @@ export interface Drawn { draw(g: G2): void }
 /** op: how far the mouth is open. furious: the second look */
 export interface Temper { op: number; furious?: boolean; armsUp?: boolean }
 export const TALKER_DRAWINGS = 15;
-export const talkerCutout = (who: () => Drawn, k?: number): Cutout => new Cutout(330, 330, 165, 312, g => who().draw(g), { k });
+export const talkerCutout = (who: () => Drawn, k?: number): Cutout => new Cutout(...SHEET.talker, g => who().draw(g), { k });
 /** 0 to 2 stand (Berta polishes a mug), 3 blinks, 4 to 7 talk, 8 to 11 talk with strong feelings, 12 has them in silence, 13 throws up the arms, 14 does it with strong feelings. */
 export function talker(name: string, n: number): Drawn {
   if (name === 'aunt' || name === 'ghost') { const talks = n >= 4 && n < 12, s: AuntPose = { open: talks ? [.95, .35, .75, .15][n % 4]! : n >= 13 ? .8 : 0, shut: n === 3, wild: n >= 8 && n !== 13, up: n >= 13, sway: talks ? Math.sin(n % 4 / 4 * TAU) : n < 3 ? n - 1 : 0 }; return { draw: g => (name === 'ghost' ? paintGhost : paintAunt)(g, s) }; }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PARTS, firstOutfit, packOutfit, randomOutfit, readOutfit, turnPart, withCaptainsHat, withCustomsCap, type Part } from '../src/shared/outfit.ts';
+import { chinOf, lookName, tallOf } from '../src/stage/crew.ts';
+import { SHEET } from '../src/stage/cutout.ts';
 
 test('An outfit survives the way over the wire, and nothing else gets through', () => {
   for (let i = 0; i < 200; i++) { const o = randomOutfit(); assert.deepEqual(readOutfit(packOutfit(o)), o); }
@@ -15,4 +17,8 @@ test('After the last piece of a drawer comes the first one again', () => {
 test('Nobody can choose the hats of the game, and the customs cap also takes the place of the hat of the captain', () => {
   const own = packOutfit(firstOutfit(3)), captain = withCaptainsHat(own), cap = withCustomsCap(own); for (const w of [captain, cap]) { assert.equal(readOutfit(w), null); assert.equal(packOutfit(readOutfit(w, true)!), w); }
   assert.equal(withCustomsCap(captain), cap); assert.notEqual(cap, captain);
+});
+
+test('The sheet of a pirate has space for the tallest figure with each hat, also with the hat of the captain', () => {
+  const free = SHEET.pirate[3] / 100; for (let body = 0; body < PARTS.body; body++) for (let hat = 0; hat < PARTS.hat; hat++) { const word = packOutfit({ ...firstOutfit(0), body, hat }); for (const w of [word, withCaptainsHat(word), withCustomsCap(word)]) { const look = lookName(0, w), top = tallOf(look); assert.ok(top > chinOf(look) + 1 && top < free, `${w}: ${top}`); } }
 });
