@@ -85,6 +85,8 @@ export class PanelView {
     const burn = this.held ? 'held' : p.burn ?? 'one'; if (p.left === undefined || !p.long) { this.burns = ''; this.fuse.hidden = true; } else if (this.burns !== burn) { this.burns = burn; if (!this.held) buzz(40); this.fuse.hidden = false; const i = this.fuse.firstElementChild as HTMLElement; i.style.transition = 'none'; i.style.width = `${p.left / p.long * 100}%`; if (!this.held) { void i.offsetWidth; i.style.transition = `width ${p.left}s linear`; i.style.width = '0%'; } }
     this.title.textContent = p.title; this.small.textContent = p.small ?? ''; this.small.hidden = !p.small; this.part?.update(p);
   }
+  /** The poster needs the camera, so a game that has it gives it back. It opens again with the next news. */
+  lend(): void { if (this.key.startsWith('camera ')) this.close(); }
   close(): void { this.burns = ''; this.part?.end?.(); this.part = null; this.key = ''; this.box.replaceChildren(); }
 }
 

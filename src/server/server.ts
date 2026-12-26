@@ -201,6 +201,7 @@ export async function startServer(e: Settings): Promise<Partybox> {
         else if (m.t === 'latency') room.latency(id, m);
         else if (m.t === 'load') { room.load(id, m); if (t - measured > 5000) { measured = t; speed.add(nr, phoneLine({ ...m, phase: room.state })); } }
         else if (m.t === 'outfit') room.dress(id, m.outfit, m.done === true);
+        else if (m.t === 'name') room.rename(id, m.name);
         else if (m.t === 'keep') room.keep(id, m.what, m.data);
         else if (m.t === 'stroke') room.stroke(id, m.round, m.s);
         else if (m.t === 'undo') room.undo(id, m.round);

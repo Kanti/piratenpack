@@ -38,12 +38,20 @@ const view = new PhoneView($<HTMLCanvasElement>('view'), room || key ? 'counter'
 /** The figure in the own clothes. The captain has the hat on. */
 const wear = () => { me.color = color; me.outfit = state?.boss ? withCaptainsHat(outfit) : outfit; view.wear(color, me.outfit); };
 view.onResize = () => { if (state) { view.player(color, name); wear(); } };
-const show = (id: 'home' | 'start' | 'dress' | 'wanted' | 'draw' | 'vote' | 'play' | 'ride' | 'over') => { if (id !== 'play') panel.show(null); for (const k of ['home', 'start', 'dress', 'wanted', 'draw', 'vote', 'play', 'ride', 'over']) $(k).hidden = k !== id; if (id !== 'wanted') keepsakes.close(); sheet.visible = id === 'draw'; };
+/** In a break everybody can change the own poster: first the clothes, then the name, the photo and the cry. The page of the game stays under it as it is. */
+let edits: 'dress' | 'wanted' | null = null;
+const covers = (page: typeof edits) => { edits = page; document.body.classList.toggle('edits', !!page); };
+function edit(page: typeof edits): void {
+  covers(page); $('dress').hidden = page !== 'dress'; $('wanted').hidden = page !== 'wanted'; if (page !== 'wanted') keepsakes.close(); if (!page) return showTexts();
+  if (page === 'dress') { panel.lend(); view.show('wardrobe'); wardrobe.open(outfit, state?.boss); } else { view.show('bench'); keepsakes.open(name, !!state?.cried, true); }
+}
+$('edit').onclick = () => { navigator.vibrate?.(20); edit('dress'); };
+const show = (id: 'home' | 'start' | 'dress' | 'wanted' | 'draw' | 'vote' | 'play' | 'ride' | 'over') => { covers(null); if (id !== 'play') panel.show(null); for (const k of ['home', 'start', 'dress', 'wanted', 'draw', 'vote', 'play', 'ride', 'over']) $(k).hidden = k !== id; if (id !== 'wanted') keepsakes.close(); sheet.visible = id === 'draw'; };
 const panel = new PanelView($('play'), (key, v) => send({ t: 'act', key, v })), purse = new PurseView($('purse'));
 const sheet = new PaintSheet(m => send(m));
-const wardrobe = new Wardrobe(word => view.wear(color, outfit = word), (word, done) => { outfit = store('outfit', word); dressed = done; if (done) posted = !Keepsakes.works; send({ t: 'outfit', outfit, done }); if (done) showTexts(); });
+const wardrobe = new Wardrobe(word => { outfit = word; wear(); }, (word, done) => { outfit = store('outfit', word); dressed = done || !!edits; if (done && !edits) posted = !Keepsakes.works; send({ t: 'outfit', outfit, done: dressed }); if (done && edits) edit('wanted'); else if (done) showTexts(); });
 /** After the clothes comes the own poster. posted: the player has seen it */
-let posted = true; const keepsakes = new Keepsakes(c => view.portrait(c), (what, data) => send({ t: 'keep', what, data }), () => { posted = true; showTexts(); }), poster = () => { view.show('bench'); if ($('wanted').hidden) { show('wanted'); keepsakes.open(name, !!state?.cried); } };
+let posted = true; const keepsakes = new Keepsakes(c => view.portrait(c), (what, data) => send({ t: 'keep', what, data }), to => { name = store('name', to); send({ t: 'name', name }); }, () => { posted = true; if (edits) edit(null); else showTexts(); }), poster = () => { view.show('bench'); if ($('wanted').hidden) { show('wanted'); keepsakes.open(name, !!state?.cried); } };
 /** The poster is never lost: this button brings it back. While a game runs, it comes only when the own cry is still missing. A game that needs the player closes the poster again. */
 let later = false; $('cry').onclick = () => { posted = false; later = true; showTexts(); };
 const offerCry = (s: NonNullable<typeof state>, on: boolean) => { $('cry').hidden = !on || !Keepsakes.works || (s.cried && s.phase === 'show'); $('cry').textContent = s.cried ? 'Steckbrief' : 'Schrei fehlt!'; $('cry').classList.toggle('missing', !s.cried); };
@@ -99,11 +107,11 @@ let counting = 0;
 function showHeld(s: NonNullable<typeof state>): void {
   const h = s.held; $('hold').hidden = s.phase === 'lobby' || s.phase === 'tavern' || !!h; $('rest').hidden = !h; document.body.classList.toggle('running', !$('hold').hidden); document.body.classList.toggle('held', !!h); panel.hold(!!h); sheet.hold(!!h); clearInterval(counting); if (!h) return;
   const back = h.back === null ? 0 : performance.now() + h.back * 1000, show = () => digits($('restTitle'), back ? String(Math.max(1, Math.ceil((back - performance.now()) / 1000))) : 'Pause'); show(); if (back) counting = window.setInterval(show, 100);
-  $('restText').textContent = back ? 'Gleich geht es weiter!' : h.by === name ? 'Das Spiel wartet auf euch.' : `${h.by || 'Der Fernseher'} hat das Spiel angehalten.`; $('resume').textContent = back ? 'Doch noch warten' : 'Weiter geht’s';
+  $('restText').textContent = back ? 'Gleich geht es weiter!' : h.by === name ? 'Das Spiel wartet auf euch.' : `${h.by || 'Der Fernseher'} hat das Spiel angehalten.`; $('resume').textContent = back ? 'Doch noch warten' : 'Weiter geht’s'; $('edit').hidden = !!back;
 }
 /** The players look at the TV. So the phone shows only what this player needs now: one movement as a picture, or some words. */
 function showTexts(): void {
-  const s = state; if (!s) return; showHeld(s); if (s.phase === 'yard' && s.yard) return showYard(s.yard); $('more').hidden = true; const lost = s.racing && s.out, wins = s.place === 1, waits = s.phase === 'lobby' || s.phase === 'tavern', atSea = !waits && s.racing;
+  const s = state; if (!s) return; showHeld(s); if (edits) { if (s.held?.back !== null) edit(null); return; } if (s.phase === 'yard' && s.yard) return showYard(s.yard); $('more').hidden = true; const lost = s.racing && s.out, wins = s.place === 1, waits = s.phase === 'lobby' || s.phase === 'tavern', atSea = !waits && s.racing;
   purse.show(s.phase === 'show' || s.phase === 'ending' || (s.phase === 'lobby' && !!s.purse?.fame) ? s.purse : null); if (s.phase === 'show') return showPanel(s);
   // Before the ship leaves, everybody can change the clothes.
   if (waits && !dressed) { view.show('wardrobe'); if ($('dress').hidden) { show('dress'); wardrobe.open(outfit); } return; }

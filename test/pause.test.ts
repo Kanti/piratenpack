@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WebSocket } from 'ws';
 import { Room } from '../src/server/room.ts';
+import { packCry } from '../src/shared/keepsake.ts';
+import { packOutfit, readOutfit } from '../src/shared/outfit.ts';
 
 type M = Record<string, any>;
 const socket = (L: M[]) => ({ readyState: 1, send: (t: string) => { L.push(JSON.parse(t)); }, close() { } }) as unknown as WebSocket;
@@ -30,4 +32,16 @@ test('In the tavern there is nothing to stop, and nonsense changes nothing', () 
 
 test('Who comes back during the break sees it too', () => {
   const { r, ids } = party('market'); r.halt(ids[0], true); const tv: M[] = [], b: M[] = []; r.tvJoins(socket(tv)); assert.equal(tv.at(-1)!.t, 'hold'); r.phoneJoins(socket(b), 'device-of-player-b', 'Bo'); assert.equal(b.filter(m => m.t === 'state').at(-1)!.held.by, 'Ada'); r.shutDown();
+});
+
+test('In a break everybody can change the own poster, also in the race, and the TV shows it at once', () => {
+  const { r, tv, a, ids, q, state } = party('reef'); for (let i = 0; i < 4000 && r.state !== 'race'; i++) { r.steer(ids[0], i, Math.sin(i / 9), 0); r.steer(ids[1], i, Math.sin(i / 9), 0); r.advance(1 / 60); } assert.equal(r.state, 'race'); const crew = () => tv.filter(m => m.t === 'crew').at(-1)!.players.find((p: M) => p.id === ids[0]), old = crew().outfit, next = packOutfit({ ...readOutfit(old)!, body: 2, hat: 3 }); assert.notEqual(old, next);
+  r.dress(ids[0], next, true); forward(r, .1); assert.equal(crew().outfit, old, 'Nobody changes the clothes in a boat');
+  r.halt(ids[0], true); const { time } = q; r.dress(ids[0], next, true); r.rename(ids[0], '  Adele   die Erste und Letzte '); forward(r, 1); assert.equal(crew().outfit, next); assert.equal(crew().name, 'Adele die Erst'); assert.equal(q.time, time, 'The game still waits');
+  assert.equal(a.filter(m => m.t === 'welcome').at(-1)!.name, 'Adele die Erst', 'The phone knows what is left of the name'); assert.equal(state(a).held.by, 'Adele die Erst', 'It still knows who has stopped the game');
+  r.rename(ids[0], '   '); r.rename(ids[0], 7); r.rename('stranger', 'Bo'); forward(r, .1); assert.equal(crew().name, 'Adele die Erst'); r.shutDown();
+});
+
+test('A new cry in a break waits quietly on the TV', () => {
+  const { r, tv, ids } = party('market'), cry = packCry(Float32Array.from({ length: 48000 }, (_, i) => Math.sin(i / 20) * .8), 48000)!; assert.ok(cry); r.halt(ids[0], true); r.keep(ids[0], 'cry', cry); const m = tv.filter(m => m.t === 'keep').at(-1)!; assert.equal(m.data, cry); assert.equal(m.fresh, false); r.shutDown();
 });

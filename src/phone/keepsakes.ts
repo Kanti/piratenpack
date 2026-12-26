@@ -6,26 +6,27 @@ import { Level } from './level.ts';
 import { loudness } from './shout.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const WAITS = 5, SIGN = 'Piraten unterschreiben nicht, sie brüllen! Tipp auf „Arrr!“ und brüll los. Deinen Schrei hören alle, wenn du gewinnst.', SMILE = 'So klingt ein Sieger! Willst du noch ein Foto auf dem Steckbrief?', AGAIN = 'Das ist dein Steckbrief. Du kannst neu brüllen und ein neues Foto machen.', QUIET = 'Willst du ein Foto auf dem Steckbrief? Morgen ist es wieder weg.';
+const WAITS = 5, SIGN = 'Piraten unterschreiben nicht, sie brüllen! Tipp auf „Arrr!“ und brüll los. Deinen Schrei hören alle, wenn du gewinnst.', SMILE = 'So klingt ein Sieger! Willst du noch ein Foto auf dem Steckbrief?', AGAIN = 'Das ist dein Steckbrief. Hier änderst du Namen, Schrei und Foto. Tipp einfach drauf.', NAMED = 'Das ist dein Steckbrief. Tipp auf den Namen, wenn du ihn ändern willst.', QUIET = 'Willst du ein Foto auf dem Steckbrief? Morgen ist es wieder weg.';
 /** From dark ink to old paper. An old printing press knows only one colour. */
 const INK = [44, 30, 52], PAPER = [240, 221, 178];
 
 export class Keepsakes {
-  private stream: MediaStream | null = null; private context: AudioContext | null = null; private busy = false; private timer = 0; private photo = false; private cried = false; private video = $<HTMLVideoElement>('film'); private picture = $<HTMLCanvasElement>('own'); private turn = 0; private level = new Level();
-  /** portrait: paints the own pirate. send: null takes it back. done: the player goes on. */
-  constructor(private portrait: (c: HTMLCanvasElement) => void, private send: (what: Keepsake, data: string | null) => void, done: () => void) {
+  private stream: MediaStream | null = null; private context: AudioContext | null = null; private busy = false; private timer = 0; private photo = false; private cried = false; private again = false; private name = ''; private video = $<HTMLVideoElement>('film'); private picture = $<HTMLCanvasElement>('own'); private turn = 0; private level = new Level();
+  /** portrait: paints the own pirate. send: null takes it back. rename: the player has written a new name. done: the player goes on. */
+  constructor(private portrait: (c: HTMLCanvasElement) => void, private send: (what: Keepsake, data: string | null) => void, rename: (name: string) => void, done: () => void) {
+    const alias = $<HTMLInputElement>('alias'); alias.onchange = () => { const now = alias.value.trim(); if (now && now !== this.name) rename(this.name = now); alias.value = this.name; }; alias.onkeydown = e => { if (e.key === 'Enter') alias.blur(); };
     $('extras').before(this.level.e); this.picture.width = FACE.w; this.picture.height = FACE.h; $('enough').onclick = () => { this.close(); done(); }; $('drop').onclick = () => { this.photo = false; this.send('face', null); this.show(); }; $('snap').onclick = () => { if (this.stream) this.take(); else void this.look(); }; $('arrr').onclick = () => void this.listen();
   }
   /** A phone without a secure address has neither a camera nor a microphone. There this page makes no sense. */
   static get works(): boolean { return !!navigator.mediaDevices?.getUserMedia; }
-  /** cried: the server has a cry of this player */
-  open(name: string, cried: boolean): void { this.cried = cried; $('alias').textContent = name; $('snap').hidden = $('arrr').hidden = false; this.tip(!cried ? SIGN : this.photo ? AGAIN : SMILE); this.show(); clearInterval(this.timer); this.timer = window.setInterval(() => { if (!this.photo && !this.stream) this.portrait(this.picture); }, 120); }
+  /** cried: the server has a cry of this player. again: the player only wants to change something. */
+  open(name: string, cried: boolean, again = false): void { this.cried = cried; this.again = again; $<HTMLInputElement>('alias').value = this.name = name; $('snap').hidden = $('arrr').hidden = !Keepsakes.works; this.tip(!Keepsakes.works ? NAMED : again || (cried && this.photo) ? AGAIN : cried ? SMILE : SIGN); this.show(); clearInterval(this.timer); this.timer = window.setInterval(() => { if (!this.photo && !this.stream) this.portrait(this.picture); }, 120); }
   /** Also stops the camera and the microphone. */
   close(): void { clearInterval(this.timer); this.timer = 0; this.turn++; this.busy = false; this.blind(); this.deaf(); }
   /** The evening is over, and the server has thrown everything away. */
   forget(): void { this.photo = this.cried = false; }
   private tip(text: string): void { $('tip').textContent = text; }
-  private show(): void { $('mug').classList.toggle('films', !!this.stream); $('mug').classList.toggle('taken', this.photo && !this.stream); $('drop').hidden = !this.photo || !!this.stream; $('snap').textContent = this.stream ? 'Auslösen' : this.photo ? 'Neues Foto' : 'Foto'; const b = $('arrr'), silent = b.hidden; b.textContent = b.classList.contains('on') ? 'BRÜLL!' : this.cried ? 'Noch mal!' : 'Arrr!'; $('extras').dataset.next = !this.cried && !silent ? 'cry' : !this.photo ? 'face' : ''; $('enough').textContent = this.cried || this.photo ? 'Fertig' : 'Später'; }
+  private show(): void { $('mug').classList.toggle('films', !!this.stream); $('mug').classList.toggle('taken', this.photo && !this.stream); $('drop').hidden = !this.photo || !!this.stream; $('snap').textContent = this.stream ? 'Auslösen' : this.photo ? 'Neues Foto' : 'Foto'; const b = $('arrr'), silent = b.hidden; b.textContent = b.classList.contains('on') ? 'BRÜLL!' : this.cried ? 'Noch mal!' : 'Arrr!'; $('extras').dataset.next = !this.cried && !silent ? 'cry' : !this.photo ? 'face' : ''; $('enough').textContent = this.cried || this.photo || this.again ? 'Fertig' : 'Später'; }
 
   // ---------------------------------------------------------------- The photo
   private async look(): Promise<void> {

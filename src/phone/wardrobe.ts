@@ -29,7 +29,8 @@ export class Wardrobe {
     $('dress').addEventListener('pointerup', e => { const d = this.from === null ? 0 : e.clientX - this.from; this.from = null; if (Math.abs(d) > 36) this.turn(d < 0 ? 1 : -1); });
     addEventListener('keydown', e => { if ($('dress').hidden) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.turn(e.key === 'ArrowLeft' ? -1 : 1); });
   }
-  open(outfit: string): void { this.outfit = readOutfit(outfit)!; this.show(); }
+  /** captain: the hat of the captain covers each other hat, so there is none to choose. */
+  open(outfit: string, captain = false): void { this.outfit = readOutfit(outfit)!; const hat = $('drawers').querySelector<HTMLElement>('[data-part=hat]')!; hat.hidden = captain; if (captain && this.drawer === 'hat') this.drawer = 'body'; this.show(); }
   private turn(step: number): void { this.change(turnPart(this.outfit, this.drawer, step)); }
   private change(o: Outfit): void {
     this.outfit = o; const word = packOutfit(o); this.wear(word); navigator.vibrate?.(9); this.show();

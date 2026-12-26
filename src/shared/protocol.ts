@@ -64,6 +64,7 @@ export type FromPhone =
   | { t: 'find'; short: string }   // the start page looks for the party with this short code
   | { t: 'hello'; room: string; key: string; device: string; name: string; outfit?: string }   // outfit: the one from the last party
   | { t: 'outfit'; outfit: string; done: boolean }
+  | { t: 'name'; name: string }   // a new name on the own poster
   | { t: 'steer'; n: number; x: number; y: number }   // x from -1 (left) to 1 (right), y from -1 (back) to 1 (forward)
   | { t: 'keep'; what: Keepsake; data: string | null }   // a photo for the poster or an own cry, null takes it back
   | { t: 'go' }

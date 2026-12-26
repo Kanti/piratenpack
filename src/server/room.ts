@@ -180,9 +180,10 @@ export class Room {
   }
   private stranger(id: string, device: string): Player { return { id, device, name: '', color: 0, outfit: '', dressed: false, ws: null, bot: false, test: false, ms: null, ms95: null, parts: null, load: null, n: 0, at: 0, hold: 0, since: Date.now(), low: [0, 0], high: [0, 0], feeling: new Feeling(), face: null, cry: null, kept: 0 }; }
 
+  private welcome(s: Player): void { send(s.ws, { t: 'welcome', id: s.id, color: s.color, name: s.name, outfit: s.outfit, dressed: s.dressed }); }
   private greet(s: Player): void {
     this.sentState.delete(s.id);
-    send(s.ws, { t: 'welcome', id: s.id, color: s.color, name: s.name, outfit: s.outfit, dressed: s.dressed }); s.feeling = new Feeling();
+    this.welcome(s); s.feeling = new Feeling();
     this.crew();
     if (this.phase === 'practice') this.sendPhase();
     this.sendStates();
@@ -200,16 +201,22 @@ export class Room {
     this.sendStates();
   }
 
-  /** A player chooses clothes. done: the figure is ready. While the boats are in the water nobody changes it. */
+  /** A player chooses clothes. done: the figure is ready. While the boats are in the water nobody changes it, except in a break. */
   dress(id: string, outfit: unknown, done: boolean): void {
-    const s = this.players.find(q => q.id === id), o = readOutfit(outfit); if (!s || !o || this.phase === 'practice' || this.phase === 'race' || this.phase === 'ending') return;
+    const s = this.players.find(q => q.id === id), o = readOutfit(outfit); if (!s || !o || (!this.held && (this.phase === 'practice' || this.phase === 'race' || this.phase === 'ending'))) return;
     s.outfit = packOutfit(o); s.dressed = done; this.crewStale = true; this.onChange(false);
+  }
+
+  /** A new name on the own poster. The phone gets back what is left of it. */
+  rename(id: string, name: unknown): void {
+    const s = this.players.find(q => q.id === id); if (!s || typeof name !== 'string' || !name.trim()) return; const to = clean(name);
+    if (to !== s.name) { const own = this.held?.by === s.name; s.name = to; this.crewStale = true; this.onChange(false); if (own) { this.held = { ...this.held!, by: to }; this.sendHeld(); } else this.sendStates(); } this.welcome(s);
   }
 
   /** A photo for the poster, or an own cry. Nothing of it goes into a log. The file of the party has it only until the evening ends. */
   keep(id: string, what: unknown, data: unknown): void {
     const s = this.players.find(q => q.id === id), now = Date.now(); if (!s || (what !== 'face' && what !== 'cry') || !(data === null || (what === 'face' ? isFace(data) : isCry(data))) || (data && now - s.kept < KEEPS)) return; if (data) s.kept = now;
-    const kept = s[what] = data as string | null; send(this.tv, { t: 'keep', id, what, data: kept, fresh: true }); if (what === 'cry') { const { cries } = this.evening.night; if (data) cries.add(id); else cries.delete(id); this.sendStates(); } this.onChange(!data);
+    const kept = s[what] = data as string | null; send(this.tv, { t: 'keep', id, what, data: kept, fresh: !this.held }); if (what === 'cry') { const { cries } = this.evening.night; if (data) cries.add(id); else cries.delete(id); this.sendStates(); } this.onChange(!data);
   }
   private sendKeepsakes(): void { for (const s of this.players) for (const what of ['face', 'cry'] as const) if (s[what]) send(this.tv, { t: 'keep', id: s.id, what, data: s[what], fresh: false }); }
   /** After the evening all photos and cries are gone. */
@@ -351,7 +358,7 @@ export class Room {
 
   /** Goes forward by a short time. The timer calls it 60 times per second. */
   advance(dt: number): void {
-    if (this.held) { if (this.held.back === null || (this.held.back -= dt) > 0) return; this.held = null; this.sendHeld(); }
+    if (this.held) { if (this.crewStale && this.tv) this.crew(); if (this.held.back === null || (this.held.back -= dt) > 0) return; this.held = null; this.sendHeld(); }
     if (!this.waiting && this.tv) this.evening.clock += dt;
     if (this.phase === 'show') return this.play(dt);
     if (this.paused && (this.alone = this.ready.length ? 0 : this.alone + dt) > FORGETS) return this.startAgain();
