@@ -50,7 +50,7 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
   ] },
   customs: { name: 'Zoll', runs: [
     { name: 'Heiles Schiff, lügen', choices: { storm: 'done' }, gear: 'eyepatch', todo: ['Als Zoll: Spick mit der Augenklappe, lass jemanden öffnen.', 'Als Schmuggler: Lüg und steck Dublonen zu.', 'Am Ende: Sag dem Hafenmeister die Wahrheit.'] },
-    { name: 'Krummer Mast, ehrlich', choices: { storm: 'close' }, todo: ['Als Zoll: Lass alle ohne Kontrolle durch.', 'Als Schmuggler: Sag die Wahrheit.', 'Am Ende: Der Hafenmeister soll mitkommen.'] },
+    { name: 'Krummer Mast, ehrlich', choices: { storm: 'close' }, todo: ['Als Zoll: Öffne nur bei einem.', 'Als Schmuggler: Sag die Wahrheit.', 'Am Ende: Der Hafenmeister soll mitkommen.'] },
     { name: 'Große Runde', choices: { storm: 'failed' }, bots: 7, todo: ['Zwei sind beim Zoll. Weiß jeder, zu wem er gehört?', 'Am Ende: Ihr fahrt im Kreis.'] },
   ] },
   glitter: { name: 'Farbensuche', runs: [

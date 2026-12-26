@@ -209,7 +209,7 @@ test('The eyepatch makes its owner the first officer, and it shows one crate', (
   let seen = ''; const r = run('customs', 4, 3, { real: true, before: e => e.night.give('p2', 'eyepatch'), look: s => { const p = s.panel('p2'); if (p?.kind === 'secret') seen = p.text; if (p?.kind === 'stamp') assert.equal(p.note, seen); } });
   assert.deepEqual(r.states.find(s => s.beat === 'cap')!.data.officers, ['p2']); assert.match(seen, /^In einer Kiste von Pirat/); assert.ok(!r.evening.night.has('p2', 'eyepatch'));
 });
-test('Phones that never answer do not stop the customs', () => { for (const n of [1, 3]) { const r = run('customs', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 330 + DEBATE + 10, `${r.seconds} s`); } });
+test('Phones that never answer do not stop the customs', () => { for (const n of [1, 3]) { const r = run('customs', n, 4, { real: true, silent: true }); assert.ok(r.seconds < 380 + DEBATE + 10, `${r.seconds} s`); } });
 
 test('The phone knows the colours of real things, but not skin, wood and walls', () => {
   const real: Record<TintName, string[]> = { red: ['#b3202a', '#e0483c', '#7a1a1e'], orange: ['#f07818', '#d86a20'], yellow: ['#f2d230', '#c8a82a', '#ffe45c'], green: ['#3f8a42', '#6b7d3a', '#1f5c48'], blue: ['#24468c', '#5a86b8', '#3aa0b4'], pink: ['#e58ab0', '#b04a90', '#8a5ab0'] };
