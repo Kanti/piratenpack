@@ -42,14 +42,14 @@ export function* wheel(s: Show): Script {
 
   // The hat falls on the head of the winner.
   const crew = s.crew.filter(m => real(m.id)), sum = new Map(crew.map(m => [m.id, of(m.id)])), L = [...sum].sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0])), boss = L[0]![0]; order = [...L.map(([id]) => id), ...order.filter(id => !real(id))]; s.panel = before;
-  s.play('stop', { captain: boss }); s.mood('all', 'calm'); yield* s.say('k406'); s.tags(Object.fromEntries(s.crew.map(m => [m.id, { text: rounds(of(m.id)), tone: m.id === boss ? 'gold' as const : undefined }]))); yield 1.5;
+  s.play('stop', { captain: boss }); s.mood('all', 'calm'); s.soon(`Aye aye, Kapitän ${s.name(boss)}!`); yield* s.say('k406'); s.tags(Object.fromEntries(s.crew.map(m => [m.id, { text: rounds(of(m.id)), tone: m.id === boss ? 'gold' as const : undefined }]))); yield 1.5;
   s.tags(null); s.play('crown'); s.panel = id => ({ kind: 'look', key: 'crown', glad: id === boss, title: id === boss ? 'Du bist Kapitän!' : `${s.name(boss)} ist Kapitän!`, small: id === boss ? 'Der Hut gehört dir bis zum Ende der Reise.' : `Du hast ${rounds(of(id))} geschafft.` });
   yield 1.05; s.captain(boss); s.mood([boss], 'joy'); yield .8; yield* s.say('k407'); yield* s.call(`Aye aye, Kapitän ${s.name(boss)}!`); if (crew.length > 2) yield* s.say('k408');
   s.start('k409'); yield* s.praise(byPlace(crew.map(m => ({ id: m.id, score: Math.round(of(m.id) * 10) })), WEIGHT.early), 4.6);
   if (crew.length > 1) { night.medal('wheel', 'Drehwurm', 'hat am Steuerrad am meisten gekurbelt', sum); night.medal('wheel', 'Bleiarm', 'hat am Steuerrad am wenigsten gekurbelt', L.map(([id, n]) => [id, -n] as const)); night.remember('Wer hat den Kampf ums Steuerrad gewonnen?', s.name(boss), crew.map(m => m.name)); }
 
   // Only the captain has a word now.
-  s.play('question'); s.mood([boss], 'calm'); yield* s.say('k410'); s.board({ slips: WAYS.map(o => ({ ...o })), across: 2 });
+  s.play('question'); s.mood([boss], 'calm'); s.board({ slips: WAYS.map(o => ({ ...o })), across: 2 }); yield* s.say('k410');
   const answers = yield* s.ask<number>({ seconds: CHOOSES, once: true, least: 1, who: m => m.id === boss, panel: (_, a) => ({ kind: 'choice', key: 'route', title: 'Wohin, Kapitän?', options: WAYS, chosen: a === undefined ? [] : [a], fixed: true }), read: v => typeof v === 'number' && WAYS[v] ? v : undefined, others: () => ({ kind: 'look', key: 'waits', title: 'Der Kapitän entscheidet!', small: 'Ruf laut, wohin du willst!' }) });
   const way = answers.get(boss) ?? Math.floor(s.random() * 2); s.board({ slips: WAYS.map((o, i) => ({ ...o, tone: i === way ? 'gold' as const : 'dim' as const })), across: 2 }); yield 1.2; s.board(null); s.panel = before; yield* turn(s, way);
 }

@@ -29,6 +29,8 @@ export interface Ask<T> {
   bot?: (id: string) => T;
   /** It does not end before this time, also when all have answered. */
   least?: number;
+  /** Krakeel reads this aloud in the meantime. after: seconds until he begins. A sentence that has begun always comes to its end. */
+  reads?: { after?: number; texts: readonly string[] };
   /** When all have answered, it waits so many seconds more. Who changes the answer in that time starts it again. */
   settle?: number;
   /** The first answer counts. */
@@ -116,7 +118,10 @@ export class Show {
   /** Krakeel trusts the crew more, or less. */
   trust(n: number): void { this.night.trust += n; this.note(n > 0 ? 'Krakeel vertraut euch mehr.' : 'Krakeel merkt sich das.', n > 0 ? 'good' : 'bad'); }
   /** The crew has found a clue. */
-  clue(id: string): void { if (!this.night.clues.has(id)) { this.night.clues.add(id); this.note('Neue Spur: die Nacht vor der Insel', 'gold'); } }
+  clue(id: string): void { if (!this.night.clues.has(id)) { this.night.clues.add(id); this.note('Neue Spur: die Nacht vor der Insel', 'gold'); this.traced = !this.night.answered.has('k1608'); } }
+  private traced = false;
+  /** Krakeel does not like the first clue at all. He says so after the next sentence, or now. */
+  *doubt(): Script { if (this.traced) { this.traced = false; this.night.answered.add('k1608'); yield this.start('k1608'); } }
   /** Each secret goes to another player, so that all have something to say. One or two players get all of them. */
   secrets(...L: readonly string[]): (id: string) => string | undefined { const ids = this.mix(this.ids.filter(id => !id.startsWith('guest-'))), M = this.mix(L); return ids.length <= 2 ? id => M.filter((_, i) => ids[i % ids.length] === id).slice(0, 2).join(' ') || undefined : id => M[ids.indexOf(id)]; }
 
@@ -127,7 +132,7 @@ export class Show {
 
   // ---------------------------------------------------------------- Speaking
   /** One sentence. The script goes on when it is over. */
-  *say(...lines: string[]): Script { for (const line of lines) { this.start(line); yield this.seconds(line) + BREATH; yield* this.answer(); yield* this.greet(); } }
+  *say(...lines: string[]): Script { for (const line of lines) { this.start(line); yield this.seconds(line) + BREATH; yield* this.doubt(); yield* this.answer(); yield* this.greet(); } }
   /** Starts a sentence, and the script goes on at once. The answer is how long it takes. */
   start(line: string): number { this.speak(speakerOf(line), line, this.text(line)); return this.seconds(line) + BREATH; }
   /** Somebody in the crew cheers, boos or throws something. who: for this figure. The TV says it, because it knows who is in the picture. */
@@ -153,8 +158,10 @@ export class Show {
   /** A sentence with a name or a number in it. It has no recording, so the server speaks it. */
   *call(text: string, who: Who = 'krakeel'): Script {
     let s = this.aloud(who, text); if (s === null) { const from = this.clock; yield () => (s = this.aloud(who, text)) !== null || this.clock - from > LATE; }
-    this.speak(who, null, text); yield (typeof s === 'number' ? s + .25 : callSeconds(text)) + BREATH;
+    yield this.hail(text, who);
   }
+  /** Starts such a sentence, and the script goes on at once. The answer is how long it takes. */
+  hail(text: string, who: Who = 'krakeel'): number { const s = this.aloud(who, text); this.speak(who, null, text); return (typeof s === 'number' ? s + .25 : callSeconds(text)) + BREATH; }
   /** This sentence comes in some seconds. So the server can make it now, and nobody waits. */
   soon(text: string, who: Who = 'krakeel'): void { this.aloud(who, text); }
   private speak(who: Who, line: string | null, text: string): void { this.state = { ...this.state, say: { n: ++this.count, at: this.clock, who, line, text } }; this.news = true; }
@@ -184,19 +191,24 @@ export class Show {
     this.panel = id => { const m = this.crew.find(c => c.id === id); return m && asked(m) ? { left: left(), long: q.seconds, ...q.panel(id, answers.get(id)) } : q.others?.(id) ?? before(id); };
     this.onAct = (id, key, v) => { const m = this.crew.find(c => c.id === id); if (!m || !asked(m) || (q.once && answers.has(id)) || q.panel(id, answers.get(id)).key !== key) return; const a = q.read(v, id); if (a !== undefined) take(id, a); };
     this.time(q.seconds); news();
+    const texts = [...q.reads?.texts ?? []]; for (const text of texts) this.soon(text); let free = start + (q.reads?.after ?? 0), wanted: number | null = null;
+    const reading = (): boolean => {
+      if (this.clock < free) return true; const text = texts[0]; if (text === undefined || this.clock - start >= q.seconds) return false;
+      wanted ??= this.clock; if (this.aloud('krakeel', text) === null && this.clock - wanted <= LATE) return true; texts.shift(); wanted = null; free = this.clock + this.hail(text); return true;
+    };
     yield () => {
       for (const m of this.crew) if (m.bot && asked(m) && !answers.has(m.id)) { let p = plans.get(m.id); if (p === undefined) plans.set(m.id, p = Math.min(q.seconds * .8, 1.5 + this.random() * Math.min(9, q.seconds * .55))); if (this.clock - start >= p) { const v = q.bot ? q.bot(m.id) : q.read(answerOf(q.panel(m.id, undefined), this.random), m.id); if (v !== undefined) take(m.id, v); else plans.set(m.id, p + 1); } }
-      return this.clock - start >= q.seconds || (this.clock - start >= (q.least ?? .5) && this.clock - changed >= (q.settle ?? 0) && !open().length);
+      if (reading()) return false; return this.clock - start >= q.seconds || (this.clock - start >= (q.least ?? .5) && this.clock - changed >= (q.settle ?? 0) && !open().length);
     };
     yield .5; this.time(null); this.onAct = () => { }; this.panel = before; this.waiting([]); return answers;
   }
   /** Who has voted for what in the last decision */
   votes: ReadonlyMap<string, number> = new Map();
   /** The crew decides by majority, without the sailors who only help. When all are equal, the captain decides, or else luck. */
-  *decide(key: string, title: string, options: readonly Option[], more: { /** a secret for this one */ hint?: (id: string) => string | undefined; bot?: (id: string) => number } = {}): Script<number> {
+  *decide(key: string, title: string, options: readonly Option[], more: { /** the recording that asks the question and tells the options */ says: string; /** a secret for this one */ hint?: (id: string) => string | undefined; bot?: (id: string) => number }): Script<number> {
     const show = (A: Map<string, number>, won?: number) => this.board({ big: title, slips: options.map((o, i) => ({ text: o.text, small: o.small, icon: o.icon, by: [...A].filter(([, v]) => v === i).map(([id]) => id), tone: won === undefined ? undefined : won === i ? 'gold' : 'dim' })), across: options.length });
-    const A = new Map<string, number>(); show(A);
-    const answers = yield* this.ask<number>({ seconds: DEBATE, least: 2, settle: SETTLES, who: m => !m.id.startsWith('guest-'), panel: (id, a) => ({ kind: 'choice', key, title, small: 'Redet darüber! Ihr habt Zeit.', options, chosen: a === undefined ? [] : [a], hint: more.hint?.(id) }), bot: more.bot, read: v => typeof v === 'number' && options[v] ? v : undefined, onAnswer: (id, v) => { A.set(id, v); show(A); } }); this.votes = answers;
+    const A = new Map<string, number>(); show(A); const long = this.start(more.says);
+    const answers = yield* this.ask<number>({ seconds: DEBATE, least: Math.max(2, long), settle: SETTLES, who: m => !m.id.startsWith('guest-'), panel: (id, a) => ({ kind: 'choice', key, title, small: 'Redet darüber! Ihr habt Zeit.', options, chosen: a === undefined ? [] : [a], hint: more.hint?.(id) }), bot: more.bot, read: v => typeof v === 'number' && options[v] ? v : undefined, onAnswer: (id, v) => { A.set(id, v); show(A); } }); this.votes = answers;
     const n = options.map((_, i) => [...answers.values()].filter(v => v === i).length), most = Math.max(...n), best = n.flatMap((q, i) => q === most ? [i] : []), boss = answers.get(this.night.captain ?? ''), won = best.length === 1 ? best[0]! : boss !== undefined && best.includes(boss) ? boss : this.one(best);
     show(answers, won); yield 1.5; this.board(null); return won;
   }

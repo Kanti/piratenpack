@@ -23,6 +23,7 @@ export const LINES = {
   r23: 'Dann muss die Möwe allein hinein. Haltet euch fest!',
   r13: 'Geschafft. Aber nur gerade so.',
   r8: 'Moment. Warum wird es so dunkel?',
+  r24: 'Kurze Flaute! Euer Abend ist noch da, mit allem Ruhm und allen Dublonen. Wer fehlt, scannt den Code und tippt auf Anheuern!',
 };
 export type Line = keyof typeof LINES;
 

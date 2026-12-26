@@ -42,5 +42,6 @@ export const LINES = {
   k1023: 'Jetzt hat er sich auch noch im Seil verheddert! Für jeden Treffer gibt es Ruhm.',
   k1024: 'Jetzt hat er sich auch noch im Seil verheddert! Nur diesen Teil erzählen wir weiter. Der bringt wenigstens etwas Ruhm.',
   k1025: 'Der Rauch zieht ab. Und was ist das da hinten? Das muss der Felsen mit dem Auge sein!',
+  k1043: 'Sagt niemals! Oder fragt ihn, was er von mir will. Aber gebt mich bloß nicht her!',
 } as const;
 export type Line = keyof typeof LINES;

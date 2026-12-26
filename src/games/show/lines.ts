@@ -12,6 +12,7 @@ export const LINES = {
   k1605: 'Kraaa! Ein blinder Passagier!',
   k1606: 'Leise! Da schläft jemand in der Hängematte.',
   k1607: 'Na so was! Da ist jemand wieder wach!',
+  k1608: 'Eine neue Spur? Ach was. Vergesst sie ganz schnell wieder!',
   b1601: 'Wer mit Essen wirft, der wischt auch auf!',
   b1602: 'Prost, ihr Halunken! Aber bezahlt wird trotzdem!',
   t1601: 'Die Tomate kostet zwei Dublonen!',

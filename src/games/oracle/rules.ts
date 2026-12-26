@@ -9,6 +9,8 @@ import { RIDDLES, choose, type Level, type Question } from './riddles.ts';
 const PRESS = 9, AGAIN = 5, ANSWER = 8, CHOOSE = 8, EARLY = 1.6, TELLS = 40, LOOT = 15, MOST_TRIES = 2;
 export const questionsFor = (n: number): number => n <= 4 ? 6 : 7;
 
+/** The answer as a sentence of its own */
+const right = (text: string): string => /[.!?]$/.test(text) ? text : `${text}.`;
 export function oracle(s: Show, many = questionsFor(s.crew.length)): Script { const take = (level: Level) => s.mix(RIDDLES[level]).slice(0, many), riddles = { easy: take('easy'), normal: take('normal'), hard: take('hard') }; s.needs(...Object.values(riddles).flat().map(q => q.line!)); return gaze(s, many, riddles); }
 function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]>): Script {
   const { night } = s, watch = (title = 'Schau nach vorn!', small?: string): Panel => ({ kind: 'look', key: `watch-${title}`, title, small }), real = s.ids; s.panel = () => watch(); s.invite(3);
@@ -18,10 +20,10 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
   // The rock opens its eye.
   s.play('rock'); s.mood('all', 'fear'); yield 1.6; yield* s.say('k1101'); s.play('opens'); yield 1.8; yield* s.say('o1102', 'k1103');
   yield* s.say('o1104');
-  s.play('offer'); const offering = (['loot', 'story', 'challenge'] as const)[yield* s.decide('offering', 'Was bekommt das Auge?', [{ text: 'Beute geben', small: `Jeder zahlt ${LOOT} Dublonen, die Fragen sind leicht`, icon: 'loot' }, { text: 'Geschichte erzählen', small: 'Einer erzählt laut etwas Peinliches', icon: 'tale' }, { text: 'Herausfordern', small: 'Schwere Fragen, doppelter Ruhm', icon: 'dare' }])]!; night.choices.offering = offering; s.set({ offering });
+  s.play('offer'); const offering = (['loot', 'story', 'challenge'] as const)[yield* s.decide('offering', 'Was bekommt das Auge?', [{ text: 'Beute geben', small: `Jeder zahlt ${LOOT} Dublonen, die Fragen sind leicht`, icon: 'loot' }, { text: 'Geschichte erzählen', small: 'Einer erzählt laut etwas Peinliches', icon: 'tale' }, { text: 'Herausfordern', small: 'Schwere Fragen, doppelter Ruhm', icon: 'dare' }], { says: 'o1141' })]!; night.choices.offering = offering; s.set({ offering });
   if (offering === 'loot') { s.play('loot'); yield* s.pay(new Map(real.map(id => [id, -LOOT])), 2); yield* s.say('o1105'); }
   else if (offering === 'story') {
-    const L = s.active.filter(m => real.includes(m.id)), teller = (L.find(m => m.id === night.teased) ?? s.one(L.length ? L : s.crew)).id; s.play('story', { teller }); s.tags({ [teller]: { text: 'Du!', tone: 'gold' } }); s.mood([teller], 'fear'); yield* s.say('o1106');
+    const L = s.active.filter(m => real.includes(m.id)), teller = (L.find(m => m.id === night.teased) ?? s.one(L.length ? L : s.crew)).id; s.play('story', { teller }); s.soon(`${s.name(teller)}!`, 'oracle'); s.tags({ [teller]: { text: 'Du!', tone: 'gold' } }); s.mood([teller], 'fear'); yield* s.say('o1106'); yield* s.call(`${s.name(teller)}!`, 'oracle');
     yield* s.ask<true>({ seconds: TELLS, who: m => m.id === teller, once: true, least: 6, read: v => v === 0 ? true : undefined, bot: () => true, panel: () => ({ kind: 'choice', key: 'story', title: 'Erzähl etwas Peinliches!', small: 'Laut, damit es alle hören.', options: [{ text: 'Fertig' }, { text: 'Mir fällt nichts ein', off: true }], chosen: [] }), others: () => watch('Hör gut zu!', `${s.name(teller)} erzählt etwas Peinliches.`) });
     s.tags(null); s.play('laugh'); s.mood('all', 'joy'); yield .6; yield* s.say('o1107');
   } else { s.play('dare'); s.mood('all', 'grim'); yield* s.say('o1108'); }
@@ -32,7 +34,9 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
   const level = offering === 'loot' ? 'easy' : offering === 'challenge' ? 'hard' : 'normal', questions = choose(night.moments, riddles[level], many, L => s.mix(L)), glad: Line[] = ['o1112', 'o1113', 'o1114'], angry: Line[] = ['o1115', 'o1116', 'o1117']; let rights = 0, fails = 0, stuck = false;
   const curse = function* (victim: string): Script { s.play('curse', { victim }); s.mood([victim], 'fear'); yield .7; const through = night.curse(victim); if (through) { add(got, victim); s.play('hit', { victim, curses: curses() }); s.mood([victim], 'sad'); s.panel = id => id === victim ? watch('Verflucht!', 'In der Höhle wird es schwerer für dich.') : watch(); if (stuck) yield 1.5; else yield* s.say('k1119'); stuck = true; } else { s.play('guard', { victim }); s.mood([victim], 'joy'); yield* s.say('k1120'); } };
 
+  for (const id of s.ids) s.soon(`${s.name(id)}!`, 'oracle');
   for (const [i, q] of questions.entries()) {
+    if (!q.line) s.soon(q.text, 'oracle'); s.soon(right(q.right), 'oracle');
     const slips = s.mix([q.right, ...s.mix(q.wrong).slice(0, offering === 'loot' ? 2 : 3)]), out = new Set<string>(), early = new Set<string>(), tried = new Set<number>();
     const board = (o: { answers?: boolean; now?: number; right?: boolean } = {}) => s.board({ big: q.text, small: q.more, ...(o.answers && { slips: slips.map((text, k): Slip => ({ text, tone: o.right && text === q.right ? 'gold' : o.now === k ? 'bad' : o.right || tried.has(k) ? 'dim' : undefined })), across: 2, split: true }) });
     const button = (id: string, state: 'wait' | 'go' | 'early' | 'out'): Panel => ({ kind: 'buzzer', key: `buzz${i}`, title: state === 'go' ? 'Wer weiß es?' : state === 'early' ? 'Zu früh gedrückt!' : state === 'out' ? 'Du warst schon dran' : 'Hör zu!', state, points: points.get(id) ?? 0, curses: night.cursed(id) });
@@ -42,17 +46,17 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
     let solved = false, pressed = false;
     for (let k = 0; k < MOST_TRIES && !solved && s.active.some(m => !out.has(m.id)); k++) {
       const who = yield* race(s, k ? AGAIN : PRESS, out, k ? new Set() : early, button); if (!who) break; pressed = true;
-      s.play('answer', { step: who }); s.mood([who], 'fear'); board({ answers: true }); yield .4;
-      const A = yield* s.ask<number>({ seconds: ANSWER, who: m => m.id === who, once: true, read: v => typeof v === 'number' && slips[v] !== undefined && !tried.has(v) ? v : undefined, bot: () => s.random() < .55 ? slips.indexOf(q.right) : slips.findIndex((_, j) => slips[j] !== q.right && !tried.has(j)), panel: (_, a) => ({ kind: 'choice', key: `answer${i}-${k}`, title: 'Und? Was ist es?', options: slips.map((text, j) => ({ text, off: tried.has(j) })), chosen: a === undefined ? [] : [a], fixed: true }), others: () => watch('Schau nach vorn!', `${s.name(who)} antwortet.`) }), a = A.get(who);
+      s.play('answer', { step: who }); s.mood([who], 'fear'); board({ answers: true }); const says = s.hail(`${s.name(who)}!`, 'oracle'); yield .4;
+      const A = yield* s.ask<number>({ seconds: ANSWER, least: says - .4, who: m => m.id === who, once: true, read: v => typeof v === 'number' && slips[v] !== undefined && !tried.has(v) ? v : undefined, bot: () => s.random() < .55 ? slips.indexOf(q.right) : slips.findIndex((_, j) => slips[j] !== q.right && !tried.has(j)), panel: (_, a) => ({ kind: 'choice', key: `answer${i}-${k}`, title: 'Und? Was ist es?', options: slips.map((text, j) => ({ text, off: tried.has(j) })), chosen: a === undefined ? [] : [a], fixed: true }), others: () => watch('Schau nach vorn!', `${s.name(who)} antwortet.`) }), a = A.get(who);
       if (a !== undefined && slips[a] === q.right) {
-        solved = true; add(points, who); s.panel = () => watch(); s.play('right'); board({ answers: true, right: true }); s.mood([who], 'joy'); yield .5; yield* s.say(glad[rights++ % glad.length]!); s.board(null); s.play('choose');
+        solved = true; add(points, who); s.panel = () => watch(); s.play('right'); board({ answers: true, right: true }); s.mood([who], 'joy'); yield .5; yield* s.call(right(q.right), 'oracle'); yield* s.say(glad[rights++ % glad.length]!); s.board(null); s.play('choose');
         const L = s.ids.filter(id => id !== who), V = yield* s.ask<number>({ seconds: CHOOSE, who: m => m.id === who, once: true, read: v => typeof v === 'number' && L[v] ? v : undefined, bot: () => Math.floor(s.random() * L.length), panel: (_, b) => ({ kind: 'choice', key: `curse${i}`, title: 'Wen verfluchst du?', options: L.map(id => ({ text: s.name(id), who: id, small: night.cursed(id) ? `${night.cursed(id)} ${night.cursed(id) > 1 ? 'Flüche' : 'Fluch'}` : undefined })), chosen: b === undefined ? [] : [b], fixed: true }), others: () => watch('Oh oh!', `${s.name(who)} sucht ein Opfer aus.`) }); yield* curse(L[V.get(who) ?? Math.floor(s.random() * L.length)]!);
       } else {
         out.add(who); add(wrongs, who); if (a !== undefined) tried.add(a); s.panel = () => watch(); s.play('wrong'); board({ answers: true, now: a }); s.mood([who], 'sad'); yield .4; yield* s.say(a === undefined ? 'o1118' : angry[fails++ % angry.length]!); yield* curse(who);
         if (k < MOST_TRIES - 1 && slips.length - tried.size > 1 && s.active.some(m => !out.has(m.id))) { s.play('ask', { step: null, victim: null }); board(); yield* s.say('k1123'); } else break;
       }
     }
-    if (!solved) { s.panel = () => watch(); s.play('reveal', { step: null, victim: null }); board({ answers: true, right: true }); yield* s.say(pressed ? 'o1122' : 'o1121'); yield 1.4; } s.board(null);
+    if (!solved) { s.panel = () => watch(); s.play('reveal', { step: null, victim: null }); board({ answers: true, right: true }); yield* s.say(pressed ? 'o1122' : 'o1121'); yield* s.call(right(q.right), 'oracle'); yield .4; } s.board(null);
   }
 
   // The eye has seen enough.
@@ -65,7 +69,7 @@ function* gaze(s: Show, many: number, riddles: Record<Level, readonly Question[]
 /** The crew can ask the oracle one question. */
 function* answer(s: Show): Script {
   const { night } = s; yield* s.say('o1135', 'k1136');
-  const asked = (['krakeel', 'ironTooth', 'gold'] as const)[yield* s.decide('asked', 'Was fragt ihr das Orakel?', [{ text: 'Was verschweigt Krakeel?', small: 'Er wird gerade sehr nervös' }, { text: 'Was sucht Eisenzahn?', small: 'Er ist euch immer voraus' }, { text: 'Wie viel Gold ist es?', small: 'Das hilft euch bei der Truhe', icon: 'loot' }], { hint: s.secrets('Krakeel schüttelt den Kopf. Er sieht dich an und schüttelt nur den Kopf.', 'Auf dem goldenen Fernrohr stand ein Buchstabe. Ein M.', 'Du kannst schlecht schätzen. Etwas Hilfe bei der Truhe wäre gut.') })]!; night.choices.asked = asked; s.mood('all', 'fear');
+  const asked = (['krakeel', 'ironTooth', 'gold'] as const)[yield* s.decide('asked', 'Was fragt ihr das Orakel?', [{ text: 'Was verschweigt Krakeel?', small: 'Er wird gerade sehr nervös' }, { text: 'Was sucht Eisenzahn?', small: 'Er ist euch immer voraus' }, { text: 'Wie viel Gold ist es?', small: 'Das hilft euch bei der Truhe', icon: 'loot' }], { says: 'k1140', hint: s.secrets('Krakeel schüttelt den Kopf. Er sieht dich an und schüttelt nur den Kopf.', 'Auf dem goldenen Fernrohr stand ein Buchstabe. Ein M.', 'Du kannst schlecht schätzen. Etwas Hilfe bei der Truhe wäre gut.') })]!; night.choices.asked = asked; s.mood('all', 'fear');
   if (asked === 'krakeel') { yield* s.say('o1137'); s.clue('moon'); yield* s.say('k1137'); s.trust(-1); } else if (asked === 'ironTooth') { yield* s.say('o1138'); s.clue('telescope'); yield* s.say('k1139'); } else { yield* s.say('o1140'); s.note('Die Truhe bleibt länger offen.', 'good'); } s.mood('all', 'calm');
 }
 /** Who presses first? The answer is null when nobody does. */

@@ -243,6 +243,8 @@ export const LINES = {
   k349: 'Gut so. Manche Fragen beantwortet man besser nicht. Ich mag diese Crew.',
   b341: 'Und du bekommst nur Wasser! Wer so gut lügt, hat genug getrunken.',
   k341: 'Welchen Weg nehmen wir? Das muss ein echter Kapitän entscheiden. Alle zum Schiff!',
+  b395: 'Und alle zusammen? Fragt euch gegenseitig aus, und dann schätzt!',
+  b396: 'Also? Bringt ihr sie heim? Wollt ihr nur das Gold? Oder geht mich das nichts an?',
 };
 export type Line = keyof typeof LINES;
 

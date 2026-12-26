@@ -13,7 +13,7 @@ export const LINES = {
   k1482: 'Ich habe es ihr nicht gesagt. Ich glaube, sie weiß es trotzdem. Und bei Vollmond weiß ich es auch.',
   k1483: 'Und auf dem Rückweg halten wir bei Berta. Ich muss ihr etwas erzählen. Und mich danach ducken.',
   e1418: 'Ich habe ihr das Fernrohr gebracht! Und sie hat gesagt, ich bin gewachsen!',
-  k1408: 'Eine Frage noch. Was machen wir jetzt mit der Rostigen Möwe?',
+  k1408: 'Eine Frage noch. Was wird aus der Rostigen Möwe? Weitersegeln, verkaufen oder versenken?',
   k1409: 'Wir segeln weiter! Rostig, schief und unbesiegt!',
   k1410: 'Verkaufen? Na gut. Ich hänge ein Schild auf.',
   k1411: 'Niemand will sie haben. Nicht einmal geschenkt. Dann behalten wir sie eben.',

@@ -40,7 +40,7 @@ export class HarborStage {
   private tavern = buildTavern(); private quay = buildQuay(); private shore = buildShore(); private wreck = buildWreck(); private sea = buildOpenSea(NIGHT); private sky = buildSky(NIGHT); private berta = new Innkeeper(1.8); private planks = buildPlanks(10); private splash: Card; private coins: Card[]; private stars = starCards(7);
   /** After the intro, everything that moves at the quay belongs to the shipyard. */
   private yard: YardStage;
-  private amb; private sun; private fire; private lamp; private bird = parrotState(); private guests = new Map<string, Guest>(); private known = false; private greeted = 0; private lastGreeting = -99; private lastToast = 0;
+  private amb; private sun; private fire; private lamp; private bird = parrotState(); private guests = new Map<string, Guest>(); private known = false; private greeted = 0; private lastGreeting = -99; private lastToast = 0; private toasts = 0; private heard = 0;
   heads(): { id: string; x: number; y: number }[] { return headsOf([...this.guests].map(([id, g]) => [id, g.pirate.G, undefined, tallOf(g.pirate.id) - .1]), this.camera); }
   private idle = 0; private t = -1; private phase = ''; private cue = 0; private skipped = false; private shake = -9; private shakeSize = 1; private doorOpen = 0; private splashed = -9; private began = 0;
 
@@ -120,8 +120,8 @@ export class HarborStage {
     const G = this.berta.G, speaks = this.voice.line?.startsWith('b') ?? false, op = speaks ? this.voice.mouth : 0, angry = t > BANG - .25, bang = t - BANG, up = bang > -.35 && bang < 0 ? ease((bang + .35) / .2) : 0, atDoor = easeMore((t - 11.9) / .9), hop = Math.abs(Math.sin(atDoor * Math.PI * 3)) * .22 * (atDoor < 1 ? 1 : 0);
     this.berta.act(w, { op, furious: angry, armsUp: up > .2 || (t > DOOR && t < DOOR + 1.6) }); G.position.set(lerp(1.5, 6.0, atDoor), lerp(.62, .1, sat(atDoor * 3)) + hop + up * .28 + (speaks && angry ? Math.abs(Math.sin(w * 9)) * .06 : 0), lerp(-2.15, -.2, sat(atDoor * 1.6))); G.rotation.z = angry && speaks ? Math.sin(w * 9) * .035 : Math.sin(w * 1.1) * .012; G.visible = t < SLAM + 9;
     if (speaks) this.speakerX = G.position.clone().setY(3).project(this.camera).x / 2 + .5;
-    // When nothing happens for a long time, she reminds everybody of the notice.
-    if (tavern && v.crew.length < 3 && w - this.lastGreeting > 38 && w - this.lastToast > 38 && this.voice.quiet) { this.lastToast = w; this.voice.say('b5'); }
+    // As soon as the TV has a sound, she tells how to come along. Later she reminds everybody of the notice.
+    if (!this.sound.on) this.heard = w; else if (tavern && v.crew.length < 3 && w - this.heard > 2 && w - this.lastGreeting > 38 && w - this.lastToast > (this.toasts ? 38 : 0) && this.voice.quiet) { this.lastToast = w; this.voice.say(this.toasts++ % 2 ? 'b5' : 'b8'); }
   }
 
   /** From point to point with small hops. k: 0 is the start, 1 is the end */

@@ -11,3 +11,8 @@ export const steer = (name: string, called: number): string => STEER[called % ST
 export const draw = (name: string): string => `${name}! Mal einfach drauflos!`;
 export const drawnBy = (name: string): string => `Das ist von ${name}!`;
 export const launch = (name: string): string => `${name} tauft sie! Als Kapitän auf Probe.`;
+
+/** Several names in one sentence */
+export const names = (L: readonly string[]): string => L.length < 2 ? L[0] ?? '' : `${L.slice(0, -1).join(', ')} und ${L.at(-1)}`;
+/** The numbers of a die, and what is left of them */
+export const DIE = ['Null', 'Eins', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht'] as const;

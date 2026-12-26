@@ -1,5 +1,6 @@
 // The spy on board. One of the crew works for IronTooth in secret, or two in a large crew. They pack crates, somebody puts bad fish in, and then all of them must talk.
 import type { Script, Show } from '../show/engine.ts';
+import { names as listed } from '../calls.ts';
 import { MOST, WEIGHT, baseShare } from '../show/purse.ts';
 import type { Panel, Slip } from '../../shared/show.ts';
 
@@ -53,7 +54,8 @@ export function* spy(s: Show, least = 3): Script {
     if (!hidden) s.tags(Object.fromEntries(packers.map(id => [id, { text: 'packt' }])));
     // Only a spy takes fish. So one bad crate always means: One of these packers is a spy.
     const may = (id: string, v: number): boolean => { if (isSpy(id) || (v === 0) !== order.get(id)) return true; shy.add(id); s.news = true; return false; };
-    yield* s.ask<number>({ seconds: PACKS + tells * .6, least: Math.max(3, tells), who: m => packers.includes(m.id) || peeks(m.id), read: (v, id) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && (packers.includes(id) ? v < 2 && may(id, v) : v < packers.length + (last ? 0 : 1)) ? v : undefined,
+    const packing = `Diesmal packen ${listed(packers.map(id => s.name(id)))}!`; if (!hidden) s.soon(packing);
+    yield* s.ask<number>({ seconds: PACKS + tells * .6, least: Math.max(3, tells), ...(!hidden && { reads: { after: tells, texts: [packing] } }), who: m => packers.includes(m.id) || peeks(m.id), read: (v, id) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && (packers.includes(id) ? v < 2 && may(id, v) : v < packers.length + (last ? 0 : 1)) ? v : undefined,
       // A spy without a phone must do it once.
       bot: id => { if (!packers.includes(id)) return Math.floor(s.random() * packers.length); const more = plan.slice(k + 1).some(L => L.includes(id)), bad = isSpy(id) && (s.random() < .6 || (!more && !fishBy.get(id))); return bad === order.get(id) ? 0 : 1; },
       onAnswer: (id, v) => put.set(id, v),
@@ -68,9 +70,9 @@ export function* spy(s: Show, least = 3): Script {
 
   // What the crew did in the harbour helps them now.
   const innocent = s.ids.filter(id => !isSpy(id)), name = s.name(spies[0]), letter = warned === 'watch' ? letterOf(name, innocent.map(id => s.name(id))) : null; let clear: string | null = null; s.panel = watch;
-  if (letter) { s.play('clue'); s.board({ big: letter, small: 'Ein Buchstabe aus dem Namen' }); yield* s.say('k913'); yield 1; s.board(null); }
+  if (letter) { s.play('clue'); s.board({ big: letter, small: 'Ein Buchstabe aus dem Namen' }); s.soon(`Ein ${letter}!`); yield* s.say('k913'); yield* s.call(`Ein ${letter}!`); yield .4; s.board(null); }
   // With only three on board, one honest name would give the answer away.
-  else if (n > 3 && (warned === 'chase' || warned === 'watch')) { const near = innocent.filter(id => crates.some(c => c.fish && c.packers?.includes(id))); clear = s.one(near.length ? near : innocent); s.play('clue', { clear }); s.mood([clear], 'relief'); yield .3; yield* s.say('k914'); yield .4; }
+  else if (n > 3 && (warned === 'chase' || warned === 'watch')) { const near = innocent.filter(id => crates.some(c => c.fish && c.packers?.includes(id))); clear = s.one(near.length ? near : innocent); const good = `${s.name(clear)} ist ehrlich!`; s.soon(good); s.play('clue', { clear }); s.mood([clear], 'relief'); yield .3; yield* s.say('k914'); yield* s.call(good); }
 
   // They talk, and the lantern burns down. The papers show who has packed which crate.
   const slips = crates.map((c, k): Slip => ({ text: c.fish > 1 ? `${c.fish} Fische` : c.fish ? 'Fisch!' : 'Alles gut', small: c.packers ? `Kiste ${k + 1}` : `Kiste ${k + 1}, im Dunkeln`, by: c.packers ?? [], tone: c.fish ? 'bad' : 'good' })), tags = () => s.tags(clear ? { [clear]: { text: 'ist ehrlich', tone: 'good', row: n < 8 } } : null), people = (id: string) => s.ids.filter(q => q !== id && q !== clear), long = TALKS(n);
@@ -80,7 +82,7 @@ export function* spy(s: Show, least = 3): Script {
 
   const got = new Map(s.ids.map(id => [id, 0])), chosen = new Map([...votes].map(([id, L]) => [id, L.map(i => people(id)[i]!)])), boss = chosen.get(night.captain ?? '') ?? []; for (const L of chosen.values()) for (const id of L) got.set(id, (got.get(id) ?? 0) + 1);
   const accused = s.ids.filter(id => id !== clear).map(id => ({ id, k: got.get(id)! + (boss.includes(id) ? .5 : 0) + s.random() * .4 })).sort((a, b) => b.k - a.k).slice(0, many).map(q => q.id), right = accused.filter(isSpy), found = right.length === many, wrong = accused.filter(id => !isSpy(id)); night.choices.spyFound = found;
-  s.board(null); s.tags(null); s.panel = watch; s.play('point', { accused }); s.mood('all', 'grim'); s.mood(accused, 'fear'); yield .5; yield* s.say(many > 1 ? 'k918' : 'k917'); yield 1.6;
+  s.board(null); s.tags(null); s.panel = watch; s.play('point', { accused }); s.mood('all', 'grim'); s.mood(accused, 'fear'); yield .5; const pointed = `Auf ${listed(accused.map(id => s.name(id)))}!`; s.soon(pointed); yield* s.say(many > 1 ? 'k918' : 'k917'); yield .5; yield* s.call(pointed);
   const pot = 100 * n * WEIGHT.middle, base = Math.round(pot * baseShare(n) / n); s.play('truth', { truth: Object.fromEntries(accused.map(id => [id, isSpy(id)])) }); yield .7; let dived: string[] = [];
   // Everybody gets the base. For each spy they have found, the honest ones share a bonus, and whoever has known it gets more. A spy who is not found gets fame for each spoiled crate.
   const points = innocent.map(id => ({ id, k: 1 + (chosen.get(id) ?? []).filter(isSpy).length / many })), all = points.reduce((a, q) => a + q.k, 0), bonus = (pot - base * n) * BONUS * right.length / many, most = MOST * pot / n;
@@ -89,12 +91,12 @@ export function* spy(s: Show, least = 3): Script {
 
   if (found) {
     s.mood(spies, 'sad'); s.mood(innocent, 'joy'); yield* s.say(many > 1 ? 'k920' : 'k919'); s.play('debt'); yield .4; s.mood(innocent, 'calm'); yield* s.say(many > 1 ? 'k922' : 'k921'); s.play('torn'); s.mood(spies, 'relief'); yield 1.5;
-    s.play('judge'); s.start(many > 1 ? 'k924' : 'k923'); const fate = (['plank', 'mercy', 'double'] as const)[yield* s.decide('fate', many > 1 ? 'Was passiert mit den beiden?' : 'Was passiert mit dem Spitzel?', [{ text: 'Über die Planke', small: `Kostet ${PLANK} Ruhm` }, { text: 'Verzeihen', small: 'Alles ist vergessen' }, { text: 'Doppelagent', small: 'Spioniert jetzt für uns' }])]!; night.choices.spyFate = fate; s.set({ fate });
+    s.play('judge'); const fate = (['plank', 'mercy', 'double'] as const)[yield* s.decide('fate', many > 1 ? 'Was passiert mit den beiden?' : 'Was passiert mit dem Spitzel?', [{ text: 'Über die Planke', small: `Kostet ${PLANK} Ruhm` }, { text: 'Verzeihen', small: 'Alles ist vergessen' }, { text: 'Doppelagent', small: 'Spioniert jetzt für uns' }], { says: many > 1 ? 'k924' : 'k923' })]!; night.choices.spyFate = fate; s.set({ fate });
     if (fate === 'plank') { yield* dive(spies); s.play('back'); yield* s.say('k939'); s.trust(-1); } else { s.play(fate); s.mood(spies, 'joy'); if (fate === 'mercy') s.mood(innocent, 'calm'); yield .5; yield* s.say(fate === 'mercy' ? 'k927' : 'k928'); if (fate === 'mercy') s.trust(1); s.play('back'); }
     const says = s.start('k933'); s.mood('all', 'relief'); yield* s.praise(reward(fate === 'plank' ? PLANK : 0), Math.max(3, says));
   } else {
     if (right.length) { s.mood(right, 'sad'); yield* s.say('k930'); } else { s.mood(wrong, 'sad'); yield* s.say('k929'); }
-    yield* dive(wrong); const laughs = spies.filter(id => !right.includes(id)); s.play('laugh', { laughs }); s.mood('all', 'fear'); s.mood(laughs, 'joy'); yield .8; yield* s.say('k931'); s.play('shown'); yield .4; yield* s.say('k932'); s.play('back');
+    yield* dive(wrong); const laughs = spies.filter(id => !right.includes(id)); s.play('laugh', { laughs }); s.mood('all', 'fear'); s.mood(laughs, 'joy'); yield .8; yield* s.say('k931'); s.play('shown'); yield .4; const unseen = `Es ${laughs.length > 1 ? 'waren' : 'war'} ${listed(laughs.map(id => s.name(id)))}!`; s.soon(unseen); yield* s.say('k932'); yield* s.call(unseen); s.play('back');
     const says = s.start(laughs.some(id => fishBy.get(id)) ? 'k934' : 'k935'); yield* s.praise(reward(0), Math.max(3, says));
   }
 

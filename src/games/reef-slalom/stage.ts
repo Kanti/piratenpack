@@ -50,7 +50,7 @@ export class ReefStage {
   private gull = new THREE.Group(); private ship; private sea; private sky; private anchor; private chain; private captain; private bird = parrotState(); private rocks: Rock[]; private sideRocks: Rock[]; private coast: THREE.Mesh[]; private sharks: Card[]; private splashes: Splash[]; private stars: Card[]; private amb; private sun;
   heads(): { id: string; x: number; y: number }[] { return headsOf([...this.players].map(([id, p]) => [id, p.pirate.G, undefined, tallOf(p.pirate.id) - .1]), this.camera); }
   private players = new Map<string, Player>(); private wrecks = new Map<string, Wreck>(); private slots = new Map<number, { n: number; shark: boolean; w?: number }>(); private since = new Map<number, number>();
-  private idle = 0; private lobbySince = 0; private t = FILM_FROM; private phase: Phase = 'lobby'; private cue = 0; private lightning = -9; private vE = 0; private winnerX = 0; private boatX = 0; private called = 0; private known = false; private lastSeen = -9; private hits = new Map<string, { hit: number; at: number }>(); private hitSaid = false; private passed = -Infinity; private shipX = 0; private shipTurn = 0; private shake = { at: -9, s: 0 };
+  private idle = 0; private lobbySince = 0; private invited = false; private t = FILM_FROM; private phase: Phase = 'lobby'; private cue = 0; private lightning = -9; private vE = 0; private winnerX = 0; private boatX = 0; private called = 0; private known = false; private lastSeen = -9; private hits = new Map<string, { hit: number; at: number }>(); private hitSaid = false; private passed = -Infinity; private shipX = 0; private shipTurn = 0; private shake = { at: -9, s: 0 };
   private crashLine = 0; private nearLine = 0; private lastNear = -9; private strongCurrent = false; private nearSeen = 0;
 
   /** Puts the painted parts on the ship. */
@@ -98,8 +98,8 @@ export class ReefStage {
 
   /** Goes to the clock of the server. After a break or a reload it jumps there, without the noises of the missed time. */
   private moments(v: ReefView, dt: number): void {
-    if (v.phase !== this.phase) { if (v.phase === 'lobby') { this.lobbySince = this.idle; this.restart(); } if (v.phase === 'film') this.voice.hush(); if (v.phase === 'ending') this.sound.win(); this.phase = v.phase; }
-    if (v.phase === 'lobby') { this.t = FILM_FROM; return; }
+    if (v.phase !== this.phase) { if (v.phase === 'lobby') { this.lobbySince = this.idle; this.invited = false; this.restart(); } if (v.phase === 'film') this.voice.hush(); if (v.phase === 'ending') this.sound.win(); this.phase = v.phase; }
+    if (v.phase === 'lobby') { this.t = FILM_FROM; if (!this.sound.on) this.lobbySince = Math.max(this.lobbySince, this.idle - 1.5); else if (!this.invited && this.idle - this.lobbySince > 2.5) { this.invited = true; this.voice.say('r24', 4); } return; }
     let before = this.t; const error = v.clock - before - dt; this.t = Math.abs(error) > .4 ? v.clock : before + Math.max(0, dt + error * Math.min(1, dt * 3)); if (this.t - before > 3 || this.t < before) { before = this.t; while (this.cue < CUES.length && CUES[this.cue]![0] <= this.t) this.cue++; }
     const t = this.t, now = (m: number) => before < m && t >= m, f = filmTime(t), fB = filmTime(before), nowInFilm = (m: number) => fB < m && f >= m, uE = v.phase === 'ending' ? t - v.at : -1, bE = before - v.at;
     while (this.cue < CUES.length && t >= CUES[this.cue]![0]) this.voice.say(CUES[this.cue++]![1], 2);

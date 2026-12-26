@@ -42,5 +42,6 @@ export const LINES = {
   k614: 'Im Schiff ist jetzt mehr Wasser als darunter. Aber wir schwimmen noch.',
   k615: 'Jeder richtige Griff bringt Ruhm. Und lautes Rufen auch.',
   k616: 'Da vorne ist ein Hafen, da gibt es Ersatzteile! Dumm nur, dass er der Marine gehört.',
+  k647: 'Was werfen wir über Bord? Den Rum? Die Kanonenkugeln? Oder, äh, meine Kiste?',
 } as const;
 export type Line = keyof typeof LINES;

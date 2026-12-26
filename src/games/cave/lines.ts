@@ -45,5 +45,13 @@ export const LINES = {
   k1253: 'Die Schatzkammer! Wir sind nass und voller Beulen. Aber wir sind da!',
   k1254: 'Davon wird man noch lange erzählen! Wer am besten geholfen hat, bekommt den meisten Ruhm.',
   k1255: 'Moment mal. Warum kommt da roter Rauch aus der Truhe?',
+  k1256: 'Welcher Gang ist es? Der linke, der mittlere oder der rechte?',
+  k1257: 'Wie kommen wir rüber? An der Wand, über die alte Brücke oder am Seil?',
+  k1258: 'Welcher Hebel ist es? Der rote, der gelbe oder der blaue?',
+  k1259: 'Wie kommen wir vorbei? Schleichen, ein Schlaflied singen oder über sie klettern?',
+  k1260: 'Wie kommen wir rüber? Mit dem alten Boot, tauchen oder über die Steine springen?',
+  k1261: 'Wie holen wir den Schlüssel? Höflich fragen, klauen oder unter dem Thron suchen?',
+  k1262: 'Wohin mit dem Arm? Zum Mond, zum Stern oder zur Sonne?',
+  k1263: 'Was machen wir mit ihm? Retten, liegen lassen oder ausrauben?',
 } as const;
 export type Line = keyof typeof LINES;

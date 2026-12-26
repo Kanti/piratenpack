@@ -5,6 +5,7 @@ export const LINES = {
   b3: 'Schon wieder einer! Hoffentlich kannst du bezahlen.',
   b4: 'Rein mit dir! Aber Stiefel abputzen!',
   b5: 'Wer Arbeit sucht: Da hängt der Zettel!',
+  b8: 'Ihr wollt mitfahren? Dann scannt den Zettel mit dem Handy, und tippt auf Anheuern!',
   b6: 'So, ihr Piratenpack! Könnt ihr nicht rausgehen mit eurem Krach?',
   b7: 'Bezahlt hat hier auch noch keiner! Raus mit euch!',
   h1: 'Na, ihr Landratten? Hat Berta euch rausgeworfen?',

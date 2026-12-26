@@ -54,5 +54,6 @@ export const LINES = {
   k1354: 'Und jetzt zähl deine Beute! Für die Dublonen gibt es noch einmal Ruhm.',
   g1352: 'Und grüßt mir Berta. Sagt ihr, sie soll sich selbst ans Fenster setzen. Und passt gut auf Krakeel auf.',
   g1324: 'Passt gut auf Krakeel auf. Und glaubt ihm kein Wort!',
+  g1355: 'War es Krakeel? Wisst ihr es nicht? Oder soll er es mir selbst sagen?',
 } as const;
 export type Line = keyof typeof LINES;

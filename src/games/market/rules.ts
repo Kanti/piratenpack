@@ -24,7 +24,7 @@ export function* market(s: Show, many = 5): Script {
   const fame = { text: 'Ruhm', small: 'Für alles, was ihr schafft', icon: 'star', tone: 'fame' } as const, gold = { text: 'Dublonen', small: 'Nur für echte Beute', icon: 'coin', tone: 'gold' } as const;
   yield* s.say('k235'); s.board({ slips: [fame] }); yield* s.say('k237'); s.board({ slips: [fame, gold] }); yield* s.say('k236', 'k238'); s.board(null);
   s.play('stranger'); yield 1.2; yield* s.say('k203');
-  const stranger = (['chase', 'watch', 'ignore'] as const)[yield* s.decide('stranger', 'Was machen wir mit dem Fremden?', [{ text: 'Verjagen' }, { text: 'Beobachten' }, { text: 'Ignorieren' }])]!; night.choices.stranger = stranger;
+  const stranger = (['chase', 'watch', 'ignore'] as const)[yield* s.decide('stranger', 'Was machen wir mit dem Fremden?', [{ text: 'Verjagen' }, { text: 'Beobachten' }, { text: 'Ignorieren' }], { says: 'k239' })]!; night.choices.stranger = stranger;
   s.play(stranger); if (stranger === 'chase') { s.mood('all', 'joy'); yield .6; yield* s.say('k204'); } else if (stranger === 'watch') { yield .8; yield* s.say('k205'); s.play('slips'); yield 2; } else { yield .4; yield* s.say('k206'); yield* s.pay(new Map(s.ids.map(id => [id, FOUND])), 2); }
   s.mood('all', 'calm'); night.remember('Was habt ihr mit dem Fremden am Schiff gemacht?', { chase: 'Verjagt', watch: 'Beobachtet', ignore: 'Ignoriert' }[stranger], ['Verjagt', 'Beobachtet', 'Ignoriert', 'Zum Essen eingeladen']);
 
@@ -41,14 +41,14 @@ export function* market(s: Show, many = 5): Script {
   for (const [i, good] of goods.entries()) {
     const G = GOODS[good]; s.tags(null); s.play('offer', { good, i, sale: null }); s.board({ big: G.name, small: G.helps, icon: good }); yield .5; yield* s.say(G.line!);
     const bids = yield* bid(s, good, i, rest, goods.length + 1 - i), winner = top(s, bids, loud); sales.push({ good, bids: [...bids], winner });
-    show(s, bids, winner); pays(bids); s.play('sold', { sale: { good, winner } }); if (winner) { night.give(winner, good); s.mood([winner], 'joy'); yield 1.1; yield* s.say(thanks[said++ % 3]!); s.mood([winner], 'calm'); } else { yield .9; yield* s.say('t205'); }
+    show(s, bids, winner); pays(bids); s.play('sold', { sale: { good, winner } }); if (winner) { night.give(winner, good); s.mood([winner], 'joy'); yield .3; yield* s.call(`${s.name(winner)} bekommt ${ARTICLE[good]} ${G.name}!`); yield* s.say(thanks[said++ % 3]!); s.mood([winner], 'calm'); } else { yield .9; yield* s.say('t205'); }
   }
 
   // The golden telescope. But somebody else wants it too.
   s.tags(null); s.play('offer', { good: 'golden', i: goods.length, sale: null }); s.board({ big: 'Goldenes Fernrohr', small: GOODS.telescope.helps, icon: 'golden' }); yield .4; yield* s.say('k212', 'k231');
-  const bids = yield* bid(s, 'telescope', goods.length, rest, 1), winner = top(s, bids, loud) ?? s.one(s.active).id; show(s, bids, winner); pays(bids); yield 1.2;
+  const bids = yield* bid(s, 'telescope', goods.length, rest, 1), winner = top(s, bids, loud) ?? s.one(s.active).id; show(s, bids, winner); pays(bids); yield .3; yield* s.call(`${s.name(winner)} bekommt das goldene Fernrohr!`);
   s.board(null); s.play('shadow'); s.mood('all', 'fear'); yield 1.9; s.tags(null); s.play('ironTooth'); yield 1.7; yield* s.say('e201'); s.play('takes', { good: null }); yield .8; yield* s.say('t208'); s.play('mocks', { mocked: winner }); yield* s.say('e202', 'e206', 'k233');
-  const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit eurem Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }])]!; night.choices.telescope = telescope;
+  const telescope = (['shout', 'trip', 'ignore'] as const)[yield* s.decide('telescope', 'Eisenzahn geht mit eurem Fernrohr!', [{ text: 'Hinterherrufen' }, { text: 'Bein stellen' }, { text: 'Ignorieren' }], { says: 'k240' })]!; night.choices.telescope = telescope;
   const did = telescope === 'ignore' ? 'laughs' : telescope === 'trip' ? 'trips' : 'answers'; s.play(did, { did, by: s.one(s.active).id }); s.mood('all', telescope === 'trip' ? 'joy' : telescope === 'shout' ? 'grim' : 'sad'); yield telescope === 'trip' ? TRIP.says : .7; yield* s.say(telescope === 'trip' ? 'e204' : telescope === 'shout' ? 'e203' : 'e205');
   s.play('gone'); s.mood('all', 'calm'); yield 2.6; yield* s.say('k213', 't209', 'k234', 'k214'); s.play('dented', { good: 'telescope', sale: null }); yield* s.say('t206'); night.give(winner, 'telescope'); s.play('sold', { sale: { good: 'telescope', winner } }); s.mood([winner], 'relief'); yield 1.3;
 

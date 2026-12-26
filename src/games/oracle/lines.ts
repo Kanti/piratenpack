@@ -197,5 +197,7 @@ export const LINES = {
   o1534: 'Im Leuchtturm brauchst du vom ersten bis zum dritten Stock zwanzig Sekunden. Wie lange brauchst du vom ersten bis zum sechsten?',
   o1535: 'Der Schiffsarzt gibt dir drei Pillen. Du nimmst die erste sofort und dann jede halbe Stunde eine. Nach welcher Zeit sind alle weg?',
   o1536: 'In einem Korb sind fünf Äpfel. Fünf Piraten bekommen je einen, und trotzdem bleibt ein Apfel im Korb. Wie geht das?',
+  k1140: 'Fragt, was Eisenzahn sucht! Oder wie viel Gold es ist! Nur nicht, was ich verschweige. Ich verschweige nämlich nichts.',
+  o1141: 'Gebt ihr mir Beute? Erzählt ihr mir eine Geschichte? Oder fordert ihr mich heraus?',
 } as const;
 export type Line = keyof typeof LINES;

@@ -40,5 +40,6 @@ export const LINES = {
   k713: 'Im Kreis, haben sie gesagt! Ihr lügt ja schon wie ich. Ich bin gerührt.',
   m714: 'Stempel drauf, die Ersatzteile sind an Bord. Und jetzt weg, bevor ich nachzähle!',
   k710: 'Das Schiff ist wieder heil! Schnell weg, bevor er seine Uhr vermisst.',
+  k720: 'Was sagen wir ihm? Die Wahrheit? Soll er einfach mitkommen? Oder fahren wir im Kreis?',
 } as const;
 export type Line = keyof typeof LINES;

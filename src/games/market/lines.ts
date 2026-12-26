@@ -51,6 +51,8 @@ export const LINES = {
   k229: 'Ein Dietrich! Tief in der Höhle ist eine verschlossene Tür. Da bekommst du damit einen Hinweis mehr.',
   k230: 'Ein Fetzen Schatzkarte! Ganz am Ende siehst du damit länger in die Schatztruhe.',
   k231: 'Damit sehen wir im Nebel länger, wo die Felsen sind.',
+  k239: 'Was machen wir mit ihm? Verjagen, beobachten oder ignorieren?',
+  k240: 'Er geht einfach! Rufen wir hinterher? Stellen wir ihm ein Bein? Oder ignorieren wir ihn?',
 };
 export type Line = keyof typeof LINES;
 

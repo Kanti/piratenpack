@@ -36,6 +36,7 @@ export const LINES = {
   k814: 'Tante! Das ist privat!',
   a809: 'Fahrt zur Sonne, und am Strudel nach links! Und Krakeel? Deine Mutter weiß Bescheid.',
   k809: 'Kein Wort darüber. Zu niemandem!',
+  a815: 'Ist er ein Held, ein Feigling, oder lügt er noch immer? Mir könnt ihr es sagen.',
 } as const;
 export type Line = keyof typeof LINES;
 /** The names of the aunt, each with the line that tells it */
