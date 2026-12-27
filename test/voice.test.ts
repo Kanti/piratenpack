@@ -26,6 +26,7 @@ test('Only words get to the speech model, whatever a player types as a name', ()
 test('Difficult words get their correct sound, and each part keeps its comma', async () => {
   const words: Record<string, string> = { 'Krakeel, komm!': 'kɾˈɑkeːl\nkˈɔm', Krakeel: 'kɾˈɑkeːl' }, ipa = async (t: string) => (words[t] ?? t).split('\n');
   assert.deepEqual(await soundsOf('Krakeel, komm!', ipa), ['krakˈeːl, kˈɔm!']);
+  assert.deepEqual(await soundsOf('Nicht!', async () => ['nˈɪçt']), ['nˈɪcct!'], 'the model has learned only this sign for the soft ch'); assert.deepEqual(await soundsOf('Glück!', async () => ['ɡlˈʏk']), ['ɡlˈyk!']);
 });
 
 test('A figure has its own pitch and tempo, and is never too loud', () => {

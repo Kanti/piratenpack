@@ -69,9 +69,13 @@ def ffmpeg(*args: str) -> None:
 
 def load(model: str) -> PiperVoice:
     voice = PiperVoice.load(model)
-    # The model knows umlauts only in the composed form.
     piper = voice.phonemize
     whole = lambda text: [unicodedata.normalize('NFC', ''.join(s)) for s in piper(text)]
+    # espeak writes three signs that are not in the words that the models have learned from. With them "nicht" becomes "nit", and "Glück" becomes "Glick".
+    # The models have learned the soft ch as two signs. The oldest model knows only the first one, and says it too weakly before a t.
+    two_signs = '\u0327' in voice.config.phoneme_id_map
+    soft_ch = lambda sounds: sounds.replace('ç', 'c\u0327') if two_signs else sounds.replace('çt', 'cct').replace('ç', 'c')
+    learned = lambda sounds: soft_ch(sounds).replace('ʏ', 'y').replace('ʲ', '')
 
     def correct(text: str) -> list[list[str]]:
         """Finds the sound of each word from SOUNDS in the sentence, and puts the correct one there. In a sentence a word can lose its stress."""
@@ -81,7 +85,7 @@ def load(model: str) -> PiperVoice:
             spoken = [re.sub(rf'(?<![^\s]){wrong}(?!\w)', SOUNDS[word], s) for s in spoken]
             if not any(SOUNDS[word] in s for s in spoken):
                 print(f'The sound of "{word}" is not in: {text}', file=sys.stderr)
-        return [list(s) for s in spoken]
+        return [list(learned(s)) for s in spoken]
 
     voice.phonemize = correct
     return voice
@@ -109,7 +113,8 @@ def speak(krakeel: PiperVoice, emotions: PiperVoice, name: str, line: str, targe
     with tempfile.TemporaryDirectory() as folder:
         raw, high, done = (str(Path(folder) / f) for f in ('raw.wav', 'high.wav', 'done.wav'))
         with wave.open(raw, 'wb') as file:
-            voice.synthesize_wav(line.replace('’', "'"), file, syn_config=SynthesisConfig(speaker_id=mood, length_scale=speed, noise_scale=.8, noise_w_scale=.9))
+            # With more noise the voice is more lively, but the sounds are less clear.
+            voice.synthesize_wav(line.replace('’', "'"), file, syn_config=SynthesisConfig(speaker_id=mood, length_scale=speed, noise_scale=.5, noise_w_scale=.6))
         ffmpeg('-i', raw, '-af', effect, '-ac', '1', '-c:a', 'pcm_s16le', high)
         # High-pass and level are here, not in ffmpeg: Its highpass filter changed one line into noise.
         x = sosfilt(butter(2, lowest, 'hp', fs=RATE, output='sos'), wavfile.read(high)[1].astype(np.float64) / 32768)
