@@ -114,7 +114,7 @@ def hush() -> np.ndarray:
     band = lambda low, high, seconds: sosfilt(butter(3, (low, high), 'bp', fs=RATE, output='sos'), noise)[2000:2000 + int(seconds * RATE)]
     fall = lambda x: x * np.exp(-np.linspace(0, 5, len(x)))
     level = lambda x, loud: x / np.sqrt((x ** 2).mean()) * loud
-    p, s, t = fall(band(400, 2500, .02)), band(4800, 9500, .62), fall(band(3000, 9000, .06))
+    p, s, t = fall(band(400, 2500, .02)), band(4800, 9500, .4), fall(band(3000, 9000, .06))
     s = s * np.interp(np.linspace(0, 1, len(s)), (0, .08, .35, .85, 1), (0, .7, 1, .8, 0))
     return np.concatenate([level(p, .5), level(s, .55), np.zeros(int(.045 * RATE)), level(t, .6), np.zeros(int(.3 * RATE))])
 
