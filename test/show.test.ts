@@ -11,7 +11,7 @@ import { ENOUGH, PHOTO, TINTS, fits, isPhoto, shareOf, type TintName } from '../
 import type { Find } from '../src/games/glitter/rules.ts';
 import type { Ball, LiveDuel } from '../src/games/duel/rules.ts';
 import { RIDDLES, asked } from '../src/games/oracle/riddles.ts';
-import { DOOR, PLACES, SKILLS, hintOf, type Skill } from '../src/games/cave/places.ts';
+import { DOOR, HOLD, PLACES, SKILLS, TOLL, hintOf, type PlaceId, type Skill } from '../src/games/cave/places.ts';
 import { placesFor, shakenOf, successOf } from '../src/games/cave/rules.ts';
 import { FLAT, isEnough, rollOf, throwFor, topOf, turned, unit, type Throw } from '../src/shared/dice.ts';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -355,6 +355,14 @@ test('The lockpick tells one more thing at the last door, and only once', () => 
 });
 test('Who robs IronTooth has gold at once, and shaking ends the throw early', () => {
   let shaken = 0; const r = alone(() => { }, (s, p, act) => { if (p.key === 'ironTooth') act(2); if (p.kind === 'shake' && !p.roll) { shaken++; act(.7); } }); assert.equal(r.evening.night.choices.ironTooth, 'rob'); assert.ok(shaken >= 4 && shaken < 12, `${shaken}`); assert.ok(r.states.some(v => v.paid?.kind === 'gold' && v.paid.list[0]?.[1] === 20 && v.beat === 'rob'));
+});
+test('After a bad throw the way opens only when everybody has paid, and who has too little gold gets a curse', () => {
+  let lost = 0, hit = 0; for (let seed = 1; seed < 9; seed++) {
+    const poor = seed % 2 === 0, r = run('cave', 3, seed, { real: true, before: e => { if (poor) e.night.purse.add('p1', -999); } }), S = r.states, before = r.beats.filter(b => b === 'lose').length; lost += before; let paid = -1, at = -1;
+    for (const v of S) { if (v.beat === 'win') assert.equal(v.data.toll, null); if (v.beat === 'lose' && v.paid?.kind === 'gold' && v.paid.n !== paid && v.paid.list.some(q => q[1] < 0)) { paid = v.paid.n; assert.notEqual(at, v.data.at, 'one time in each room'); at = v.data.at as number; assert.ok(Number(v.data.toll) > HOLD[(v.data.path as PlaceId[])[at]!], 'the room has stopped before'); assert.ok(v.paid.list.every(q => q[1] <= 0 && q[1] >= -TOLL)); before === 0 || lost--; } }
+    if (poor) hit += r.evening.night.cursed('p1'); checkLines(r);
+  }
+  assert.equal(lost, 0, 'each bad throw costs gold'); assert.ok(hit > 0);
 });
 test('Every hint of the cave makes sense', () => {
   for (const p of [...PLACES, DOOR]) { assert.equal(new Set(p.ways.map(w => w.text)).size, 3); for (const w of p.ways) for (const k of Object.keys(SKILLS) as Skill[]) for (const how of ['good', 'fair', 'bad'] as const) { const t = hintOf(k, w, how); assert.ok(!t.includes('{') && t.length < 75, t); assert.match(t, /^[A-ZÄÖÜ].*[.!]$/); } } assert.equal(successOf(0, 4), 'done'); assert.equal(successOf(1, 5), 'done'); assert.equal(successOf(2, 4), 'close'); assert.equal(successOf(4, 5), 'failed');

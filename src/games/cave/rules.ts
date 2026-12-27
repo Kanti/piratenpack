@@ -5,14 +5,16 @@ import { isEnough, rollOf, throwFor, type Odds, type Turn } from '../../shared/d
 import { WEIGHT, together, type Success } from '../show/purse.ts';
 import type { Panel, Tag } from '../../shared/show.ts';
 import type { Line } from './lines.ts';
-import { BONUS, DOOR, GREEN, MOST, PLACES, SKILLS, WALK, hintOf, type Place, type Skill, type Way } from './places.ts';
+import { BONUS, DOOR, GREEN, MOST, PLACES, SKILLS, TOLL, WALK, hintOf, type Place, type Skill, type Way } from './places.ts';
 
 /** Seconds: for the first talk, for the next ones, and to throw the die. BOOTY: what everybody finds in the pockets of IronTooth */
 const THROW = 12, BOOTY = 20, MOST_CURSES = 2, POINTS: Record<Way, number> = { good: 2, fair: 1, bad: 0 };
 /** What Krakeel says about the way, once like this and once like that */
 const WAYS: Record<Way, { title: string; says: readonly [Line, Line] }> = { good: { title: 'Ein sicherer Weg', says: ['k1264', 'k1267'] }, fair: { title: 'Ein riskanter Weg', says: ['k1265', 'k1268'] }, bad: { title: 'Der schlimmste Weg', says: ['k1266', 'k1269'] } };
-const RULE = 'Grün ist gut, Rot geht schief.';
+const RULE = `Grün ist gut. Bei Rot zahlt jeder ${TOLL} Dublonen.`;
 export const placesFor = (n: number): number => n <= 4 ? 3 : 4;
+/** What the board says about the fame at the end */
+const LESS: Record<Success, string> = { done: 'Voller Ruhm für die Crew', close: 'Ein Viertel weniger Ruhm für die Crew', failed: 'Nur der halbe Ruhm für die Crew' };
 /** So good was the crew, when it has failed so many times */
 export const successOf = (fails: number, all: number): Success => fails <= 1 ? 'done' : fails <= all / 2 ? 'close' : 'failed';
 
@@ -33,6 +35,11 @@ export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
   s.mood('all', 'calm'); s.play('torches'); yield .8; for (const id of s.ids) skillOf(id); const tags = () => s.tags(Object.fromEntries(s.ids.map((id): [string, Tag] => [id, { text: SKILLS[skillOf(id)].name }])));
   s.set({ skills: Object.fromEntries(s.ids.map(id => [id, skillOf(id)])) }); tags(); s.panel = id => { const k = SKILLS[skillOf(id)]; return { kind: 'secret', key: 'skill', title: 'Das bist du:', text: k.name, more: k.can, icon: skillOf(id) }; }; yield* s.say('k1208'); yield 2.6; s.tags(null);
 
+  /** After a bad throw the way stays closed. It opens when everybody has paid, and who has too little gold gets a curse. since: when the throw was lost */
+  const pays = function* (p: Place, since: number): Script {
+    const L = s.ids.filter(id => !id.startsWith('guest-')), poor = L.filter(id => night.purse.of(id) < TOLL), title = 'Verpatzt!', small = `Jeder zahlt ${TOLL} Dublonen.`; s.board({ big: title, small }); s.panel = () => watch(title, small); yield* s.say(p.toll); s.mood('all', 'sad');
+    s.set({ toll: s.clock - since + 1 }); yield* s.pay(new Map(L.map(id => [id, -TOLL])), 2.4); s.board(null); const hit = poor.filter(id => night.curse(id)); if (hit.length) { s.set({ curses: Object.fromEntries(all.map(id => [id, night.cursed(id)])) }); s.tags(Object.fromEntries(hit.map((id): [string, Tag] => [id, { text: 'Fluch', tone: 'bad' }]))); s.mood(hit, 'fear'); yield* s.say('k1279'); s.tags(null); } yield 1;
+  };
   let fails = 0; for (const [i, p] of way.entries()) {
     s.panel = () => watch(); s.mood('all', i ? 'calm' : 'fear'); s.play('walk', { at: i, roller: null, way: null, face: null, won: null }); yield i ? WALK.leaves + WALK.arrives : 3.6;
     const kinds = s.mix<Way>(['good', 'fair', 'bad']), picked = i === way.length - 1 && !!night.owner('lockpick'), hints = deal(s, kinds), told = (id: string) => (hints.get(id) ?? []).map(k => hintOf(skillOf(id), p.ways[k]!, kinds[k]!)).join(' ');
@@ -52,15 +59,15 @@ export function* cave(s: Show, places = placesFor(s.crew.length)): Script {
     const others = watch(`${name} würfelt.`, RULE), shakes = (more: Partial<Extract<Panel, { kind: 'shake' }>>, title = 'Schüttel dein Handy!', small = RULE) => (id: string): Panel => id === who ? { kind: 'shake', key: `throw${i}`, title, small, odds: { sides }, roll: null, ...more } : others; let held: Shaken | null = null, power: number | null = null; const from = s.clock, bot = s.crew.find(m => m.id === who)?.bot ? 1.2 + s.random() * 1.6 : Infinity;
     yield* s.action({ seconds: THROW, panel: shakes({}), live: () => held?.pose ?? null, onAct: (id, v) => { const a = id === who && power === null ? shakenOf(v) : null; if (!a) return; held = a.pose ? a : held; if (a.power !== undefined) power = a.power; }, onTick: () => { if (s.clock - from > bot) power ??= .3 + s.random() * .6; }, done: () => power !== null || !s.active.some(m => m.id === who) });
     const q = (held as Shaken | null)?.pose?.slice(3) ?? [1, 2, 3, 4].map(() => s.random() - .5), t = throwFor(face, power ?? .3, q as unknown as Turn, s.random), start = s.clock; s.live = null; const lies = (more: Partial<Odds>, title: string, small?: string) => { const f = shakes({ odds: { sides, ...more }, roll: t }, title, small); s.panel = id => { const o = f(id); return o.kind === 'shake' ? { ...o, since: s.clock - start } : o; }; };
-    lies({}, 'Daumen drücken!'); s.play('dice', { throw: t, won: null }); yield rollOf(t).seconds + .15; const result = `Eine ${face} ${won ? 'reicht' : 'reicht nicht'}.`, word = won ? 'Geschafft!' : 'Verpatzt!'; lies({ hit: face }, word, result); s.board({ big: word, small: result, odds: { sides, hit: face } }); s.set({ won }); s.mood('all', won ? 'joy' : 'fear'); yield* s.call(ends, 'krakeel', 2);
+    lies({}, 'Daumen drücken!'); s.play('dice', { throw: t, won: null }); yield rollOf(t).seconds + .15; const result = won ? `Eine ${face} reicht.` : `Eine ${face} reicht nicht. Das kostet jeden ${TOLL} Dublonen.`, word = won ? 'Geschafft!' : 'Verpatzt!'; lies({ hit: face }, word, result); s.board({ big: word, small: result, odds: { sides, hit: face } }); s.set({ won }); s.mood('all', won ? 'joy' : 'fear'); yield* s.call(ends, 'krakeel', 2);
 
     // What comes of it
-    s.board(null); s.tags(null); s.panel = () => watch(); if (won) add(who, can ? 3 : 2); else fails++; s.play(won ? 'win' : 'lose'); s.mood('all', won ? 'joy' : 'fear'); if (!won) s.mood([who], 'sad'); yield won ? .8 : 1.2; yield* s.say(won ? p.win : p.lose); yield .3;
+    s.board(null); s.tags(null); s.panel = () => watch(); if (won) add(who, can ? 3 : 2); else fails++; s.play(won ? 'win' : 'lose', { toll: null }); const lost = s.clock; s.mood('all', won ? 'joy' : 'fear'); if (!won) s.mood([who], 'sad'); yield won ? .8 : 1.2; yield* s.say(won ? p.win : p.lose); yield .3; if (!won) yield* pays(p, lost);
   }
 
   // The chamber with the treasure
-  const how = successOf(fails, way.length), who = all.filter(id => s.ids.includes(id)); s.play('chamber', { at: way.length, roller: null, way: null, how }); s.mood('all', 'joy'); yield WALK.leaves + WALK.arrives; yield* s.say(how === 'done' ? 'k1251' : how === 'close' ? 'k1252' : 'k1253');
-  s.play('gold'); yield* s.say('k1254'); yield* s.praise(together(who.map(id => ({ id, score: points.get(id) ?? 0 })), WEIGHT.late, how));
+  const how = successOf(fails, way.length), who = all.filter(id => s.ids.includes(id)); s.play('chamber', { at: way.length, roller: null, way: null, how }); s.mood('all', 'joy'); yield WALK.leaves + WALK.arrives; s.board({ big: fails ? `${way.length - fails} von ${way.length} Würfen geschafft` : 'Alle Würfe geschafft!', small: LESS[how] }); yield* s.say(how === 'done' ? 'k1251' : how === 'close' ? 'k1252' : 'k1253');
+  s.board(null); s.play('gold'); yield* s.say('k1254'); yield* s.praise(together(who.map(id => ({ id, score: points.get(id) ?? 0 })), WEIGHT.late, how));
   if (who.length > 1) { const own = [...throws].filter(([id]) => who.includes(id)); night.medal('cave', 'Höhlenfuchs', 'hat die eigene Fähigkeit am besten genutzt', who.map(id => [id, points.get(id) ?? 0] as const), 0); if (own.length > 1) night.medal('cave', 'Pechvogel', 'hatte die schlechtesten Würfe', own.map(([id, L]) => [id, -L.reduce((a, b) => a + b, 0) / L.length] as const)); }
   s.play('smoke'); s.mood('all', 'fear'); yield 1.4; yield* s.say('k1255'); yield .5; yield* s.leave();
 }

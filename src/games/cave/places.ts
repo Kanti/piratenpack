@@ -18,20 +18,24 @@ export const SKILLS: Record<Skill, { name: string; can: string; hints: Record<Wa
 };
 export interface Choice { text: string; /** where a hint finds it */ at: string; skill: Skill }
 export type PlaceId = 'tunnels' | 'gorge' | 'levers' | 'crab' | 'lake' | 'bones' | 'door';
-export interface Place { id: PlaceId; title: string; tells: Line; /** the same question with all three ways, aloud */ asks: Line; ways: readonly [Choice, Choice, Choice]; win: Line; lose: Line }
+export interface Place { id: PlaceId; title: string; tells: Line; /** the same question with all three ways, aloud */ asks: Line; ways: readonly [Choice, Choice, Choice]; win: Line; lose: Line; /** after a bad throw the way stays closed, until everybody pays */ toll: Line }
 export const PLACES: readonly Place[] = [
-  { id: 'tunnels', title: 'Welcher Gang?', tells: 'k1221', asks: 'k1256', win: 'k1222', lose: 'k1223', ways: [{ text: 'Nach links', at: 'Links', skill: 'nose' }, { text: 'In die Mitte', at: 'In der Mitte', skill: 'ear' }, { text: 'Nach rechts', at: 'Rechts', skill: 'map' }] },
-  { id: 'gorge', title: 'Wie kommen wir rüber?', tells: 'k1224', asks: 'k1257', win: 'k1225', lose: 'k1226', ways: [{ text: 'An der Wand klettern', at: 'An der Wand', skill: 'climber' }, { text: 'Über die alte Brücke', at: 'Auf der Brücke', skill: 'lucky' }, { text: 'Am Seil schwingen', at: 'Am Seil', skill: 'strong' }] },
-  { id: 'levers', title: 'Welcher Hebel?', tells: 'k1227', asks: 'k1258', win: 'k1228', lose: 'k1229', ways: [{ text: 'Der rote Hebel', at: 'Am roten Hebel', skill: 'tinker' }, { text: 'Der gelbe Hebel', at: 'Am gelben Hebel', skill: 'thief' }, { text: 'Der blaue Hebel', at: 'Am blauen Hebel', skill: 'strong' }] },
-  { id: 'crab', title: 'Wie kommen wir vorbei?', tells: 'k1230', asks: 'k1259', win: 'k1231', lose: 'k1232', ways: [{ text: 'Leise vorbeischleichen', at: 'Neben der Krabbe', skill: 'thief' }, { text: 'Ein Schlaflied singen', at: 'Vor der Krabbe', skill: 'rat' }, { text: 'Über sie klettern', at: 'Auf der Krabbe', skill: 'climber' }] },
-  { id: 'lake', title: 'Wie kommen wir rüber?', tells: 'k1233', asks: 'k1260', win: 'k1234', lose: 'k1235', ways: [{ text: 'Mit dem alten Boot', at: 'Im Boot', skill: 'tinker' }, { text: 'Hindurchtauchen', at: 'Unter Wasser', skill: 'diver' }, { text: 'Über die Steine springen', at: 'Auf den Steinen', skill: 'lucky' }] },
-  { id: 'bones', title: 'Wie holen wir den Schlüssel?', tells: 'k1236', asks: 'k1261', win: 'k1237', lose: 'k1238', ways: [{ text: 'Höflich fragen', at: 'Beim Skelett', skill: 'rat' }, { text: 'Den Schlüssel klauen', at: 'An der Knochenhand', skill: 'thief' }, { text: 'Unter dem Thron suchen', at: 'Unter dem Thron', skill: 'nose' }] },
+  { id: 'tunnels', title: 'Welcher Gang?', tells: 'k1221', asks: 'k1256', win: 'k1222', lose: 'k1223', toll: 'k1272', ways: [{ text: 'Nach links', at: 'Links', skill: 'nose' }, { text: 'In die Mitte', at: 'In der Mitte', skill: 'ear' }, { text: 'Nach rechts', at: 'Rechts', skill: 'map' }] },
+  { id: 'gorge', title: 'Wie kommen wir rüber?', tells: 'k1224', asks: 'k1257', win: 'k1225', lose: 'k1226', toll: 'k1273', ways: [{ text: 'An der Wand klettern', at: 'An der Wand', skill: 'climber' }, { text: 'Über die alte Brücke', at: 'Auf der Brücke', skill: 'lucky' }, { text: 'Am Seil schwingen', at: 'Am Seil', skill: 'strong' }] },
+  { id: 'levers', title: 'Welcher Hebel?', tells: 'k1227', asks: 'k1258', win: 'k1228', lose: 'k1229', toll: 'k1274', ways: [{ text: 'Der rote Hebel', at: 'Am roten Hebel', skill: 'tinker' }, { text: 'Der gelbe Hebel', at: 'Am gelben Hebel', skill: 'thief' }, { text: 'Der blaue Hebel', at: 'Am blauen Hebel', skill: 'strong' }] },
+  { id: 'crab', title: 'Wie kommen wir vorbei?', tells: 'k1230', asks: 'k1259', win: 'k1231', lose: 'k1232', toll: 'k1275', ways: [{ text: 'Leise vorbeischleichen', at: 'Neben der Krabbe', skill: 'thief' }, { text: 'Ein Schlaflied singen', at: 'Vor der Krabbe', skill: 'rat' }, { text: 'Über sie klettern', at: 'Auf der Krabbe', skill: 'climber' }] },
+  { id: 'lake', title: 'Wie kommen wir rüber?', tells: 'k1233', asks: 'k1260', win: 'k1234', lose: 'k1235', toll: 'k1276', ways: [{ text: 'Mit dem alten Boot', at: 'Im Boot', skill: 'tinker' }, { text: 'Hindurchtauchen', at: 'Unter Wasser', skill: 'diver' }, { text: 'Über die Steine springen', at: 'Auf den Steinen', skill: 'lucky' }] },
+  { id: 'bones', title: 'Wie holen wir den Schlüssel?', tells: 'k1236', asks: 'k1261', win: 'k1237', lose: 'k1238', toll: 'k1277', ways: [{ text: 'Höflich fragen', at: 'Beim Skelett', skill: 'rat' }, { text: 'Den Schlüssel klauen', at: 'An der Knochenhand', skill: 'thief' }, { text: 'Unter dem Thron suchen', at: 'Unter dem Thron', skill: 'nose' }] },
 ];
 /** The last one, always */
-export const DOOR: Place = { id: 'door', title: 'Wohin mit dem Arm?', tells: 'k1239', asks: 'k1262', win: 'k1240', lose: 'k1241', ways: [{ text: 'Beim Mond', at: 'Beim Mond', skill: 'ear' }, { text: 'Beim Stern', at: 'Beim Stern', skill: 'map' }, { text: 'Bei der Sonne', at: 'Bei der Sonne', skill: 'tinker' }] };
+export const DOOR: Place = { id: 'door', title: 'Wohin mit dem Arm?', tells: 'k1239', asks: 'k1262', win: 'k1240', lose: 'k1241', toll: 'k1278', ways: [{ text: 'Beim Mond', at: 'Beim Mond', skill: 'ear' }, { text: 'Beim Stern', at: 'Beim Stern', skill: 'map' }, { text: 'Bei der Sonne', at: 'Bei der Sonne', skill: 'tinker' }] };
 export const hintOf = (skill: Skill, c: Choice, way: Way): string => SKILLS[skill].hints[way].replace('{W}', c.at).replace('{w}', c.at[0]!.toLowerCase() + c.at.slice(1));
 /** Seconds: the crew goes out through a door and the picture gets dark, and then it comes into the next room. */
 export const WALK = { leaves: 2, arrives: 2.4 } as const;
 /** So many sides of the die are enough. Who has the skill gets some more, but one side always fails. */
 export const GREEN: Record<Way, number> = { good: 5, fair: 3, bad: 1 };
 export const BONUS = 2, MOST = 5;
+/** So much gold each player pays after a bad throw. */
+export const TOLL = 20;
+/** Seconds after a bad throw: The room stops here, until the crew has paid. Then the way opens. */
+export const HOLD: Record<PlaceId, number> = { tunnels: 2.6, gorge: 5.4, levers: 3.4, crab: 2.2, lake: 3.2, bones: 1.3, door: 2.1 };

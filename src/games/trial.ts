@@ -76,7 +76,7 @@ export const TRIALS: Record<TrialGame, { name: string; runs: Run[] }> = {
   ] },
   cave: { name: 'Höhle', runs: [
     { name: 'Retten, richtig wählen', gear: 'lockpick', todo: ['Eisenzahn: retten.', 'Folge dem Hinweis auf deinem Handy.', 'Letzte Tür: Der Dietrich gibt einen Hinweis mehr.'] },
-    { name: 'Liegen lassen, falsch wählen', curses: 2, todo: ['Eisenzahn: liegen lassen.', 'Wähle immer gegen den Hinweis.', 'Du bist verflucht. Merkst du das beim Würfeln?'] },
+    { name: 'Liegen lassen, falsch wählen', curses: 2, todo: ['Eisenzahn: liegen lassen.', 'Wähle immer gegen den Hinweis.', 'Bei Rot zahlt jeder 20 Dublonen, und erst dann geht der Weg auf.', 'Du bist verflucht. Merkst du das beim Würfeln?'] },
     { name: 'Ausrauben', todo: ['Eisenzahn: ausrauben.', 'Schüttel gar nicht, wenn du würfeln sollst.'] },
   ] },
   treasure: { name: 'Schatztruhe', runs: [
