@@ -107,5 +107,7 @@ export class Renderer {
   get lines(): number { return this.view.height; }
 
   /** Call it in each frame. dt: real seconds since the last one. quiet: nobody steers now, so more pixels can be tried. */
-  watchSpeed(dt: number, quiet: boolean): void { if (this.pace.frame(dt, quiet, this.clock.last)) this.resize(); }
+  watchSpeed(dt: number, quiet: boolean): void { if (this.pace.frame(dt, quiet, { exact: this.clock.last, atMost: this.clock.atMost })) { this.clock.forget(); this.resize(); } }
+  /** Call it when another scene comes. */
+  newScene(): void { this.pace.newScene(); this.clock.forget(); this.resize(); }
 }

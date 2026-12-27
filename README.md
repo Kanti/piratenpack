@@ -185,6 +185,7 @@ Jede Zeile ist ein JSON-Objekt, die neueste steht unten. Alle Zeiten sind Millis
 | `stage`, `draw`, `page`, `blocked` | unser JavaScript: Szene bewegen, Zeichenbefehle, Texte. `blocked`: so viele Millisekunden pro Sekunde war die Seite blockiert |
 | `phone`, `js`, `busy` | Zeile eines Handys: Millisekunden JavaScript pro Bild und Anteil der Zeit in Prozent |
 | `gpu` | die Grafikkarte: Schatten, Szene, Unschärfe, Körnung. Nur Chrome und Edge verraten das |
+| `atMost` | in Firefox und Safari: So lange braucht die Grafikkarte höchstens für ein Bild. Unter 11,5 liegt ein Ruckeln nicht an ihr, dann bleibt die Auflösung, wie sie ist |
 
 Die Adresse ist öffentlich. Darum stehen dort keine Namen, keine Netzadressen und keine Schlüssel.
 

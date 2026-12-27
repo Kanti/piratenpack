@@ -31,6 +31,8 @@ export interface Speed {
   stage: number; draw: number; page: number; blocked: number;
   /** The graphics card, when the browser tells it */
   gpu: GpuTimes | null;
+  /** In other browsers: The card needs not more than this, or null */
+  atMost: number | null;
   calls: number; triangles: number;
 }
 /** What the TV runs on. paint, shaders: milliseconds until the theatre was ready */

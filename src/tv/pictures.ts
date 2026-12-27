@@ -45,7 +45,7 @@ export interface Picture {
   /** Milliseconds of code for the last picture */
   readonly times: { stage: number; draw: number };
   /** What the graphics card did since the last call */
-  readonly card: Pick<Speed, 'quality' | 'gpu' | 'calls' | 'triangles'>;
+  readonly card: Pick<Speed, 'quality' | 'gpu' | 'atMost' | 'calls' | 'triangles'>;
   /** The number of the show whose stage stands */
   readonly staged: number;
   /** A place for each head, from 0 to 1. The papers of a show hang above them. */
@@ -113,7 +113,7 @@ class Theatre implements Picture {
     const q = ease(k); C.rotateX(LOOKS_UP * q); C.position.y += CLIMBS * q; C.updateMatrixWorld();
   }
   private paint(v: ReefView, dt: number): void {
-    const stage = this.stageFor(v); if (!stage) return; if (this.last !== stage) { this.last = stage as Stage; this.renderer.resize(); }
+    const stage = this.stageFor(v); if (!stage) return; if (this.last !== stage) { this.last = stage as Stage; this.renderer.newScene(); }
     const start = performance.now(), { renderer } = this, step = Math.min(1, dt); this.voice.update(this.clock += dt); this.cast.keep(v.crew); this.dress(v); const shot = v.phase === 'show' ? (stage as ShowStage).update({ ...v, show: v.show! }, step) : (stage as Stage).update(v, step); for (const map of Figure.fresh.splice(0, 2)) renderer.gl.initTexture(map); const moved = performance.now(); if (this.grey !== (shot.grey ?? 0) > .5) document.body.classList.toggle('grey', this.grey = !this.grey);   // The papers of the page too
     this.lookUp(shot, step); renderer.render(stage.scene, shot); renderer.watchSpeed(dt, v.phase !== 'race' && v.phase !== 'practice'); this.times.stage = moved - start; this.times.draw = performance.now() - moved;
   }
@@ -127,7 +127,7 @@ class Theatre implements Picture {
   get caption(): string { return this.voice.caption; }
   get speakerX(): number { return this.last?.speakerX ?? .5; }
   get lines(): number { return this.renderer.lines; }
-  get card() { const R = this.renderer; return { quality: R.quality, gpu: R.clock.take(), calls: R.calls, triangles: R.triangles }; }
+  get card() { const R = this.renderer; return { quality: R.quality, gpu: R.clock.take(), atMost: R.clock.atMost, calls: R.calls, triangles: R.triangles }; }
 }
 
 class Flat implements Picture {
@@ -149,7 +149,7 @@ class Flat implements Picture {
   private pictures = new WeakMap<Drawing, HTMLCanvasElement>();
   resize(): void { this.scene.resize(); }
   get lines(): number { return this.view.height; }
-  readonly times = { stage: 0, draw: 0 }; readonly card = { quality: 1, gpu: null, calls: 0, triangles: 0 }; readonly machine = machine(null, 0, 0);
+  readonly times = { stage: 0, draw: 0 }; readonly card = { quality: 1, gpu: null, atMost: null, calls: 0, triangles: 0 }; readonly machine = machine(null, 0, 0);
 }
 
 /** first: where the party is now */

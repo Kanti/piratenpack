@@ -96,7 +96,7 @@ export class PhoneView {
   constructor(private view: HTMLCanvasElement, private place: Place) {
     this.g = view.getContext('2d', { alpha: false })!; useStyle(5); if (place !== 'home') Drawings.open(); this.resize(); if (place === 'home') this.ship.src = '/ship.webp'; let timer = 0; addEventListener('resize', () => { clearTimeout(timer); timer = window.setTimeout(() => this.resize(), 120); });
     // Each picture of the screen, but only every second one when it shows 120 or more in a second. That saves battery.
-    const loop = (now: number) => { requestAnimationFrame(loop); const ms = now - this.last; if (ms < 10) return; this.last = now; if (view.clientWidth && this.pace.frame(ms / 1000, this.place !== 'boat', null)) this.sharpen(); if (view.offsetParent !== null || view.clientWidth) { work(() => this.draw(now / 1000, Math.min(.1, ms / 1000))); pictureDone(); } }; requestAnimationFrame(loop);
+    const loop = (now: number) => { requestAnimationFrame(loop); const ms = now - this.last; if (ms < 10) return; this.last = now; if (view.clientWidth && this.pace.frame(ms / 1000, this.place !== 'boat')) this.sharpen(); if (view.offsetParent !== null || view.clientWidth) { work(() => this.draw(now / 1000, Math.min(.1, ms / 1000))); pictureDone(); } }; requestAnimationFrame(loop);
   }
 
   /** The own look. The same call again changes nothing. */
@@ -125,7 +125,7 @@ export class PhoneView {
   private get tall(): number { return this.look ? tallOf(this.look) * 100 + 8 : 325; }
   private get wide(): boolean { return this.W > this.H * 1.15; }
   /** A weak phone gets fewer pixels, so the picture stays smooth. */
-  private pace = new Pace({ q: 1, limit: 1 }, null); private sharp = 1;
+  private pace = new Pace({ q: 1 }, null); private sharp = 1;
   private sharpen(): void { this.sharp = this.k * Math.max(.5, this.pace.quality); this.view.width = Math.round(this.W * this.sharp); this.view.height = Math.round(this.H * this.sharp); }
   /** Lines of the picture in real pixels */
   get lines(): number { return this.view.height; }
