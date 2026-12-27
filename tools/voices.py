@@ -60,6 +60,7 @@ VOICES = {
     'g': (NEUTRAL, f'{CALM_WOMAN},{TRIM},{HALL}', 1.0, 240),
     'p': (DRUNK, f'asetrate=22050*0.90,aresample={RATE},atempo=1.10,{TRIM}', 1.0, 140),
 }
+HUSH = 'Pssst! '
 KRAKEEL = (None, PARROT, 1.0, 280)
 
 
@@ -107,6 +108,17 @@ def voice_of(name: str) -> tuple:
     return mood, effect, speed * (1.12 if name in SLOW else 1.0), lowest
 
 
+def hush() -> np.ndarray:
+    """"Pssst!" without a vowel: a short p, a long hiss, a t. The models always put a vowel into it, and then it is another word."""
+    noise = np.random.default_rng(7).normal(size=RATE)
+    band = lambda low, high, seconds: sosfilt(butter(3, (low, high), 'bp', fs=RATE, output='sos'), noise)[2000:2000 + int(seconds * RATE)]
+    fall = lambda x: x * np.exp(-np.linspace(0, 5, len(x)))
+    level = lambda x, loud: x / np.sqrt((x ** 2).mean()) * loud
+    p, s, t = fall(band(400, 2500, .02)), band(4800, 9500, .62), fall(band(3000, 9000, .06))
+    s = s * np.interp(np.linspace(0, 1, len(s)), (0, .08, .35, .85, 1), (0, .7, 1, .8, 0))
+    return np.concatenate([level(p, .5), level(s, .55), np.zeros(int(.045 * RATE)), level(t, .6), np.zeros(int(.3 * RATE))])
+
+
 def speak(krakeel: PiperVoice, emotions: PiperVoice, name: str, line: str, target: Path) -> None:
     mood, effect, speed, lowest = voice_of(name)
     voice = krakeel if mood is None else emotions
@@ -114,14 +126,17 @@ def speak(krakeel: PiperVoice, emotions: PiperVoice, name: str, line: str, targe
         raw, high, done = (str(Path(folder) / f) for f in ('raw.wav', 'high.wav', 'done.wav'))
         with wave.open(raw, 'wb') as file:
             # With more noise the voice is more lively, but the sounds are less clear.
-            voice.synthesize_wav(line.replace('’', "'"), file, syn_config=SynthesisConfig(speaker_id=mood, length_scale=speed, noise_scale=.5, noise_w_scale=.6))
+            voice.synthesize_wav(line.replace('’', "'").removeprefix(HUSH), file, syn_config=SynthesisConfig(speaker_id=mood, length_scale=speed, noise_scale=.5, noise_w_scale=.6))
         ffmpeg('-i', raw, '-af', effect, '-ac', '1', '-c:a', 'pcm_s16le', high)
         # High-pass and level are here, not in ffmpeg: Its highpass filter changed one line into noise.
         x = sosfilt(butter(2, lowest, 'hp', fs=RATE, output='sos'), wavfile.read(high)[1].astype(np.float64) / 32768)
         x /= np.sqrt((x[abs(x) > .02] ** 2).mean())
+        if line.startswith(HUSH):
+            x = np.concatenate([hush(), x])
         x = np.tanh(x * .32) * .92
-        edge = int(.01 * RATE)
-        x[:edge] *= np.linspace(0, 1, edge)
+        # The start is short: With a longer one a "p" at the start is gone.
+        start, edge = int(.002 * RATE), int(.01 * RATE)
+        x[:start] *= np.linspace(0, 1, start)
         x[-edge:] *= np.linspace(1, 0, edge)
         wavfile.write(done, RATE, (x * 32767).astype(np.int16))
         ffmpeg('-i', done, '-ac', '1', '-b:a', '56k', str(target))
