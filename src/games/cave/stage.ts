@@ -1,5 +1,6 @@
 // The island and the cave. The camera goes through the jungle to the way in. Each room has a door in its back wall. The crew goes out there, and the camera goes after it into the dark. Then it comes into the next room. The rooms stand side by side along x.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import './pictures.ts';
 import { lerp, sat } from '../../stage/paintbox.js';
 import { drawing, lambert, piece, textureOf, toColor, type Card } from '../../stage/cardboard.ts';
@@ -12,6 +13,7 @@ import type { Mood as Music } from '../../stage/sound.ts';
 import { WALK, type PlaceId } from './places.ts';
 import { RED, buildHoard, buildSmoke } from './hoard.ts';
 import { CLOSES } from '../../shared/show.ts';
+import { FLAT, HALF, HAND, between, rollOf, unit, type Roll, type Throw, type Turn } from '../../shared/dice.ts';
 import * as R from './rooms.ts';
 
 const OUTSIDE = ['', 'jungle', 'stuck', 'save', 'left', 'rob', 'torches'], WIDE = 30, ENTERS = 1.7, ROOMS = 6, HOLES: readonly string[] = ['gorge', 'lake'], DOOR_X = 8.2;
@@ -30,7 +32,7 @@ const basic = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transpa
 const pic = (w: number, h: number, ax: number, ay: number, fn: (g: Parameters<typeof R.wall>[0]) => void, k = 1): THREE.Texture => textureOf(drawing(w, h, g => { g.translate(ax, ay); fn(g); }, k));
 
 export class CaveStage extends ShowStage {
-  private out = new THREE.Group(); private inside = new THREE.Group(); private skyModel = buildSky(NIGHT); private rooms: Record<PlaceId, Room>; private chamber: { all: THREE.Group; play(t: number, w: number, smoke: number, fills: number): void }; private cells: { all: THREE.Group; middle: THREE.Mesh }[] = []; private boulder: Card; private torches: { all: THREE.Group; fire: THREE.Mesh }[]; private walls: THREE.Mesh[]; private die: THREE.Mesh; private marks: THREE.Mesh[] = [];
+  private out = new THREE.Group(); private inside = new THREE.Group(); private skyModel = buildSky(NIGHT); private rooms: Record<PlaceId, Room>; private chamber: { all: THREE.Group; play(t: number, w: number, smoke: number, fills: number): void }; private cells: { all: THREE.Group; middle: THREE.Mesh }[] = []; private boulder: Card; private torches: { all: THREE.Group; fire: THREE.Mesh }[]; private walls: THREE.Mesh[]; private die: THREE.Mesh; private ring: THREE.Mesh; private marks: THREE.Mesh[] = [];
   private warm = new THREE.PointLight(toColor('#ffc27a'), 0, 60, 1.1); private spot = new THREE.PointLight(toColor('#ffe2a0'), 0, 16, 1.2); private burn = 1; private path = '';
   constructor(kit: Kit) {
     super(kit); const sc = this.scene; sc.add(this.out, this.inside, this.warm, this.spot); sc.fog = new THREE.Fog(toColor('#1b2a4a'), 34, 120); this.sunFrom.set(-9, 22, 20);
@@ -46,7 +48,7 @@ export class CaveStage extends ShowStage {
     const plank = (z0: number, z1: number): THREE.Mesh => { const g = new THREE.PlaneGeometry(WIDE + .02, z1 - z0), P = g.attributes.position!, U = g.attributes.uv!; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / 17, (P.getY(i) - (z0 + z1) / 2) / 6.5); const m = flat(new THREE.Mesh(g, ground)); m.position.z = (z0 + z1) / 2; return m; };
     for (let k = 0; k < ROOMS; k++) { const all = put(new THREE.Group(), k * WIDE, 0, 0, this.inside), middle = plank(-7, 0); all.add(plank(0, 13), middle, plank(-13, -7)); put(twin(wall), 0, -.3, -10.4 - k % 2 * .1, all, 1.72); put(twin(arch[1]!), 0, 5.4, -4.6, all, 1.3).rotation.y = k % 2 ? Math.PI : 0; put(twin(arch[0]!), 0, 5.6, .4, all, 1.17).scale.x *= k % 2 ? -1 : 1; if (k) put(twin(column), -WIDE / 2, -.2, 5.4, all, 1.15); for (let i = 0; i < 3; i++) put(twin(glass[(i + k) % 2]!), [-10.4, 10.2, 8.4][i]!, 0, [-1.6, -2.2, 3.4][i]!, all, [1.1, 1.3, .7][i]!); this.cells.push({ all, middle }); }
     this.rooms = { tunnels: this.tunnels(), gorge: this.gorge(), levers: this.levers(), crab: this.crab(), lake: this.lake(), bones: this.bones(), door: this.door() }; for (const r of Object.values(this.rooms)) this.inside.add(r.all); this.chamber = this.treasure();
-    { const s = [1, 6, 2, 5, 3, 4].map(n => lambert({ map: textureOf(drawing(200, 200, R.pips(n), 1)) })); this.die = put(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), s), 0, 0, 0, sc); this.die.castShadow = true; this.die.visible = false; }
+    { const s = [1, 6, 2, 5, 3, 4].map(n => lambert({ map: textureOf(drawing(200, 200, R.pips(n), 1)) })); this.die = put(new THREE.Mesh(new RoundedBoxGeometry(HALF * 2, HALF * 2, HALF * 2, 4, .13), s), 0, 0, 0, sc); this.die.castShadow = true; this.die.visible = false; const line = new THREE.Mesh(new RoundedBoxGeometry(HALF * 2 + .11, HALF * 2 + .11, HALF * 2 + .11, 4, .18), new THREE.MeshBasicMaterial({ color: toColor('#15111b'), side: THREE.BackSide })); this.die.add(line); this.ring = flat(put(new THREE.Mesh(new THREE.RingGeometry(1.32, 1.52, 48), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })), 0, 0, 0, sc)); this.ring.visible = false; }
   }
 
   // ---------------------------------------------------------------- The rooms
@@ -122,7 +124,7 @@ export class CaveStage extends ShowStage {
     if (beat === '' || beat === 'jungle') return this.t < .05 ? { p: [0, 6.4, 54], b: [0, 5.4, -8], move: 0, push: 0 } : { p: [0, 5, 17.5], b: [0, 5, -8], move: 5, push: .03 }; if (beat === 'stuck') return { p: [5.2, 6.6, 12.4], b: [5.4, 1.3, .6], move: 1.5, push: .08 }; if (beat === 'save' || beat === 'left' || beat === 'rob') return { p: [4.6, 5, 13.6], b: [4.8, 2, .6], move: 1.2, push: .06 };
     if (beat === 'torches') return { p: [0, 4.4, 14.6], b: [0, 3.6, -4], move: 1.6, push: .05 }; const X = this.mid, E = this.room?.exit(this.leaves ? this.last.way : Number(this.data.way ?? 0)); if (beat === 'walk' && this.island) return { p: [0, 3.4, -4], b: [0, 3.4, -14], move: ENTERS, push: 0 };
     if (this.leaves && E) { const y = E.high ?? 2.7; return { p: [X + E.x, y + .3, E.z + 3.6], b: [X + E.x, y, E.z - 8], move: WALK.leaves, push: 0 }; } if (this.dark) return { p: [X, 4.4, 22], b: [X, 4.2, -6], move: 0, push: 0 }; if (beat === 'walk') return { p: [X, 5, 15.6], b: [X, 4.4, -6], move: WALK.arrives, push: .02 };
-    if (this.is('roller', 'throw', 'dice')) return { p: [X + .5, 4.7, 14.8], b: [X + .5, 2.9, -3], move: .9, push: .06 }; if (beat === 'win' || beat === 'lose') { const x = E?.x ?? 0; return { p: [X + x * .3, 4.9, 13.8], b: [X + x * .5, 3.7, -7], move: 3.2, push: .05 }; } if (beat === 'smoke') return { p: [X, 5.2, 14.4], b: [X, 4.1, -6], move: 2.2, push: .1 }; if (beat === 'chamber' || beat === 'gold') return { p: [X, 5.2, 15.8], b: [X, 4.2, -6], move: 2.5, push: .05 };
+    if (beat === 'dice') return { p: [X + 2.6, 8.6, 14.2], b: [X + 2.8, 2.5, 1.6], move: 1, push: .04 }; if (this.is('roller', 'throw')) return { p: [X + .5, 4.7, 14.8], b: [X + .5, 2.9, -3], move: .9, push: .06 }; if (beat === 'win' || beat === 'lose') { const x = E?.x ?? 0; return { p: [X + x * .3, 4.9, 13.8], b: [X + x * .5, 3.7, -7], move: 3.2, push: .05 }; } if (beat === 'smoke') return { p: [X, 5.2, 14.4], b: [X, 4.1, -6], move: 2.2, push: .1 }; if (beat === 'chamber' || beat === 'gold') return { p: [X, 5.2, 15.8], b: [X, 4.2, -6], move: 2.5, push: .05 };
     return { p: [X, 5, 15.8], b: [X, 3.9, -6], move: 1.2, push: .04 };
   }
   private get now_(): Now { const on = this.is('win', 'lose'), base = { w: this.w, dt: this.step, n: this.actors.size, roller: this.rolls }; if (this.leaves) return { ...base, t: this.last.t + this.t, way: this.last.way, won: this.last.won, out: this.t, fresh: () => false }; return { ...base, t: on ? this.t : -1, way: Number(this.data.way ?? 0), won: this.is('win'), out: -1, fresh: at => on && this.once(at) }; } private step = 0; private rolls = 0;
@@ -159,18 +161,29 @@ export class CaveStage extends ShowStage {
       this.hide('ironTooth'); const o = this.now_, near = (x: number) => Math.abs(x - c.x) < WIDE * 1.15; this.cells.forEach(({ all }, k) => { all.visible = k <= this.order.length && near(all.position.x); }); this.order.forEach((id, k) => { const r = this.rooms[id]; r.all.visible = near(r.all.position.x); if (r.all.visible) r.move(k === this.here ? o : { ...o, t: -1, out: -1, won: false, way: 0, fresh: () => false }); }); this.chamber.all.visible = near(this.chamber.all.position.x); if (this.chamber.all.visible) this.chamber.play(t, w, this.is('smoke') ? t : 0, this.fills);
       const r = this.room, k = this.data.way; if (this.is('win', 'lose')) this.last = { way: o.way, won: o.won, t }; if (this.is('walk', 'chamber') && this.at && this.once(WALK.leaves - .7)) S.whoosh(); if (this.leaves && !this.last.won && this.order[this.here] === 'levers' && this.once(.15)) { S.creak(1, .7); S.thunder(); this.shake(.6); } if (this.is('smoke') && this.once(.1)) { S.creak(1, .4); S.thunder(); } if (r && typeof k === 'number' && this.is('roller', 'throw', 'dice', 'win', 'lose')) { const [x, y, z] = r.ways[k]!; this.spot.position.set(X + x, y, z + 2); this.spot.intensity += (34 - this.spot.intensity) * soft(5); } else this.spot.intensity *= 1 - soft(6); if (this.is('win') && this.once(.02)) S.win();
     }
-    if (out) this.spot.intensity = 0; this.poseTorches(); this.poseDie(t);
+    if (out) this.spot.intensity = 0; this.poseTorches(); this.poseDie(t, dt);
   }
   private poseTorches(): void {
     const has = !this.is('', 'jungle', 'stuck', 'save', 'left', 'rob') && !(this.is('torches') && this.t < .6), pop = this.is('torches') ? spring(sat((this.t - .6) / .5)) : 1; let i = 0;
     if (has) for (const a of this.actors.values()) { const G = a.pirate.G, T = this.torches[i++]; if (!T) break; T.all.visible = G.visible && G.position.y > -1; if (!T.all.visible) continue; const s = G.scale.y, d = G.scale.x && a.turn; HELD.set(d * .86 * s, 1.35 * s, .3 * s).applyEuler(G.rotation); T.all.position.copy(G.position).add(HELD); T.all.rotation.set(0, G.rotation.y, G.rotation.z - d * .16); T.all.scale.setScalar(.72 * s * pop); const f = (.3 + .7 * this.burn) * (1 + Math.sin(this.w * 15 + i * 2) * .1); T.fire.scale.set(.6 + f * .4, f * (1 + Math.sin(this.w * 19 + i) * .1), 1); } for (; i < this.torches.length; i++) this.torches[i]!.all.visible = false;
   }
-  /** While somebody shakes, the die jumps over this head. Then it falls, and its front shows the number. */
-  private poseDie(t: number): void {
-    const D = this.die, on = this.is('throw', 'dice'); D.visible = on; if (!on) return; const X = this.mid, w = this.w, face = Number(this.data.face ?? 1), S = this.sound; if (this.is('throw')) { D.position.set(X + 2.4 + Math.sin(w * 23) * .12, 3.1 + Math.abs(Math.sin(w * 9)) * .3, 3.4); D.rotation.set(w * 5, w * 6.3, w * 2); D.scale.setScalar(spring(sat(t / .4)) + .001); if (Math.floor(w * 5) !== Math.floor((w - this.step) * 5)) S.tom(.25); return; }
-    const k = sat(t / 1.15), e = 1 - (1 - k) ** 2, [rx, ry] = FACES[face]!, u = t < .55 ? 1 - (t / .55) ** 2 * 1 : Math.abs(Math.sin((t - .55) / .6 * Math.PI)) * .28 * (t < 1.15 ? 1 : 0); D.scale.setScalar(1); D.position.set(X + 2.4 + e * .5, .82 + u * 3.4, 3 + e * .5); D.rotation.set(rx + .16 + (1 - e) * 14, ry - .3 + (1 - e) * 11, (1 - e) * 5); if (this.once(.55)) { S.tom(1); this.shake(.35); } if (this.once(1.1)) S.tom(.5);
+  /** Where the die is. The way of a throw begins above this place. */
+  private get table(): V3 { return [this.mid + .9, .06, 3.9]; }
+  /** The throw that the server has calculated */
+  private get roll(): Roll | null { const T = this.data.throw as Throw | null | undefined; return T ? rollOf(T) : null; }
+  /** While somebody shakes, the die moves in the air in the same way as on the phone. Then it flies, falls and rolls, and it comes to rest at the same time as on the phone. */
+  private poseDie(t: number, dt: number): void {
+    const D = this.die, R = this.roll, flies = !!R && (this.is('dice', 'win', 'lose') || this.leaves); D.visible = flies || this.is('throw'); this.ring.visible = false; if (!D.visible) return; const [x, y, z] = this.table, S = this.sound, H = this.hand, soft = (k: number) => 1 - Math.exp(-dt * k);
+    if (!flies) {
+      if (t < .1) H.q = FLAT; const L = this.v.live, live = Array.isArray(L) && L.length === 7 ? L as number[] : null, w = this.w, shakes = live ? 0 : Math.max(0, Math.sin(w * 2.6));
+      const to: Turn = live ? unit(live.slice(3)) : unit([Math.sin(w * 9) * shakes, Math.sin(w * 1.3), Math.cos(w * 7) * shakes, 1.2]), at: V3 = live ? [live[0]! * .5, HAND + (live[1]! - 1.4) * .5, live[2]! * .5] : [Math.sin(w * 21) * .2 * shakes, HAND + Math.abs(Math.sin(w * 10)) * .4 * shakes, 0], K = soft(live ? 22 : 9), was = H.p; H.p = [0, 1, 2].map(i => was[i]! + (at[i]! - was[i]!) * K) as unknown as V3; H.q = between(H.q, to, K);
+      const fast = Math.hypot(...H.p.map((v, i) => v - was[i]!)) / Math.max(.001, dt); if (fast > 3.2 && w - this.rattled > .13) { this.rattled = w; S.knock(Math.min(.45, fast * .04)); } D.scale.setScalar(spring(sat(t / .4)) + .001); D.position.set(x + H.p[0], y + H.p[1], z + H.p[2]); D.quaternion.set(...H.q); return;
+    }
+    if (!this.is('dice')) { D.position.set(x + R.end[0], y + R.end[1], z + R.end[2]); D.quaternion.set(...R.at(R.seconds).q); return; }   // It stays on the floor until the crew has left the room.
+    const way = R.at(t), k = sat(t / .22), q = k < 1 ? between(H.q, way.q, k) : way.q; D.scale.setScalar(1); D.position.set(x + lerp(H.p[0], way.p[0], k), y + lerp(H.p[1], way.p[1], k), z + lerp(H.p[2], way.p[2], k)); D.quaternion.set(...q); for (const h of R.hits) if (this.once(h.t)) { S.knock(.25 + h.v * .75); if (h.v > .6) this.shake(h.v * .3); }
+    // The ring on the floor has the colour of the side.
+    const won = this.data.won as boolean | null; this.shows = won === null || won === undefined ? 0 : Math.min(1, this.shows + dt * 4); this.ring.visible = this.shows > 0; this.ring.position.set(x + R.end[0], .11, z + R.end[2]); this.ring.scale.setScalar(.6 + .4 * spring(this.shows)); (this.ring.material as THREE.MeshBasicMaterial).color.set(won ? '#7fc48e' : '#ef5a3c');
   }
+  private hand: { p: V3; q: Turn } = { p: [0, HAND, 0], q: FLAT }; private rattled = 0; private shows = 0;
 }
 const TAU = Math.PI * 2, HELD = new THREE.Vector3();
-/** How to turn the die, so that this number looks to the front. The sides of the box: 1 right, 6 left, 2 top, 5 bottom, 3 front, 4 back */
-const FACES: Record<number, readonly [number, number]> = { 1: [0, -Math.PI / 2], 6: [0, Math.PI / 2], 2: [Math.PI / 2, 0], 5: [-Math.PI / 2, 0], 3: [0, 0], 4: [0, Math.PI] };

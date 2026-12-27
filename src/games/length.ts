@@ -9,7 +9,7 @@ const fixed = (around: number): Need => ({ around, each: 0, least: 1, most: 1 })
 export const NEEDS: Record<Station | 'yard', Need> = {
   yard: { around: 45, each: 88, least: 3, most: 5 }, market: { around: 125, each: 18, least: 4, most: 9 }, yarn: { around: 30, each: 68, least: 2, most: 7 }, guess: { around: 75, each: 39, least: 0, most: 7 }, wheel: fixed(90),
   fog: fixed(120), reef: fixed(200), storm: { around: 112, each: 14, least: 3, most: 6 }, customs: { around: 138, each: 65, least: 2, most: 4 }, glitter: { around: 110, each: 16, least: 3, most: 6 },
-  spy: { around: 120, each: 24, least: 3, most: 5 }, duel: { around: 110, each: 5, least: 10, most: 20 }, oracle: { around: 127, each: 42, least: 4, most: 12 }, cave: { around: 131, each: 53, least: 2, most: 6 }, treasure: fixed(212), finale: fixed(176),
+  spy: { around: 120, each: 24, least: 3, most: 5 }, duel: { around: 110, each: 5, least: 10, most: 20 }, oracle: { around: 127, each: 42, least: 4, most: 12 }, cave: { around: 156, each: 47, least: 2, most: 6 }, treasure: fixed(212), finale: fixed(176),
 };
 /** The flight before a station takes some seconds too. The chart takes a little more, but the crew hardly feels it. */
 const SAIL = 6;

@@ -12,7 +12,8 @@ import type { Find } from '../src/games/glitter/rules.ts';
 import type { Ball, LiveDuel } from '../src/games/duel/rules.ts';
 import { RIDDLES, asked } from '../src/games/oracle/riddles.ts';
 import { DOOR, PLACES, SKILLS, hintOf, type Skill } from '../src/games/cave/places.ts';
-import { placesFor, successOf } from '../src/games/cave/rules.ts';
+import { placesFor, shakenOf, successOf } from '../src/games/cave/rules.ts';
+import { FLAT, isEnough, rollOf, throwFor, topOf, turned, unit, type Throw } from '../src/shared/dice.ts';
 import { readFileSync, readdirSync } from 'node:fs';
 import { Coins } from '../src/games/treasure/coins.ts';
 import { recordingsFor, recordingsOf } from '../src/games/lines.ts';
@@ -335,14 +336,25 @@ test('Everybody in the cave knows something else, and together they know the bes
 });
 /** One player in the cave. ways: always this way */
 const alone = (before: (e: Evening) => void, look: (s: Show, p: Panel, act: (v: unknown) => void) => void): Run => run('cave', 1, 3, { before, real: true, silent: true, look: s => { const p = s.panel('p0'); if (p) look(s, p, v => s.act('p0', p.key, v)); } });
-test('A curse takes something away from the first throw only', () => {
-  const plus: number[] = [], last = { key: '' }; alone(e => { for (let k = 0; k < 5; k++) e.night.curse('p0'); }, (_, p) => { if (p.kind === 'shake' && p.key !== last.key) { last.key = p.key; plus.push(p.plus); } }); assert.equal(plus.length, 4); assert.ok(plus[0] === -2 || plus[0] === 0, `${plus[0]}`); for (const q of plus.slice(1)) assert.ok(q === 0 || q === 2, `${q}`);
+test('A curse makes sides of the die red, but only once, and no throw is certain', () => {
+  let cursed = 0; for (let seed = 1; seed < 12; seed++) { const seen: number[][] = []; const r = run('cave', 3, seed, { real: true, before: e => { for (const id of ['p0', 'p1', 'p2']) for (let k = 0; k < 5; k++) e.night.curse(id); } }); let row: number[] = []; for (const v of r.states) { const o = v.board?.odds; if (!o) { if (row.length) seen.push(row); row = []; } else if (o.hit === undefined && row.at(-1) !== o.sides) row.push(o.sides); } assert.equal(seen.length, 4); for (const L of seen) for (const n of L) assert.ok(n >= 1 && n <= 5, L.join()); const falls = seen.filter(L => L.some((n, i) => i > 0 && n < L[i - 1]!)).length; assert.ok(falls <= 3, 'once for each player'); cursed += falls; }
+  assert.ok(cursed > 10, `${cursed}`);
+});
+test('The TV and the phone get the same throw, and the number on the die is the one that counts', () => {
+  for (let seed = 1; seed < 7; seed++) { let throws = 0; const shown = new Map<string, Throw>(), r = run('cave', 1, seed, { real: true, look: s => { const p = s.panel('p0'), v = s.view(); if (p?.kind !== 'shake' || !p.roll) return; assert.equal(v.beat, 'dice'); assert.deepEqual(p.roll, v.data.throw); assert.ok(Math.abs(p.since! - (s.clock - v.at)) < .001); shown.set(p.key, p.roll); const R = rollOf(p.roll); if (p.odds.hit === undefined) { assert.equal(v.board?.odds?.hit, undefined, 'nobody knows the number before the die lies'); return; } assert.ok(p.since! >= R.seconds, 'the die lies'); assert.equal(R.top, p.odds.hit); assert.equal(v.board?.odds?.hit, p.odds.hit); assert.equal(v.data.won, isEnough(R.top, p.odds.sides)); throws++; } }); assert.equal(shown.size, placesFor(1) + 1); assert.ok(throws > 0); checkLines(r); }
+});
+test('The die falls like a real one: it never sinks into the floor, it comes to rest flat, and each number can come up', () => {
+  for (let i = 0; i < 48; i++) { const face = 1 + i % 6, t = throwFor(face, i / 48, unit([i % 5 - 2, i % 3 - 1, i % 7 - 3, 1.5]), Math.random), R = rollOf(t); assert.equal(R.top, face); assert.ok(topOf(R.at(R.seconds).q).flat > .995); assert.ok(R.seconds > 1 && R.seconds < 4, `${R.seconds} s`); assert.ok(R.end[0] > .5 && R.end[0] < 6 && Math.abs(R.end[2]) < 2.5, R.end.join()); assert.deepEqual(rollOf(JSON.parse(JSON.stringify(t)) as Throw).end, R.end); for (let u = 0; u < R.seconds; u += 1 / 60) { const { p, q } = R.at(u); for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) assert.ok(p[1] + turned(q, [x * .66, y * .66, z * .66])[1] > -.06, `${u}`); } }
+  assert.doesNotMatch(readFileSync(new URL('../src/shared/dice.ts', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''), /Math\.(sin|cos|tan|atan2?|hypot|exp|pow|random)|\w \*\* \w/, 'these can be different in each browser');
+});
+test('A phone cannot send nonsense instead of a shaken die', () => {
+  for (const v of [null, 'x', {}, [], [1, 2, 3], [0, 1, 0, 0, 0, 0, NaN], [0, 1, 0, 0, 0, 0, 1e9], Array(9).fill(0), true]) assert.equal(shakenOf(v), null, JSON.stringify(v)); assert.deepEqual(shakenOf([0, 1, 0, 0, 0, 0, 1]), { pose: [0, 1, 0, 0, 0, 0, 1] }); assert.equal(shakenOf([0, 1, 0, 0, 0, 0, 1, 7])!.power, 1); assert.equal(shakenOf(.4)!.power, .4); assert.deepEqual(unit([0, 0, 0, 0]), FLAT);
 });
 test('The lockpick tells one more thing at the last door, and only once', () => {
   const words = new Map<number, string>(), r = alone(e => e.night.give('p0', 'lockpick'), (s, p) => { if (s.beat === 'tells' && p.kind === 'secret') words.set(s.view().data.at as number, p.text); }), long = (t: string) => t.split(/(?<=[.!])\s/).length; assert.ok(!r.evening.night.has('p0', 'lockpick')); const L = [...words.values()]; assert.equal(L.length, 4); assert.ok(long(L[3]!) > Math.max(...L.slice(0, 3).map(long)) || long(L[3]!) >= 3, L.join(' | '));
 });
 test('Who robs IronTooth has gold at once, and shaking ends the throw early', () => {
-  let shaken = 0; const r = alone(() => { }, (s, p, act) => { if (p.key === 'ironTooth') act(2); if (p.kind === 'shake' && p.done === null) { shaken++; act(.7); } }); assert.equal(r.evening.night.choices.ironTooth, 'rob'); assert.ok(shaken >= 4 && shaken < 12, `${shaken}`); assert.ok(r.states.some(v => v.paid?.kind === 'gold' && v.paid.list[0]?.[1] === 20 && v.beat === 'rob'));
+  let shaken = 0; const r = alone(() => { }, (s, p, act) => { if (p.key === 'ironTooth') act(2); if (p.kind === 'shake' && !p.roll) { shaken++; act(.7); } }); assert.equal(r.evening.night.choices.ironTooth, 'rob'); assert.ok(shaken >= 4 && shaken < 12, `${shaken}`); assert.ok(r.states.some(v => v.paid?.kind === 'gold' && v.paid.list[0]?.[1] === 20 && v.beat === 'rob'));
 });
 test('Every hint of the cave makes sense', () => {
   for (const p of [...PLACES, DOOR]) { assert.equal(new Set(p.ways.map(w => w.text)).size, 3); for (const w of p.ways) for (const k of Object.keys(SKILLS) as Skill[]) for (const how of ['good', 'fair', 'bad'] as const) { const t = hintOf(k, w, how); assert.ok(!t.includes('{') && t.length < 75, t); assert.match(t, /^[A-ZÄÖÜ].*[.!]$/); } } assert.equal(successOf(0, 4), 'done'); assert.equal(successOf(1, 5), 'done'); assert.equal(successOf(2, 4), 'close'); assert.equal(successOf(4, 5), 'failed');

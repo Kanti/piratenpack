@@ -2,6 +2,7 @@
 // The server runs the clock. TV and phones get this state when it changes, and draw everything from it.
 import type { TintName } from '../games/glitter/colors.ts';
 import type { Mood } from '../games/reef-slalom/mood.ts';
+import type { Odds, Throw } from './dice.ts';
 import type { PlayerInfo } from './protocol.ts';
 
 export type GameId = 'market' | 'yarn' | 'guess' | 'wheel' | 'fog' | 'storm' | 'customs' | 'glitter' | 'spy' | 'duel' | 'oracle' | 'cave' | 'treasure' | 'finale' | 'chart' | 'flight';
@@ -21,7 +22,7 @@ export type Tone = 'gold' | 'fame' | 'good' | 'bad' | 'dim';
 /** One paper of a board. by: the players that belong to it */
 export interface Slip { text: string; small?: string; by?: readonly string[]; tone?: Tone; icon?: string }
 /** The papers in the upper part of the picture. The figures stand under them. */
-export interface Board { big?: string; small?: string; icon?: string; slips?: readonly Slip[]; across?: number; /** half of the slips to the left and half to the right, so that the middle of the picture stays free */ split?: boolean }
+export interface Board { big?: string; small?: string; icon?: string; slips?: readonly Slip[]; across?: number; /** half of the slips to the left and half to the right, so that the middle of the picture stays free */ split?: boolean; /** the six sides of a die, and which ones are enough */ odds?: Odds }
 /** A small paper above the head of a player */
 export interface Tag { text: string; tone?: Tone; /** a small picture in front of the text */ mark?: 'star' | 'coin'; /** the same, but paintings, with a blank between their names */ icon?: string; /** the text stands beside the name, not under it: for pictures with many papers */ row?: boolean }
 /** One figure will remember what the crew has just done. */
@@ -100,8 +101,8 @@ export type Panel = Common & (
   | { kind: 'buzzer'; state: 'wait' | 'go' | 'early' | 'out'; points: number; curses: number }
   /** Shows a colour, and the camera looks for it. n: this many are found, of: this many are necessary. skip: the player has food for the parrots */
   | { kind: 'camera'; go: boolean; tint: TintName; found: readonly TintName[]; n: number; of: number; skip: boolean }
-  /** Throws the die by shaking the phone. done: the number that has come up. plus: what the skill adds, and what a curse takes away */
-  | { kind: 'shake'; done: number | null; plus: number }
+  /** Throws the die by shaking the phone. odds: which sides are enough, and which one has come up. roll: the throw, as soon as the server has made it. since: seconds since then */
+  | { kind: 'shake'; odds: Odds; roll: Throw | null; since?: number }
   /** A look through the keyhole: it is open only while a finger is on it, and only for some seconds. n: coins in the chest */
   | { kind: 'peep'; n: number; seed: number; seconds: number }
   /** The end of the evening: the own wanted poster, as a picture to keep. done: this player is ready to go on */

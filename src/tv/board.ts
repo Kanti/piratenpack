@@ -4,6 +4,7 @@ import { COLORS, type PlayerInfo } from '../shared/protocol.ts';
 import type { Board, ShowState, Tag } from '../shared/show.ts';
 import { Still } from '../stage/digits.ts';
 import { hasIcon, iconUrl } from '../stage/icons.ts';
+import { OddsRow } from '../stage/odds.ts';
 
 const el = (t: string, k = '', s = '') => { const e = document.createElement(t); if (k) e.className = k; if (s) e.textContent = s; return e; };
 const picture = (name: string | undefined, k: string): HTMLElement[] => { if (!hasIcon(name)) return []; const e = document.createElement('img'); e.className = k; e.alt = ''; e.src = iconUrl(name, 300); return [e]; };
@@ -21,7 +22,7 @@ const inside = (x: number): boolean => x > -.02 && x < 1.02;
 /** A tag above a head. It does not follow each small step of its player, so everybody can read it. */
 interface Hung { e: HTMLElement; text: string; at: string; x: Still; y: Still; lifted: boolean; order: number }
 export class BoardView {
-  private box = el('div'); private memo = el('div', 'paper'); private noted = 0; private heads = el('div'); private shown = ''; private tags = new Map<string, Hung>(); private names = '';
+  private box = el('div'); private memo = el('div', 'paper'); private noted = 0; private heads = el('div'); private shown = ''; private row: OddsRow | null = null; private tags = new Map<string, Hung>(); private names = '';
   constructor() { this.box.id = 'board'; this.heads.id = 'tags'; this.memo.id = 'memo'; this.memo.hidden = this.box.hidden = true; document.body.append(this.heads, this.box, this.memo); }
   /** at: where the heads are, from 0 to 1 */
   draw(show: Partial<Pick<ShowState, 'board' | 'paid' | 'tags' | 'names' | 'note'>> | null, clock: number, crew: readonly PlayerInfo[], at: readonly { id: string; x: number; y: number }[]): void {
@@ -39,9 +40,9 @@ export class BoardView {
     }
   }
   private paint(b: Board | null, crew: readonly PlayerInfo[]): void {
-    this.box.hidden = !b; if (!b) { this.names = ''; return; }
-    const top: HTMLElement[] = []; if (b.big || b.small) { const h = el('header', `paper ${(b.big?.length ?? 0) > 80 ? 'wide' : ''}`), words = el('div'); if (b.big) words.append(el('h2', '', b.big)); if (b.small) words.append(el('p', '', b.small)); h.append(...picture(b.icon, 'thing'), words); top.push(h); }
+    this.box.hidden = !b; const stays = !!b?.odds && !!this.row; if (!b?.odds) this.row = null; if (!b) { this.names = ''; return; }
+    const top: HTMLElement[] = []; if (b.big || b.small) { const h = el('header', `paper ${(b.big?.length ?? 0) > 80 ? 'wide' : ''}`), words = el('div'); if (b.big) words.append(el('h2', '', b.big)); if (b.small) words.append(el('p', '', b.small)); h.append(...picture(b.icon, 'thing'), words); if (b.odds) { this.row ??= new OddsRow(); this.row.show(b.odds); h.append(this.row.e); } top.push(h); }
     if (b.slips?.length) { const L = el('ul'); L.style.setProperty('--across', String(b.across ?? (b.slips.length > 6 ? 3 : 2))); L.dataset.many = String(b.slips.length > 6); L.dataset.split = String(!!b.split); L.dataset.rows = String(b.slips.length > (b.across ?? (b.slips.length > 6 ? 3 : 2))); for (const s of b.slips) { const e = el('li', `paper ${s.tone ?? ''}`), words = el('div'); words.append(el('b', '', s.text)); if (s.small) words.append(el('small', '', s.small)); e.append(...picture(s.icon, 'small'), words); if (s.by) { const by = el('span', 'by'); by.dataset.many = String(s.by.length > 3); for (const id of s.by) { const c = crew.find(q => q.id === id), d = el('i', '', s.by.length <= 4 ? c?.name : ''); const paint = COLORS[c?.color ?? -1] ?? '#8c96b0'; d.style.background = paint; if (isLight(paint)) d.style.color = '#14132b'; by.append(d); } e.append(by); } L.append(e); } top.push(L); }
-    this.box.replaceChildren(...top); { const words = this.box.querySelector<HTMLElement>('header > div'); if (words) fit(words); } const fresh = `${b.big} ${b.slips?.length}`; if (fresh !== this.names) { this.names = fresh; this.box.style.animation = 'none'; void this.box.offsetWidth; this.box.style.animation = ''; }
+    this.box.replaceChildren(...top); { const words = this.box.querySelector<HTMLElement>('header > div'); if (words) fit(words); } const fresh = `${b.big} ${b.slips?.length}`; if (fresh !== this.names) { this.names = fresh; if (stays) return; this.box.style.animation = 'none'; void this.box.offsetWidth; this.box.style.animation = ''; }
   }
 }

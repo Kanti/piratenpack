@@ -450,7 +450,7 @@ export class Room {
         game: this.phase === 'show' ? this.show?.view().game ?? null : null, panel: this.phase === 'show' ? this.figures(this.show?.panel(s.id) ?? null) : null, boss: this.evening.night.crowned === s.id, purse: fame.has(s.id) ? { fame: fame.of(s.id) - (this.owed?.get(s.id) ?? 0), place: fame.place(s.id, ids), of: ids.length, gold: purse.of(s.id) } : null,
       };
       // In a show the news is often for somebody else. A clock that goes on is no news.
-      const text = JSON.stringify(m, (k, v) => k === 'left' ? undefined : v as unknown); if (this.phase === 'show' && this.sentState.get(s.id) === text) continue; this.sentState.set(s.id, text); send(s.ws, m);
+      const text = JSON.stringify(m, (k, v) => k === 'left' || k === 'since' ? undefined : v as unknown); if (this.phase === 'show' && this.sentState.get(s.id) === text) continue; this.sentState.set(s.id, text); send(s.ws, m);
     }
   }
 

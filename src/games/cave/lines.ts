@@ -13,8 +13,17 @@ export const LINES = {
   k1207: 'Geschieht ihm recht. Aber Margarete mag keine Diebe.',
   k1208: 'Jeder nimmt eine Fackel. Und jeder von euch kann etwas Besonderes. Angeblich.',
   k1209: 'Auf eurem Handy steht ein Hinweis. Sagt ihn laut, und dann entscheidet zusammen!',
-  k1210: 'Jetzt muss einer würfeln. An der Tafel steht, was er mindestens braucht. Schüttel dein Handy!',
+  k1210: 'Je besser der Weg, desto mehr Seiten sind grün. Grün ist gut, Rot geht schief. Schüttel dein Handy!',
   k1211: 'Du bist dran! Schüttel dein Handy!',
+  // How good the way is that the crew has chosen, and what changes the throw
+  k1264: 'Gute Wahl. Sicherer wird es hier nicht.',
+  k1265: 'Das kann klappen. Es kann aber auch schiefgehen.',
+  k1266: 'Von allen Wegen ist das der schlimmste.',
+  k1267: 'Da hat jemand gut aufgepasst. Hier ist es am sichersten.',
+  k1268: 'Halb so gefährlich. Aber eben nur halb.',
+  k1269: 'Autsch. Einen schlimmeren Weg gibt es hier nicht.',
+  k1270: 'Das kannst du besser als die anderen. Zwei Seiten mehr werden grün.',
+  k1271: 'Und dann ist da noch dein Fluch. Der färbt grüne Seiten rot.',
   k1212: 'Und was machen wir jetzt?',
 
   k1221: 'Drei Gänge, kein Licht. Einer davon ist garantiert eine Falle.',

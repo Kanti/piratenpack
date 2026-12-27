@@ -32,6 +32,6 @@ export const DOOR: Place = { id: 'door', title: 'Wohin mit dem Arm?', tells: 'k1
 export const hintOf = (skill: Skill, c: Choice, way: Way): string => SKILLS[skill].hints[way].replace('{W}', c.at).replace('{w}', c.at[0]!.toLowerCase() + c.at.slice(1));
 /** Seconds: the crew goes out through a door and the picture gets dark, and then it comes into the next room. */
 export const WALK = { leaves: 2, arrives: 2.4 } as const;
-/** The number that is necessary */
-export const NEEDS: Record<Way, number> = { good: 2, fair: 4, bad: 6 };
-export const BONUS = 2;
+/** So many sides of the die are enough. Who has the skill gets some more, but one side always fails. */
+export const GREEN: Record<Way, number> = { good: 5, fair: 3, bad: 1 };
+export const BONUS = 2, MOST = 5;
