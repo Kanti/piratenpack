@@ -111,6 +111,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 |---|---|
 | `src/server/` | Räume, Schlüssel, WLAN-Eingang, Auto-Update. `saved.ts` ist der Spielstand auf der Platte, `voice/` spricht die Sätze mit Namen und Zahlen |
 | `src/tv/`, `src/phone/` | TV-Ansicht, Handy-Ansicht mit der Startseite |
+| `src/both/` | TV und Handy zusammen auf einem Gerät, zum Testen |
 | `src/games/reef-slalom/` | `rules.ts` die Spielregeln ohne Grafik und ohne Netz, `timing.ts` der Ablauf, `lines.ts` Krakeels Sätze, `mood.ts` die Gesichter, `oars.ts` die Ruder, `stage.ts` das Bild, `voices/` Krakeels Stimme und die Ausrufe der Crew |
 | `src/games/shipyard/` | die Werft: `rules.ts` Runden, Nägel und Kapitän, `timing.ts` der Ablauf, `doodles.ts` was die Übungspiraten malen, `lines.ts`, `stage.ts`, `voices/` wie im Riff |
 | `src/games/harbor/` | der Start am Hafen: `timing.ts` der Ablauf, `lines.ts` die Sätze, `stage.ts` das Bild, `voices/` die Stimmen |
@@ -143,6 +144,7 @@ Danach liegt jede Szene als einzelne HTML-Datei in `scenes/out/`. Einfach im Bro
 ## Mit nur einem Handy testen
 
 - **Testmodus:** Der Knopf steht in der Lobby am Fernseher, oder du öffnest gleich `/tv?test`. Links stehen alle Spiele, rechts die Durchgänge dazu: was du tun sollst und worauf du achtest. Alle Durchgänge zusammen zeigen alles, was in einem Spiel passieren kann. Übungspiraten, Ruhm, Dublonen und Gegenstände sind schon da. „Vorspulen“ (oder Pfeil rechts) springt zur nächsten Stelle, an der du etwas tust. Danach kommt wieder die Liste, und mit „Nächster Test“ geht es auch vom Handy aus weiter. Die Durchgänge stehen in `src/games/trial.ts`.
+- **Allein mit einem Handy testen:** Unten auf der Startseite steht „Allein testen: TV und Handy auf einem Gerät“, oder du öffnest gleich `/both`. Hochkant liegt der Fernseher über dem Handy, quer daneben. Ein Tipp auf den Fernseher macht ihn groß, der Knopf rechts wechselt zwischen Fernseher, Handy und beidem. „Spiele“ öffnet die Liste mit allen Durchgängen. Das Mikrofon hört hier auch den Ton des Fernsehers mit, zum Beispiel auf dem Markt.
 - **Testhandy dazu:** Der Server spielt selbst ein Handy. Es kommt über dieselbe Adresse wie ein echtes herein, lenkt und malt von allein und misst mit. Es fehlen nur das Netz des Handys und sein Sensor.
 - **Direkt zu einer Station:** `/tv?from=market` startet nach der Taverne gleich mit dem Markt. Es geht jeder Name aus `src/games/evening.ts`.
 - **Übungspirat dazu:** Ein Gegner ohne Netz. Er misst nichts.

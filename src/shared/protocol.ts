@@ -113,6 +113,8 @@ export type FromTv =
   | ({ t: 'speed' } & Speed)
   | ({ t: 'machine' } & Machine)
   | { t: 'end' };
+/** What the TV page tells the page around it, when it shares one screen with a phone, see src/both/. That page answers with a FromTv. */
+export interface TvNews { /** the last part of the address in the QR code */ party: string; trial: TrialState | null; /** the party waits for the command */ waits: boolean; /** a real phone is there */ here: boolean; tests: number; forward: boolean; /** The party is over, and this is the reason. */ over: string }
 
 export type ToTv =
   /** short: the code that a player can type at the address home */

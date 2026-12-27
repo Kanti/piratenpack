@@ -1,4 +1,4 @@
-import { COLORS, type FromTv, type Held, type PlayerInfo, type ToTv } from '../shared/protocol.ts';
+import { COLORS, type FromTv, type Held, type PlayerInfo, type ToTv, type TvNews } from '../shared/protocol.ts';
 import { LENGTHS, LENGTH_NAMES, NAMES, type Paid, type Say, type Who } from '../shared/show.ts';
 import { reefFor, type ReefWorld } from '../games/reef-slalom/rules.ts';
 import { recordingsFor, recordingsOf } from '../games/lines.ts';
@@ -25,12 +25,17 @@ declare const VOICES: string;
 /** /tv?test opens the test mode at once. */
 let testing = new URLSearchParams(location.search).has('test');
 let version = '', room = '', host = '';
+/** On the page /both a phone is next to this TV, on one small screen. That page has its own buttons and sends what they do. No other website can have us in a frame. */
+const inside = parent !== window, PARTY = inside ? 'both' : 'party';
 // The party of this tab, or else the last party of this browser. From the start page always a new one.
 if (location.hash === '#new') history.replaceState(null, '', location.pathname);
-else try { [room = '', host = ''] = (sessionStorage.getItem('party') ?? localStorage.getItem('party') ?? '').split(' '); } catch { /* it also works without storage */ }
-const keep = (party: string) => { for (const s of ['sessionStorage', 'localStorage'] as const) try { window[s].setItem('party', party); } catch { /* no problem */ } };
+else try { [room = '', host = ''] = (sessionStorage.getItem(PARTY) ?? localStorage.getItem(PARTY) ?? '').split(' '); } catch { /* it also works without storage */ }
+const keep = (party: string) => { for (const s of ['sessionStorage', 'localStorage'] as const) try { window[s].setItem(PARTY, party); } catch { /* no problem */ } };
 
 const send = (m: FromTv) => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
+document.body.classList.toggle('inside', inside);
+if (inside) addEventListener('message', e => { if (e.origin === location.origin && e.source === parent) send(e.data as FromTv); });
+let news = ''; const tell = (over = '') => { if (!inside) return; const m = { party: room && $<HTMLAnchorElement>('qr').hash, trial: phase.trial, waits: waits(), here: crew.some(c => c.here && !c.bot && !c.test), tests: crew.filter(c => c.test).length, forward: !$('forward').hidden, over } satisfies TvNews, now = JSON.stringify(m); if (now !== news) parent.postMessage(m, location.origin); news = now; };
 
 // ---------------------------------------------------------------- The clock of the server
 // Messages come a little early or late. The TV uses the average delay, so the picture runs smoothly between them.
@@ -90,7 +95,7 @@ const trials = new Trials(run => send({ t: 'trial', run }));
 function updateButtons(): void {
   const lobby = waits(), full = crew.length >= 10; $('skip').hidden = phase.phase !== 'intro' && phase.phase !== 'yard' && phase.phase !== 'show'; $('go').textContent = phase.phase === 'tavern' ? 'Alle da? Los!' : 'Weiter geht’s'; showInvite(phase.phase === 'lobby'); for (const id of ['go', 'end']) $(id).hidden = !lobby; $('buttons').hidden = !lobby && sound.on; $('buttons').classList.toggle('silent', !lobby); $('lobby').hidden = !room || $('notice').hidden === false; $('lobby').classList.toggle('late', !lobby); $('length').hidden = phase.phase !== 'tavern'; const [name, time] = LENGTH_NAMES[phase.length]; $('length').replaceChildren(name, el('small', '', time)); $('charts').hidden = phase.phase !== 'tavern'; $('charts').replaceChildren('Seekarte', el('small', '', phase.charts ? 'an' : 'aus')); ($('go') as HTMLButtonElement).disabled = !crew.some(c => c.here);
   $('bot').hidden = !lobby || full || crew.filter(c => c.bot).length >= 4; $('test').hidden = !lobby || full || crew.filter(c => c.test).length >= 3; $('sound').hidden = sound.on || !!held; const { trial } = phase, runs = !!trial?.now && !lobby; if (runs) $('skip').hidden = false; $('skip').textContent = runs ? 'Zurück zur Liste' : 'Überspringen'; $('forward').hidden = !runs || !!held || (phase.phase !== 'show' && phase.phase !== 'film'); if (held) $('skip').hidden = true;
-  $('trial').hidden = phase.phase !== 'tavern'; $('trial').textContent = trial ? 'Testmodus beenden' : 'Testmodus'; if (trial) for (const id of ['go', 'bot', 'end']) $(id).hidden = true; trials.show(trial, lobby);
+  $('trial').hidden = phase.phase !== 'tavern'; $('trial').textContent = trial ? 'Testmodus beenden' : 'Testmodus'; if (trial) for (const id of ['go', 'bot', 'end']) $(id).hidden = true; trials.show(trial, lobby); tell();
 }
 /** After a break the same sheet tells that nothing is lost, and who is missing can come back. */
 function showInvite(pause: boolean): void { for (const [id, text] of [['title', pause ? 'Kurze Flaute!' : 'Piratenpack'], ['ask', pause ? 'Euer Abend ist noch da, mit allem Ruhm und allen Dublonen. Wer fehlt, scannt den Code und tippt auf „Anheuern“.' : 'Scanne den Code mit der Handykamera und tippe auf „Anheuern“.']] as const) if ($(id).textContent !== text) $(id).textContent = text; }
@@ -98,7 +103,7 @@ function showInvite(pause: boolean): void { for (const [id, text] of [['title', 
 /** After the evening only two things stay here: what the crew has decided, and how its ship looks. */
 let saved = -1; const remember = (choices: unknown) => { try { localStorage.setItem('voyage', JSON.stringify({ version: 1, choices, ship })); } catch { /* The next voyage starts without it. */ } };
 const waits = () => phase.phase === 'tavern' || phase.phase === 'lobby';
-function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; }
+function showNotice(text: string): void { over = true; $('notice').hidden = false; $('noticeText').textContent = text; tell(text); }
 let text = '', place = '', across = 0, wide = 0, below = false; const beside = new Still();
 /** The line of Krakeel. In the lobby it is under the ship, later at the top next to him. So it covers no figure. */
 /** Who says which sentence. A sentence can wait until the one before it is over. */
@@ -166,9 +171,9 @@ function connect(): void {
     else if (m.t === 'drafts') drafts = m.drafts;
     else if (m.t === 'ship') ship = m.parts;
     else if (m.t === 'room') { room = m.code; host = m.host; keep(`${room} ${host}`); const q = $<HTMLAnchorElement>('qr'); q.innerHTML = m.qr; q.href = m.address; $('how').textContent = HOW[m.reach]; $('address').textContent = m.home; $('short').textContent = m.short; updateButtons(); }
-    else if (m.t === 'version') { if (version && version !== m.f) location.reload(); version = m.f; }
+    else if (m.t === 'version') { if (version && version !== m.f) (inside ? parent : window).location.reload(); version = m.f; }
     else if (m.t === 'refused') showNotice(m.reason);
-    else if (m.t === 'end') { over = true; keep(''); try { sessionStorage.setItem('ended', '1'); } catch { /* no problem */ } location.replace('/'); }   // The start page says thank you
+    else if (m.t === 'end') { over = true; keep(''); try { sessionStorage.setItem('ended', '1'); } catch { /* no problem */ } (inside ? parent : window).location.replace('/'); }   // The start page says thank you
   };
   s.onclose = () => { if (ws !== s || over) return; setTimeout(connect, Math.min(4000, 400 * ++attempt)); };
 }

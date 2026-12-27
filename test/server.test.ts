@@ -38,8 +38,12 @@ test('Other websites cannot connect', async () => { const h = new Wire('https://
 
 test('Only known files, no path tricks', async () => {
   for (const p of ['/../package.json', '/%2e%2e/package.json', '/src/server/main.ts', '/.env', '/voices/', '/voices/../rules.ts', '/voices/r99.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 404);
-  for (const p of ['/', '/tv', '/tv.js', '/phone.js', '/health', '/barlow.woff2', '/voices/r1.mp3', '/voices/r8.mp3', '/voices/b6.mp3', '/voices/h1.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
+  for (const p of ['/', '/tv', '/both', '/tv.js', '/phone.js', '/both.js', '/health', '/barlow.woff2', '/voices/r1.mp3', '/voices/r8.mp3', '/voices/b6.mp3', '/voices/h1.mp3']) assert.equal((await fetch(`http://localhost:${box.port}${p}`)).status, 200, p);
   const html = await (await fetch(`http://localhost:${box.port}/tv`)).text(); assert.ok(!html.includes(k) && !html.includes(host)); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /Lobby starten/);
+});
+
+test('Only our own pages can show our pages in a frame, and the page with TV and phone is not for searching', async () => {
+  const a = await fetch(`http://localhost:${box.port}/both`); assert.equal(a.headers.get('x-frame-options'), 'SAMEORIGIN'); assert.match(a.headers.get('content-security-policy')!, /frame-ancestors 'self'/); assert.match(await a.text(), /<meta name="robots" content="noindex">/); assert.match(await (await fetch(`http://localhost:${box.port}/`)).text(), /href="\/both"/);
 });
 
 test('The TV asks for the recordings with an address that changes with them, because browsers keep them for a day', async () => {

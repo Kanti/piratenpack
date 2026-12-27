@@ -27,6 +27,9 @@ const store = (k: string, v?: string): string => { try { if (v !== undefined) lo
 /** Notes for the next page in this tab */
 const put = (k: string) => { try { sessionStorage.setItem(k, '1'); } catch { /* no problem */ } }, take = (k: string) => { try { const v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return !!v; } catch { return false; } };
 
+/** On the page /both this phone is in a frame next to the TV. Full screen and the start page are for the complete page. */
+const page = parent;
+
 // Room and key are behind the #. This part of the address never goes to a server or into a log.
 const q = new URLSearchParams(location.hash.slice(1)), room = q.get('r') ?? '', key = q.get('k') ?? '';
 if (key) document.querySelector('link[rel=canonical]')?.remove();   // Else some browsers share this address without the party.
@@ -180,7 +183,7 @@ function receive(m: ToPhone): void {
   if (m.t === 'state') { if (m.phase === 'practice' && state?.phase !== 'practice') forward.reset(); const crash = m.out && state && !state.out && m.phase === 'race', hit = !m.out && !!state && m.phase === 'race' && m.planks < state.planks; if (m.spot === 'plank' && state?.spot === 'quay') setTimeout(() => navigator.vibrate?.([70, 40, 130]), 330); if (m.phase === 'tavern' && state && state.phase !== 'tavern') keepsakes.forget(); const hat = m.boss !== !!state?.boss; state = m; if (hat) { wear(); if (m.boss) navigator.vibrate?.([60, 60, 60, 60, 260]); } view.planks = m.planks; if (hit) navigator.vibrate?.(110); if (crash) { navigator.vibrate?.([90, 40, 160]); swimUntil = performance.now() + SWIM_MS; setTimeout(showTexts, SWIM_MS + 50); } showTexts(); return; }
   if (m.t === 'sheet') { sheet.restore(m.round, m.strokes); return; }
   if (m.t === 'version') { if (version && version !== m.f) { put('again'); location.reload(); } version = m.f; return; }
-  if (m.t === 'end') { over = true; put('ended'); history.replaceState(null, '', '/'); location.reload(); return; }
+  if (m.t === 'end') { over = true; put('ended'); if (page !== window) { page.location.replace('/'); return; } history.replaceState(null, '', '/'); location.reload(); return; }
   if (m.t === 'refused') finish(m.reason);
 }
 
@@ -222,8 +225,8 @@ $('back').onclick = () => { history.replaceState(null, '', '/'); location.reload
 // iPhones cannot do it for a web page. There the page stays as it is.
 let asked = -9999;
 function fullScreen(): void {
-  if (!key || document.fullscreenElement || performance.now() - asked < 800) return; asked = performance.now();   // One tap gives only one try.
-  (document.documentElement as { requestFullscreen?: (o: FullscreenOptions) => Promise<void> }).requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { /* It also works without full screen. */ });
+  if (!key || page.document.fullscreenElement || performance.now() - asked < 800) return; asked = performance.now();   // One tap gives only one try.
+  (page.document.documentElement as { requestFullscreen?: (o: FullscreenOptions) => Promise<void> }).requestFullscreen?.({ navigationUI: 'hide' }).catch(() => { /* It also works without full screen. */ });
 }
 document.addEventListener('click', () => { if (name) fullScreen(); });
 $('enlist').onclick = () => void enlist(); $('name').onkeydown = e => { if (e.key === 'Enter') void enlist(); };

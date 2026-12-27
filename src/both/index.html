@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="theme-color" content="#121625">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Piratenpack – TV und Handy</title>
+<style>
+@font-face{font-family:"Barlow Semi Condensed";src:url(/barlow.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{--cream:#f1e8d8;--box:#241f2c;--go:#8f5a24;--gold:#ffc860}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#0b0d17;color:var(--cream);font:600 18px/1.2 "Barlow Semi Condensed",sans-serif;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+iframe{position:fixed;left:0;top:0;border:0;background:#121625;transform-origin:0 0}
+/* A page that nobody sees goes on behind the other one. If it went away completely, the browser would stop its picture. */
+.under{z-index:-1;opacity:0;pointer-events:none}.over{z-index:2}
+button{font:inherit;color:var(--cream);background:var(--box);border:0;border-bottom:3px solid #d98a3c;border-radius:7px;min-height:38px;padding:2px 13px 4px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}button:focus-visible{outline:3px solid #7cbcc4;outline-offset:2px}button:disabled{opacity:.45}.go{background:var(--go)}
+#bar{position:fixed;display:flex;align-items:center;gap:8px;padding:0 8px;background:#0b0d17}#now{flex:1;min-width:0;overflow:hidden;font-size:15px;line-height:1.1;opacity:.85;max-height:2.2em}
+#list{position:fixed;inset:0;z-index:4;overflow:auto;overscroll-behavior:contain;background:rgba(11,13,23,.97);padding:12px 12px 28px}#list>*{max-width:640px;margin-inline:auto}
+#list header{position:sticky;top:-12px;z-index:1;display:flex;align-items:center;gap:12px;padding:12px 0 10px;background:#0b0d17}#list h1{flex:1;margin:0;font-weight:600;font-size:27px;line-height:1}#list h1 small{display:block;font-size:15px;opacity:.7;margin-top:3px}
+#tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#hint{margin-block:0 12px;color:var(--gold)}#hint:empty{display:none}
+.game>button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;margin-top:7px;font-size:20px;text-align:left}.game small{opacity:.7}.game.done>button{border-color:#7fc48e;background:#23402f}
+.run{display:flex;align-items:center;gap:12px;padding:10px 4px 10px 14px;border-bottom:1px solid #f1e8d822}.run div{flex:1}.run b{font-size:19px}.run p{margin:3px 0 0;font-size:16px;opacity:.8}.run.now{background:#8f5a2440}
+</style>
+</head>
+<body>
+<iframe id="tv" title="Fernseher" allow="autoplay"></iframe>
+<iframe id="phone" title="Handy" allow="accelerometer; gyroscope; camera; microphone; screen-wake-lock; fullscreen"></iframe>
+<nav id="bar"><button id="open">Spiele</button><div id="now"></div><button id="forward" hidden>Vorspulen</button><button id="look"></button></nav>
+<section id="list" hidden>
+  <header><h1>TV und Handy<small id="count"></small></h1><button id="close">Zurück</button></header>
+  <p id="hint"></p>
+  <div id="tools"><button id="stop">Durchgang beenden</button><button id="mate">Testhandy dazu</button><button id="bot">Übungspirat dazu</button><button id="mode"></button><button id="end">Verlassen</button></div>
+  <div id="games"></div>
+</section>
+<noscript>Das Spiel braucht JavaScript. Schalte es im Browser ein und lade die Seite neu.</noscript>
+<script src="/both.js"></script>
+</body>
+</html>

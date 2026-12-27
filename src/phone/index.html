@@ -40,7 +40,7 @@ p{margin:0;max-width:19em;text-wrap:balance}
 input{font:inherit;font-size:28px;text-align:center;width:min(100%,300px);padding:10px 12px 12px;border:0;border-bottom:3px solid #d98a3c;border-radius:6px 6px 0 0;background:#2b2631;color:var(--cream);user-select:text;-webkit-user-select:text;touch-action:auto}
 button{font:inherit;font-size:32px;min-height:64px;padding:8px 36px 12px;cursor:pointer;touch-action:manipulation}button.paper{--sheet:var(--go)}
 button:active{transform:translateY(2px)}input:focus-visible,button:focus-visible{outline:4px solid #7cbcc4;outline-offset:6px}
-#home{grid-template-rows:auto 1fr auto auto auto;align-content:stretch;padding-top:max(4vh,env(safe-area-inset-top));gap:16px}#join{grid-row:3;padding:12px 26px 16px;gap:8px}#short{text-transform:uppercase;letter-spacing:.22em;width:7.4em;padding:4px 0 6px .22em;font-size:34px}#short::placeholder{opacity:.28}#joinHint{font-size:19px;color:#a02c2c}#joinHint:empty{display:none}#home button{grid-row:4}#home .hint{grid-row:5;font-size:18px;padding:8px 20px 11px}#back{--sheet:var(--box)}
+#home{grid-template-rows:auto 1fr auto auto auto auto;align-content:stretch;padding-top:max(4vh,env(safe-area-inset-top));gap:16px}#join{grid-row:3;padding:12px 26px 16px;gap:8px}#short{text-transform:uppercase;letter-spacing:.22em;width:7.4em;padding:4px 0 6px .22em;font-size:34px}#short::placeholder{opacity:.28}#joinHint{font-size:19px;color:#a02c2c}#joinHint:empty{display:none}#home button{grid-row:4}#home .hint{--sheet:var(--box);grid-row:5;font-size:18px;padding:8px 20px 11px}#home a{grid-row:6;color:inherit;text-wrap:balance;font-size:18px;padding:9px 20px 12px;text-underline-offset:.2em}#back{--sheet:var(--box)}
 #start{align-content:start;gap:12px;padding-top:max(20px,env(safe-area-inset-top))}#start h1{font-size:clamp(40px,12vw,54px)}#start .note{padding:10px 24px 16px;gap:8px}#start button{min-height:56px;font-size:29px;padding:4px 32px 9px}
 #ride{grid-template-rows:auto auto auto 1fr auto;align-content:stretch;padding-top:max(56px,calc(env(safe-area-inset-top) + 40px))}
 #big{--sheet:var(--dye);--line:var(--color);font-size:clamp(34px,10vw,54px);line-height:1;padding:.14em .6em .24em}
@@ -130,6 +130,7 @@ button:active{transform:translateY(2px)}input:focus-visible,button:focus-visible
 }
 @media (orientation:landscape) and (max-height:520px){
   main{gap:12px}#home{gap:12px;padding-top:12px;padding-bottom:12px}#home h1{font-size:36px}#home p{font-size:18px}#home .note{padding:7px 18px 10px;gap:2px}#home button{font-size:27px;min-height:52px;padding:4px 26px 8px}#short{font-size:27px;padding:0 0 3px .22em}#start{align-content:center;padding-top:12px;padding-left:46vw}h1{font-size:48px}
+  #home a{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:12px;font-size:16px;padding:6px 14px 9px}
   #wanted{grid-template:"bill tip" 1fr "bill level" auto "bill extras" auto "bill enough" 1fr/auto minmax(0,400px);justify-content:center;column-gap:5vw;gap:12px 5vw}#bill{grid-area:bill;width:min(38vw,66vh)}#bill h2{font-size:34px}#alias{font-size:24px}#tip{grid-area:tip;align-self:end;font-size:18px}#wanted .level{grid-area:level;width:100%;height:24px}#extras{grid-area:extras;width:100%}#extras button{min-height:54px}#enough{grid-area:enough;align-self:start;min-height:50px;font-size:26px}
   #dress{align-content:center;padding-left:50vw;gap:9px}#piece{font-size:26px}#drawers button{font-size:18px;min-height:42px;padding:2px 9px 6px}#dots{height:36px}#last button{min-height:52px;font-size:27px}.arrow{top:36vh}#before{left:3vw}#after{right:52vw}
   #draw{grid-template:"paper title candle" auto "paper paints paints" auto "paper pens pens" auto "paper ready ready" 1fr/1fr 226px 40px;gap:8px 14px}#title{font-size:21px}#candle{height:46px;width:24px}#paints{flex-wrap:wrap;justify-content:center;gap:9px 14px}#paints button{width:36px;height:36px}#pens{flex-wrap:wrap}#pens button{flex:1 0 28%;min-height:44px}#pens svg{width:30px;height:30px}#ready{align-self:end;min-height:46px;font-size:25px}#draw[data-part=hull] #aside{display:none}
@@ -150,6 +151,7 @@ button:active{transform:translateY(2px)}input:focus-visible,button:focus-visible
   <p id="joinHint"></p></div>
   <button id="open" class="paper">Lobby starten</button>
   <p class="paper note hint">Das geht am Laptop, der am Fernseher hängt.</p>
+  <a href="/both" class="paper">Allein testen: TV und Handy auf einem Gerät</a>
 </main>
 <main id="start" hidden>
   <div class="paper note"><h1>Piratenpack</h1>

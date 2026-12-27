@@ -34,12 +34,13 @@ async function files(address: string | null): Promise<Map<string, FileEntry>> {
   const r = await build({
     // The browser keeps a recording for a day. After a change the address is new, so nobody hears an old one.
     define: { VOICES: JSON.stringify(heard.digest('hex').slice(0, 10)) },
-    entryPoints: { tv: fromHere('../tv/tv.ts'), phone: fromHere('../phone/phone.ts'), painter: fromHere('../stage/painter.ts') },
+    entryPoints: { tv: fromHere('../tv/tv.ts'), phone: fromHere('../phone/phone.ts'), painter: fromHere('../stage/painter.ts'), both: fromHere('../both/both.ts') },
     bundle: true, minify: true, format: 'iife', target: ['es2020', 'safari15'], write: false, outdir: 'out',
   });
   for (const f of r.outputFiles) m.set('/' + f.path.split(/[\\/]/).pop()!, { type: js, content: Buffer.from(f.contents) });
   m.set('/', { type: html, content: Buffer.from(withAddress(await readFile(fromHere('../phone/index.html'), 'utf8'), address)) });
   m.set('/tv', { type: html, content: await readFile(fromHere('../tv/index.html')) });
+  m.set('/both', { type: html, content: await readFile(fromHere('../both/index.html')) });
   m.set('/barlow.woff2', { type: 'font/woff2', content: await readFile(fileURLToPath(import.meta.resolve('@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-600-normal.woff2'))) });
   const site = fromHere('../site/'); for (const f of await readdir(site)) { const type = SITE_TYPES[extname(f)]; if (type) m.set(`/${f}`, { type, content: await readFile(site + f) }); }
   m.set('/health', { type: 'text/plain; charset=utf-8', content: Buffer.from('ahoi') });
@@ -72,9 +73,9 @@ export async function startServer(e: Settings, voice: LiveVoice | null = null): 
     const path = (req.url ?? '/').split('?')[0]!, f = req.method === 'GET' || req.method === 'HEAD' ? pages.get(path) : undefined;
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');   // Only /both shows our pages in a frame.
     res.setHeader('Permissions-Policy', 'accelerometer=(self), gyroscope=(self), screen-wake-lock=(self), camera=(self), microphone=(self), geolocation=()');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
     if (path === '/speed' && req.method === 'GET') { const n = Number(new URL(req.url!, 'http://x').searchParams.get('n')) || 60; res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }).end(speed.read(Math.min(1000, Math.max(1, n)))); return; }
     const clip = req.method === 'GET' && /^\/say\/([\w-]{16})\.wav$/.exec(path)?.[1], sound = clip ? voice?.file(clip) : undefined; if (sound) { res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'private, max-age=3600', 'Content-Length': sound.length }).end(sound); return; }
     if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Hier ist nur Wasser.'); return; }
